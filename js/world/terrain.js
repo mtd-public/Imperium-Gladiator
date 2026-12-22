@@ -188,7 +188,7 @@ export const Terrain = {
   nearestSafe(x, z) {
     let best = null, bd = 1e9;
     for (const b of this.blocks) {
-      if (!b.active || b.state !== 'idle' || b.h <= this.base + 0.5) continue;
+      if (!b.active || b.state !== 'idle' || b.h <= this.base + 0.5 || Math.abs(b.h - b.target) > 0.3) continue;   // skip stones still rising back
       const c = this.centreOf(b), d = Math.hypot(c.x - x, c.z - z);
       if (d < bd) { bd = d; best = b; }
     }

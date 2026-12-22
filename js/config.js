@@ -8,7 +8,7 @@ export const BUILD_NAME = 'First Blood';
 // SHA-256 of the boot password (lower-cased, trimmed). Change with:
 //   node tools/set-password.mjs "new password"
 // This is a client-side gate: it keeps casual visitors out, it is not real security.
-export const PASS_HASH = '__PASS_HASH__';
+export const PASS_HASH = '5aabe6e0fc76d252fa6cf1ddbbe79298da4914af6b576d46d140c616abdcd878';
 
 export const TAU = Math.PI * 2;
 
@@ -35,8 +35,10 @@ export const PLAYER = {
   rollSpeed: 13.5,
   rollTime: 0.36,
   rollIFrames: 0.3,
-  rollCharges: 2,
-  rollRecharge: 1.25,
+  stamina: 100,          // spent on dodge rolls
+  rollCost: 40,
+  staminaRegen: 34,      // per second, after a short pause
+  staminaDelay: 0.45,
   jumpVel: 9.6,
   gravity: 27,
   hurtIFrames: 0.7,

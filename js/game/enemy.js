@@ -1,0 +1,308 @@
+// Enemy base: shared physics, damage, staggering, telegraphed attacks and the
+// "dazed -> mountable" state for large beasts. Types live in gladiators.js,
+// beasts.js and bosses.js and register themselves in TYPES.
+
+import { THREE, gfx, MAT, disposeTree } from '../core/gfx.js';
+import { G } from '../state.js';
+import { ARENA_R as R } from '../config.js';
+import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
+import { FX } from '../core/fx.js';
+import { Audio } from '../core/audio.js';
+import { Terrain } from '../world/terrain.js';
+import { Crowd } from '../world/crowd.js';
+import { moveEntity } from './combat.js';
+import { dropLoot } from './items.js';
+
+export const TYPES = {};
+const GRAV = 24;
+
+export class Enemy {
+  constructor(def, x, z, o = {}) {
+    this.def = def; this.type = def.id;
+    this.x = x; this.z = z; this.y = o.y ?? Terrain.heightAt(x, z); this.vy = 0; this.grounded = o.y === undefined;
+    this.r = def.r; this.mass = def.mass ?? 2; this.height = def.height ?? 2; this.tall = def.tall || 0;
+    this.maxHp = Math.round(def.hp * (o.hpMul || 1)); this.hp = this.maxHp;
+    this.dmgMul = o.dmgMul || 1; this.speed = def.speed * (o.speedMul || 1);
+    this.facing = Math.atan2(-z, -x);
+    this.alive = true; this.t = rand(0, 5); this.deadT = 0;
+    this.kx = 0; this.kz = 0; this.stunT = 0; this.flashT = 0; this.hitT = 0;
+    this.atk = null; this.cd = rand(0.5, 1.6); this.state = 'idle'; this.stateT = 0;
+    this.untargetable = false; this.mountable = false; this.tamed = false; this.dazeT = 0; this.wasDazed = false;
+    this.vx = 0; this.vz = 0; this.speedNow = 0; this.hitWall = false; this.noCollide = false;
+    this.boss = !!def.boss; this.strafe = Math.random() < 0.5 ? 1 : -1; this.opts = o;
+    this.root = new THREE.Group();
+    gfx.scene.add(this.root);
+    this.meshes = [];
+    def.build(this, o);
+    for (const m of this.meshes) m.userData.mat = m.material;
+    if (o.gate) { this.entering = o.gate; this.x = o.gate.ix; this.z = o.gate.iz; this.facing = Math.atan2(o.gate.z - o.gate.iz, o.gate.x - o.gate.ix); this.noCollide = true; }
+    if (def.init) def.init(this, o);
+    this.sync(0);
+  }
+
+  // ---- helpers for AI code ----
+  toPlayer() {
+    const p = G.player, dx = p.x - this.x, dz = p.z - this.z;
+    return { dx, dz, d: Math.hypot(dx, dz), ang: Math.atan2(dz, dx), p };
+  }
+  face(ang, rate, dt) { this.facing = angDamp(this.facing, ang, rate, dt); }
+  // move along `ang` (default: facing); hops up ledges it runs into
+  advance(speed, dt, ang = this.facing) {
+    this.hitWall = false;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    // over lava or the void, nobody walks off a ledge on purpose
+    if (this.grounded && (Terrain.mode === 'void' || Terrain.flood.type === 'lava') && Terrain.heightAt(this.x + c * (this.r + 0.5), this.z + s * (this.r + 0.5)) < this.y - 0.45) { this.hitWall = true; return true; }
+    const blocked = moveEntity(this, c * speed * dt, s * speed * dt);
+    if (blocked && !this.hitWall && this.grounded && !this.def.noHop) { this.vy = 8.4; this.grounded = false; }
+    return blocked;
+  }
+  canAttack() {
+    if (this.boss) return true;
+    let n = 0;
+    for (const e of G.enemies) if (e.alive && e.atk && !e.boss) n++;
+    return n < (G.round ? G.round.tokens || 2 : 2);
+  }
+  // a: { name, windup, recover, strike(e), tele?: handle, track (turn rate during windup), anim, lunge }
+  startAttack(a) {
+    this.atk = { t: 0, struck: false, track: 0, ...a };
+    this.state = 'attack';
+  }
+  endAttack(cd = 1) { if (this.atk && this.atk.tele) this.atk.tele.cancel(); this.atk = null; this.cd = cd * rand(0.8, 1.25); this.state = 'idle'; }
+
+  // ---- damage ----
+  // o: { fromX, fromZ, kb, stun, src, heavy, quiet }
+  hurt(dmg, o = {}) {
+    // a body part of something larger (the worm's segments): the owner takes the blow
+    if (this.proxy) return this.alive && this.proxy.alive ? this.proxy.hurt(dmg, { ...o, part: this }) : false;
+    if (!this.alive || (this.untargetable && !o.part)) return false;
+    if (this.def.guard && this.def.guard(this, dmg, o)) return false;
+    if (this.def.hurtMul) dmg *= this.def.hurtMul(this, o);
+    dmg = Math.max(1, dmg);
+    this.hp -= dmg;
+    this.flashT = 0.08; this.hitT = 0.2;
+    for (const m of this.meshes) m.material = MAT.flash;
+    const fx = o.fromX ?? this.x, fz = o.fromZ ?? this.z;
+    const dx = this.x - fx, dz = this.z - fz, l = Math.hypot(dx, dz) || 1;
+    if (o.kb && !this.tamed) {
+      const k = o.kb / Math.max(0.6, this.mass * 0.5) * (this.def.kbMul ?? 1);
+      this.kx += (dx / l) * k; this.kz += (dz / l) * k;
+    }
+    if (o.stun && !this.boss) this.stunT = Math.max(this.stunT, o.stun * (this.def.stunMul ?? 1));
+    // light enemies are knocked out of their wind-up by a solid blow
+    if (this.atk && !this.atk.struck && !this.def.poise && (o.heavy || o.stun || this.mass < 2.5)) this.endAttack(0.7);
+    if (!o.quiet) {
+      const at = o.part || this;
+      FX.blood(at.x, at.y + at.height * 0.55, at.z, dx, dz, o.heavy ? 12 : 7);
+      if (G.settings.damageNumbers) FX.text(at.x, at.y + at.height + 0.3, at.z, String(Math.round(dmg)), dmg >= 40 ? 'crit' : '');
+    }
+    const killed = this.hp <= 0;
+    if (o.src !== 'hazard' && G.player) G.player.onDealt(dmg, this, killed, o);
+    if (G.round && G.round.onDamage) G.round.onDamage(this, dmg);
+    if (killed) { this.hp = 0; this.die(o); return true; }
+    if (this.def.onHurt) this.def.onHurt(this, dmg, o);
+    // a badly wounded beast reels: it can be mounted while it is dazed
+    if (this.def.mount && !this.wasDazed && !this.tamed && this.hp <= this.maxHp * 0.38 && o.src !== 'hazard') this.daze();
+    return true;
+  }
+
+  daze() {
+    this.wasDazed = true; this.mountable = true;
+    this.dazeT = 6.5 * (G.player ? G.player.mods.beast : 1);
+    if (this.atk) this.endAttack(1);
+    this.untargetable = false;
+    if (this.def.onDaze) this.def.onDaze(this);
+    FX.text(this.x, this.y + this.height + 0.9, this.z, 'WOUNDED', 'word');
+    FX.ring(this.x, this.z, 0.4, this.r + 2, 0.4, { y: this.y });
+    Audio.play('growl');
+  }
+
+  die(o = {}) {
+    if (!this.alive) return;
+    this.alive = false; this.deadT = 0; this.mountable = false;
+    if (this.atk && this.atk.tele) this.atk.tele.cancel();
+    this.atk = null; this.noCollide = true;
+    if (this.def.onDeath) this.def.onDeath(this, o);
+    Audio.play(this.boss ? 'bossRoar' : 'death');
+    FX.blood(this.x, this.y + this.height * 0.5, this.z, 0, 0, 14);
+    if (this.tamed) { if (!G.dying.includes(this)) G.dying.push(this); }   // no longer in G.enemies: keep it updating while it falls
+    else {
+      Crowd.cheer(this.boss ? 1 : 0.16 + this.mass * 0.03);
+      if (!o.noReward) G.game.enemyDefeated(this, o);          // credits, scaled by how well it was done
+      if (!o.noLoot) dropLoot(this.x, this.z, { y: this.y, ...(this.def.loot ? this.def.loot(this) : {}) });
+      if (G.round && G.round.onKill) G.round.onKill(this, o);
+    }
+  }
+
+  // ---- taming (see beasts.js for ride()) ----
+  tame(rider) {
+    this.tamed = true; this.mountable = false; this.dazeT = 0; this.stunT = 0; this.rider = rider;
+    const m = rider.mods.beast;
+    this.hp = Math.max(this.hp, Math.round(this.maxHp * 0.6 * m)); this.maxHp = Math.max(this.maxHp, this.hp);
+    this.rideCd = 0; this.dashCd = 0; this.untargetable = false; this.noCollide = false; this.kx = this.kz = 0; this.air = null;
+    if (this.def.onTame) this.def.onTame(this);
+    const i = G.enemies.indexOf(this);
+    if (i >= 0) G.enemies.splice(i, 1);
+    if (G.round && G.round.onTame) G.round.onTame(this);
+  }
+  // Driven by the rider: called once per frame by the player instead of update().
+  ride(dt, mv, input, rider) {
+    this.t += dt; this.tickFlash(dt);
+    const px = this.x, pz = this.z;
+    this.def.ride(this, dt, mv, input, rider);
+    this.physics(dt);
+    // a wounded beast does not last: it is dying under its rider
+    this.hp -= this.maxHp * 0.02 * dt;
+    if (this.hp <= 0 && this.alive) { this.hp = 0; this.die({ noLoot: true, noReward: true }); }
+    this.vx = (this.x - px) / Math.max(dt, 1e-4); this.vz = (this.z - pz) / Math.max(dt, 1e-4);
+    this.speedNow = Math.hypot(this.vx, this.vz);
+    if (this.def.animate) this.def.animate(this, dt);
+    this.sync(dt);
+  }
+  tickFlash(dt) {
+    if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) for (const m of this.meshes) m.material = m.userData.mat; }
+  }
+  hurtMounted(dmg, o) {
+    if (!this.alive) return;
+    this.hp -= dmg; this.flashT = 0.08;
+    for (const m of this.meshes) m.material = MAT.flash;
+    FX.blood(this.x, this.y + this.height * 0.5, this.z, 0, 0, 6);
+    Audio.play('hit'); FX.shake(0.25);
+    if (G.settings.damageNumbers) FX.text(this.x, this.y + this.height + 0.3, this.z, '-' + Math.round(dmg), 'dim');
+    if (this.hp <= 0) { this.hp = 0; this.die({ noLoot: true, noReward: true }); }
+    void o;
+  }
+  // rider stepped off: the beast limps away and expires
+  release() { this.hp = 0; this.die({ noLoot: true, noReward: true }); }
+
+  // ---- frame ----
+  physics(dt) {
+    const gy = Terrain.heightAt(this.x, this.z);
+    if (this.flying) return;
+    if (this.grounded) {
+      if (gy < this.y - 0.06) this.grounded = false; else this.y = gy;
+    }
+    if (!this.grounded) {
+      this.vy -= GRAV * dt; this.y += this.vy * dt;
+      if (this.y <= gy && this.vy <= 0) { this.y = gy; this.vy = 0; this.grounded = true; }
+    }
+    if (this.y < -5.5 && this.alive) { this.hp = 0; this.die({ noLoot: true, fell: true }); } // into the void
+    const b = this.grounded ? Terrain.blockAt(this.x, this.z) : null;
+    if (b) { this.onBlock = b; Terrain.carry(this, dt); }
+    if (!this.boss && this.alive && this.grounded) {
+      const d = Terrain.dangerAt(this.x, this.z, this.y);
+      if (d === 'lava') { this.lavaT = (this.lavaT || 0) - dt; if (this.lavaT <= 0) { this.lavaT = 0.5; this.hurt(22, { src: 'hazard' }); this.vy = 7; this.grounded = false; } }
+    }
+  }
+
+  update(dt) {
+    this.t += dt;
+    this.tickFlash(dt);
+    this.hitT -= dt;
+    if (!this.alive) {
+      this.deadT += dt;
+      if (this.def.animate) this.def.animate(this, dt);
+      if (this.deadT > 1.1) this.sink = (this.sink || 0) + dt * 1.3;
+      this.physics(dt);
+      this.sync(dt);
+      return;
+    }
+    const px = this.x, pz = this.z;
+    if (this.entering) {
+      const g = this.entering, dx = g.x - this.x, dz = g.z - this.z, d = Math.hypot(dx, dz);
+      this.facing = Math.atan2(dz, dx);
+      const sp = Math.max(this.speed, 4.2) * dt;
+      if (d <= sp) { this.x = g.x; this.z = g.z; this.entering = null; this.noCollide = false; }
+      else { this.x += (dx / d) * sp; this.z += (dz / d) * sp; }
+      this.y = Terrain.heightAt(this.x, this.z);
+    } else {
+      this.kx = damp(this.kx, 0, 7, dt); this.kz = damp(this.kz, 0, 7, dt);
+      if (Math.abs(this.kx) + Math.abs(this.kz) > 0.05) moveEntity(this, this.kx * dt, this.kz * dt);
+      if (this.dazeT > 0) {
+        this.dazeT -= dt;
+        this.dazeRing = (this.dazeRing || 0) - dt;
+        if (this.dazeRing <= 0) { this.dazeRing = 0.55; FX.ring(this.x, this.z, this.r + 1.6, this.r + 0.5, 0.5, { y: this.y, opacity: 0.6 }); }
+        if (this.dazeT <= 0) { // shakes it off, angrier
+          this.mountable = false; this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.15);
+          this.speed *= 1.12; this.dmgMul *= 1.15;
+          FX.text(this.x, this.y + this.height + 0.6, this.z, 'ENRAGED', 'dim'); Audio.play('roar');
+        }
+      } else if (this.stunT > 0) this.stunT -= dt;
+      else if (this.atk) this.tickAttack(dt);
+      else this.def.ai(this, dt);
+      this.physics(dt);
+    }
+    this.vx = (this.x - px) / Math.max(dt, 1e-4); this.vz = (this.z - pz) / Math.max(dt, 1e-4);
+    this.speedNow = Math.hypot(this.vx, this.vz);
+    if (this.def.animate) this.def.animate(this, dt);
+    this.sync(dt);
+  }
+
+  tickAttack(dt) {
+    const a = this.atk;
+    a.t += dt;
+    if (!a.struck) {
+      if (a.track) { const P = this.toPlayer(); this.face(P.ang, a.track, dt); }
+      if (a.during) a.during(this, dt, a.t / a.windup);
+      if (a.t >= a.windup) {
+        a.struck = true;
+        if (a.tele) a.tele.cancel();
+        a.strike(this);
+      }
+    } else {
+      if (a.after) a.after(this, dt, (a.t - a.windup) / a.recover);
+      if (a.t >= a.windup + a.recover) this.endAttack(a.cd ?? 1);
+    }
+  }
+
+  sync() {
+    this.root.position.set(this.x, this.y - (this.sink || 0), this.z);
+    this.root.rotation.y = Math.PI / 2 - this.facing;
+  }
+
+  dispose() { disposeTree(this.root); if (this.def.dispose) this.def.dispose(this); }
+}
+
+// ---------------------------------------------------------------- spawning
+export function spawnEnemy(type, x, z, o = {}) {
+  const def = TYPES[type];
+  if (!def) throw new Error('unknown enemy type ' + type);
+  const e = new Enemy(def, x, z, o);
+  G.enemies.push(e);
+  if (!o.silent) FX.dust(e.x, e.z, 6, e.y + 0.1);
+  return e;
+}
+
+export function updateEnemies(dt) {
+  for (const e of G.enemies) e.update(dt);
+  for (let i = G.enemies.length - 1; i >= 0; i--) {
+    const e = G.enemies[i];
+    if (!e.alive && (e.sink || 0) > 2.2) { e.dispose(); G.enemies.splice(i, 1); }
+  }
+  // beasts that died while ridden, or were set loose
+  for (let i = G.dying.length - 1; i >= 0; i--) {
+    const e = G.dying[i];
+    e.update(dt);
+    if ((e.sink || 0) > 2.2) { e.dispose(); G.dying.splice(i, 1); }
+  }
+}
+export function clearEnemies() {
+  for (const e of G.enemies) e.dispose();
+  for (const e of G.dying) e.dispose();
+  G.enemies.length = 0; G.dying.length = 0;
+}
+export const livingEnemies = () => { let n = 0; for (const e of G.enemies) if (e.alive) n++; return n; };
+
+// Common "circle the player and close in" movement for melee fighters.
+// Returns the distance to the player.
+export function stalk(e, dt, o = {}) {
+  const P = e.toPlayer(), want = o.range ?? 2, sp = e.speed * (o.speedMul ?? 1);
+  e.face(P.ang, o.turn ?? 9, dt);
+  if (P.d > want + 0.4) e.advance(sp, dt, P.ang + (o.weave ? Math.sin(e.t * 2.3) * o.weave : 0));
+  else if (P.d < want - 0.6) e.advance(sp * 0.6, dt, P.ang + Math.PI);
+  else e.advance(sp * 0.45, dt, P.ang + (Math.PI / 2) * e.strafe);
+  if (e.hitWall) e.strafe *= -1;
+  return P;
+}
+// keep clear of the pit wall when backing off
+export const nearWall = (e) => Math.hypot(e.x, e.z) > R - 2.2;
+void angDiff; void clamp01;

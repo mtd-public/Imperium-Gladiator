@@ -1,0 +1,276 @@
+// Traps. Each hazard is a small object with update(dt) and dispose(); the
+// round director creates them and Hazards.update() runs them.
+//
+// Everything that can be jumped checks the player's height, so a well-timed
+// jump (or a roll's i-frames) gets through.
+
+import { THREE, gfx, Geo, MAT, glowSprite, disposeTree } from '../core/gfx.js';
+import { G } from '../state.js';
+import { TAU, rand, clamp01, segDist, damp } from '../core/util.js';
+import { FX } from '../core/fx.js';
+import { Audio } from '../core/audio.js';
+import { Terrain } from '../world/terrain.js';
+import { hurtPlayerCircle, hitEnemiesInCircle } from './combat.js';
+
+const geos = {};
+function geo(key, fn) { if (!geos[key]) { const g = new Geo(); fn(g); geos[key] = g.build(); } return geos[key]; }
+function mesh(key, fn, mat = MAT.toon) { const m = new THREE.Mesh(geo(key, fn), mat); m.userData.sharedGeo = true; return m; }
+
+export const Hazards = {
+  add(h) { G.hazards.push(h); return h; },
+  update(dt) {
+    const L = G.hazards;
+    for (const h of L) if (!h.dead) h.update(dt);
+    for (let i = L.length - 1; i >= 0; i--) if (L[i].dead) { L[i].dispose(); L.splice(i, 1); }
+  },
+  clear() { for (const h of G.hazards) h.dispose(); G.hazards.length = 0; },
+  // ask every hazard of a kind to retire gracefully
+  retire(kind) { for (const h of G.hazards) if (!kind || h.kind === kind) h.retire ? h.retire() : (h.dead = true); },
+};
+
+// ------------------------------------------------------------------ spike plate
+export function spikes(x, z, r = 1.5) {
+  const y = Terrain.heightAt(x, z);
+  const grp = new THREE.Group();
+  const plate = mesh('spikePlate', (g) => {
+    g.cyl(1, 1, 0.05, 20, { p: [0, 0.025, 0], v: 0.1 });
+    g.torus(0.96, 0.035, 4, 24, { p: [0, 0.05, 0], r: [Math.PI / 2, 0, 0], v: 0.5 });
+    for (let i = 0; i < 7; i++) { const a = i * (TAU / 6), d = i === 6 ? 0 : 0.58; g.cyl(0.13, 0.13, 0.02, 6, { p: [Math.cos(a) * d, 0.055, Math.sin(a) * d], v: 0.0 }); }
+  });
+  plate.receiveShadow = true;
+  const sp = mesh('spikeSet', (g) => {
+    for (let i = 0; i < 7; i++) { const a = i * (TAU / 6), d = i === 6 ? 0 : 0.58; g.cone(0.12, 1.15, 5, { p: [Math.cos(a) * d, 0.575, Math.sin(a) * d], v: [0.35, 1.0] }); }
+  });
+  sp.castShadow = true;
+  grp.add(plate, sp);
+  grp.position.set(x, y, z);
+  plate.scale.set(r, 1, r); sp.scale.set(r, 1, r);
+  sp.position.y = -1.2;
+  gfx.scene.add(grp);
+  const h = {
+    kind: 'spikes', x, z, r, state: 'idle', t: 0, dead: false, out: 0, hold: 0.6, tele: null, struck: false,
+    // warn, then stab upward
+    trigger(warn = 0.75, hold = 0.6) {
+      if (h.state !== 'idle') return;
+      h.state = 'warn'; h.t = warn; h.hold = hold; h.struck = false;
+      h.tele = FX.teleCircle(x, z, r, warn, { y });
+    },
+    update(dt) {
+      h.t -= dt;
+      let want = 0;
+      if (h.state === 'warn') { want = 0.1; if (h.t <= 0) { h.state = 'up'; h.t = h.hold; Audio.play('spike'); FX.dust(x, z, 4, y + 0.1); } }
+      else if (h.state === 'up') {
+        want = 1;
+        if (hurtPlayerCircle(x, z, r * 0.95, 14, { ground: true, y, height: 0.8, kb: 5, src: 'spikes' })) h.struck = true;
+        if (!h.struck2) { h.struck2 = true; hitEnemiesInCircle(x, z, r * 0.9, 22, { src: 'hazard', stun: 0.4 }); }
+        if (h.t <= 0) { h.state = 'idle'; h.struck2 = false; }
+      }
+      h.out = damp(h.out, want, want > h.out ? 40 : 7, dt);
+      sp.position.y = -1.2 + 1.2 * h.out;
+    },
+    retire() { h.dead = h.state === 'idle'; h.retiring = true; },
+    dispose() { if (h.tele) h.tele.cancel(); disposeTree(grp); },
+  };
+  const up0 = h.update;
+  h.update = (dt) => { up0(dt); if (h.retiring && h.state === 'idle') h.dead = true; };
+  return Hazards.add(h);
+}
+
+// ------------------------------------------------------------------ rotating flame bars
+// A pylon throwing `arms` low bars of fire that sweep the floor. Jump them.
+export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
+  const y = Terrain.heightAt(cx, cz);
+  const grp = new THREE.Group();
+  const pylon = mesh('pylon', (g) => {
+    g.cyl(0.5, 0.75, 0.5, 8, { p: [0, 0.25, 0], v: 0.14 });
+    g.cyl(0.3, 0.42, 1.0, 8, { p: [0, 1.0, 0], v: [0.1, 0.3] });
+    g.cyl(0.46, 0.46, 0.12, 8, { p: [0, 0.56, 0], v: 2.0 });
+    g.cone(0.3, 0.7, 6, { p: [0, 1.85, 0], v: 0.5 });
+  });
+  pylon.castShadow = true;
+  grp.add(pylon);
+  const spin = new THREE.Group();
+  grp.add(spin);
+  const bars = [];
+  for (let i = 0; i < arms; i++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.16, 0.2), MAT.white);
+    bar.geometry.translate(0.5, 0, 0);
+    const pivot = new THREE.Group();
+    pivot.rotation.y = -(i * TAU) / arms;
+    pivot.add(bar); bar.position.y = 0.5;
+    const tip = glowSprite(1.6, 0.7); grp.add(tip);       // billboards stay out of the spinning group
+    spin.add(pivot);
+    bars.push({ bar, tip });
+  }
+  grp.position.set(cx, y, cz);
+  gfx.scene.add(grp);
+  Audio.play('fire');
+  const h = {
+    kind: 'bars', x: cx, z: cz, ang: o.ang ?? rand(0, TAU), len: 0, target: len, speed, dead: false, t: 0, off: false, tick: 0,
+    update(dt) {
+      h.t += dt;
+      h.len = damp(h.len, h.off ? 0 : h.target, 1.6, dt);
+      if (h.off && h.len < 0.3) { h.dead = true; return; }
+      if (h.t > 1.1) h.ang += h.speed * dt;                    // holds still while it ignites
+      spin.rotation.y = -h.ang;
+      const p = G.player;
+      for (let i = 0; i < arms; i++) {
+        const b = bars[i], a = h.ang + (i * TAU) / arms, L = Math.max(0.01, h.len);
+        b.bar.scale.set(L, 1 + Math.sin(h.t * 30 + i) * 0.2, 1);
+        const ex = cx + Math.cos(a) * L, ez = cz + Math.sin(a) * L;
+        b.tip.position.set(ex - cx, 0.5, ez - cz);
+        if (Math.random() < dt * 30) { const k = Math.random(); FX.spawn(cx + (ex - cx) * k, y + 0.5, cz + (ez - cz) * k, rand(-0.5, 0.5), rand(1, 3), rand(-0.5, 0.5), 0.35, rand(0.1, 0.22), 1, -2, y); }
+        if (p && p.alive && h.t > 0.5 && p.y < y + 0.95 && segDist(p.x, p.z, cx, cz, ex, ez) < 0.42 + p.r * 0.5) {
+          const m = p.mount || p;
+          p.hurt(12, { fromX: m.x - Math.cos(a + Math.PI / 2 * Math.sign(h.speed)), fromZ: m.z - Math.sin(a + Math.PI / 2 * Math.sign(h.speed)), kb: 7, src: 'fire' });
+        }
+      }
+      h.tick -= dt;
+      if (h.tick <= 0) { // singes whoever else stands in the fire
+        h.tick = 0.3;
+        for (const e of G.enemies) {
+          if (!e.alive || e.boss || e.untargetable || e.y > y + 0.9) continue;
+          for (let i = 0; i < arms; i++) {
+            const a = h.ang + (i * TAU) / arms;
+            if (segDist(e.x, e.z, cx, cz, cx + Math.cos(a) * h.len, cz + Math.sin(a) * h.len) < 0.4 + e.r * 0.6) { e.hurt(9, { src: 'hazard', quiet: true }); break; }
+          }
+        }
+      }
+    },
+    retire() { h.off = true; },
+    dispose() { for (const b of bars) b.bar.geometry.dispose(); disposeTree(grp); },
+  };
+  return Hazards.add(h);
+}
+
+// ------------------------------------------------------------------ saw blade on a floor track
+export function saw(x1, z1, x2, z2, speed = 7) {
+  const y = Terrain.heightAt(x1, z1);
+  const len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(z2 - z1, x2 - x1);
+  const grp = new THREE.Group();
+  const track = new THREE.Mesh(new THREE.BoxGeometry(len + 2, 0.03, 0.22), MAT.black);
+  track.position.set((x1 + x2) / 2, y + 0.03, (z1 + z2) / 2); track.rotation.y = -ang;
+  const blade = mesh('sawBlade', (g) => {
+    g.cyl(0.95, 0.95, 0.07, 18, { r: [Math.PI / 2, 0, 0], v: 0.7 });
+    g.cyl(0.4, 0.4, 0.12, 10, { r: [Math.PI / 2, 0, 0], v: 0.15 });
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; g.cone(0.14, 0.34, 4, { p: [Math.cos(a) * 1.02, Math.sin(a) * 1.02, 0], r: [0, 0, a - Math.PI / 2 + 0.5], s: [1, 1, 0.35], v: 1.0 }); }
+  });
+  blade.castShadow = true;
+  const holder = new THREE.Group();
+  holder.rotation.y = -ang; holder.add(blade);
+  grp.add(track, holder);
+  gfx.scene.add(grp);
+  const h = {
+    kind: 'saw', dead: false, u: 0, dir: 1, t: 0, rise: 0, off: false, cool: 0,
+    update(dt) {
+      h.t += dt; h.cool -= dt;
+      h.rise = damp(h.rise, h.off ? 0 : 1, 3, dt);
+      if (h.off && h.rise < 0.05) { h.dead = true; return; }
+      if (h.t > 1.0) { // waits a beat so the track can be read
+        h.u += (h.dir * speed * dt) / len;
+        if (h.u > 1) { h.u = 1; h.dir = -1; } else if (h.u < 0) { h.u = 0; h.dir = 1; }
+      }
+      const k = h.u * h.u * (3 - 2 * h.u);
+      const bx = x1 + (x2 - x1) * k, bz = z1 + (z2 - z1) * k;
+      holder.position.set(bx, y - 0.95 + h.rise * 0.75, bz);
+      blade.rotation.z -= dt * 16 * h.dir;
+      if (Math.random() < dt * 24) FX.spawn(bx, y + 0.08, bz, -Math.cos(ang) * h.dir * rand(2, 6), rand(2, 5), -Math.sin(ang) * h.dir * rand(2, 6), 0.25, 0.07, 1, 26, y);
+      if (h.rise > 0.7 && hurtPlayerCircle(bx, bz, 0.8, 16, { ground: true, y, height: 0.95, kb: 10, src: 'saw' })) Audio.play('saw');
+      if (h.cool <= 0 && h.rise > 0.7) { h.cool = 0.25; hitEnemiesInCircle(bx, bz, 0.8, 18, { src: 'hazard', kb: 8 }); }
+    },
+    retire() { h.off = true; },
+    dispose() { track.geometry.dispose(); disposeTree(grp); },
+  };
+  return Hazards.add(h);
+}
+
+// ------------------------------------------------------------------ bombardment (the Eye's judgement)
+const columnGeo = new THREE.CylinderGeometry(1, 1, 60, 14, 1, true);
+columnGeo.translate(0, 30, 0);
+export function bombard(x, z, r = 2.4, delay = 1.1, dmg = 22) {
+  const y = Terrain.heightAt(x, z);
+  const tele = FX.teleCircle(x, z, r, delay, { y });
+  let col = null;
+  const h = {
+    kind: 'bombard', dead: false, t: delay, fired: false,
+    update(dt) {
+      h.t -= dt;
+      if (!h.fired && h.t <= 0) {
+        h.fired = true; h.t = 0.3;
+        col = new THREE.Mesh(columnGeo, MAT.tele(0.9)); col.userData.sharedGeo = true; col.renderOrder = 6;
+        col.scale.set(r * 0.8, 1, r * 0.8); col.position.set(x, y, z);
+        gfx.scene.add(col);
+        FX.ring(x, z, 0.4, r * 1.3, 0.3, { y }); FX.debris(x, y + 0.2, z, 8); FX.shake(0.45);
+        FX.burst(x, y + 0.3, z, { n: 14, speed: r * 3, up: 7, size: 0.2, life: 0.5, grey: 1 });
+        Audio.play('zap');
+        hurtPlayerCircle(x, z, r, dmg, { y, height: 3, kb: 9, src: 'bombard' });
+        hitEnemiesInCircle(x, z, r, dmg * 1.4, { src: 'hazard', kb: 8, stun: 0.5 });
+      } else if (h.fired) {
+        col.material.opacity = 0.9 * clamp01(h.t / 0.3);
+        col.scale.x = col.scale.z = r * 0.8 * clamp01(h.t / 0.3);
+        if (h.t <= 0) h.dead = true;
+      }
+    },
+    dispose() { tele.cancel(); if (col) { gfx.scene.remove(col); col.material.dispose(); } },
+  };
+  return Hazards.add(h);
+}
+
+// ------------------------------------------------------------------ shockwave ring (jump it)
+const waveGeo = (() => { const g = new THREE.RingGeometry(0.93, 1, 64); g.rotateX(-Math.PI / 2); return g; })();
+export function shockwave(x, z, maxR, speed = 9, dmg = 14, o = {}) {
+  const y = o.y ?? Terrain.heightAt(x, z);
+  const ring = new THREE.Mesh(waveGeo, MAT.tele(0.95)); ring.userData.sharedGeo = true; ring.renderOrder = 4;
+  const ring2 = new THREE.Mesh(waveGeo, MAT.tele(0.4)); ring2.userData.sharedGeo = true; ring2.renderOrder = 4;
+  ring.position.set(x, y + 0.08, z); ring2.position.set(x, y + 0.06, z);
+  gfx.scene.add(ring, ring2);
+  const h = {
+    kind: 'wave', dead: false, r: o.r0 ?? 0.5, hit: false,
+    update(dt) {
+      const prev = h.r;
+      h.r += speed * dt;
+      ring.scale.set(h.r, 1, h.r); ring2.scale.set(h.r * 0.93, 1, h.r * 0.93);
+      const k = clamp01(1 - h.r / maxR);
+      ring.material.opacity = 0.35 + 0.6 * k; ring2.material.opacity = 0.3 * k;
+      if (Math.random() < dt * 40) { const a = Math.random() * TAU; FX.spawn(x + Math.cos(a) * h.r, y + 0.1, z + Math.sin(a) * h.r, 0, rand(1, 3), 0, 0.3, 0.14, 0.7, 8, y); }
+      const p = G.player;
+      if (!h.hit && p && p.alive) {
+        const m = p.mount || p, d = Math.hypot(m.x - x, m.z - z);
+        if (d >= prev - 0.35 && d <= h.r + 0.35 && (p.mount ? m.y : p.y) < y + 0.6) {
+          if (p.hurt(dmg, { fromX: x, fromZ: z, kb: 9, src: 'shockwave' })) h.hit = true;
+        }
+      }
+      if (h.r >= maxR) h.dead = true;
+    },
+    dispose() { gfx.scene.remove(ring, ring2); ring.material.dispose(); ring2.material.dispose(); },
+  };
+  return Hazards.add(h);
+}
+
+// ------------------------------------------------------------------ dart turret (wall-mounted, for the void)
+export function turret(x, z, period = 3.2, fire) {
+  const y = Terrain.heightAt(x, z);
+  const m = mesh('turret', (g) => {
+    g.cyl(0.5, 0.65, 0.5, 6, { p: [0, 0.25, 0], v: 0.12 });
+    g.sph(0.42, 7, 5, { p: [0, 0.75, 0], v: 0.2 });
+    g.cyl(0.11, 0.14, 0.9, 6, { p: [0, 0.78, 0.6], r: [Math.PI / 2, 0, 0], v: 0.5 });
+    g.torus(0.16, 0.04, 4, 8, { p: [0, 0.78, 1.02], v: 2.0 });
+  });
+  m.castShadow = true; m.position.set(x, y, z);
+  gfx.scene.add(m);
+  const h = {
+    kind: 'turret', dead: false, t: rand(1, period), ang: 0, tele: null,
+    update(dt) {
+      const p = G.player; if (!p) return;
+      const want = Math.atan2(p.z - z, p.x - x);
+      if (h.t > 0.35) h.ang = want;                         // locks on just before firing
+      m.rotation.y = Math.PI / 2 - h.ang;
+      h.t -= dt;
+      if (h.t < 0.9 && !h.tele) h.tele = FX.teleLine(x, z, h.ang, 30, 0.4, 0.9, { y: y + 0.02 });
+      if (h.tele && h.t > 0.35) h.tele.ang = h.ang;
+      if (h.t <= 0) { h.t = period; h.tele = null; fire(x + Math.cos(h.ang) * 1.1, y + 0.8, z + Math.sin(h.ang) * 1.1, h.ang); Audio.play('bolt'); }
+    },
+    dispose() { if (h.tele) h.tele.cancel(); disposeTree(m); },
+  };
+  return Hazards.add(h);
+}

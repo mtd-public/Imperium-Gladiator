@@ -66,6 +66,21 @@ export function applyPigment(name) {
   root.setProperty('--veil', c(3, 0.82));
 }
 
+// The Wrath look: lights flood one saturated hue; self-lit whites stay white-hot.
+export function setLook(mode) {
+  gfx.look = mode;
+  if (mode === 'wrath' && gfx.sun) {
+    const h = gfx.pigment === 'blood' ? 44 : 356;
+    gfx.sun.color.copy(hsl(h, 0.96, 0.56)); gfx.sun.intensity = 3.3;
+    gfx.hemi.color.copy(hsl(h, 0.92, 0.42)); gfx.hemi.groundColor.copy(hsl(h, 1, 0.07));
+    gfx.fill.color.copy(hsl(h, 0.9, 0.45));
+    gfx.scene.background = hsl(h, 0.9, 0.03);
+  } else if (gfx.sun) {
+    gfx.sun.intensity = 2.5;
+    applyPigment(gfx.pigment);
+  }
+}
+
 // ---------- materials ----------
 export const MAT = {};
 

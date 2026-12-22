@@ -87,26 +87,41 @@ export function nearestEnemy(x, z, maxDist, dirAng = null, cone = Math.PI) {
   return best;
 }
 
+// One blow lands once on a many-part creature (the worm): of all its parts
+// caught in the blow, the most vulnerable one takes it.
+function bestPart(parts, e, d) {
+  const cur = parts.get(e.proxy);
+  if (!cur || (e.mul || 1) > (cur.e.mul || 1) || ((e.mul || 1) === (cur.e.mul || 1) && d < cur.d)) parts.set(e.proxy, { e, d });
+}
+
 // Damage every enemy inside an arc in front of (x,z). Returns the enemies hit.
 export function hitEnemiesInArc(x, z, facing, range, arc, dmg, o = {}) {
-  const out = [];
+  const out = [], hit = [];
+  let parts = null;
   for (const e of G.enemies) {
     if (!e.alive || e.untargetable) continue;
     if (o.y !== undefined && Math.abs((e.y || 0) - o.y) > (o.reach ?? 2.2) + (e.tall || 0)) continue;
     const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz);
     if (d - e.r > range) continue;
     if (d > e.r + 0.5 && Math.abs(angDiff(facing, Math.atan2(dz, dx))) > arc / 2 + Math.atan2(e.r, d) * 0.6) continue;
-    if (e.hurt(typeof dmg === 'function' ? dmg(e) : dmg, { fromX: x, fromZ: z, ...o })) out.push(e);
+    if (e.proxy) bestPart(parts || (parts = new Map()), e, d); else hit.push(e);
   }
+  if (parts) for (const q of parts.values()) hit.push(q.e);
+  for (const e of hit) if (e.hurt(typeof dmg === 'function' ? dmg(e) : dmg, { fromX: x, fromZ: z, ...o })) out.push(e);
   return out;
 }
 
 export function hitEnemiesInCircle(x, z, r, dmg, o = {}) {
-  const out = [];
+  const out = [], hit = [];
+  let parts = null;
   for (const e of G.enemies) {
     if (!e.alive || e.untargetable) continue;
     const d = Math.hypot(e.x - x, e.z - z);
     if (d - e.r > r) continue;
+    if (e.proxy) bestPart(parts || (parts = new Map()), e, d); else hit.push([e, d]);
+  }
+  if (parts) for (const q of parts.values()) hit.push([q.e, q.d]);
+  for (const [e, d] of hit) {
     const fall = o.falloff ? 1 - 0.55 * Math.min(1, d / r) : 1;
     if (e.hurt(dmg * fall, { fromX: x, fromZ: z, ...o })) out.push(e);
   }
@@ -114,23 +129,26 @@ export function hitEnemiesInCircle(x, z, r, dmg, o = {}) {
 }
 
 // Damage the player if inside a circle. o.ground: only when near the ground (can be jumped).
+// A mounted player is judged by the beast under them.
 export function hurtPlayerCircle(x, z, r, dmg, o = {}) {
   const p = G.player;
   if (!p || !p.alive) return false;
-  const d = Math.hypot(p.x - x, p.z - z);
-  if (d > r + p.r * 0.5) return false;
-  if (o.ground && p.y > (o.y ?? 0) + (o.height ?? 0.75)) return false;
-  if (o.y !== undefined && !o.ground && Math.abs(p.y - o.y) > (o.height ?? 2.4)) return false;
+  const b = p.mount || p;
+  const d = Math.hypot(b.x - x, b.z - z);
+  if (d > r + b.r * 0.5) return false;
+  if (o.ground && b.y > (o.y ?? 0) + (o.height ?? 0.75)) return false;
+  if (o.y !== undefined && !o.ground && Math.abs(b.y - o.y) > (o.height ?? 2.4)) return false;
   return p.hurt(dmg, { fromX: x, fromZ: z, ...o });
 }
 
 export function hurtPlayerArc(x, z, facing, range, arc, dmg, o = {}) {
   const p = G.player;
   if (!p || !p.alive) return false;
-  const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
-  if (d - p.r > range) return false;
-  if (d > 0.7 && Math.abs(angDiff(facing, Math.atan2(dz, dx))) > arc / 2) return false;
-  if (o.y !== undefined && Math.abs(p.y - o.y) > (o.height ?? 2.2)) return false;
+  const b = p.mount || p;
+  const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz);
+  if (d - b.r > range) return false;
+  if (d > 0.7 && Math.abs(angDiff(facing, Math.atan2(dz, dx))) > arc / 2 + (p.mount ? Math.atan2(b.r, d) * 0.6 : 0)) return false;
+  if (o.y !== undefined && Math.abs(b.y - o.y) > (o.height ?? 2.2)) return false;
   return p.hurt(dmg, { fromX: x, fromZ: z, ...o });
 }
 

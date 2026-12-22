@@ -3,13 +3,14 @@
 //
 // Gamepad (standard mapping):
 //   Left stick / D-pad  move            A  jump          B  roll-dodge
-//   X or RT             attack          Y  pick up/swap  RB / LB  throw grenade
-//   Start               pause           (paused) Right stick pan, LT/RT zoom, R3 recentre
+//   X or RT             attack          Y  pick up / mount   RB  throw grenade   LB  Wrath (ultimate)
+//   Start               pause           (paused) Right stick pan, LT/RT zoom, R3 recentre, D-pad menu
 // Touch:
 //   Left side  virtual stick            Right side  tap = attack, swipe = roll-dodge
-//   On-screen buttons for jump, grenade, pick up, pause. Paused: drag = pan, pinch = zoom.
+//   On-screen buttons for jump, grenade, take/mount, Wrath, pause. Paused: drag = pan, pinch = zoom.
 // Keyboard / mouse:
-//   WASD/arrows move, J or click attack, Space jump, Shift or K roll, E pick up, G grenade, Esc/P pause
+//   WASD/arrows move, J or click attack, Space jump, Shift or K roll, E pick up / mount, G grenade,
+//   R Wrath, Esc/P pause. Paused: WASD or drag pans, wheel or +/- zooms, arrows work the menu.
 
 import { clamp } from './util.js';
 import { G } from '../state.js';
@@ -18,7 +19,7 @@ export const Input = {
   device: 'kbm',                 // last device used: 'kbm' | 'touch' | 'pad'
   move: { x: 0, y: 0 },          // screen space: x right, y up
   attackHeld: false,
-  attack: false, roll: false, rollDir: null, jump: false, pickup: false, grenade: false, pause: false,
+  attack: false, roll: false, rollDir: null, jump: false, pickup: false, grenade: false, ult: false, pause: false,
   // pause free-look, accumulated per frame
   panX: 0, panY: 0, zoomMul: 1, recenter: false,
   // menu navigation edges
@@ -30,7 +31,7 @@ export const Input = {
 };
 
 const keys = new Set();
-const edge = { attack: false, roll: false, jump: false, pickup: false, grenade: false, pause: false, confirm: false, back: false, navX: 0, navY: 0 };
+const edge = { attack: false, roll: false, jump: false, pickup: false, grenade: false, ult: false, pause: false, confirm: false, back: false, navX: 0, navY: 0 };
 let kbAttack = false, mouseAttack = false, padAttack = false, touchAttack = false;
 
 function setDevice(d) {
@@ -44,7 +45,7 @@ function setDevice(d) {
 // ---------------------------------------------------------------- keyboard
 const KEYMAP = {
   attack: ['KeyJ', 'Enter', 'KeyZ'], jump: ['Space'], roll: ['ShiftLeft', 'ShiftRight', 'KeyK', 'KeyX'],
-  pickup: ['KeyE', 'KeyF'], grenade: ['KeyG', 'KeyQ'], pause: ['Escape', 'KeyP'],
+  pickup: ['KeyE', 'KeyF'], grenade: ['KeyG', 'KeyQ'], ult: ['KeyR', 'KeyV'], pause: ['Escape', 'KeyP'],
 };
 function onKeyDown(e) {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -54,10 +55,12 @@ function onKeyDown(e) {
   const inMenu = !Input.gameplay;
   if (KEYMAP.pause.includes(e.code)) { edge.pause = true; if (inMenu) edge.back = true; }
   if (inMenu) {
-    if (e.code === 'ArrowUp' || e.code === 'KeyW') edge.navY = -1;
-    if (e.code === 'ArrowDown' || e.code === 'KeyS') edge.navY = 1;
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') edge.navX = -1;
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') edge.navX = 1;
+    const wasd = !Input.freeLook; // while paused, WASD pans the camera instead
+    if (e.code === 'ArrowUp' || (wasd && e.code === 'KeyW')) edge.navY = -1;
+    if (e.code === 'ArrowDown' || (wasd && e.code === 'KeyS')) edge.navY = 1;
+    if (e.code === 'ArrowLeft' || (wasd && e.code === 'KeyA')) edge.navX = -1;
+    if (e.code === 'ArrowRight' || (wasd && e.code === 'KeyD')) edge.navX = 1;
+    if (e.code.startsWith('Arrow')) e.preventDefault();
     if (e.code === 'Enter' || e.code === 'Space') { edge.confirm = true; e.preventDefault(); }
     if (e.code === 'Backspace') edge.back = true;
     return;
@@ -67,6 +70,7 @@ function onKeyDown(e) {
   if (KEYMAP.roll.includes(e.code)) edge.roll = true;
   if (KEYMAP.pickup.includes(e.code)) edge.pickup = true;
   if (KEYMAP.grenade.includes(e.code)) edge.grenade = true;
+  if (KEYMAP.ult.includes(e.code)) edge.ult = true;
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 }
 function onKeyUp(e) {
@@ -199,9 +203,9 @@ function pollPad(dt) {
 
   if (hit(9)) { edge.pause = true; }
   if (Input.freeLook) {
-    // pan with either stick, zoom with triggers
+    // pan with the right stick, zoom with triggers (left stick / d-pad work the pause menu)
     const sp = 900 * dt;
-    Input.panX -= (rx + lx) * sp; Input.panY -= (ry + ly) * sp;
+    Input.panX -= rx * sp; Input.panY -= ry * sp;
     const lt = p.buttons[6] ? p.buttons[6].value : 0, rt = p.buttons[7] ? p.buttons[7].value : 0;
     Input.zoomMul *= Math.exp((rt - lt) * 1.6 * dt);
     if (hit(11) || hit(10)) Input.recenter = true;
@@ -213,7 +217,8 @@ function pollPad(dt) {
     if (hit(0)) edge.jump = true;
     if (hit(1)) edge.roll = true;
     if (hit(3)) edge.pickup = true;
-    if (hit(5) || hit(4)) edge.grenade = true;
+    if (hit(5)) edge.grenade = true;
+    if (hit(4)) edge.ult = true;
   } else {
     // menus: stick / d-pad with key-repeat
     const nx = Math.abs(lx) > 0.55 ? Math.sign(lx) : 0, ny = Math.abs(ly) > 0.55 ? Math.sign(ly) : 0;
@@ -280,17 +285,17 @@ export function pollInput(dt) {
     if (l < 0.12) { x = 0; y = 0; }
   } else if (Input.freeLook) {
     const sp = 700 * dt;
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) Input.panX += sp;
-    if (keys.has('KeyD') || keys.has('ArrowRight')) Input.panX -= sp;
-    if (keys.has('KeyW') || keys.has('ArrowUp')) Input.panY += sp;
-    if (keys.has('KeyS') || keys.has('ArrowDown')) Input.panY -= sp;
+    if (keys.has('KeyA')) Input.panX += sp;
+    if (keys.has('KeyD')) Input.panX -= sp;
+    if (keys.has('KeyW')) Input.panY += sp;
+    if (keys.has('KeyS')) Input.panY -= sp;
     if (keys.has('Equal') || keys.has('NumpadAdd')) Input.zoomMul *= Math.exp(1.5 * dt);
     if (keys.has('Minus') || keys.has('NumpadSubtract')) Input.zoomMul *= Math.exp(-1.5 * dt);
   }
   Input.move.x = x; Input.move.y = y;
   Input.attackHeld = Input.gameplay && (kbAttack || mouseAttack || padAttack || touchAttack);
   Input.attack = edge.attack; Input.roll = edge.roll; Input.jump = edge.jump;
-  Input.pickup = edge.pickup; Input.grenade = edge.grenade; Input.pause = edge.pause;
+  Input.pickup = edge.pickup; Input.grenade = edge.grenade; Input.ult = edge.ult; Input.pause = edge.pause;
   Input.confirm = edge.confirm; Input.back = edge.back; Input.navX = edge.navX; Input.navY = edge.navY;
   if (!edge.roll) Input.rollDir = null;
   for (const k in edge) edge[k] = typeof edge[k] === 'number' ? 0 : false;
@@ -309,8 +314,8 @@ export function resetGameplayInput() {
 
 // Button glyphs for prompts, per active device.
 const GLYPH = {
-  pad: { attack: 'X', jump: 'A', roll: 'B', pickup: 'Y', grenade: 'RB', pause: 'START', confirm: 'A', back: 'B' },
-  kbm: { attack: 'J', jump: 'SPACE', roll: 'SHIFT', pickup: 'E', grenade: 'G', pause: 'ESC', confirm: 'ENTER', back: 'ESC' },
-  touch: { attack: 'TAP', jump: 'JUMP', roll: 'SWIPE', pickup: 'TAKE', grenade: 'BOMB', pause: 'II', confirm: 'TAP', back: 'BACK' },
+  pad: { attack: 'X', jump: 'A', roll: 'B', pickup: 'Y', grenade: 'RB', ult: 'LB', pause: 'START', confirm: 'A', back: 'B' },
+  kbm: { attack: 'J', jump: 'SPACE', roll: 'SHIFT', pickup: 'E', grenade: 'G', ult: 'R', pause: 'ESC', confirm: 'ENTER', back: 'ESC' },
+  touch: { attack: 'TAP', jump: 'JUMP', roll: 'SWIPE', pickup: 'TAKE', grenade: 'BOMB', ult: 'WRATH', pause: 'II', confirm: 'TAP', back: 'BACK' },
 };
 export const glyph = (action) => (GLYPH[Input.device] || GLYPH.kbm)[action] || '';

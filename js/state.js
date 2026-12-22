@@ -10,9 +10,10 @@ export const G = {
   slowmo: 0,
   arena: null, space: null,
   player: null,
-  enemies: [], projectiles: [], pickups: [], hazards: [],
+  enemies: [], dying: [], projectiles: [], pickups: [], hazards: [],
+  game: null,           // the game controller (set by game.js)
   platforms: null,      // active platform set in abyss rounds, else null
-  run: null,            // current run (rounds, favor, boons, stats)
+  run: null,            // current run (rounds, credits, upgrade levels, boons, stats)
   round: null,          // active round director
   settings: null,
   debug: false,

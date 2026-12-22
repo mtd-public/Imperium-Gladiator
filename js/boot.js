@@ -1,0 +1,147 @@
+// The gate. Nothing but this file and the config loads until the password is
+// given; the game itself is imported only after the word is spoken.
+// (A client-side gate keeps casual visitors out — it is not real security.)
+
+import { PASS_HASH, VERSION } from './config.js';
+
+// ---- SHA-256 (plain JS so the gate also works outside secure contexts) ----
+function sha256(str) {
+  const K = [], H = [];
+  const frac = (x) => ((x - Math.floor(x)) * 4294967296) | 0;
+  for (let n = 2, i = 0; i < 64; n++) {
+    let prime = true;
+    for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+    if (!prime) continue;
+    if (i < 8) H[i] = frac(Math.sqrt(n));
+    K[i++] = frac(Math.cbrt(n));
+  }
+  const bytes = Array.from(new TextEncoder().encode(str));
+  const bits = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (bits >>> (i * 8)) & 255);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  const w = new Array(64);
+  for (let off = 0; off < bytes.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3];
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[i] + w[i]) | 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+  }
+  return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
+const gate = document.getElementById('gate');
+const form = document.getElementById('gate-form');
+const input = document.getElementById('gate-input');
+const msg = document.getElementById('gate-msg');
+const keysEl = document.getElementById('gate-keys');
+const KEY = 'imperium-gladiator.gate';
+let opening = false, padLoop = 0;
+
+const remembered = () => { try { return sessionStorage.getItem(KEY) === PASS_HASH; } catch (e) { return false; } };
+const remember = () => { try { sessionStorage.setItem(KEY, PASS_HASH); } catch (e) { /* storage unavailable */ } };
+
+async function open() {
+  if (opening) return;
+  opening = true;
+  msg.textContent = 'The gate rises…';
+  cancelAnimationFrame(padLoop);
+  try {
+    const game = await import('./main.js');
+    await game.start();
+    gate.classList.add('open');
+    setTimeout(() => { gate.remove(); }, 700);
+  } catch (err) {
+    opening = false;
+    console.error(err);
+    msg.textContent = 'The pit failed to open: ' + (err && err.message ? err.message : err);
+  }
+}
+
+function attempt() {
+  if (opening) return;
+  const word = input.value.trim().toLowerCase();
+  if (!word) { msg.textContent = 'Speak the word.'; return; }
+  if (sha256(word) === PASS_HASH) { remember(); open(); return; }
+  msg.textContent = 'The Eye does not know you.';
+  input.value = '';
+  form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+}
+
+// ---- on-screen keys, so a gamepad alone can pass the gate ----
+const ROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+const grid = [];
+ROWS.forEach((row) => {
+  const line = [];
+  for (const ch of row) line.push(mk(ch, ch, () => { if (input.value.length < 40) input.value += ch; }));
+  if (row.length === 9) line.push(mk('⌫', 'erase', () => { input.value = input.value.slice(0, -1); }));
+  if (row.length === 7) {
+    line.push(mk('clear', 'clear', () => { input.value = ''; }, true));
+    line.push(mk('enter', 'enter', attempt, false, true));
+  }
+  grid.push(line);
+});
+function mk(label, name, fn, wide, tail) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = label; b.setAttribute('aria-label', name);
+  if (wide) b.className = 'wide';
+  if (tail) b.style.gridColumn = 'span 1';
+  b.addEventListener('click', () => { fn(); msg.textContent = ''; });
+  keysEl.appendChild(b);
+  return b;
+}
+let fr = 1, fc = 0;
+function focusKey() {
+  for (const line of grid) for (const b of line) b.classList.remove('focus');
+  fc = Math.max(0, Math.min(grid[fr].length - 1, fc));
+  grid[fr][fc].classList.add('focus');
+}
+// minimal gamepad polling: d-pad / stick moves, A types, B erases, Start submits
+const prev = [];
+let repeat = 0, lastDir = '';
+function pollPad(now) {
+  padLoop = requestAnimationFrame(pollPad);
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let p = null;
+  for (const q of pads) if (q && q.connected && q.buttons.length >= 10) { p = q; break; }
+  if (!p) return;
+  const b = (i) => !!(p.buttons[i] && p.buttons[i].pressed), hit = (i) => b(i) && !prev[i];
+  const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+  const dx = b(14) || ax < -0.55 ? -1 : b(15) || ax > 0.55 ? 1 : 0, dy = b(12) || ay < -0.55 ? -1 : b(13) || ay > 0.55 ? 1 : 0;
+  const dir = dx + ',' + dy;
+  if (dir !== lastDir) { lastDir = dir; repeat = now + 380; step(dx, dy); }
+  else if ((dx || dy) && now > repeat) { repeat = now + 130; step(dx, dy); }
+  if (hit(0)) grid[fr][fc].click();
+  if (hit(1) || hit(2)) { input.value = input.value.slice(0, -1); }
+  if (hit(9)) attempt();
+  for (let i = 0; i < p.buttons.length; i++) prev[i] = b(i);
+}
+function step(dx, dy) {
+  if (!dx && !dy) return;
+  fr = (fr + dy + grid.length) % grid.length;
+  fc = (Math.min(fc, grid[fr].length - 1) + dx + grid[fr].length) % grid[fr].length;
+  focusKey();
+}
+
+form.addEventListener('submit', (e) => { e.preventDefault(); attempt(); });
+input.addEventListener('input', () => { msg.textContent = ''; });
+window.addEventListener('gamepadconnected', () => { focusKey(); msg.textContent = 'Gamepad: pick letters with the stick, A to type, START to enter.'; });
+padLoop = requestAnimationFrame(pollPad);
+document.title = 'Imperium Gladiator';
+form.dataset.version = VERSION;
+
+if (remembered()) open();
+else if (!('ontouchstart' in window)) input.focus();

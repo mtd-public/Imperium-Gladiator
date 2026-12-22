@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Imperium Gladiator</title>
+<meta name="claude:search" content="Imperium Gladiator: a monochrome gothic space gladiator roguelike. Isometric arena, ten random rounds of beasts, rivals, traps and a boss; gamepad, touch and keyboard.">
+<meta name="theme-color" content="#050506">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-device="kbm" data-state="gate">
+<canvas id="game" aria-label="Imperium Gladiator"></canvas>
+<div id="vfx"></div>
+<div id="flash"></div>
+<div id="floaters"></div>
+
+<!-- touch layer: virtual stick on the left, action buttons on the right -->
+<div id="stick"><div id="stick-knob"></div></div>
+<div id="touch-buttons" hidden>
+  <button type="button" class="tbtn" id="tb-ult" data-act="ult">Wrath</button>
+  <button type="button" class="tbtn" id="tb-pickup" data-act="pickup">Take</button>
+  <button type="button" class="tbtn" id="tb-grenade" data-act="grenade">Bomb</button>
+  <button type="button" class="tbtn big" id="tb-jump" data-act="jump">Jump</button>
+</div>
+
+<div id="hud" hidden>
+  <div id="hud-tl">
+    <div class="bar-row"><span class="bar-label">Vitae</span><div class="bar" id="hp-bar"><i id="hp-lag"></i><b id="hp-fill"></b><span id="hp-text"></span></div></div>
+    <div class="bar-row"><span class="bar-label">Wrath</span><div class="bar slim" id="ult-bar"><b id="ult-fill"></b><span id="ult-text"></span></div></div>
+    <div class="bar-row"><span class="bar-label">Stamina</span><div class="bar slim" id="st-bar"><b id="st-fill"></b></div></div>
+  </div>
+  <div id="hud-tc">
+    <div id="round-label"></div>
+    <div id="objective"></div>
+  </div>
+  <div id="hud-tr">
+    <div id="credits" title="Credits"><span class="credit-mark"></span><span id="credits-n">0</span><small>credits</small></div>
+    <button type="button" id="pause-btn" aria-label="Pause">II</button>
+  </div>
+  <div id="hud-bl">
+    <div id="weapon-card">
+      <div id="weapon-name">Fists</div>
+      <div id="weapon-meter"></div>
+    </div>
+    <div id="bag-card" hidden><span id="bag-count"></span><span id="bag-name"></span></div>
+  </div>
+  <div id="boss" hidden><div id="boss-name"></div><div class="bar" id="boss-bar"><i id="boss-lag"></i><b id="boss-fill"></b></div></div>
+  <div id="prompt" hidden></div>
+</div>
+<div id="banner" hidden><div id="banner-sup"></div><div id="banner-main"></div><div id="banner-sub"></div></div>
+
+<div id="screens"></div>
+
+<!-- The gate: nothing else loads until the password is given. -->
+<div id="gate" class="screen show">
+  <form id="gate-form" class="panel gate-panel" autocomplete="off">
+    <div class="gate-eye" aria-hidden="true"><i></i></div>
+    <h1>Imperium Gladiator</h1>
+    <p class="gate-lede">The Eye admits only those who know the word.</p>
+    <label class="sr" for="gate-input">Password</label>
+    <input id="gate-input" type="password" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="speak the word" maxlength="40">
+    <div id="gate-keys" aria-label="On-screen keys"></div>
+    <button type="submit" id="gate-go" class="btn primary">Enter the Pit</button>
+    <p id="gate-msg" role="status" aria-live="polite"></p>
+  </form>
+</div>
+
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>

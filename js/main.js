@@ -1,0 +1,39 @@
+// Bootstrap and frame loop. Imported by boot.js only after the gate opens.
+
+import { G, loadSettings } from './state.js';
+import { initGfx, applyPigment, render, resize } from './core/gfx.js';
+import { initInput, pollInput, endFrame } from './core/input.js';
+import { Audio } from './core/audio.js';
+import { Game } from './game/game.js';
+
+export async function start() {
+  loadSettings();
+  initGfx(document.getElementById('game'), G.settings.quality);
+  applyPigment(G.settings.pigment);
+  initInput(document.body);
+  Game.init();
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') Game.setPaused(true); });
+  const unlock = () => Audio.unlock();
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
+
+  const q = new URLSearchParams(location.search);
+  if (q.has('debug')) (await import('./debug.js')).initDebug(Game, q);
+
+  let last = performance.now();
+  const frame = (now) => {
+    requestAnimationFrame(frame);
+    const realDt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    if (G.debug && G.debug.frozen) return;       // tests drive the loop by hand
+    pollInput(realDt);
+    if (G.debug && G.debug.pre) G.debug.pre(realDt);
+    Game.update(realDt);
+    render();
+    endFrame();
+  };
+  requestAnimationFrame(frame);
+}

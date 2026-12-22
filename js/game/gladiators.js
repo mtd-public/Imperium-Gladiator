@@ -1,0 +1,229 @@
+// Rival combatants: other condemned souls thrown into the pit. They carry the
+// same weapons the player can use, and drop them when they fall.
+
+import { G } from '../state.js';
+import { damp, angDiff, rand, clamp01, chance } from '../core/util.js';
+import { FX } from '../core/fx.js';
+import { Audio } from '../core/audio.js';
+import { makeHumanoid, WINDUP } from '../actors/humanoid.js';
+import { weaponModel } from '../items/models.js';
+import { makeWeapon } from '../items/weapons.js';
+import { TYPES, stalk, nearWall } from './enemy.js';
+import { hurtPlayerArc, hurtPlayerCircle } from './combat.js';
+import { spawnProjectile } from './items.js';
+
+// ---------------------------------------------------------------- shared rig glue
+export function buildHumanoid(e, look, scale = 1, held = null, shield = false) {
+  const rig = makeHumanoid(look, scale);
+  e.rig = rig;
+  e.root.add(rig.root);
+  e.meshes.push(...rig.meshes);
+  if (held) { rig.setHeld(weaponModel(held)); rig.anim.armed = true; }
+  if (shield) { rig.setShield(weaponModel('shield')); rig.anim.shield = true; }
+  e.height = 1.95 * scale;
+}
+
+export function animHumanoid(e, dt) {
+  const A = e.rig.anim;
+  if (!e.alive) { A.action = 'dead'; A.u = e.deadT / 0.9; A.moving = 0; }
+  else if (e.dazeT > 0 || e.stunT > 0) { A.action = 'stun'; }
+  else if (e.atk) {
+    const a = e.atk, W = WINDUP[a.anim] ?? 0.3;
+    A.action = a.anim || 'slash';
+    A.u = a.animU ?? (a.t < a.windup ? (a.t / a.windup) * W : W + clamp01((a.t - a.windup) / Math.max(0.01, a.recover)) * (1 - W));
+    A.variant = a.variant ?? 1;
+  } else if (e.pose) A.action = e.pose;
+  else if (e.hitT > 0.05) A.action = 'hit';
+  else A.action = e.blocking ? 'block' : 'idle';
+  A.moving = damp(A.moving, e.alive && !e.atk && e.stunT <= 0 ? clamp01(e.speedNow / 3.2) : 0, 12, dt);
+  e.rig.update(dt, e.speedNow);
+}
+
+// A telegraphed melee blow in front of the attacker.
+// o: { anim, windup, recover, range, arc, dmg, kb, lunge, sound, cd, circle (radius of an overhead smash) }
+export function meleeAttack(e, o) {
+  const reach = o.range + e.r;
+  const tele = o.circle
+    ? FX.teleCircle(e.x + Math.cos(e.facing) * o.range * 0.75, e.z + Math.sin(e.facing) * o.range * 0.75, o.circle, o.windup, { y: e.y })
+    : FX.teleCone(e.x, e.z, e.facing, o.arc, reach, o.windup, { follow: e, followAng: true, y: e.y });
+  e.startAttack({
+    anim: o.anim, windup: o.windup, recover: o.recover, tele, cd: o.cd ?? 1.2, variant: Math.random() < 0.5 ? -1 : 1,
+    track: o.circle ? 0 : (o.track ?? 3.5),
+    during(en, dt, k) { if (o.lunge && k > 0.55) en.advance(o.lunge, dt); },
+    strike(en) {
+      Audio.play(o.sound || 'swing');
+      if (o.circle) {
+        const cx = tele.x, cz = tele.z;
+        FX.ring(cx, cz, 0.3, o.circle, 0.28, { y: en.y }); FX.dust(cx, cz, 8, en.y + 0.1, 4); FX.shake(0.3);
+        hurtPlayerCircle(cx, cz, o.circle, o.dmg * en.dmgMul, { kb: o.kb, y: en.y, attacker: en, src: 'melee' });
+      } else {
+        FX.slash(en.x, en.y + 1.05 * (en.rig ? en.rig.scale : 1), en.z, en.facing, reach, o.arc, { dir: en.atk.variant, opacity: 0.6 });
+        hurtPlayerArc(en.x, en.z, en.facing, reach, o.arc, o.dmg * en.dmgMul, { kb: o.kb, y: en.y, attacker: en, src: 'melee' });
+      }
+    },
+  });
+}
+
+// A telegraphed shot / throw along a line.
+function rangedAttack(e, o) {
+  const tele = FX.teleLine(e.x, e.z, e.facing, o.len ?? 18, o.width ?? 0.6, o.windup, { follow: e, followAng: true, y: e.y });
+  let fired = 0, next = 0;
+  e.startAttack({
+    anim: o.anim, windup: o.windup, recover: o.recover, tele, cd: o.cd ?? 2.2, track: 5,
+    during(en, dt, k) { en.atk.track = k > 0.72 ? 0 : 5; },           // commits before release
+    strike(en) { fire(en); fired = 1; next = o.gap ?? 0.14; },
+    after(en, dt) {
+      if (fired >= (o.count ?? 1)) return;
+      next -= dt;
+      if (next <= 0) { fire(en); fired++; next = o.gap ?? 0.14; }
+    },
+  });
+  function fire(en) {
+    const c = Math.cos(en.facing), s = Math.sin(en.facing);
+    spawnProjectile({
+      kind: o.kind, x: en.x + c * 0.8, y: en.y + 1.3, z: en.z + s * 0.8, ang: en.facing + rand(-1, 1) * (o.spread ?? 0),
+      speed: o.speed, owner: 'enemy', dmg: o.dmg * en.dmgMul, kb: o.kb ?? 3, grav: o.grav ?? 0, vy: o.vy ?? 0, life: 2.4, src: 'shot',
+    });
+    Audio.play(o.sound);
+  }
+}
+
+const lootWeapon = (type, p) => (chance(p * G.player.mods.loot) ? { weapon: makeWeapon(type, rand(0.4, 0.75)) } : {});
+const facingPlayer = (e, P, tol = 0.5) => Math.abs(angDiff(e.facing, P.ang)) < tol;
+
+// ---------------------------------------------------------------- swordsman (shield)
+TYPES.swordsman = {
+  id: 'swordsman', name: 'Shieldbearer', r: 0.55, mass: 2.4, hp: 52, speed: 3.5, credits: 10,
+  build(e) { buildHumanoid(e, 'swordsman', 1, 'sword', true); },
+  ai(e, dt) {
+    e.cd -= dt;
+    const P = stalk(e, dt, { range: 2.0, weave: 0.3 });
+    e.blocking = P.d < 6;
+    if (e.cd <= 0 && P.d < 2.9 && facingPlayer(e, P) && e.canAttack()) {
+      meleeAttack(e, { anim: 'slash', windup: 0.5, recover: 0.5, range: 2.1, arc: 2.0, dmg: 12, kb: 6, lunge: 3, cd: 1.5 });
+    }
+  },
+  // the shield turns blows from the front; heavy weapons and three quick hits break the guard
+  guard(e, dmg, o) {
+    if (!e.blocking || e.atk || e.stunT > 0 || o.fromX === undefined) return false;
+    if (o.src !== 'melee' && o.src !== 'shot' && o.src !== 'thrown') return false;
+    if (Math.abs(angDiff(e.facing, Math.atan2(o.fromZ - e.z, o.fromX - e.x))) > 1.15) return false;
+    Audio.play('clang');
+    FX.sparks(e.x + Math.cos(e.facing) * 0.5, e.y + 1.2, e.z + Math.sin(e.facing) * 0.5, 7, Math.cos(e.facing), Math.sin(e.facing));
+    e.guardHits = (e.guardHits || 0) + (o.heavy ? 3 : 1);
+    const dx = e.x - o.fromX, dz = e.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
+    e.kx += (dx / l) * 3; e.kz += (dz / l) * 3;
+    if (e.guardHits >= 3) {
+      e.guardHits = 0; e.stunT = 1.3;
+      FX.text(e.x, e.y + 2.4, e.z, 'GUARD BROKEN', 'word'); FX.impact(1.2);
+    }
+    return true;
+  },
+  animate: animHumanoid,
+  loot: () => lootWeapon('sword', 0.4),
+};
+
+// ---------------------------------------------------------------- axeman
+TYPES.axeman = {
+  id: 'axeman', name: 'Executioner', r: 0.62, mass: 3.4, hp: 85, speed: 2.9, credits: 16, poise: true,
+  build(e) { buildHumanoid(e, 'axeman', 1.12, 'axe'); e.rig.anim.twoHand = true; },
+  ai(e, dt) {
+    e.cd -= dt;
+    const P = stalk(e, dt, { range: 2.3 });
+    if (e.cd <= 0 && P.d < 3.3 && facingPlayer(e, P, 0.6) && e.canAttack()) {
+      if (chance(0.6)) meleeAttack(e, { anim: 'chop', windup: 0.85, recover: 0.75, range: 2.4, circle: 2.0, dmg: 26, kb: 13, sound: 'heavySwing', cd: 1.8 });
+      else meleeAttack(e, { anim: 'slash', windup: 0.7, recover: 0.7, range: 2.6, arc: 2.9, dmg: 20, kb: 11, lunge: 2.4, sound: 'heavySwing', cd: 1.6, track: 2 });
+    }
+  },
+  animate: animHumanoid,
+  loot: () => lootWeapon('axe', 0.45),
+};
+
+// ---------------------------------------------------------------- duelist
+TYPES.duelist = {
+  id: 'duelist', name: 'Cutthroat', r: 0.48, mass: 1.6, hp: 36, speed: 5.3, credits: 8,
+  build(e) { buildHumanoid(e, 'duelist', 0.96, 'dagger'); e.mode = 'circle'; e.modeT = rand(0.8, 2); },
+  ai(e, dt) {
+    e.cd -= dt; e.modeT -= dt;
+    const P = e.toPlayer();
+    // slips aside when the player swings at it
+    e.evadeCd = (e.evadeCd || 0) - dt;
+    if (P.p.atk && P.p.atk.t < 0.08 && P.d < 3.6 && e.evadeCd <= 0 && chance(0.5)) {
+      e.evadeCd = 1.6;
+      const a = P.ang + (Math.PI / 2) * e.strafe;
+      e.kx += Math.cos(a) * 15; e.kz += Math.sin(a) * 15;
+      FX.dust(e.x, e.z, 4, e.y + 0.1);
+    }
+    if (e.mode === 'circle') {
+      e.face(P.ang, 10, dt);
+      const want = 5.2;
+      const a = P.ang + (P.d > want + 1 ? 0.5 : P.d < want - 1 ? 2.3 : Math.PI / 2) * e.strafe;
+      e.advance(e.speed * 0.8, dt, a);
+      if (e.hitWall) e.strafe *= -1;
+      if (e.modeT <= 0 && e.cd <= 0 && e.canAttack()) { e.mode = 'dash'; e.modeT = 1.1; }
+    } else if (e.mode === 'dash') {
+      e.face(P.ang, 14, dt);
+      e.advance(e.speed * 1.9, dt, P.ang);
+      if (P.d < 2.1) {
+        meleeAttack(e, { anim: 'stab', windup: 0.26, recover: 0.3, range: 1.7, arc: 1.3, dmg: 9, kb: 3, lunge: 5, cd: 0.4 });
+        e.mode = 'retreat'; e.modeT = rand(0.7, 1.2);
+      } else if (e.modeT <= 0) { e.mode = 'circle'; e.modeT = rand(0.6, 1.4); }
+    } else { // retreat
+      e.face(P.ang, 10, dt);
+      e.advance(e.speed, dt, P.ang + Math.PI + 0.5 * e.strafe);
+      if (e.modeT <= 0 || nearWall(e)) { e.mode = 'circle'; e.modeT = rand(0.9, 2.2); }
+    }
+  },
+  animate: animHumanoid,
+  loot: () => lootWeapon('dagger', 0.4),
+};
+
+// ---------------------------------------------------------------- spearman (and dismounted riders)
+function spearAI(e, dt) {
+  e.cd -= dt;
+  const P = e.toPlayer();
+  e.face(P.ang, 8, dt);
+  if (P.d < 2.7 && e.cd <= 0.6 && e.canAttack()) {
+    meleeAttack(e, { anim: 'stab', windup: 0.45, recover: 0.5, range: 2.5, arc: 0.8, dmg: 13, kb: 8, lunge: 3, cd: 1.3 });
+    return;
+  }
+  const near = 6, far = 11;
+  if (P.d < near && !nearWall(e)) e.advance(e.speed, dt, P.ang + Math.PI);
+  else if (P.d > far) e.advance(e.speed, dt, P.ang);
+  else { e.advance(e.speed * 0.5, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
+  if (e.cd <= 0 && P.d > 3.5 && P.d < 16 && facingPlayer(e, P, 0.3) && e.canAttack()) {
+    rangedAttack(e, { anim: 'throw', kind: 'spear', windup: 0.8, recover: 0.6, speed: 21, dmg: 16, kb: 8, grav: 2.5, vy: 0.9, sound: 'throw', cd: 2.6, width: 0.7 });
+  }
+}
+TYPES.spearman = {
+  id: 'spearman', name: 'Javelineer', r: 0.52, mass: 2, hp: 44, speed: 3.5, credits: 10,
+  build(e) { buildHumanoid(e, 'spearman', 1, 'spear'); },
+  ai: spearAI, animate: animHumanoid,
+  loot: () => lootWeapon('spear', 0.55),
+};
+TYPES.rider = {
+  id: 'rider', name: 'Widow Rider', r: 0.5, mass: 1.9, hp: 34, speed: 3.9, credits: 8,
+  build(e) { buildHumanoid(e, 'rider', 1, 'spear'); },
+  ai: spearAI, animate: animHumanoid,
+  loot: () => lootWeapon('spear', 0.5),
+};
+
+// ---------------------------------------------------------------- gunner
+TYPES.gunner = {
+  id: 'gunner', name: 'Gunner', r: 0.52, mass: 2, hp: 40, speed: 3.3, credits: 12,
+  build(e) { buildHumanoid(e, 'gunner', 1, 'laser'); },
+  ai(e, dt) {
+    e.cd -= dt;
+    const P = e.toPlayer();
+    e.face(P.ang, 8, dt);
+    e.pose = P.d < 16 ? 'aim' : null;
+    if (P.d < 6.5 && !nearWall(e)) e.advance(e.speed, dt, P.ang + Math.PI);
+    else if (P.d > 13) e.advance(e.speed, dt, P.ang);
+    else { e.advance(e.speed * 0.45, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
+    if (e.cd <= 0 && P.d < 17 && facingPlayer(e, P, 0.25) && e.canAttack()) {
+      rangedAttack(e, { anim: 'shoot', kind: 'laser', windup: 0.75, recover: 0.7, speed: 25, dmg: 7, kb: 2, count: 3, gap: 0.16, spread: 0.035, sound: 'laser', cd: 2.8, width: 0.45, len: 20 });
+    }
+  },
+  animate: animHumanoid,
+  loot: () => (chance(0.45) ? { weapon: makeWeapon('laser', rand(0.4, 0.8)) } : chance(0.3) ? { clip: true } : {}),
+};

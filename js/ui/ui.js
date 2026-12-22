@@ -1,0 +1,447 @@
+// Interface: HUD, banners, and every menu screen. Menus are plain DOM and can
+// be driven by mouse, touch, keyboard or gamepad (focus navigation).
+
+import { G, saveSettings, loadBest } from '../state.js';
+import { VERSION, BUILD_DATE, BUILD_NAME, PIGMENTS, RUN_LENGTH } from '../config.js';
+import { Input, glyph, pressAction } from '../core/input.js';
+import { applyPigment, setQuality, setLook, gfx } from '../core/gfx.js';
+import { Audio } from '../core/audio.js';
+import { clamp, roman } from '../core/util.js';
+import { GRENADES, bagLabel } from '../items/weapons.js';
+import { TRACKS, trackCost } from '../game/upgrades.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const stack = [];          // open screens, top last: { name, node, onBack, focusables(), focus }
+let D = null;              // cached HUD nodes
+let bannerT = 0, last = {};
+
+export const UI = {
+  actions: {},             // filled by the game: play, resume, abandon, nextRound, pickBoon, buy, title, recentre
+
+  init() {
+    D = {
+      hud: $('hud'), hpFill: $('hp-fill'), hpLag: $('hp-lag'), hpText: $('hp-text'), ultBar: $('ult-bar'), ultFill: $('ult-fill'), ultText: $('ult-text'),
+      stBar: $('st-bar'), stFill: $('st-fill'), round: $('round-label'), objective: $('objective'), credits: $('credits-n'), creditsBox: $('credits'), weaponName: $('weapon-name'), weaponMeter: $('weapon-meter'),
+      bagCard: $('bag-card'), bagCount: $('bag-count'), bagName: $('bag-name'), boss: $('boss'), bossName: $('boss-name'), bossFill: $('boss-fill'), bossLag: $('boss-lag'),
+      prompt: $('prompt'), banner: $('banner'), bSup: $('banner-sup'), bMain: $('banner-main'), bSub: $('banner-sub'), vfx: $('vfx'), screens: $('screens'),
+      touch: $('touch-buttons'), tbUlt: $('tb-ult'), tbPickup: $('tb-pickup'), tbGrenade: $('tb-grenade'),
+    };
+    D.touch.hidden = false;
+    for (const b of D.touch.querySelectorAll('.tbtn')) {
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pressAction(b.dataset.act); b.classList.add('down'); });
+      const up = () => b.classList.remove('down');
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+    }
+    $('pause-btn').addEventListener('click', () => UI.actions.pause && UI.actions.pause());
+  },
+
+  // ------------------------------------------------------------------ HUD
+  showHud(on) { D.hud.hidden = !on; },
+
+  hud(dt) {
+    const p = G.player, run = G.run, rd = G.round;
+    if (!p || !run) return;
+    // vitae
+    const hp = clamp(p.hp / p.maxHp, 0, 1);
+    set('hp', hp.toFixed(3), () => { D.hpFill.style.transform = `scaleX(${hp})`; D.hpLag.style.transform = `scaleX(${hp})`; });
+    set('hpT', Math.ceil(p.hp) + '/' + p.maxHp, (v) => { D.hpText.textContent = v; });
+    // wrath
+    const u = clamp(p.ult / 100, 0, 1);
+    set('ult', u.toFixed(3), () => { D.ultFill.style.transform = `scaleX(${u})`; });
+    const ready = !p.wrath && p.ult >= 100;
+    set('ultS', p.wrath ? 'a' : ready ? 'r' : '', (v) => {
+      D.ultBar.classList.toggle('ready', v === 'r'); D.ultBar.classList.toggle('active', v === 'a');
+      D.tbUlt.classList.toggle('ready', v === 'r'); D.tbUlt.classList.toggle('off', v === '');
+    });
+    set('ultT', p.wrath ? 'WRATH ' + p.ultT.toFixed(1) : ready ? 'READY — ' + glyph('ult') : '', (v) => { D.ultText.textContent = v; });
+    // stamina, notched by the cost of one roll
+    const st = clamp(p.stamina / p.maxStamina, 0, 1);
+    set('st', st.toFixed(3), () => { D.stFill.style.transform = `scaleX(${st})`; });
+    set('stSeg', (p.rollCost / p.maxStamina * 100).toFixed(1), (v) => { D.stBar.style.setProperty('--seg', v + '%'); });
+    set('stS', (p.stamina < p.rollCost && !p.wrath ? 's' : '') + (p.stamFlash > 0 ? 'd' : ''), (v) => { D.stBar.classList.toggle('spent', v.includes('s')); D.stBar.classList.toggle('deny', v.includes('d')); });
+    // round + objective
+    set('round', rd ? rd.i + '|' + rd.def.name : '', () => {
+      D.round.innerHTML = rd ? `Round ${roman(rd.i)}<small>of ${roman(RUN_LENGTH)}</small>` : '';
+    });
+    set('obj', rd ? rd.objective || '' : '', (v) => { D.objective.textContent = v; });
+    set('credits', Math.floor(run.credits), (v) => {
+      D.credits.textContent = v;
+      D.creditsBox.classList.remove('bump'); void D.creditsBox.offsetWidth; D.creditsBox.classList.add('bump');
+    });
+    // weapon card
+    const w = p.mount ? null : p.weapon;
+    const wKey = p.mount ? 'm' + p.mount.def.name + Math.ceil(p.mount.hp / p.mount.maxHp * 20) : w ? w.type + (w.maxDur ? 'd' + w.dur + '/' + w.maxDur : 'a' + w.ammo + '/' + w.maxAmmo) : 'fists';
+    set('weapon', wKey, () => {
+      D.weaponMeter.innerHTML = '';
+      if (p.mount) {
+        D.weaponName.textContent = 'Riding ' + p.mount.def.name;
+        const k = clamp(p.mount.hp / p.mount.maxHp, 0, 1);
+        D.weaponMeter.innerHTML = `<div class="dur${k < 0.3 ? ' low' : ''}"><b style="width:${(k * 100).toFixed(0)}%"></b></div>`;
+      } else if (!w) { D.weaponName.textContent = 'Fists'; D.weaponMeter.textContent = 'Unbreakable'; }
+      else if (w.maxDur) {
+        D.weaponName.textContent = w.def.name;
+        const k = w.dur / w.maxDur;
+        D.weaponMeter.innerHTML = `<div class="dur${k < 0.25 ? ' low' : ''}"><b style="width:${(k * 100).toFixed(0)}%"></b></div><span>${w.dur}</span>`;
+      } else {
+        D.weaponName.textContent = w.def.name;
+        if (w.maxAmmo <= 24) for (let i = 0; i < w.maxAmmo; i++) D.weaponMeter.appendChild(el('i', i < w.ammo ? '' : 'off'));
+        else D.weaponMeter.textContent = w.ammo + ' / ' + w.maxAmmo;
+      }
+    });
+    // grenade bag
+    const b = p.bag;
+    set('bag', b ? b.type + b.count : '', () => {
+      D.bagCard.hidden = !b;
+      if (b) { D.bagCount.textContent = b.count; D.bagName.textContent = bagLabel(b).replace(/^Bag of \d+ /, 'Bag of ') + ' · ' + glyph('grenade'); D.bagCard.title = bagLabel(b); }
+      D.tbGrenade.classList.toggle('off', !b);
+      D.tbGrenade.textContent = b ? GRENADES[b.type].one.split(' ')[0] + ' ' + b.count : 'Bomb';
+    });
+    // boss bar
+    const boss = rd && rd.boss && rd.boss.alive ? rd.boss : null;
+    set('boss', boss ? boss.def.name : '', (v) => { D.boss.hidden = !v; D.bossName.textContent = v; });
+    if (boss) {
+      const k = clamp(boss.hp / boss.maxHp, 0, 1);
+      set('bossHp', k.toFixed(3), () => { D.bossFill.style.transform = `scaleX(${k})`; D.bossLag.style.transform = `scaleX(${k})`; });
+    }
+    // context prompt
+    const pr = G.state === 'play' && p.alive ? p.prompt : null;
+    set('prompt', pr ? pr.key + pr.text : '', () => {
+      D.prompt.hidden = !pr;
+      if (pr) D.prompt.innerHTML = `<kbd>${esc(pr.key)}</kbd>${esc(pr.text)}`;
+      D.tbPickup.classList.toggle('off', !pr);
+      D.tbPickup.textContent = pr ? (pr.text.startsWith('Mount') ? 'Mount' : pr.text.startsWith('Dismount') ? 'Off' : 'Take') : 'Take';
+    });
+    // screen-edge moods
+    const mood = p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
+    set('mood', mood, (v) => { D.vfx.className = v; });
+    // banner timing
+    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) { D.banner.classList.add('out'); setTimeout(() => { if (bannerT <= 0) D.banner.hidden = true; }, 520); } }
+  },
+
+  banner(sup, main, sub = '', dur = 2.4) {
+    D.bSup.textContent = sup; D.bMain.textContent = main; D.bSub.textContent = sub;
+    D.banner.hidden = false; D.banner.classList.remove('out');
+    D.banner.style.animation = 'none'; void D.banner.offsetWidth; D.banner.style.animation = '';
+    bannerT = dur;
+  },
+  hideBanner() { bannerT = 0; D.banner.hidden = true; },
+
+  // The Wrath look: lights, canvas filter, burning screen edges.
+  setWrath(on) {
+    setLook(on ? 'wrath' : 'normal');
+    document.body.classList.toggle('wrath', on);
+    if (on) { document.body.classList.add('wrath-hit'); setTimeout(() => document.body.classList.remove('wrath-hit'), 90); }
+  },
+
+  // ------------------------------------------------------------------ screens
+  get open() { return stack.length > 0; },
+  get top() { return stack.length ? stack[stack.length - 1].name : null; },
+
+  push(name, node, o = {}) {
+    node.classList.add('screen', 'show');
+    D.screens.appendChild(node);
+    const s = { name, node, onBack: o.onBack || null, focus: null };
+    stack.push(s);
+    for (const f of focusables(s)) f.addEventListener('pointerenter', () => setFocus(s, f, true));
+    setFocus(s, o.focus || focusables(s)[0] || null, true);
+    return s;
+  },
+  pop(name) {
+    const i = name ? stack.findIndex((s) => s.name === name) : stack.length - 1;
+    if (i < 0) return;
+    const [s] = stack.splice(i, 1);
+    s.node.remove();
+  },
+  closeAll() { while (stack.length) stack.pop().node.remove(); },
+
+  // gamepad / keyboard navigation, called once per frame
+  navigate() {
+    const s = stack[stack.length - 1];
+    if (!s) return;
+    const list = focusables(s);
+    if (!list.length) { if (Input.back && s.onBack) { Audio.play('uiBack'); s.onBack(); } return; }
+    if (!s.focus || !s.focus.isConnected || s.focus.disabled) setFocus(s, list[0], true);
+    const cur = s.focus;
+    if (Input.navX && cur.dataset.adjust) { cur._adjust(Input.navX); Audio.play('ui'); }
+    else if (Input.navX || Input.navY) {
+      const next = neighbour(list, cur, Input.navX, Input.navY);
+      if (next && next !== cur) { setFocus(s, next); Audio.play('ui'); }
+    }
+    if (Input.confirm && cur) { cur.click(); }
+    else if (Input.back && s.onBack) { Audio.play('uiBack'); s.onBack(); }
+  },
+
+  // ---- title ----
+  title() {
+    UI.closeAll();
+    const best = loadBest();
+    const n = el('div', 'veil');
+    n.innerHTML = `<div class="panel">
+      <div class="title-art"><span class="eye"><i></i></span></div>
+      <h1>Imperium Gladiator</h1>
+      <p class="lede">Ten rounds in the pit · one champion</p>
+      ${best ? `<p>Furthest: round ${roman(Math.min(RUN_LENGTH, best.round))}${best.won ? ' — champion' : ''} · ${best.kills} kills</p>` : ''}
+      <div class="menu">
+        <button type="button" class="btn primary" data-a="play">Enter the Pit</button>
+        <button type="button" class="btn" data-a="settings">Settings</button>
+        <button type="button" class="btn" data-a="controls">How to Fight</button>
+      </div>
+      <div class="version">Version ${VERSION} · ${esc(BUILD_NAME)}</div>
+    </div>`;
+    wire(n, { play: () => UI.actions.play(), settings: () => UI.settings(), controls: () => UI.controls() });
+    UI.push('title', n);
+  },
+
+  // ---- pause (docked, so the pit stays visible for the free camera) ----
+  pause() {
+    const n = el('div', 'dock');
+    const hint = Input.device === 'pad' ? 'Right stick pans · LT / RT zoom · R3 recentres'
+      : Input.device === 'touch' ? 'Drag to pan · pinch to zoom' : 'Drag or WASD to pan · wheel or + / − to zoom';
+    n.innerHTML = `<div class="panel pause-panel">
+      <h2>Paused — Round ${roman(G.round ? G.round.i : 1)}</h2>
+      <p>${hint}</p>
+      <div class="menu row">
+        <button type="button" class="btn small primary" data-a="resume">Resume</button>
+        <button type="button" class="btn small" data-a="recentre">Recentre</button>
+        <button type="button" class="btn small" data-a="settings">Settings</button>
+        <button type="button" class="btn small" data-a="abandon">Abandon</button>
+      </div>
+    </div>`;
+    wire(n, {
+      resume: () => UI.actions.resume(), recentre: () => UI.actions.recentre(), settings: () => UI.settings(),
+      abandon: () => UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon()),
+    });
+    UI.push('pause', n, { onBack: () => UI.actions.resume() });
+  },
+
+  confirm(title, text, yes, fn) {
+    const n = el('div', 'veil');
+    n.innerHTML = `<div class="panel"><h2>${esc(title)}</h2><p>${esc(text)}</p>
+      <div class="menu row"><button type="button" class="btn" data-a="no">Stay</button><button type="button" class="btn primary" data-a="yes">${esc(yes)}</button></div></div>`;
+    wire(n, { no: () => UI.pop('confirm'), yes: () => { UI.pop('confirm'); fn(); } });
+    UI.push('confirm', n, { onBack: () => UI.pop('confirm') });
+  },
+
+  // ---- settings ----
+  settings() {
+    const S = G.settings;
+    const n = el('div', 'veil');
+    const pigNames = Object.keys(PIGMENTS);
+    const rows = [
+      { k: 'master', label: 'Master volume', type: 'range', min: 0, max: 1, step: 0.1 },
+      { k: 'sfx', label: 'Effects volume', type: 'range', min: 0, max: 1, step: 0.1 },
+      { k: 'music', label: 'Choir volume', type: 'range', min: 0, max: 1, step: 0.1 },
+      { k: 'shake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.25 },
+      { k: 'pigment', label: 'Pigment', type: 'pick', opts: pigNames },
+      { k: 'quality', label: 'Detail', type: 'pick', opts: ['low', 'medium', 'high'] },
+      { k: 'vibration', label: 'Vibration', type: 'bool' },
+      { k: 'aimAssist', label: 'Aim assist', type: 'bool' },
+      { k: 'damageNumbers', label: 'Damage numbers', type: 'bool' },
+    ];
+    n.innerHTML = `<div class="panel"><h2>Settings</h2><div class="rows"></div>
+      <dl class="kv"><dt>Version</dt><dd>${VERSION}</dd><dt>Release</dt><dd>${esc(BUILD_NAME)}</dd><dt>Built</dt><dd>${BUILD_DATE}</dd><dt>Controller</dt><dd id="set-pad"></dd></dl>
+      <div class="menu row"><button type="button" class="btn small" data-a="controls">Controls</button><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
+    const box = n.querySelector('.rows');
+    for (const r of rows) {
+      const row = el('div', 'row');
+      row.dataset.adjust = '1';
+      row.tabIndex = -1;
+      const draw = () => {
+        const v = S[r.k];
+        let val;
+        if (r.type === 'range') val = `<span class="arrow" data-d="-1">‹</span><span class="track"><b style="width:${((v - r.min) / (r.max - r.min) * 100).toFixed(0)}%"></b></span><span class="arrow" data-d="1">›</span><span class="num">${Math.round(v * 100)}%</span>`;
+        else if (r.type === 'pick') val = `<span class="arrow" data-d="-1">‹</span><span>${esc(v)}</span><span class="arrow" data-d="1">›</span>`;
+        else val = `<span>${v ? 'On' : 'Off'}</span>`;
+        row.innerHTML = `<span>${r.label}</span><span class="val">${val}</span>`;
+      };
+      row._adjust = (d) => {
+        if (r.type === 'range') S[r.k] = clamp(Math.round((S[r.k] + d * r.step) / r.step) * r.step, r.min, r.max);
+        else if (r.type === 'pick') S[r.k] = r.opts[(r.opts.indexOf(S[r.k]) + d + r.opts.length) % r.opts.length];
+        else S[r.k] = !S[r.k];
+        applySetting(r.k);
+        saveSettings();
+        draw();
+      };
+      row.addEventListener('click', (e) => {
+        const a = e.target.closest('.arrow');
+        let d = a ? Number(a.dataset.d) : 1;
+        if (!a && r.type === 'range' && S[r.k] >= r.max) { S[r.k] = r.min - r.step; d = 1; } // tapping the row wraps round
+        row._adjust(d);
+        Audio.play('ui');
+      });
+      draw();
+      box.appendChild(row);
+    }
+    n.querySelector('#set-pad').textContent = Input.padConnected ? (Input.padName || 'Connected').slice(0, 34) : 'None detected';
+    wire(n, { back: () => UI.pop('settings'), controls: () => UI.controls() });
+    UI.push('settings', n, { onBack: () => UI.pop('settings') });
+  },
+
+  controls() {
+    const n = el('div', 'veil');
+    const rows = [
+      ['Move', 'Left stick / D-pad', 'W A S D', 'Left thumb: virtual stick'],
+      ['Attack', 'X or RT', 'J or mouse', 'Tap the right side'],
+      ['Dodge roll (stamina)', 'B', 'Shift or K', 'Swipe the right side'],
+      ['Jump', 'A', 'Space', 'Jump button'],
+      ['Take / swap / mount', 'Y', 'E', 'Take button'],
+      ['Throw grenade', 'RB', 'G', 'Bomb button'],
+      ['Wrath (ultimate)', 'LB', 'R', 'Wrath button'],
+      ['Pause · free camera', 'Start', 'Esc', 'II button'],
+    ];
+    const col = Input.device === 'pad' ? 1 : Input.device === 'touch' ? 3 : 2;
+    n.innerHTML = `<div class="panel wide"><h2>How to Fight</h2>
+      <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${r[col]}</span></div>`).join('')}</div>
+      <p>Weapons wear out: blades break, guns run dry and are thrown. Jump and attack to plunge. Roll through blows to dodge them.</p>
+      <p>Wound a great beast and it reels — climb on and ride it against the rest. When the Wrath gauge is full, unleash it.</p>
+      <p>Every foe felled and every round survived pays credits — more for clean, fast, stylish fighting. Spend them in the armory on vitality, stamina, weapon, armour and durability.</p>
+      <h3>All devices</h3>
+      <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${[1, 2, 3].filter((c) => c !== col).map((c) => r[c]).join(' · ')}</span></div>`).join('')}</div>
+      <div class="menu"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
+    wire(n, { back: () => UI.pop('controls') });
+    UI.push('controls', n, { onBack: () => UI.pop('controls') });
+  },
+
+  // ---- armory (between rounds): performance report, credit upgrades, supplies, one free boon ----
+  armory({ boons, supplies, pay, nextLabel }) {
+    const run = G.run, p = G.player;
+    const n = el('div', 'veil');
+    const mm = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    n.innerHTML = `<div class="panel wide">
+      <h2>The Armory</h2>
+      <p class="lede">Round ${roman(run.round)} survived · ${esc(run.rounds[run.round - 1].name)}</p>
+      <div class="report">
+        <div class="grade">${pay.grade}<small>Grade</small></div>
+        <div class="line">Harm taken <b>${pay.taken}</b>${pay.untouched ? ' · <b>untouched</b>' : ''} · Time <b>${mm(pay.time)}</b> · Kills <b>${pay.kills}</b> · Dodges <b>${pay.dodges}</b> · Flair <b>${pay.flair}</b></div>
+        <div class="line">Earned <b>+${pay.fromKills}</b> in the fight · <b>+${pay.amount}</b> for the round</div>
+      </div>
+      <div class="purse"></div>
+      <h3>Upgrades — kept for the whole run</h3><div class="tracks"></div>
+      <h3>Supplies</h3><div class="shop"></div>
+      <h3>The Eye grants one boon</h3><div class="cards"></div>
+      <div class="menu"><button type="button" class="btn primary" data-a="next">${esc(nextLabel)}</button></div></div>`;
+    const cards = n.querySelector('.cards'), shopBox = n.querySelector('.shop'), trackBox = n.querySelector('.tracks'), purse = n.querySelector('.purse'), next = n.querySelector('[data-a="next"]');
+    const me = () => stack.find((q) => q.node === n);
+    const refocus = (box, idx) => {
+      const sc = me(); if (!sc) return;
+      const list = focusables(sc), want = box.children[idx];
+      setFocus(sc, want && list.includes(want) ? want : next);
+      for (const f of list) if (!f._hov) { f._hov = true; f.addEventListener('pointerenter', () => setFocus(sc, f, true)); }
+    };
+    const draw = () => {
+      purse.innerHTML = `<span class="credit-mark"></span><b>${Math.floor(run.credits)}</b>credits · ${p.weapon ? esc(p.weapon.def.name) : 'Fists'}${p.bag ? ' · ' + esc(bagLabel(p.bag)) : ''}`;
+      // upgrade tracks
+      trackBox.innerHTML = '';
+      TRACKS.forEach((t, idx) => {
+        const lv = run.levels[t.id], maxed = lv >= t.max, cost = trackCost(t, lv);
+        const b = el('button', 'btn track' + (maxed ? ' maxed' : ''));
+        b.type = 'button';
+        b.innerHTML = `<span class="t-name">${esc(t.name)}</span><span class="t-pips">${Array.from({ length: t.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`
+          + `<span class="t-desc">${esc(t.unit)} · now ${esc(t.now(p))}</span><span class="t-cost">${maxed ? 'Max' : cost}</span>`;
+        b.disabled = maxed || run.credits < cost;
+        b.addEventListener('click', () => {
+          if (maxed || run.credits < cost) { Audio.play('deny'); return; }
+          run.credits -= cost; run.levels[t.id]++; t.apply(p); Audio.play('coin'); Audio.play('uiOk');
+          draw(); refocus(trackBox, idx);
+        });
+        trackBox.appendChild(b);
+      });
+      // supplies
+      shopBox.innerHTML = '';
+      supplies.forEach((it, idx) => {
+        const b = el('button', 'btn', `${esc(it.name)} — ${it.cost}<small>${esc(it.sold ? 'Sold' : it.note())}</small>`);
+        b.type = 'button';
+        b.disabled = !!it.sold || !it.can() || run.credits < it.cost;
+        b.addEventListener('click', () => {
+          if (it.sold || !it.can() || run.credits < it.cost) { Audio.play('deny'); return; }
+          run.credits -= it.cost; it.buy(); Audio.play('coin');
+          draw(); refocus(shopBox, idx);
+        });
+        shopBox.appendChild(b);
+      });
+    };
+    let picked = false;
+    boons.forEach((b) => {
+      const c = el('button', 'card', `<em>Boon</em><b>${esc(b.name)}</b><span>${esc(b.desc)}</span>`);
+      c.type = 'button';
+      c.addEventListener('click', () => {
+        if (picked) return;
+        picked = true;
+        UI.actions.pickBoon(b);
+        for (const o of cards.children) if (o !== c) { o.classList.add('taken'); o.disabled = true; }
+        c.querySelector('em').textContent = 'Taken'; c.disabled = true; c.style.pointerEvents = 'none';
+        Audio.play('bell');
+        draw(); refocus(cards, -1);
+      });
+      cards.appendChild(c);
+    });
+    draw();
+    wire(n, { next: () => UI.actions.nextRound() });
+    UI.push('armory', n);
+  },
+
+  // ---- end of run ----
+  ending(won, info) {
+    const run = G.run, st = run.stats;
+    const n = el('div', 'veil');
+    const mm = Math.floor(st.time / 60), ss = String(Math.floor(st.time % 60)).padStart(2, '0');
+    n.innerHTML = `<div class="panel">
+      <h1>${won ? 'Champion of the Pit' : 'You Died'}</h1>
+      <p class="lede">${won ? 'The Eye closes. The crowd will not forget.' : esc(info || '')}</p>
+      <dl class="kv">
+        <dt>Rounds survived</dt><dd>${won ? RUN_LENGTH : run.round - 1} of ${RUN_LENGTH}</dd>
+        <dt>Kills</dt><dd>${st.kills}</dd>
+        <dt>Harm dealt</dt><dd>${Math.round(st.dealt)}</dd>
+        <dt>Harm taken</dt><dd>${Math.round(st.taken)}</dd>
+        <dt>Beasts ridden</dt><dd>${st.mounts}</dd>
+        <dt>Time in the pit</dt><dd>${mm}:${ss}</dd>
+        <dt>Credits earned</dt><dd>${run.earned}</dd>
+        <dt>Upgrades bought</dt><dd>${Object.values(run.levels).reduce((a, b) => a + b, 0)}</dd>
+        <dt>Boons</dt><dd>${run.boons.length ? esc(run.boonNames.join(', ')) : 'None'}</dd>
+      </dl>
+      <div class="menu"><button type="button" class="btn primary" data-a="again">${won ? 'Fight again' : 'Return to the pit'}</button><button type="button" class="btn" data-a="title">Title</button></div>
+      <div class="version">Version ${VERSION}</div></div>`;
+    wire(n, { again: () => UI.actions.play(), title: () => UI.actions.title() });
+    UI.push('ending', n);
+  },
+};
+
+// ---- helpers ----
+function set(key, value, fn) { if (last[key] !== value) { last[key] = value; fn(value); } }
+export function resetHudCache() { last = {}; }
+
+function wire(node, map) {
+  for (const b of node.querySelectorAll('[data-a]')) {
+    const fn = map[b.dataset.a];
+    if (fn) b.addEventListener('click', () => { if (!b.disabled) { Audio.unlock(); Audio.play('uiOk'); fn(); } });
+  }
+}
+function focusables(s) { return [...s.node.querySelectorAll('.btn, .row, .card')].filter((e) => !e.disabled && !e.classList.contains('taken')); }
+function setFocus(s, node, quiet) {
+  if (s.focus) s.focus.classList.remove('focus');
+  s.focus = node;
+  if (node) { node.classList.add('focus'); if (!quiet && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' }); }
+}
+// nearest focusable in a direction, by screen geometry
+function neighbour(list, cur, dx, dy) {
+  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bs = 1e9;
+  for (const o of list) {
+    if (o === cur) continue;
+    const b = o.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
+    const along = (bx - ax) * dx + (by - ay) * dy, across = Math.abs((bx - ax) * dy) + Math.abs((by - ay) * dx);
+    if (along < 4) continue;
+    const score = along + across * 2.5;
+    if (score < bs) { bs = score; best = o; }
+  }
+  return best;
+}
+function applySetting(k) {
+  const S = G.settings;
+  if (k === 'master' || k === 'sfx' || k === 'music') Audio.applyVolumes();
+  if (k === 'pigment') { applyPigment(S.pigment); if (gfx.look === 'wrath') setLook('wrath'); }
+  if (k === 'quality') setQuality(S.quality);
+}

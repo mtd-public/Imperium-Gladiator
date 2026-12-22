@@ -1,0 +1,353 @@
+// Game controller: owns the world, the run and the state machine
+//   title -> intro -> play -> clear -> armory -> intro -> ... -> victory | dead
+
+import { G, saveBest, loadBest } from '../state.js';
+import { RUN_LENGTH, FAR_ANG } from '../config.js';
+import { gfx, cam, screenToWorldDir, updateCamera, clampPan } from '../core/gfx.js';
+import { Input, resetGameplayInput } from '../core/input.js';
+import { damp, makeRng, rand, pick, roman, clamp01, smooth } from '../core/util.js';
+import { FX } from '../core/fx.js';
+import { Audio } from '../core/audio.js';
+import { buildArena } from '../world/arena.js';
+import { buildSpace } from '../world/space.js';
+import { Crowd } from '../world/crowd.js';
+import { Terrain } from '../world/terrain.js';
+import { Player } from './player.js';
+import { updateEnemies, clearEnemies } from './enemy.js';
+import './gladiators.js';
+import './beasts.js';
+import './bosses.js';
+import { separate } from './combat.js';
+import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups } from './items.js';
+import { Hazards } from './hazards.js';
+import { planRun, makeRound, beginRound, updateRound, endRound } from './rounds.js';
+import { rollBoons, rollSupplies } from './upgrades.js';
+import { makeWeapon, GRENADES } from '../items/weapons.js';
+import { UI, resetHudCache } from '../ui/ui.js';
+
+const UP = { x: Math.cos(FAR_ANG), z: Math.sin(FAR_ANG) };   // up-screen on the ground
+
+export const Game = {
+  stateT: 0, introDur: 2.6, giftT: 14, titleT: 0,
+
+  init() {
+    G.game = this;
+    G.arena = buildArena();
+    G.space = buildSpace();
+    FX.init();
+    Crowd.init(G.arena);
+    Terrain.init();
+    G.player = new Player();
+    G.player.root.visible = false;
+    UI.init();
+    UI.actions = {
+      play: () => this.startRun(),
+      pause: () => this.togglePause(),
+      resume: () => this.setPaused(false),
+      recentre: () => { cam.panX = cam.panZ = 0; cam.zoomUser = 1; },
+      abandon: () => { this.setPaused(false); this.toTitle(); },
+      title: () => this.toTitle(),
+      nextRound: () => this.nextRound(),
+      pickBoon: (b) => { b.apply(G.player); G.run.boons.push(b.id); G.run.boonNames.push(b.name); },
+    };
+    Input.onDevice = () => { resetHudCache(); };
+    this.toTitle();
+  },
+
+  setState(s) {
+    G.state = s; this.stateT = 0;
+    document.body.dataset.state = s;
+    Input.gameplay = s === 'play' && !G.paused;
+    if (!Input.gameplay) resetGameplayInput();
+  },
+
+  // ------------------------------------------------------------------ flow
+  toTitle() {
+    this.clearWorld();
+    G.run = null; G.round = null;
+    G.player.root.visible = false; G.player.aura.material.opacity = 0;
+    if (G.player.wrath) { G.player.ultT = 0; }
+    UI.setWrath(false);
+    UI.showHud(false); UI.hideBanner();
+    G.arena.setVariant('sand'); G.arena.setPyres(true); Terrain.syncTexture();
+    Crowd.calm();
+    this.setState('title');
+    cam.panX = cam.panZ = 0; cam.zoomUser = 1; cam.zoomFx = 1;
+    UI.title();
+  },
+
+  startRun(seed) {
+    Audio.unlock(); Audio.startAmbient();
+    UI.closeAll();
+    const s = seed ?? ((Math.random() * 2 ** 31) | 0);
+    G.run = {
+      seed: s, rng: makeRng(s ^ 0x9e3779b9), rounds: planRun(s), round: 0, boons: [], boonNames: [], reinforced: 0,
+      credits: 0, earned: 0, levels: { health: 0, stamina: 0, weapon: 0, armor: 0, durability: 0 }, lastPay: null,
+      stats: { kills: 0, dealt: 0, taken: 0, time: 0, mounts: 0 },
+    };
+    G.player.reset();
+    resetHudCache();
+    UI.showHud(true);
+    this.beginRound(1);
+  },
+
+  clearWorld() {
+    if (G.round) endRound(G.round);
+    clearEnemies(); clearProjectiles(); clearGrenades(); FirePools.clear(); Pickups.clear(); Hazards.clear();
+    Terrain.clear();
+    if (Terrain.mode === 'void' || G.arena.floorTarget !== 0) Terrain.dropFloor(false);
+    FX.reset();
+    G.hitstop = 0; G.slowmo = 0;
+  },
+
+  beginRound(i) {
+    const run = G.run, p = G.player;
+    if (p.mount) p.dismount(false);
+    this.clearWorld();
+    run.round = i;
+    const def = run.rounds[i - 1];
+    G.arena.setPyres(true);
+    G.arena.setVariant(def.floor); Terrain.syncTexture();
+    const rd = makeRound(def);
+    G.round = rd;
+    p.place(rd.start[0], rd.start[1]);
+    p.root.visible = true;
+    cam.tx = p.x; cam.tz = p.z; cam.ty = 0;
+    this.setState('intro');
+    this.introDur = def.boss ? 3.4 : 2.6;
+    UI.banner(def.boss ? 'The final round' : `Round ${roman(i)} of ${roman(RUN_LENGTH)}`, def.name, def.sub, this.introDur + 0.4);
+    Audio.play(def.boss ? 'bossRoar' : 'horn');
+    Crowd.cheer(0.5);
+    this.giftT = 12;
+  },
+
+  roundCleared() {
+    const run = G.run, rd = G.round, p = G.player;
+    this.setState('clear');
+    Hazards.retire(); FX.clearTeles();
+    for (const e of G.enemies) if (e.alive) e.die({ noLoot: true, noReward: true });
+    Terrain.setFlood('none', 0);
+    const pay = this.payout(rd);
+    run.lastPay = pay;
+    G.slowmo = 0.7;
+    Crowd.cheer(1); Crowd.wave(); Audio.play('applause'); Audio.play('cheer'); Audio.play('victory');
+    G.arena.eyeWide = 0.8;
+    UI.banner(rd.def.boss ? 'The pit is yours' : `Round ${roman(rd.i)} survived`, rd.def.boss ? 'Champion' : 'Grade ' + pay.grade, `+${pay.amount} credits${pay.untouched ? ' · untouched' : ''}`, 2.8);
+    p.addUlt(10);
+  },
+
+  openArmory() {
+    const run = G.run, p = G.player;
+    if (p.mount) p.dismount(false);
+    if (p.wrath) { p.ultT = 0; p.ult = 0; this.setWrath(false); }
+    this.setState('armory');
+    UI.hideBanner();
+    const next = run.rounds[run.round];
+    UI.armory({
+      boons: rollBoons(run.rng, run.boons), supplies: rollSupplies(run.rng, run), pay: run.lastPay,
+      nextLabel: next.boss ? 'Face the final round' : `Enter round ${roman(run.round + 1)}`,
+    });
+  },
+
+  nextRound() {
+    UI.closeAll();
+    this.beginRound(G.run.round + 1);
+  },
+
+  playerDied() {
+    this.setState('dead');
+    Crowd.cheer(0.4); Crowd.boo(0.5); Audio.play('defeat');
+  },
+
+  finishRun(won) {
+    const run = G.run, st = run.stats, best = loadBest();
+    const mine = { round: won ? RUN_LENGTH + 1 : run.round, won, kills: st.kills };
+    if (!best || mine.round > best.round || (mine.round === best.round && mine.kills > best.kills)) saveBest(mine);
+    UI.hideBanner();
+    const rd = G.round;
+    const how = { lava: 'Consumed by the Crucible', gas: 'Choked in the Miasma', fell: 'Lost to the long drop', fire: 'Burned on the sand', spikes: 'Broken on the Teeth', saw: 'Carved by the Blades', bombard: 'Judged by the Eye', shockwave: 'Shaken apart', blast: 'Torn apart by a blast' }[G.player.cause];
+    UI.ending(won, won ? '' : `${how || 'Fell'} in round ${roman(run.round)} — ${rd.def.name}`);
+  },
+
+  // ---- credits: paid for every foe defeated and every round survived, scaled by performance ----
+  addCredits(n, x, y, z, tag) {
+    const run = G.run;
+    if (!run) return 0;
+    n = Math.max(1, Math.round(n * G.player.mods.credits));
+    run.credits += n; run.earned += n;
+    if (G.round) G.round.perf.earned += n;
+    if (x !== undefined) FX.text(x, y, z, `+${n}${tag ? '  ' + tag : ''}`, 'credit');
+    return n;
+  },
+  // A kill is worth more on a streak without being hit, in front of a roaring crowd, or done with style.
+  enemyDefeated(e, o = {}) {
+    const rd = G.round, p = G.player;
+    if (!G.run || !rd) return;
+    const perf = rd.perf;
+    perf.kills++;
+    let mul = 1 + Math.min(1, perf.streak * 0.1) + Crowd.j * 0.25, tag = '';
+    if (o.src === 'hazard' || o.fell) { mul += 0.5; tag = 'CUNNING'; perf.flair++; }
+    else if (p.mount) { mul += 0.25; tag = 'TRAMPLED'; perf.flair++; }
+    else if (o.src === 'plunge') { mul += 0.3; tag = 'FROM ABOVE'; perf.flair++; }
+    else if (o.src === 'spear' || o.src === 'thrown') { mul += 0.3; tag = 'SKEWERED'; perf.flair++; }
+    else if (p.wrath) { mul += 0.2; tag = 'WRATH'; }
+    if (!tag && perf.streak >= 2) tag = 'STREAK ×' + (perf.streak + 1);
+    perf.streak++;
+    const worth = ((e.def.credits || 10) + (e.bounty || 0)) * (e.boss ? 1 : 1 + 0.04 * (rd.i - 1));
+    this.addCredits(worth * mul, e.x, e.y + (e.height || 2) + 0.9, e.z, tag);
+  },
+  // Round payout: graded on harm taken, speed against par, and flair.
+  payout(rd) {
+    const p = G.player, perf = rd.perf;
+    const vit = 1 - clamp01(perf.taken / (p.maxHp * 0.8));
+    const speed = rd.par > 0 ? clamp01(1.5 - rd.t / rd.par) : 1;
+    const flair = Math.min(25, perf.flair * 5 + perf.dodges * 2.5);
+    const score = Math.round(45 * vit + 30 * speed + flair);
+    const grade = score >= 85 ? 'S' : score >= 68 ? 'A' : score >= 50 ? 'B' : score >= 32 ? 'C' : 'D';
+    const base = 18 + 5 * rd.i + (rd.def.boss ? 120 : 0);
+    const fromKills = perf.earned;
+    const amount = this.addCredits(base * (0.5 + (score / 100) * 1.5));
+    return { grade, score, amount, fromKills, time: rd.t, taken: Math.round(perf.taken), kills: perf.kills, dodges: perf.dodges, flair: perf.flair, untouched: perf.taken === 0 };
+  },
+  setWrath(on) { UI.setWrath(on); if (on) Crowd.cheer(1); },
+
+  togglePause() { if (G.state === 'play' || G.paused) this.setPaused(!G.paused); },
+  setPaused(on) {
+    if (on === G.paused) return;
+    if (on && G.state !== 'play') return;
+    G.paused = on;
+    Input.freeLook = on;
+    Input.gameplay = !on && G.state === 'play';
+    resetGameplayInput();
+    document.body.classList.toggle('paused', on);
+    if (on) { UI.pause(); Audio.play('ui'); }
+    else { UI.closeAll(); }
+  },
+
+  // ------------------------------------------------------------------ frame
+  update(realDt) {
+    const p = G.player;
+    if (Input.pause) {
+      if (G.paused && UI.top !== 'pause') { /* a sub-menu is open: Esc is handled as "back" */ }
+      else this.togglePause();
+    }
+    UI.navigate();
+
+    let scale = 1;
+    if (G.paused) scale = 0;
+    else if (G.hitstop > 0) { G.hitstop -= realDt; scale = 0.03; }
+    else if (G.slowmo > 0) { G.slowmo -= realDt; scale = 0.32; }
+    const dt = realDt * scale * G.timeScale;
+    G.dt = dt; G.realDt = realDt; G.time += dt;
+    this.stateT += dt;
+
+    const s = G.state;
+    if (s === 'title') { this.titleT += realDt; }
+    else if (dt > 0) {
+      if (s === 'intro') { // the gladiator waits while the banner plays (and rides any ground that is rising)
+        p.y = Terrain.heightAt(p.x, p.z);
+        p.rig.anim.action = 'idle'; p.rig.anim.moving = 0;
+        p.sync(dt);
+        if (this.stateT >= this.introDur) { this.setState('play'); beginRound(G.round); }
+      } else if (s === 'play') {
+        G.run.stats.time += dt;
+        p.update(dt);
+        updateRound(G.round, dt);
+        this.gifts(dt);
+        if (G.round.done && p.alive) this.roundCleared();
+      } else if (s === 'clear') {
+        p.update(dt);
+        // loose credit chits drift to the victor
+        for (const k of G.pickups) if (k.kind === 'credit' && k.hop >= 1) { const dx = p.x - k.x, dz = p.z - k.z, d = Math.hypot(dx, dz) || 1; k.x += (dx / d) * 22 * dt; k.z += (dz / d) * 22 * dt; k.life = Math.max(k.life, 1); }
+        if (this.stateT > 3) { if (G.run.round >= RUN_LENGTH) { this.setState('victory'); this.finishRun(true); } else this.openArmory(); }
+      } else if (s === 'dead') {
+        p.update(dt);
+        if (this.stateT > 2.4 && !UI.open) this.finishRun(false);
+      } else if (s === 'armory' || s === 'victory') {
+        p.rig.anim.action = s === 'victory' ? 'cheer' : 'idle'; p.rig.anim.moving = 0;
+        p.sync(dt);
+      }
+      if (s !== 'intro') {
+        updateEnemies(dt);
+        if (s === 'play') separate();
+        updateProjectiles(dt); updateGrenades(dt); FirePools.update(dt); Hazards.update(dt);
+      }
+      Pickups.update(dt);
+      Terrain.update(dt);
+    }
+    FX.update(dt, realDt);
+    G.arena.update(dt || (G.paused ? 0 : realDt), realDt);
+    Crowd.update(G.paused ? 0 : realDt);
+    this.camera(realDt);
+    G.space.update(cam.tx + cam.panX, cam.tz + cam.panZ, G.time + this.titleT);
+    if (G.run) UI.hud(realDt);
+    const boss = G.round && G.round.boss && G.round.boss.alive;
+    Audio.tick(realDt, Crowd.noise, boss || (p.alive && G.run && p.hp < p.maxHp * 0.3) ? 1 : 0);
+  },
+
+  camera(realDt) {
+    const p = G.player, A = G.arena, s = G.state;
+    if (s === 'title') {
+      // a slow drift across the set, from the pit up to the Eye and back
+      const t = this.titleT * 0.11, k = 0.5 - 0.5 * Math.cos(t);
+      cam.tx = damp(cam.tx, UP.x * (6 + k * 24) + Math.sin(t * 0.7) * 6, 1.5, realDt);
+      cam.tz = damp(cam.tz, UP.z * (6 + k * 24) - Math.sin(t * 0.7) * 6, 1.5, realDt);
+      cam.ty = damp(cam.ty, 0, 2, realDt);
+      cam.zoom = damp(cam.zoom, 0.3 - k * 0.1, 1.2, realDt);
+      A.watch.x = Math.sin(this.titleT * 0.4) * 12; A.watch.z = Math.cos(this.titleT * 0.31) * 12; A.watch.y = 0;
+      updateCamera(realDt, realDt, 0);
+      return;
+    }
+    const f = p.mount || p;
+    let zoom = (G.round ? G.round.zoom : 0.9) * (p.mount ? 0.9 : 1), ox = 0, oz = 0;
+    if (s === 'intro') { // sweep down from the far wall to the gladiator
+      const k = 1 - smooth(clamp01(this.stateT / (this.introDur * 0.85)));
+      ox = UP.x * 15 * k; oz = UP.z * 15 * k; zoom *= 1 - 0.5 * k;
+    } else if (s === 'dead') zoom *= 1.25;
+    else if (s === 'armory') zoom *= 0.8;
+    else if (p.wrath) zoom *= 1.06;
+    const rate = s === 'intro' ? 30 : 6.5;
+    cam.tx = damp(cam.tx, f.x + ox, rate, realDt);
+    cam.tz = damp(cam.tz, f.z + oz, rate, realDt);
+    cam.ty = damp(cam.ty, Math.max(-3, Math.min(3, f.y)) * 0.75, 3, realDt);
+    cam.zoom = damp(cam.zoom, zoom, s === 'intro' ? 30 : 2.6, realDt);
+    // pause: free look around the player
+    if (G.paused) {
+      if (Input.panX || Input.panY) {
+        const u = cam.viewH / gfx.h, d = screenToWorldDir(-Input.panX * u, (Input.panY * u) / 0.57735);
+        cam.panX += d.x; cam.panZ += d.z;
+      }
+      if (Input.zoomMul !== 1) cam.zoomUser *= Input.zoomMul;
+      if (Input.recenter) { cam.panX = cam.panZ = 0; cam.zoomUser = 1; }
+      clampPan();
+    } else {
+      cam.panX = damp(cam.panX, 0, 7, realDt); cam.panZ = damp(cam.panZ, 0, 7, realDt);
+      cam.zoomUser = damp(cam.zoomUser, 1, 7, realDt);
+    }
+    // the Eye watches the gladiator
+    A.watch.x = f.x; A.watch.z = f.z; A.watch.y = Math.max(0, Terrain.heightAt(f.x, f.z));
+    updateCamera(G.dt, realDt, 1);
+  },
+
+  // the stands throw gifts to a gladiator they love
+  gifts(dt) {
+    const p = G.player;
+    this.giftT -= dt * (0.4 + Crowd.j) * p.mods.credits;
+    if (this.giftT > 0 || Crowd.j < 0.45 || !p.alive || Terrain.mode === 'void') return;
+    this.giftT = 20;
+    const spots = G.arena.crowdSpots;
+    if (!spots || !spots.length) return;
+    const from = pick(spots);
+    const a = Math.atan2(from.z, from.x) + rand(-0.3, 0.3), r = rand(9, 14);
+    let x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const safe = Terrain.flood.type === 'lava' ? Terrain.nearestSafe(x, z) : null;
+    if (safe) { const c = Terrain.centreOf(safe); x = c.x; z = c.z; }
+    const src = { from: { x: from.x, y: from.y + 1, z: from.z } };
+    const w = p.weapon;
+    if (p.hp < p.maxHp * 0.55) Pickups.spawn('vial', x, z, {}, src);
+    else if (w && w.maxAmmo && w.ammo < w.maxAmmo * 0.5) Pickups.spawn('clip', x, z, {}, src);
+    else if (!p.bag || Math.random() < 0.5) Pickups.spawn('bag', x, z, { type: p.bag ? p.bag.type : pick(Object.keys(GRENADES)), count: 2 }, src);
+    else Pickups.spawn('weapon', x, z, { weapon: makeWeapon(pick(['sword', 'axe', 'spear', 'laser', 'boltgun']), 0.8) }, src);
+    FX.text(p.x, p.y + 3, p.z, 'A GIFT FROM THE STANDS', 'dim');
+  },
+};

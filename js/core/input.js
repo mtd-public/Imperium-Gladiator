@@ -80,15 +80,15 @@ function onKeyUp(e) {
 
 // ---------------------------------------------------------------- touch + mouse (pointer events)
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0, el: null, knob: null };
-const gesture = { id: null, sx: 0, sy: 0, x: 0, y: 0, t0: 0, decided: null };
+const gesture = { id: null, sx: 0, sy: 0, x: 0, y: 0, t0: 0, decided: null, ax: 0, ay: 0, at: 0, rolledAt: -1e9 };
 const pointers = new Map(); // free-look pointers
 let pinchDist = 0;
-const STICK_R = 58, SWIPE_PX = 36, TAP_MS = 85;
+const STICK_R = 58, SWIPE_PX = 34, SWIPE_MS = 220, TAP_MS = 85;
 
 function onPointerDown(e) {
-  if (e.target.closest && e.target.closest('button, input, .panel, a')) return;
   const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
-  setDevice(touch ? 'touch' : 'kbm');
+  setDevice(touch ? 'touch' : 'kbm');   // a finger on a menu button counts too, so the touch controls are up before the fight
+  if (e.target.closest && e.target.closest('button, input, .panel, a')) return;
   if (Input.freeLook) {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); }
@@ -107,8 +107,8 @@ function onPointerDown(e) {
     stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = 0; stick.y = 0;
     showStick(true);
   } else if (gesture.id === null) {
-    gesture.id = e.pointerId; gesture.sx = gesture.x = e.clientX; gesture.sy = gesture.y = e.clientY;
-    gesture.t0 = performance.now(); gesture.decided = null;
+    gesture.id = e.pointerId; gesture.sx = gesture.x = gesture.ax = e.clientX; gesture.sy = gesture.y = gesture.ay = e.clientY;
+    gesture.t0 = gesture.at = performance.now(); gesture.decided = null;
   }
 }
 function onPointerMove(e) {
@@ -134,14 +134,17 @@ function onPointerMove(e) {
     stick.x = dx / STICK_R; stick.y = -dy / STICK_R;
     showStick(true);
   } else if (e.pointerId === gesture.id) {
+    // A swipe is a quick flick: SWIPE_PX of travel inside a short sliding window. It counts at any
+    // moment of the touch, so a thumb that is holding to attack can flick into a roll without lifting.
+    const now = performance.now();
+    if (now - gesture.at > SWIPE_MS) { gesture.ax = gesture.x; gesture.ay = gesture.y; gesture.at = now; }
     gesture.x = e.clientX; gesture.y = e.clientY;
-    if (!gesture.decided) {
-      const dx = gesture.x - gesture.sx, dy = gesture.y - gesture.sy, d = Math.hypot(dx, dy);
-      if (d > SWIPE_PX) {
-        gesture.decided = 'swipe';
-        edge.roll = true;
-        Input.rollDir = { x: dx / d, y: -dy / d };
-      }
+    const dx = gesture.x - gesture.ax, dy = gesture.y - gesture.ay, d = Math.hypot(dx, dy);
+    if (d > SWIPE_PX && now - gesture.rolledAt > 320) {
+      gesture.decided = 'swipe'; gesture.rolledAt = now; touchAttack = false;
+      gesture.ax = gesture.x; gesture.ay = gesture.y; gesture.at = now;
+      edge.roll = true;
+      Input.rollDir = { x: dx / d, y: -dy / d };
     }
   }
 }
@@ -261,6 +264,8 @@ export function initInput(layer) {
   layer.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('gamepadconnected', (e) => { Input.padConnected = true; Input.padName = e.gamepad.id; setDevice('pad'); });
   window.addEventListener('gamepaddisconnected', () => { Input.padConnected = false; });
+  // phones and tablets start on the touch layout; the first key, click or pad button switches it
+  if (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches) Input.device = 'touch';
   document.body.dataset.device = Input.device;
 }
 

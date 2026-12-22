@@ -203,7 +203,7 @@ export const UI = {
     n.innerHTML = `<div class="panel pause-panel">
       <h2>Paused — Round ${roman(G.round ? G.round.i : 1)}</h2>
       <p>${hint}</p>
-      <div class="menu row">
+      <div class="menu inline">
         <button type="button" class="btn small primary" data-a="resume">Resume</button>
         <button type="button" class="btn small" data-a="recentre">Recentre</button>
         <button type="button" class="btn small" data-a="settings">Settings</button>
@@ -220,7 +220,7 @@ export const UI = {
   confirm(title, text, yes, fn) {
     const n = el('div', 'veil');
     n.innerHTML = `<div class="panel"><h2>${esc(title)}</h2><p>${esc(text)}</p>
-      <div class="menu row"><button type="button" class="btn" data-a="no">Stay</button><button type="button" class="btn primary" data-a="yes">${esc(yes)}</button></div></div>`;
+      <div class="menu inline"><button type="button" class="btn" data-a="no">Stay</button><button type="button" class="btn primary" data-a="yes">${esc(yes)}</button></div></div>`;
     wire(n, { no: () => UI.pop('confirm'), yes: () => { UI.pop('confirm'); fn(); } });
     UI.push('confirm', n, { onBack: () => UI.pop('confirm') });
   },
@@ -243,7 +243,7 @@ export const UI = {
     ];
     n.innerHTML = `<div class="panel"><h2>Settings</h2><div class="rows"></div>
       <dl class="kv"><dt>Version</dt><dd>${VERSION}</dd><dt>Release</dt><dd>${esc(BUILD_NAME)}</dd><dt>Built</dt><dd>${BUILD_DATE}</dd><dt>Controller</dt><dd id="set-pad"></dd></dl>
-      <div class="menu row"><button type="button" class="btn small" data-a="controls">Controls</button><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
+      <div class="menu inline"><button type="button" class="btn small" data-a="controls">Controls</button><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
     const box = n.querySelector('.rows');
     for (const r of rows) {
       const row = el('div', 'row');

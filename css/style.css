@@ -60,7 +60,8 @@ body.wrath-hit #game { filter: invert(1) contrast(1.3); }
 #ult-bar b { background: repeating-linear-gradient(115deg, #fff 0 6px, #b9b9bd 6px 12px); }
 #ult-bar.ready { border-color: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, 0.75); animation: pulse 0.7s ease-in-out infinite; }
 #ult-bar.active b { background: #fff; }
-#ult-text { font-size: 8px; }
+#ult-bar { height: 12px; }
+#ult-text { font-size: 8px; line-height: 1; }
 /* stamina: notched at the cost of one dodge roll */
 #st-bar { --seg: 40%; }
 #st-bar b { background: #dcdcdf; transition: background 0.15s; }
@@ -106,6 +107,7 @@ body[data-device="touch"] #hud-bl { bottom: auto; top: calc(86px + var(--sat)); 
 #stick-knob { position: absolute; left: -27px; top: -27px; width: 54px; height: 54px; border-radius: 50%; background: rgba(255, 255, 255, 0.8); box-shadow: 0 0 0 2px #000; }
 #touch-buttons { position: fixed; right: calc(14px + var(--sar)); bottom: calc(18px + var(--sab)); display: none; grid-template-columns: repeat(2, auto); gap: 10px; justify-items: end; align-items: end; }
 body[data-device="touch"][data-state="play"] #touch-buttons { display: grid; }
+body.paused #touch-buttons, body.paused #stick { display: none !important; }
 .tbtn { width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.6); background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; touch-action: none; }
 .tbtn.big { width: 78px; height: 78px; font-size: 12px; }
 .tbtn:active, .tbtn.down { background: rgba(255, 255, 255, 0.85); color: #000; }
@@ -134,7 +136,7 @@ body[data-device="touch"][data-state="play"] #touch-buttons { display: grid; }
 .panel p { margin: 6px 0; color: var(--pale); font-size: 13px; line-height: 1.5; text-align: center; letter-spacing: 0.04em; }
 .lede { letter-spacing: 0.3em !important; text-transform: uppercase; font-size: 11px !important; }
 .menu { display: grid; gap: 8px; margin-top: 16px; }
-.menu.row { grid-auto-flow: column; grid-auto-columns: 1fr; }
+.menu.inline { grid-auto-flow: column; grid-auto-columns: 1fr; }
 .btn { display: block; width: 100%; padding: 12px 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--mid); color: var(--bone); font-family: var(--caps); font-weight: 800; font-size: 14px; letter-spacing: 0.22em; text-transform: uppercase; cursor: pointer; text-align: center; transition: background 0.12s, color 0.12s, transform 0.12s; }
 .btn.primary { border-color: #fff; }
 .btn.small { padding: 8px 10px; font-size: 11px; letter-spacing: 0.16em; }
@@ -251,6 +253,29 @@ body[data-device="touch"][data-state="play"] #touch-buttons { display: grid; }
   #gate-keys button { padding: 4px 0; }
   .title-art .eye, .gate-eye { width: 60px; height: 28px; }
   .title-art .eye i, .gate-eye i { width: 20px; height: 20px; }
+}
+/* landscape phones: the armory keeps its two columns and a squeezed header, so it barely scrolls */
+@media (max-height: 460px) and (min-width: 641px) {
+  .panel.armory { padding: 10px 14px; }
+  .armory h2 { font-size: 22px; margin: 0; }
+  .armory > .lede { margin: 0 0 2px; font-size: 9px !important; }
+  .arm-grid { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 0 16px; }
+  .arm-col > h3:first-child { margin-top: 6px; }
+  .panel.armory h3 { margin: 7px 0 4px; font-size: 9px; }
+  .report { margin: 4px 0 0; padding: 5px 10px; gap: 2px 12px; }
+  .report .grade { font-size: 38px; }
+  .report .grade small { display: none; }
+  .report .line { font-size: 9px; }
+  .purse { margin: 2px 0 2px; font-size: 10px; }
+  .purse b { font-size: 22px; }
+  .armory .tracks { gap: 4px; }
+  .armory .track { padding: 5px 9px; grid-template-columns: minmax(70px, 0.9fr) minmax(52px, 0.8fr) 2fr auto; gap: 8px; }
+  .armory .track .t-name { font-size: 11px; letter-spacing: 0.12em; }
+  .armory .track .t-desc { font-size: 9px; }
+  .armory .card { padding: 5px 9px; }
+  .armory .shop { gap: 5px; }
+  .armory .shop .btn { padding: 5px 6px; font-size: 10px; }
+  .armory .menu { margin-top: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #vfx.wrath, #vfx.low, #ult-bar.ready, .tbtn.ready { animation: none; }

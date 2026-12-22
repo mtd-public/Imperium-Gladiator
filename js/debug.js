@@ -86,6 +86,7 @@ export function initDebug(Game, q) {
     bag(type = 'frag', n = 5) { G.player.bag = { type, count: n }; },
     spawn(type, x = 0, z = -5, o = {}) { return spawnEnemy(type, x, z, o); },
     drop(kind, x, z, data) { return Pickups.spawn(kind, x, z, data); },
+    dropWeapon(type, x, z) { return Pickups.spawn('weapon', x, z, { weapon: makeWeapon(type) }); },
     wrath() { G.player.ult = 100; G.player.activateUlt(); },
     credits(n = 500) { G.run.credits += n; },
     bot(on = true) { G.debug.pre = on ? bot : null; },

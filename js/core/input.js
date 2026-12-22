@@ -1,0 +1,316 @@
+// Unified input: gamepad, touch (virtual stick + tap/swipe) and keyboard/mouse.
+// The game reads one device-agnostic state object; edge flags are cleared by endFrame().
+//
+// Gamepad (standard mapping):
+//   Left stick / D-pad  move            A  jump          B  roll-dodge
+//   X or RT             attack          Y  pick up/swap  RB / LB  throw grenade
+//   Start               pause           (paused) Right stick pan, LT/RT zoom, R3 recentre
+// Touch:
+//   Left side  virtual stick            Right side  tap = attack, swipe = roll-dodge
+//   On-screen buttons for jump, grenade, pick up, pause. Paused: drag = pan, pinch = zoom.
+// Keyboard / mouse:
+//   WASD/arrows move, J or click attack, Space jump, Shift or K roll, E pick up, G grenade, Esc/P pause
+
+import { clamp } from './util.js';
+import { G } from '../state.js';
+
+export const Input = {
+  device: 'kbm',                 // last device used: 'kbm' | 'touch' | 'pad'
+  move: { x: 0, y: 0 },          // screen space: x right, y up
+  attackHeld: false,
+  attack: false, roll: false, rollDir: null, jump: false, pickup: false, grenade: false, pause: false,
+  // pause free-look, accumulated per frame
+  panX: 0, panY: 0, zoomMul: 1, recenter: false,
+  // menu navigation edges
+  navX: 0, navY: 0, confirm: false, back: false,
+  padConnected: false, padName: '',
+  gameplay: false,               // set by the game: true while the pit is live (enables stick/taps)
+  freeLook: false,               // set by the game while paused
+  onDevice: null,                // callback when the active device changes
+};
+
+const keys = new Set();
+const edge = { attack: false, roll: false, jump: false, pickup: false, grenade: false, pause: false, confirm: false, back: false, navX: 0, navY: 0 };
+let kbAttack = false, mouseAttack = false, padAttack = false, touchAttack = false;
+
+function setDevice(d) {
+  if (Input.device !== d) {
+    Input.device = d;
+    document.body.dataset.device = d;
+    if (Input.onDevice) Input.onDevice(d);
+  }
+}
+
+// ---------------------------------------------------------------- keyboard
+const KEYMAP = {
+  attack: ['KeyJ', 'Enter', 'KeyZ'], jump: ['Space'], roll: ['ShiftLeft', 'ShiftRight', 'KeyK', 'KeyX'],
+  pickup: ['KeyE', 'KeyF'], grenade: ['KeyG', 'KeyQ'], pause: ['Escape', 'KeyP'],
+};
+function onKeyDown(e) {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.repeat) { if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; }
+  setDevice('kbm');
+  keys.add(e.code);
+  const inMenu = !Input.gameplay;
+  if (KEYMAP.pause.includes(e.code)) { edge.pause = true; if (inMenu) edge.back = true; }
+  if (inMenu) {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') edge.navY = -1;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') edge.navY = 1;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') edge.navX = -1;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') edge.navX = 1;
+    if (e.code === 'Enter' || e.code === 'Space') { edge.confirm = true; e.preventDefault(); }
+    if (e.code === 'Backspace') edge.back = true;
+    return;
+  }
+  if (KEYMAP.attack.includes(e.code)) { edge.attack = true; kbAttack = true; }
+  if (KEYMAP.jump.includes(e.code)) edge.jump = true;
+  if (KEYMAP.roll.includes(e.code)) edge.roll = true;
+  if (KEYMAP.pickup.includes(e.code)) edge.pickup = true;
+  if (KEYMAP.grenade.includes(e.code)) edge.grenade = true;
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+}
+function onKeyUp(e) {
+  keys.delete(e.code);
+  if (KEYMAP.attack.includes(e.code)) kbAttack = false;
+}
+
+// ---------------------------------------------------------------- touch + mouse (pointer events)
+const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0, el: null, knob: null };
+const gesture = { id: null, sx: 0, sy: 0, x: 0, y: 0, t0: 0, decided: null };
+const pointers = new Map(); // free-look pointers
+let pinchDist = 0;
+const STICK_R = 58, SWIPE_PX = 36, TAP_MS = 85;
+
+function onPointerDown(e) {
+  if (e.target.closest && e.target.closest('button, input, .panel, a')) return;
+  const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+  setDevice(touch ? 'touch' : 'kbm');
+  if (Input.freeLook) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); }
+    e.preventDefault();
+    return;
+  }
+  if (!Input.gameplay) return;
+  e.preventDefault();
+  if (!touch) { // mouse
+    if (e.button === 0) { edge.attack = true; mouseAttack = true; }
+    if (e.button === 2) edge.roll = true;
+    return;
+  }
+  const w = window.innerWidth;
+  if (e.clientX < w * 0.45 && stick.id === null) {
+    stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = 0; stick.y = 0;
+    showStick(true);
+  } else if (gesture.id === null) {
+    gesture.id = e.pointerId; gesture.sx = gesture.x = e.clientX; gesture.sy = gesture.y = e.clientY;
+    gesture.t0 = performance.now(); gesture.decided = null;
+  }
+}
+function onPointerMove(e) {
+  if (Input.freeLook && pointers.has(e.pointerId)) {
+    const p = pointers.get(e.pointerId);
+    if (pointers.size === 1) { Input.panX += e.clientX - p.x; Input.panY += e.clientY - p.y; }
+    p.x = e.clientX; p.y = e.clientY;
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist > 0 && d > 0) Input.zoomMul *= d / pinchDist;
+      pinchDist = d;
+    }
+    return;
+  }
+  if (e.pointerId === stick.id) {
+    let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
+    const d = Math.hypot(dx, dy);
+    if (d > STICK_R) { // drag the base along so the thumb never runs out of travel
+      stick.ox += (dx / d) * (d - STICK_R); stick.oy += (dy / d) * (d - STICK_R);
+      dx = e.clientX - stick.ox; dy = e.clientY - stick.oy;
+    }
+    stick.x = dx / STICK_R; stick.y = -dy / STICK_R;
+    showStick(true);
+  } else if (e.pointerId === gesture.id) {
+    gesture.x = e.clientX; gesture.y = e.clientY;
+    if (!gesture.decided) {
+      const dx = gesture.x - gesture.sx, dy = gesture.y - gesture.sy, d = Math.hypot(dx, dy);
+      if (d > SWIPE_PX) {
+        gesture.decided = 'swipe';
+        edge.roll = true;
+        Input.rollDir = { x: dx / d, y: -dy / d };
+      }
+    }
+  }
+}
+function onPointerUp(e) {
+  if (pointers.has(e.pointerId)) { pointers.delete(e.pointerId); pinchDist = 0; }
+  if (e.pointerType === 'mouse' && e.button === 0) mouseAttack = false;
+  if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; showStick(false); }
+  if (e.pointerId === gesture.id) {
+    if (!gesture.decided) edge.attack = true; // quick tap
+    gesture.id = null; gesture.decided = null; touchAttack = false;
+  }
+}
+function onWheel(e) {
+  if (!Input.freeLook) return;
+  Input.zoomMul *= Math.exp(-e.deltaY * 0.0014);
+  e.preventDefault();
+}
+function showStick(on) {
+  if (!stick.el) return;
+  stick.el.style.opacity = on ? '1' : '0';
+  if (on) {
+    stick.el.style.transform = `translate(${stick.ox}px, ${stick.oy}px)`;
+    stick.knob.style.transform = `translate(${stick.x * STICK_R * 0.8}px, ${-stick.y * STICK_R * 0.8}px)`;
+  }
+}
+
+// On-screen action buttons call this.
+export function pressAction(name) { setDevice('touch'); edge[name] = true; }
+
+// ---------------------------------------------------------------- gamepad
+const prevBtn = [];
+let navRepeat = 0, navLast = { x: 0, y: 0 };
+const DEAD = 0.22;
+const dz = (v) => (Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD));
+
+function getPad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const p of pads) if (p && p.connected && p.buttons.length >= 10) return p;
+  return null;
+}
+let padRef = null;
+let padMove = { x: 0, y: 0 };
+
+function pollPad(dt) {
+  const p = getPad();
+  padRef = p;
+  Input.padConnected = !!p;
+  padMove.x = padMove.y = 0; padAttack = false;
+  if (!p) return;
+  Input.padName = p.id;
+  const b = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.45));
+  const hit = (i) => b(i) && !prevBtn[i];
+  let lx = dz(p.axes[0] || 0), ly = dz(p.axes[1] || 0);
+  if (b(14)) lx = -1; if (b(15)) lx = 1; if (b(12)) ly = -1; if (b(13)) ly = 1;
+  const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0);
+  let any = Math.abs(lx) + Math.abs(ly) + Math.abs(rx) + Math.abs(ry) > 0.01;
+  for (let i = 0; i < p.buttons.length; i++) if (b(i)) any = true;
+  if (any) setDevice('pad');
+
+  if (hit(9)) { edge.pause = true; }
+  if (Input.freeLook) {
+    // pan with either stick, zoom with triggers
+    const sp = 900 * dt;
+    Input.panX -= (rx + lx) * sp; Input.panY -= (ry + ly) * sp;
+    const lt = p.buttons[6] ? p.buttons[6].value : 0, rt = p.buttons[7] ? p.buttons[7].value : 0;
+    Input.zoomMul *= Math.exp((rt - lt) * 1.6 * dt);
+    if (hit(11) || hit(10)) Input.recenter = true;
+  }
+  if (Input.gameplay) {
+    padMove.x = lx; padMove.y = -ly;
+    if (hit(2) || hit(7)) edge.attack = true;
+    padAttack = b(2) || b(7);
+    if (hit(0)) edge.jump = true;
+    if (hit(1)) edge.roll = true;
+    if (hit(3)) edge.pickup = true;
+    if (hit(5) || hit(4)) edge.grenade = true;
+  } else {
+    // menus: stick / d-pad with key-repeat
+    const nx = Math.abs(lx) > 0.55 ? Math.sign(lx) : 0, ny = Math.abs(ly) > 0.55 ? Math.sign(ly) : 0;
+    if (nx !== navLast.x || ny !== navLast.y) {
+      navLast = { x: nx, y: ny }; navRepeat = 0.38;
+      if (nx) edge.navX = nx; if (ny) edge.navY = ny;
+    } else if (nx || ny) {
+      navRepeat -= dt;
+      if (navRepeat <= 0) { navRepeat = 0.13; if (nx) edge.navX = nx; if (ny) edge.navY = ny; }
+    }
+    if (hit(0)) edge.confirm = true;
+    if (hit(1)) edge.back = true;
+  }
+  for (let i = 0; i < p.buttons.length; i++) prevBtn[i] = b(i);
+}
+
+export function rumble(strong = 0.5, weak = 0.5, ms = 120) {
+  if (!G.settings || !G.settings.vibration) return;
+  try {
+    if (Input.device === 'pad' && padRef && padRef.vibrationActuator && padRef.vibrationActuator.playEffect) {
+      padRef.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) });
+    } else if (Input.device === 'touch' && navigator.vibrate) {
+      navigator.vibrate(Math.round(ms * 0.5));
+    }
+  } catch (e) { /* haptics unsupported */ }
+}
+
+// ---------------------------------------------------------------- frame API
+export function initInput(layer) {
+  stick.el = document.getElementById('stick');
+  stick.knob = document.getElementById('stick-knob');
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', () => { keys.clear(); kbAttack = mouseAttack = false; });
+  layer.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+  layer.addEventListener('wheel', onWheel, { passive: false });
+  layer.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('gamepadconnected', (e) => { Input.padConnected = true; Input.padName = e.gamepad.id; setDevice('pad'); });
+  window.addEventListener('gamepaddisconnected', () => { Input.padConnected = false; });
+  document.body.dataset.device = Input.device;
+}
+
+export function pollInput(dt) {
+  pollPad(dt);
+  // touch attack: a still finger becomes an attack after a short beat, and repeats while held
+  if (gesture.id !== null && !gesture.decided && performance.now() - gesture.t0 > TAP_MS) {
+    gesture.decided = 'attack'; edge.attack = true; touchAttack = true;
+  }
+  // movement: keyboard + stick + pad, strongest wins
+  let x = 0, y = 0;
+  if (Input.gameplay) {
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) y += 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) y -= 1;
+    if (x || y) { const l = Math.hypot(x, y); x /= l; y /= l; }
+    if (Math.hypot(stick.x, stick.y) > Math.hypot(x, y)) { x = stick.x; y = stick.y; }
+    if (Math.hypot(padMove.x, padMove.y) > Math.hypot(x, y)) { x = padMove.x; y = padMove.y; }
+    const l = Math.hypot(x, y);
+    if (l > 1) { x /= l; y /= l; }
+    if (l < 0.12) { x = 0; y = 0; }
+  } else if (Input.freeLook) {
+    const sp = 700 * dt;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) Input.panX += sp;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) Input.panX -= sp;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) Input.panY += sp;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) Input.panY -= sp;
+    if (keys.has('Equal') || keys.has('NumpadAdd')) Input.zoomMul *= Math.exp(1.5 * dt);
+    if (keys.has('Minus') || keys.has('NumpadSubtract')) Input.zoomMul *= Math.exp(-1.5 * dt);
+  }
+  Input.move.x = x; Input.move.y = y;
+  Input.attackHeld = Input.gameplay && (kbAttack || mouseAttack || padAttack || touchAttack);
+  Input.attack = edge.attack; Input.roll = edge.roll; Input.jump = edge.jump;
+  Input.pickup = edge.pickup; Input.grenade = edge.grenade; Input.pause = edge.pause;
+  Input.confirm = edge.confirm; Input.back = edge.back; Input.navX = edge.navX; Input.navY = edge.navY;
+  if (!edge.roll) Input.rollDir = null;
+  for (const k in edge) edge[k] = typeof edge[k] === 'number' ? 0 : false;
+}
+
+export function endFrame() {
+  Input.panX = Input.panY = 0; Input.zoomMul = 1; Input.recenter = false;
+}
+
+export function resetGameplayInput() {
+  keys.clear(); kbAttack = mouseAttack = padAttack = touchAttack = false;
+  stick.id = null; stick.x = stick.y = 0; showStick(false);
+  gesture.id = null; gesture.decided = null;
+  pointers.clear();
+}
+
+// Button glyphs for prompts, per active device.
+const GLYPH = {
+  pad: { attack: 'X', jump: 'A', roll: 'B', pickup: 'Y', grenade: 'RB', pause: 'START', confirm: 'A', back: 'B' },
+  kbm: { attack: 'J', jump: 'SPACE', roll: 'SHIFT', pickup: 'E', grenade: 'G', pause: 'ESC', confirm: 'ENTER', back: 'ESC' },
+  touch: { attack: 'TAP', jump: 'JUMP', roll: 'SWIPE', pickup: 'TAKE', grenade: 'BOMB', pause: 'II', confirm: 'TAP', back: 'BACK' },
+};
+export const glyph = (action) => (GLYPH[Input.device] || GLYPH.kbm)[action] || '';

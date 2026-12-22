@@ -1,0 +1,171 @@
+// Procedural audio: every sound is synthesised with WebAudio — no asset files.
+// Call Audio.unlock() from a user gesture before anything can play.
+
+import { G } from '../state.js';
+import { rand } from './util.js';
+
+let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
+let ambient = null;
+
+function ensure() {
+  if (ctx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  try {
+    ctx = new AC();
+  } catch (e) { return false; }
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.18;
+  master = ctx.createGain();
+  sfxBus = ctx.createGain(); musicBus = ctx.createGain();
+  sfxBus.connect(master); musicBus.connect(master);
+  master.connect(comp); comp.connect(ctx.destination);
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  Audio.applyVolumes();
+  return true;
+}
+
+// one enveloped oscillator
+function tone(type, f0, f1, dur, vol, o = {}) {
+  const t = ctx.currentTime + (o.delay || 0);
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(Math.max(1, f0), t);
+  if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + (o.attack ?? 0.005));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g); g.connect(o.bus || sfxBus);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+// filtered noise burst
+function noise(dur, vol, o = {}) {
+  const t = ctx.currentTime + (o.delay || 0);
+  const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = o.type || 'bandpass';
+  f.frequency.setValueAtTime(o.f0 ?? 1200, t);
+  if (o.f1) f.frequency.exponentialRampToValueAtTime(o.f1, t + dur);
+  f.Q.value = o.q ?? 1;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + (o.attack ?? 0.004));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(o.bus || sfxBus);
+  src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.02);
+}
+
+const SOUNDS = {
+  swing: (p = 1) => noise(0.13, 0.22, { f0: 900 * p, f1: 2600 * p, q: 1.5 }),
+  heavySwing: () => noise(0.24, 0.3, { f0: 420, f1: 1500, q: 1.2 }),
+  punch: () => { noise(0.07, 0.4, { f0: 500, type: 'lowpass' }); tone('sine', 170, 70, 0.1, 0.5); },
+  hit: () => { noise(0.09, 0.5, { f0: 1700, f1: 500, q: 0.8 }); tone('triangle', 240, 80, 0.12, 0.45); },
+  heavyHit: () => { noise(0.16, 0.6, { f0: 900, f1: 200, type: 'lowpass' }); tone('sine', 150, 42, 0.24, 0.7); },
+  clang: () => { tone('square', 1900, 1500, 0.16, 0.12); tone('triangle', 2900, 2500, 0.25, 0.12); noise(0.05, 0.3, { f0: 5000, type: 'highpass' }); },
+  break: () => { noise(0.3, 0.5, { f0: 3800, f1: 900, q: 0.7 }); tone('square', 900, 180, 0.2, 0.2); tone('triangle', 2400, 700, 0.28, 0.15, { delay: 0.03 }); },
+  hurt: () => { tone('sawtooth', 320, 90, 0.22, 0.38); noise(0.14, 0.4, { f0: 700, type: 'lowpass' }); },
+  roll: () => noise(0.24, 0.2, { f0: 500, f1: 1400, q: 0.8 }),
+  jump: () => tone('sine', 220, 480, 0.13, 0.22),
+  land: () => { noise(0.1, 0.32, { f0: 320, type: 'lowpass' }); tone('sine', 110, 55, 0.1, 0.35); },
+  step: () => noise(0.04, 0.07, { f0: 650, type: 'lowpass' }),
+  pickup: () => { tone('triangle', 520, 520, 0.07, 0.22); tone('triangle', 780, 780, 0.1, 0.22, { delay: 0.06 }); },
+  coin: () => { tone('square', 1320, 1320, 0.05, 0.1); tone('square', 1760, 1760, 0.09, 0.1, { delay: 0.05 }); },
+  heal: () => { tone('sine', 440, 660, 0.25, 0.25); tone('sine', 660, 990, 0.3, 0.18, { delay: 0.1 }); },
+  laser: () => { tone('sawtooth', 1700, 240, 0.13, 0.2); tone('square', 2400, 500, 0.07, 0.1); },
+  bolt: () => { noise(0.1, 0.55, { f0: 1300, f1: 300, type: 'lowpass' }); tone('square', 210, 55, 0.16, 0.4); },
+  empty: () => tone('square', 180, 150, 0.05, 0.16),
+  throw: () => noise(0.2, 0.26, { f0: 1500, f1: 500, q: 2 }),
+  thunk: () => { tone('sine', 190, 60, 0.12, 0.5); noise(0.05, 0.35, { f0: 2400, q: 1 }); },
+  explode: () => { noise(0.75, 0.95, { f0: 1600, f1: 60, type: 'lowpass' }); tone('sine', 110, 26, 0.6, 0.95); noise(0.2, 0.4, { f0: 4000, type: 'highpass' }); },
+  fuse: () => tone('square', 1500, 1500, 0.035, 0.09),
+  fire: () => noise(0.55, 0.36, { f0: 700, f1: 2000, q: 0.5 }),
+  spike: () => { noise(0.08, 0.38, { f0: 3400, q: 2 }); tone('square', 650, 1350, 0.07, 0.14); },
+  saw: () => tone('sawtooth', 520, 780, 0.12, 0.07),
+  zap: () => { tone('sawtooth', 110, 55, 0.3, 0.26); noise(0.26, 0.3, { f0: 3200, q: 4 }); },
+  gate: () => { tone('sawtooth', 62, 44, 0.85, 0.32); noise(0.85, 0.22, { f0: 280, q: 2 }); tone('square', 120, 90, 0.08, 0.2, { delay: 0.8 }); },
+  rumble: () => { noise(1.3, 0.55, { f0: 110, type: 'lowpass' }); tone('sine', 44, 30, 1.2, 0.6); },
+  growl: () => { tone('sawtooth', 96, 58, 0.45, 0.32); noise(0.4, 0.18, { f0: 380, q: 3 }); },
+  roar: () => { tone('sawtooth', 150, 62, 0.75, 0.45); tone('square', 78, 46, 0.8, 0.28); noise(0.7, 0.4, { f0: 650, f1: 260, q: 1.2 }); },
+  bossRoar: () => { tone('sawtooth', 92, 34, 1.5, 0.6); tone('square', 50, 30, 1.6, 0.42); noise(1.5, 0.5, { f0: 480, f1: 140, q: 0.9 }); },
+  hiss: () => noise(0.4, 0.26, { f0: 5200, f1: 2800, q: 1.4 }),
+  skitter: () => { for (let i = 0; i < 4; i++) noise(0.025, 0.12, { f0: 3000 + i * 300, q: 5, delay: i * 0.035 }); },
+  splash: () => noise(0.36, 0.34, { f0: 950, f1: 280, q: 0.6 }),
+  death: () => { tone('sawtooth', 210, 46, 0.5, 0.32); noise(0.3, 0.3, { f0: 560, type: 'lowpass' }); },
+  ui: () => tone('triangle', 620, 620, 0.045, 0.14),
+  uiOk: () => { tone('triangle', 520, 520, 0.06, 0.18); tone('triangle', 780, 780, 0.11, 0.18, { delay: 0.055 }); },
+  uiBack: () => tone('triangle', 360, 270, 0.09, 0.16),
+  deny: () => { tone('square', 150, 150, 0.07, 0.18); tone('square', 118, 118, 0.11, 0.18, { delay: 0.08 }); },
+  bell: () => { for (const [f, v] of [[196, 0.4], [392, 0.2], [587, 0.12], [823, 0.07]]) tone('sine', f, f * 0.995, 2.6, v, { attack: 0.004 }); noise(0.05, 0.2, { f0: 3000, q: 1 }); },
+  horn: () => { for (const f of [110, 165, 220]) { tone('sawtooth', f, f, 1.1, 0.15, { attack: 0.1 }); tone('sawtooth', f * 1.004, f * 1.004, 1.1, 0.12, { attack: 0.12 }); } },
+  cheer: () => { noise(1.6, 0.34, { f0: 950, f1: 1500, q: 0.5, attack: 0.3 }); noise(1.4, 0.18, { f0: 2500, q: 0.8, attack: 0.4 }); },
+  gasp: () => noise(0.7, 0.2, { f0: 1500, f1: 700, q: 0.7, attack: 0.1 }),
+  victory: () => { [262, 330, 392, 523].forEach((f, i) => { tone('sawtooth', f, f, 0.9, 0.16, { delay: i * 0.16, attack: 0.03 }); tone('triangle', f * 2, f * 2, 0.9, 0.1, { delay: i * 0.16, attack: 0.03 }); }); },
+  defeat: () => { [220, 196, 165, 110].forEach((f, i) => tone('sawtooth', f, f * 0.97, 1.2, 0.18, { delay: i * 0.34, attack: 0.06 })); },
+};
+
+const lastPlayed = {};
+
+export const Audio = {
+  unlock() {
+    if (!ensure()) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  },
+  applyVolumes() {
+    if (!ctx) return;
+    const s = G.settings || { master: 0.8, sfx: 1, music: 0.6 };
+    master.gain.value = s.master;
+    sfxBus.gain.value = s.sfx;
+    musicBus.gain.value = s.music;
+  },
+  play(name, arg) {
+    if (!ctx || ctx.state !== 'running') return;
+    const fn = SOUNDS[name];
+    if (!fn) return;
+    // don't stack the same sound within a few ms
+    const now = ctx.currentTime;
+    if (lastPlayed[name] && now - lastPlayed[name] < 0.035) return;
+    lastPlayed[name] = now;
+    try { fn(arg); } catch (e) { /* ignore audio glitches */ }
+  },
+  // Ambient bed: low drone, distant crowd, and a slow minor-key choir pad.
+  startAmbient() {
+    if (!ctx || ambient) return;
+    const out = ctx.createGain(); out.gain.value = 0.0001; out.connect(musicBus);
+    out.gain.linearRampToValueAtTime(1, ctx.currentTime + 3);
+    const nodes = [];
+    // drone
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 210; lp.connect(out);
+    for (const [f, v] of [[55, 0.2], [55.4, 0.16], [82.4, 0.09], [27.5, 0.2]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(lp); o.start(); nodes.push(o);
+    }
+    // crowd murmur
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 620; bp.Q.value = 0.6;
+    const cg = ctx.createGain(); cg.gain.value = 0.05;
+    src.connect(bp); bp.connect(cg); cg.connect(out); src.start(); nodes.push(src);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lfo.frequency.value = 0.13; lg.gain.value = 0.022; lfo.connect(lg); lg.connect(cg.gain); lfo.start(); nodes.push(lfo);
+    ambient = { out, nodes, crowd: cg, timer: 0, step: 0 };
+  },
+  // called every frame: schedules choir chords and follows crowd excitement
+  tick(realDt, excitement = 0, tense = 0) {
+    if (!ctx || !ambient || ctx.state !== 'running') return;
+    ambient.crowd.gain.setTargetAtTime(0.045 + excitement * 0.16, ctx.currentTime, 0.2);
+    ambient.timer -= realDt;
+    if (ambient.timer <= 0) {
+      const chords = [[110, 130.8, 164.8], [98, 123.5, 146.8], [87.3, 110, 130.8], [82.4, 103.8, 123.5]];
+      const ch = chords[ambient.step++ % chords.length];
+      const dur = 5.2;
+      for (const f of ch) for (const m of [1, 2]) {
+        tone('triangle', f * m, f * m, dur, m === 1 ? 0.07 : 0.035, { attack: 1.6, bus: musicBus });
+        tone('sine', f * m * 1.005, f * m * 1.005, dur, 0.04, { attack: 2.0, bus: musicBus });
+      }
+      if (tense > 0.5) tone('sawtooth', ch[0] / 2, ch[0] / 2, dur, 0.1, { attack: 0.8, bus: musicBus });
+      ambient.timer = dur - 1.2 - tense;
+    }
+  },
+  get ready() { return !!ctx && ctx.state === 'running'; },
+};
+void rand;

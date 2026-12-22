@@ -1,0 +1,155 @@
+// Shared combat helpers: movement against the arena and terrain, hit queries,
+// separation, and explosions.
+
+import { G } from '../state.js';
+import { ARENA_R as R } from '../config.js';
+import { Terrain, STEP_UP } from '../world/terrain.js';
+import { angDiff } from '../core/util.js';
+import { FX } from '../core/fx.js';
+import { Audio } from '../core/audio.js';
+
+// Move an entity by (dx,dz), resolving raised ground, the pit wall and pyres.
+// Returns true when something stopped it. climb=true lets it mount ledges.
+export function moveEntity(e, dx, dz, climb = false) {
+  let nx = e.x + dx, nz = e.z + dz, blocked = false;
+  if (Terrain.blocks.length && !climb && (dx || dz)) {
+    const probe = e.r * 0.6, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, lim = e.y + STEP_UP;
+    if (Terrain.heightAt(nx + ux * probe, nz + uz * probe) > lim) {
+      const okX = Terrain.heightAt(e.x + dx + Math.sign(dx) * probe, e.z) <= lim;
+      const okZ = Terrain.heightAt(e.x, e.z + dz + Math.sign(dz) * probe) <= lim;
+      if (okX && Math.abs(dx) >= Math.abs(dz)) nz = e.z;
+      else if (okZ) nx = e.x;
+      else if (okX) nz = e.z;
+      else { nx = e.x; nz = e.z; }
+      blocked = true;
+    }
+  }
+  const lim = R - e.r - 0.15, d = Math.hypot(nx, nz);
+  if (d > lim) { nx *= lim / d; nz *= lim / d; blocked = true; e.hitWall = true; }
+  const A = G.arena;
+  if (A && A.pyresOn && A.pyreY > -1) {
+    for (const p of A.pyres) {
+      const px = nx - p.x, pz = nz - p.z, pd = Math.hypot(px, pz), min = p.r + e.r;
+      if (pd < min && e.y < 3) {
+        const k = pd > 0.001 ? min / pd : 1;
+        nx = p.x + (pd > 0.001 ? px * k : min); nz = p.z + pz * k; blocked = true; e.hitWall = true;
+      }
+    }
+  }
+  e.x = nx; e.z = nz;
+  return blocked;
+}
+
+// Soft separation so bodies don't stack.
+export function separate() {
+  const es = G.enemies, p = G.player;
+  for (let i = 0; i < es.length; i++) {
+    const a = es[i];
+    if (!a.alive || a.noCollide) continue;
+    for (let j = i + 1; j < es.length; j++) {
+      const b = es[j];
+      if (!b.alive || b.noCollide) continue;
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = (a.r + b.r) * 0.9;
+      if (d < min && d > 0.001) {
+        const push = (min - d) * 0.5, ux = dx / d, uz = dz / d;
+        const wa = b.mass / (a.mass + b.mass), wb = 1 - wa;
+        a.x -= ux * push * wa * 2; a.z -= uz * push * wa * 2;
+        b.x += ux * push * wb * 2; b.z += uz * push * wb * 2;
+      }
+    }
+    if (p && p.alive && !p.rolling && Math.abs(p.y - a.y) < 1.2) {
+      const dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz), min = (a.r + p.r) * 0.85;
+      if (d < min && d > 0.001) {
+        const push = min - d, ux = dx / d, uz = dz / d;
+        const wp = a.mass >= 6 ? 1 : 0.35;
+        p.x += ux * push * wp; p.z += uz * push * wp;
+        a.x -= ux * push * (1 - wp); a.z -= uz * push * (1 - wp);
+      }
+    }
+  }
+}
+
+// ---- queries ----
+export function nearestEnemy(x, z, maxDist, dirAng = null, cone = Math.PI) {
+  let best = null, bs = 1e9;
+  for (const e of G.enemies) {
+    if (!e.alive || e.untargetable) continue;
+    const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) - e.r;
+    if (d > maxDist) continue;
+    let score = d;
+    if (dirAng !== null) {
+      const off = Math.abs(angDiff(dirAng, Math.atan2(dz, dx)));
+      if (off > cone && d > 0.8) continue;
+      score = d + off * 3.2;
+    }
+    if (score < bs) { bs = score; best = e; }
+  }
+  return best;
+}
+
+// Damage every enemy inside an arc in front of (x,z). Returns the enemies hit.
+export function hitEnemiesInArc(x, z, facing, range, arc, dmg, o = {}) {
+  const out = [];
+  for (const e of G.enemies) {
+    if (!e.alive || e.untargetable) continue;
+    if (o.y !== undefined && Math.abs((e.y || 0) - o.y) > (o.reach ?? 2.2) + (e.tall || 0)) continue;
+    const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz);
+    if (d - e.r > range) continue;
+    if (d > e.r + 0.5 && Math.abs(angDiff(facing, Math.atan2(dz, dx))) > arc / 2 + Math.atan2(e.r, d) * 0.6) continue;
+    if (e.hurt(typeof dmg === 'function' ? dmg(e) : dmg, { fromX: x, fromZ: z, ...o })) out.push(e);
+  }
+  return out;
+}
+
+export function hitEnemiesInCircle(x, z, r, dmg, o = {}) {
+  const out = [];
+  for (const e of G.enemies) {
+    if (!e.alive || e.untargetable) continue;
+    const d = Math.hypot(e.x - x, e.z - z);
+    if (d - e.r > r) continue;
+    const fall = o.falloff ? 1 - 0.55 * Math.min(1, d / r) : 1;
+    if (e.hurt(dmg * fall, { fromX: x, fromZ: z, ...o })) out.push(e);
+  }
+  return out;
+}
+
+// Damage the player if inside a circle. o.ground: only when near the ground (can be jumped).
+export function hurtPlayerCircle(x, z, r, dmg, o = {}) {
+  const p = G.player;
+  if (!p || !p.alive) return false;
+  const d = Math.hypot(p.x - x, p.z - z);
+  if (d > r + p.r * 0.5) return false;
+  if (o.ground && p.y > (o.y ?? 0) + (o.height ?? 0.75)) return false;
+  if (o.y !== undefined && !o.ground && Math.abs(p.y - o.y) > (o.height ?? 2.4)) return false;
+  return p.hurt(dmg, { fromX: x, fromZ: z, ...o });
+}
+
+export function hurtPlayerArc(x, z, facing, range, arc, dmg, o = {}) {
+  const p = G.player;
+  if (!p || !p.alive) return false;
+  const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
+  if (d - p.r > range) return false;
+  if (d > 0.7 && Math.abs(angDiff(facing, Math.atan2(dz, dx))) > arc / 2) return false;
+  if (o.y !== undefined && Math.abs(p.y - o.y) > (o.height ?? 2.2)) return false;
+  return p.hurt(dmg, { fromX: x, fromZ: z, ...o });
+}
+
+// An explosion hurts everyone; the thrower's own blast is softened.
+export function explode(x, y, z, r, dmg, o = {}) {
+  const owner = o.owner || 'enemy';
+  FX.ring(x, z, 0.4, r, 0.34, { y });
+  FX.burst(x, y + 0.4, z, { n: 26, speed: r * 3.2, up: 9, size: 0.2, life: 0.55, grey: 1 });
+  FX.burst(x, y + 0.3, z, { n: 14, speed: r * 2.2, up: 6, size: 0.3, life: 0.8, grey: [0.1, 0.4], grav: 14 });
+  FX.shake(0.9); FX.flash(0.16); FX.hitstop(0.05);
+  Audio.play('explode');
+  if (owner === 'player' || o.hurtsAll) hitEnemiesInCircle(x, z, r, dmg, { kb: 13, falloff: true, stun: 0.5, src: 'blast' });
+  const pd = owner === 'player' ? dmg * 0.28 : dmg;
+  hurtPlayerCircle(x, z, r * 0.85, pd, { kb: 12, src: 'blast', y, height: 3 });
+}
+
+// Is the player inside an oriented rectangle that starts at (x,z) and runs `len` along ang?
+export function inRect(px, pz, x, z, ang, len, width) {
+  const dx = px - x, dz = pz - z, c = Math.cos(ang), s = Math.sin(ang);
+  const along = dx * c + dz * s, across = -dx * s + dz * c;
+  return along >= 0 && along <= len && Math.abs(across) <= width / 2;
+}

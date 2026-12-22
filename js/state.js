@@ -1,0 +1,49 @@
+// Shared game state. Modules import G and read/write the pieces they own.
+
+export const G = {
+  state: 'boot',        // boot | title | intro | play | clear | armory | dead | victory
+  paused: false,
+  time: 0,              // game time (scaled)
+  dt: 0, realDt: 0,
+  timeScale: 1,
+  hitstop: 0,
+  slowmo: 0,
+  arena: null, space: null,
+  player: null,
+  enemies: [], projectiles: [], pickups: [], hazards: [],
+  platforms: null,      // active platform set in abyss rounds, else null
+  run: null,            // current run (rounds, favor, boons, stats)
+  round: null,          // active round director
+  settings: null,
+  debug: false,
+};
+
+const KEY = 'imperium-gladiator.settings.v1';
+const BEST = 'imperium-gladiator.best.v1';
+
+export const DEFAULT_SETTINGS = {
+  master: 0.8, sfx: 1.0, music: 0.6,
+  shake: 1.0,
+  pigment: 'ash',
+  quality: 'high',
+  vibration: true,
+  aimAssist: true,
+  damageNumbers: true,
+  touchHints: true,
+};
+
+export function loadSettings() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { s = {}; }
+  G.settings = { ...DEFAULT_SETTINGS, ...s };
+  return G.settings;
+}
+export function saveSettings() {
+  try { localStorage.setItem(KEY, JSON.stringify(G.settings)); } catch (e) { /* storage unavailable */ }
+}
+export function loadBest() {
+  try { return JSON.parse(localStorage.getItem(BEST) || 'null'); } catch (e) { return null; }
+}
+export function saveBest(b) {
+  try { localStorage.setItem(BEST, JSON.stringify(b)); } catch (e) { /* storage unavailable */ }
+}

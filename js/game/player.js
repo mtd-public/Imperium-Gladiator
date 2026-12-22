@@ -52,7 +52,7 @@ export class Player {
     this.kx = 0; this.kz = 0; this.iT = 1.2; this.hurtT = 0; this.slowT = 0; this.gasT = 0; this.lavaT = 0;
     this.rolling = null; this.stamina = this.maxStamina; this.stamT = 0; this.stamFlash = 0;
     this.atk = null; this.queued = false; this.combo = 0; this.plunge = false; this.fireT = 0;
-    this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null;
+    this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z;
     this.secondWindUsed = false; this.prompt = null; this.dodgeT = 0; this.airT = 0; this.jumpBuf = 0;
     this.root.visible = true;
     this.rig.anim.action = 'idle'; this.rig.anim.snap = true;
@@ -175,6 +175,7 @@ export class Player {
     }
     this.onBlock = this.grounded ? Terrain.blockAt(this.x, this.z) : null;
     if (this.onBlock) {
+      this.safeX = this.x; this.safeZ = this.z;       // where a fall puts the gladiator back
       Terrain.carry(this, dt);
       if (this.onBlock.crumble) Terrain.crumbleBlock(this.onBlock, this.onBlock.crumbleDelay ?? 1.0, this.onBlock.crumbleBack ?? 4.5);
     }
@@ -198,14 +199,15 @@ export class Player {
     } else this.gasT = Math.min(this.gasT + dt, 0.25);
   }
 
-  // fell off the world: lose blood, wake on the nearest standing stone
+  // fell off the world: lose blood, wake on the stone the leap was made from
+  // (or the nearest one still standing), so a fall is never a shortcut
   fall() {
     this.hp -= 18;
     if (G.run) G.run.stats.taken += 18;
     if (G.round) { G.round.perf.taken += 18; G.round.perf.streak = 0; }
     FX.flash(0.4); Audio.play('hurt'); Crowd.gasp(1);
     if (this.hp <= 0) { this.hp = 0; this.die('fell'); return; }
-    const b = Terrain.nearestSafe(this.x, this.z);
+    const b = Terrain.nearestSafe(this.safeX ?? this.x, this.safeZ ?? this.z);
     const c = b ? Terrain.centreOf(b) : { x: 0, z: 0 };
     this.x = c.x; this.z = c.z; this.y = (b ? b.h : Terrain.heightAt(0, 0)) + 0.2; this.vy = 0; this.grounded = false;
     this.kx = this.kz = 0; this.iT = 1.6; this.rolling = null; this.atk = null;
@@ -517,6 +519,7 @@ export class Player {
       return false;
     }
     dmg *= this.mods.armor * (this.wrath ? 0.5 : 1);
+    if (TRAPS.has(o.src) && G.round) dmg *= G.round.trapMul;      // traps bite harder in the later rounds
     dmg = Math.max(1, Math.round(dmg));
     this.hp -= dmg;
     if (G.run) G.run.stats.taken += dmg;
@@ -574,4 +577,5 @@ export class Player {
     this.shownHp = damp(this.shownHp, this.hp, 10, dt || 0.016);
   }
 }
+const TRAPS = new Set(['spikes', 'saw', 'bombard', 'shockwave', 'fire']);
 void THREE; void TAU; void GRENADES;

@@ -59,6 +59,7 @@ function trample(e, set, dmg, o = {}) {
   for (const t of G.enemies) {
     if (!t.alive || t.untargetable || set.has(t)) continue;
     if (Math.hypot(t.x - e.x, t.z - e.z) > t.r + e.r + 0.45) continue;
+    if (t.proxy) { if (set.has(t.proxy)) continue; set.add(t.proxy); }
     set.add(t);
     t.hurt(dmg, { fromX: e.x - Math.cos(e.facing), fromZ: e.z - Math.sin(e.facing), kb: o.kb ?? 15, stun: o.stun ?? 0.8, heavy: true, src: 'mount' });
     FX.impact(1.4); Audio.play('heavyHit');

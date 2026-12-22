@@ -90,8 +90,8 @@ export function nearestEnemy(x, z, maxDist, dirAng = null, cone = Math.PI) {
 // One blow lands once on a many-part creature (the worm): of all its parts
 // caught in the blow, the most vulnerable one takes it.
 function bestPart(parts, e, d) {
-  const cur = parts.get(e.proxy);
-  if (!cur || (e.mul || 1) > (cur.e.mul || 1) || ((e.mul || 1) === (cur.e.mul || 1) && d < cur.d)) parts.set(e.proxy, { e, d });
+  const owner = e.proxy || e, cur = parts.get(owner);
+  if (!cur || (e.mul || 1) > (cur.e.mul || 1) || ((e.mul || 1) === (cur.e.mul || 1) && d < cur.d)) parts.set(owner, { e, d });
 }
 
 // Damage every enemy inside an arc in front of (x,z). Returns the enemies hit.
@@ -104,7 +104,7 @@ export function hitEnemiesInArc(x, z, facing, range, arc, dmg, o = {}) {
     const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz);
     if (d - e.r > range) continue;
     if (d > e.r + 0.5 && Math.abs(angDiff(facing, Math.atan2(dz, dx))) > arc / 2 + Math.atan2(e.r, d) * 0.6) continue;
-    if (e.proxy) bestPart(parts || (parts = new Map()), e, d); else hit.push(e);
+    if (e.proxy || e.multi) bestPart(parts || (parts = new Map()), e, d); else hit.push(e);
   }
   if (parts) for (const q of parts.values()) hit.push(q.e);
   for (const e of hit) if (e.hurt(typeof dmg === 'function' ? dmg(e) : dmg, { fromX: x, fromZ: z, ...o })) out.push(e);
@@ -118,7 +118,7 @@ export function hitEnemiesInCircle(x, z, r, dmg, o = {}) {
     if (!e.alive || e.untargetable) continue;
     const d = Math.hypot(e.x - x, e.z - z);
     if (d - e.r > r) continue;
-    if (e.proxy) bestPart(parts || (parts = new Map()), e, d); else hit.push([e, d]);
+    if (e.proxy || e.multi) bestPart(parts || (parts = new Map()), e, d); else hit.push([e, d]);
   }
   if (parts) for (const q of parts.values()) hit.push([q.e, q.d]);
   for (const [e, d] of hit) {

@@ -18,7 +18,7 @@ export const LOOKS = {
   spearman: { skin: 0.32, armor: 0.18, trim: 0.5, cloth: 0.1, helm: 'crest', plume: 0.08, pauldron: 'L', chest: 'harness', bulk: 1 },
   gunner: { skin: 0.26, armor: 0.2, trim: 0.42, cloth: 0.07, helm: 'visor', pauldron: 'R', chest: 'plate', bulk: 1 },
   rider: { skin: 0.3, armor: 0.14, trim: 0.5, cloth: 0.05, helm: 'skull', pauldron: 'none', chest: 'bare', bulk: 0.95 },
-  champion: { skin: 0.22, armor: 0.07, trim: 0.62, cloth: 0.04, helm: 'horned', pauldron: 'spiked', chest: 'plate', bulk: 1.38, cape: true },
+  champion: { skin: 0.2, armor: 0.05, trim: 0.7, cloth: 0.03, helm: 'tyrant', pauldron: 'spiked', chest: 'ribs', bulk: 1.38, cape: true },
 };
 
 const geoCache = new Map();
@@ -35,6 +35,15 @@ function partGeos(L) {
   if (L.chest === 'plate') {
     g.box(0.54 * b, 0.1, 0.31, { p: [0, 0.6, 0], v: L.trim });
     g.box(0.06, 0.3, 0.31, { p: [0, 0.46, 0], v: L.trim });
+  } else if (L.chest === 'ribs') {            // a cage of pale ribs over black plate
+    g.box(0.52 * b, 0.34, 0.3, { p: [0, 0.47, 0], v: L.armor });
+    g.box(0.07, 0.4, 0.05, { p: [0, 0.46, 0.15], v: 0.86 });
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+      g.box(0.24 * b, 0.045, 0.05, { p: [s * 0.14 * b, 0.36 + k * 0.105, 0.15], r: [0, 0, s * 0.3], v: 0.84 - k * 0.05 });
+      g.box(0.05, 0.045, 0.3, { p: [s * 0.26 * b, 0.4 + k * 0.105, 0], v: 0.8 - k * 0.05 });
+    }
+    g.box(0.56 * b, 0.07, 0.32, { p: [0, 0.07, 0], v: L.trim });
+    g.octa(0.085, { p: [0, 0.07, 0.17], s: [1, 1.5, 0.5], v: 0.9 });
   } else if (L.chest === 'harness') {
     g.box(0.1, 0.44, 0.31, { p: [0, 0.44, 0], r: [0, 0, 0.62], v: L.armor });
     g.box(0.1, 0.44, 0.31, { p: [0, 0.44, 0], r: [0, 0, -0.62], v: L.armor });
@@ -44,11 +53,16 @@ function partGeos(L) {
   g.box(0.26 * b, 0.42, 0.035, { p: [0, -0.2, -0.14], v: L.cloth });
   for (const s of [-1, 1]) g.box(0.035, 0.3, 0.2, { p: [s * 0.21 * b, -0.14, 0], v: L.trim });
   g.cyl(0.07, 0.085, 0.1, 6, { p: [0, 0.65, 0], v: L.skin });
-  if (L.cape) g.box(0.56 * b, 1.05, 0.05, { p: [0, 0.08, -0.2], r: [0.14, 0, 0], v: L.cloth });
+  if (L.cape) {
+    if (L.helm === 'tyrant') {   // a ragged cloak, torn into strips
+      g.box(0.6 * b, 0.4, 0.05, { p: [0, 0.4, -0.2], r: [0.1, 0, 0], v: L.cloth });
+      [1.05, 0.7, 1.2, 0.85, 1.1].forEach((len, k) => g.box(0.12 * b, len, 0.04, { p: [(k - 2) * 0.12 * b, 0.56 - len / 2, -0.21 - len * 0.07], r: [0.14, 0, (k - 2) * -0.04], v: L.cloth + (k % 2) * 0.03 }));
+    } else g.box(0.56 * b, 1.05, 0.05, { p: [0, 0.08, -0.2], r: [0.14, 0, 0], v: L.cloth });
+  }
   G.torso = g.build();
   // ---- head (origin at the neck) ----
   g = new Geo();
-  if (L.helm !== 'skull') g.sph(0.17, 7, 5, { p: [0, 0.2, 0], v: L.skin });
+  if (L.helm !== 'skull' && L.helm !== 'tyrant') g.sph(0.17, 7, 5, { p: [0, 0.2, 0], v: L.skin });
   switch (L.helm) {
     case 'crest':
       g.sph(0.2, 7, 5, { p: [0, 0.25, -0.01], s: [1, 0.86, 1.06], v: L.armor });
@@ -68,6 +82,23 @@ function partGeos(L) {
         g.seg([s * 0.36, 0.42, 0.04], [s * 0.4, 0.68, 0.1], 0.05, 0.0, 5, { v: L.trim });
       }
       break;
+    case 'tyrant': {             // a bone death-mask under a crown of crooked horns
+      g.cyl(0.2, 0.22, 0.3, 8, { p: [0, 0.2, -0.01], v: L.armor });
+      g.sph(0.2, 7, 4, { p: [0, 0.33, -0.01], s: [1, 0.62, 1], v: L.armor });
+      g.box(0.27, 0.2, 0.05, { p: [0, 0.25, 0.19], v: 0.9 });                 // brow and cheeks
+      g.box(0.17, 0.15, 0.05, { p: [0, 0.09, 0.185], v: 0.82 });              // long jaw
+      for (let k = -2; k <= 2; k++) g.box(0.012, 0.11, 0.055, { p: [k * 0.034, 0.075, 0.19], v: 0.05 });   // teeth
+      for (const s of [-1, 1]) {
+        g.box(0.085, 0.07, 0.03, { p: [s * 0.068, 0.265, 0.205], r: [0, 0, s * -0.3], v: 0.0 });            // sockets
+        g.box(0.03, 0.03, 0.02, { p: [s * 0.066, 0.262, 0.222], v: 3.0 });                                 // eyes
+        g.sweep([[s * 0.17, 0.33, 0], [s * 0.4, 0.36, 0.03], [s * 0.58, 0.54, 0.07], [s * 0.56, 0.8, 0.04], [s * 0.42, 0.94, -0.06], [s * 0.3, 0.88, -0.12], [s * 0.31, 0.77, -0.1]],
+          (t) => 0.075 * (1 - t) + 0.012, { sides: 5, v: [0.42, 0.95] });
+        g.cone(0.04, 0.2, 4, { p: [s * 0.1, 0.5, 0.04], r: [0.2, 0, s * -0.25], v: 0.8 });
+      }
+      g.cone(0.045, 0.3, 4, { p: [0, 0.56, 0.02], r: [0.12, 0, 0], v: 0.86 });
+      g.box(0.035, 0.16, 0.03, { p: [0, 0.4, 0.2], v: 0.86 });
+      break;
+    }
     case 'spike':
       g.sph(0.2, 7, 5, { p: [0, 0.25, 0], s: [1, 0.86, 1.04], v: L.armor });
       g.box(0.3, 0.045, 0.04, { p: [0, 0.2, 0.18], v: 2.0 });

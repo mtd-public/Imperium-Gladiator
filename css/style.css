@@ -186,6 +186,22 @@ body[data-device="touch"][data-state="play"] #touch-buttons { display: grid; }
 .report .line { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pale); }
 .report .line b { color: var(--bone); }
 /* upgrade tracks */
+/* the armory: two columns on a wide screen, one on a narrow one */
+.panel.armory { width: min(100%, 1120px); padding-top: 16px; }
+.arm-grid { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 0 26px; align-items: start; }
+.arm-col > h3:first-child { margin-top: 10px; }
+.armory .cards { grid-template-columns: 1fr; gap: 6px; margin-top: 0; }
+.armory .card { min-height: 0; text-align: left; padding: 8px 12px; gap: 1px 12px; grid-template-columns: 1fr auto; align-items: baseline; }
+.armory .card b { font-size: 21px; grid-column: 1; grid-row: 1; }
+.armory .card em { grid-column: 2; grid-row: 1; }
+.armory .card span { grid-column: 1 / -1; }
+.armory .shop { grid-template-columns: 1fr 1fr; }
+.armory .menu { margin-top: 14px; }
+.armory .track { grid-template-columns: minmax(88px, 0.95fr) minmax(64px, 0.9fr) 2.3fr auto; gap: 10px; }
+@media (max-width: 900px) {
+  .arm-grid { grid-template-columns: 1fr; }
+  .arm-col > h3:first-child { margin-top: 16px; }
+}
 .tracks { display: grid; gap: 6px; }
 .track { display: grid; grid-template-columns: minmax(96px, 1.1fr) minmax(70px, 1fr) 2.6fr auto; align-items: center; gap: 12px; text-align: left; padding: 9px 12px; }
 .track .t-name { font-size: 13px; letter-spacing: 0.16em; }

@@ -21,7 +21,8 @@ const target = () => G.player.mount || G.player;
 // The head leads; every body segment follows the exact path the head took
 // (a trail of points), so it can arc out of the ground and dive back in.
 // Segments are hit through invisible proxy enemies that pass damage to the head.
-const W_N = 15, W_SP = 1.2, TP = 0.25, W_REST = 1.15, W_DEEP = -4.6, W_GRAV = 22;
+const W_S = 1.2;                      // overall size
+const W_N = 15, W_SP = 1.2 * W_S, TP = 0.25, W_REST = 1.15 * W_S, W_DEEP = -5.4, W_GRAV = 22;
 let WM = null;
 function wormGeos() {
   if (WM) return WM;
@@ -81,7 +82,7 @@ function buildWorm(e) {
   gfx.scene.add(body);
   e.bodyGroup = body;
   const head = new THREE.Group();
-  head.scale.setScalar(1.35);
+  head.scale.setScalar(1.35 * W_S);
   body.add(head);
   part(e, g.head, head);
   e.mands = [];
@@ -93,12 +94,12 @@ function buildWorm(e) {
   e.headG = head; e.headUp = new THREE.Vector3(0, 1, 0);
   e.segs = [];
   for (let i = 0; i < W_N; i++) {
-    const t = i / (W_N - 1), sc = lerp(1.2, 0.62, Math.pow(t, 1.6));
+    const t = i / (W_N - 1), sc = lerp(1.2, 0.62, Math.pow(t, 1.6)) * W_S;
     const m = part(e, i === W_N - 1 ? g.tail : g.seg, body);
     m.scale.setScalar(sc);
     e.segs.push({ mesh: m, r: sc, x: e.x, y: -8, z: e.z, up: new THREE.Vector3(0, 1, 0), proxy: null, under: true, burst: false });
   }
-  e.height = 2.7;
+  e.height = 2.7 * W_S;
 }
 
 function wormStep(e, vx, vy, vz, dt) {
@@ -194,6 +195,7 @@ function burst(x, y, z, r) {
 }
 
 // what the worm does next, in order; the second half of the fight adds the tower
+const BITE = 5.4;
 const PLAN = [['breach', 'emerge'], ['breach', 'breach', 'tower', 'emerge']];
 function wormUnder(e, wait) {
   e.mode = 'under'; e.modeT = wait;
@@ -213,8 +215,7 @@ function wormUnder(e, wait) {
   }
 }
 function wormBite(e) {
-  const reach = 4.6;
-  e.bite = { t: 0, wind: 0.6, tele: FX.teleCone(e.px, e.pz, e.yaw, 1.3, reach, 0.6, { follow: e, followAng: true, y: 0 }) };
+  e.bite = { t: 0, wind: 0.6, tele: FX.teleCone(e.px, e.pz, e.yaw, 1.3, BITE, 0.6, { follow: e, followAng: true, y: 0 }) };
   Audio.play('growl');
 }
 function wormSpit(e) {
@@ -232,10 +233,10 @@ TYPES.wormSeg = {
 };
 
 TYPES.worm = {
-  id: 'worm', name: 'The Devourer', r: 1.45, mass: 14, height: 2.7, hp: 760, speed: 6.6, credits: 150, boss: true, poise: true, kbMul: 0,
+  id: 'worm', name: 'The Devourer', r: 1.45 * W_S, mass: 14, height: 2.7 * W_S, hp: 1600, speed: 6.6, credits: 150, boss: true, poise: true, kbMul: 0,
   build: buildWorm,
   init(e) {
-    e.flying = true;
+    e.flying = true; e.multi = true;
     e.px = e.x; e.py = W_DEEP; e.pz = e.z;
     e.yaw = rand(0, TAU); e.dir = new THREE.Vector3(Math.cos(e.yaw), 0, Math.sin(e.yaw)); e.hdir = e.dir.clone();
     e.trail = [];
@@ -243,12 +244,18 @@ TYPES.worm = {
     e.phase = 1; e.step = 0; e.biteCd = 2; e.gape = 0.3; e.dustT = 0; e.wasUnder = true;
     e.segs.forEach((s, i) => {
       const P = spawnEnemy('wormSeg', e.x, e.z, { silent: true });
-      P.proxy = e; P.mul = i === W_N - 1 ? 2 : 1; P.r = s.r * 0.95; P.height = s.r * 2;
+      P.proxy = e; P.mul = i === W_N - 1 ? 1.75 : 0.5; P.r = s.r * 0.95; P.height = s.r * 2;
       s.proxy = P;
     });
     wormUnder(e, 1.3);
   },
-  hurtMul: (e, o) => (o.part ? o.part.mul : 0.7),
+  // the plated body shrugs off half of every blow; the head takes it all; the tail bulb far more
+  hurtMul: (e, o) => (o.part ? o.part.mul : 1),
+  onHurt(e, dmg, o) {
+    if (!o.part || o.part.mul >= 1 || o.quiet) return;
+    FX.sparks(o.part.x, o.part.y + o.part.height * 0.6, o.part.z, 5);
+    if (e.t - (e.hintT || -9) > 4) { e.hintT = e.t; FX.text(o.part.x, o.part.y + o.part.height + 1.2, o.part.z, 'PLATED', 'dim'); Audio.play('clang'); }
+  },
   ai(e, dt) {
     e.modeT -= dt; e.biteCd -= dt;
     const t = target(), sp = e.speed * (e.phase === 2 ? 1.2 : 1);
@@ -282,7 +289,7 @@ TYPES.worm = {
         e.yaw += clamp(angDiff(e.yaw, want), -1.9 * dt, 1.9 * dt);
         const slow = e.bite ? 0.35 : 1;
         wormStep(e, Math.cos(e.yaw) * sp * slow, (W_REST - e.py) * 5, Math.sin(e.yaw) * sp * slow, dt);
-        if (!e.bite && e.biteCd <= 0 && dT < 5.6 && Math.abs(angDiff(e.yaw, toT)) < 0.7) wormBite(e);
+        if (!e.bite && e.biteCd <= 0 && dT < BITE + 1 && Math.abs(angDiff(e.yaw, toT)) < 0.7) wormBite(e);
         if (e.modeT <= 0 && !e.bite) e.mode = 'dive';
         break;
       }
@@ -325,7 +332,7 @@ TYPES.worm = {
         W.t += dt;
         if (W.stage === 'rise') {
           wormStep(e, 0, 10, 0, dt);
-          if (e.py >= 5.4) { W.stage = 'hold'; W.t = 0; Audio.play('bossRoar'); FX.shake(0.6); Crowd.gasp(0.6); }
+          if (e.py >= 6.4) { W.stage = 'hold'; W.t = 0; Audio.play('bossRoar'); FX.shake(0.6); Crowd.gasp(0.6); }
         } else if (W.stage === 'hold') {
           if (W.t > 0.7 + W.shots * 0.62 && W.shots < 5) { W.shots++; wormSpit(e); }
           if (W.t > 4.3) W.stage = 'retract';
@@ -345,14 +352,14 @@ TYPES.worm = {
       if (b.t >= b.wind && !b.done) {
         b.done = true; b.tele.cancel();
         Audio.play('heavyHit'); FX.shake(0.4);
-        hurtPlayerArc(e.px, e.pz, e.yaw, 4.6, 1.3, 26 * e.dmgMul, { kb: 14, y: 0, height: 2.6, attacker: e, src: 'melee' });
+        hurtPlayerArc(e.px, e.pz, e.yaw, BITE, 1.3, 26 * e.dmgMul, { kb: 14, y: 0, height: 2.6, attacker: e, src: 'melee' });
       }
       if (b.t >= b.wind + 0.45 || e.mode !== 'surface') { b.tele.cancel(); e.bite = null; e.biteCd = rand(1.6, 2.4); }
     }
     // ---- bookkeeping: where the head is for everything else in the game ----
     const under = e.py < -0.5;
     if (under !== e.wasUnder) { e.wasUnder = under; if (e.mode !== 'arc' && e.mode !== 'breachWind') erupt(e.px, e.pz, false); }
-    e.x = e.px; e.z = e.pz; e.y = e.py - 1.3; e.facing = e.yaw;
+    e.x = e.px; e.z = e.pz; e.y = e.py - 1.3 * W_S; e.facing = e.yaw;
     e.untargetable = under; e.noCollide = under;
   },
   animate: animWorm,
@@ -475,7 +482,7 @@ function champRoar(e, call) {
 }
 
 TYPES.champion = {
-  id: 'champion', name: "The Imperator's Hand", r: 1.0, mass: 10, hp: 660, speed: 3.1, credits: 150, boss: true, poise: true, kbMul: 0.12,
+  id: 'champion', name: "The Imperator's Hand", r: 1.0, mass: 10, hp: 1500, speed: 3.1, credits: 150, boss: true, poise: true, kbMul: 0.12,
   build(e) { buildHumanoid(e, 'champion', 1.75, 'maul'); e.rig.anim.twoHand = true; },
   init(e) { e.phase = 1; e.cd = 1.6; e.calls = 0; e.called = 0; e.stagger = 0; e.last = ''; },
   hurtMul: (e) => (e.stagger > 0 ? 1.4 : 1),

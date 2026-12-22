@@ -27,6 +27,30 @@ export function initDebug(Game, q) {
       return G.state;
     },
     freeze(on = true) { G.debug.frozen = on; },
+    // scripted input for n frames: act({ move: [x, y], attackHeld: true, attack: true, roll: true ... }, n).
+    // Edge actions (attack, roll, jump, pickup, grenade, ult, pause) fire on the first frame only.
+    act(inp = {}, n = 1, dt = 1 / 60) {
+      const prev = G.debug.pre;
+      let first = true;
+      G.debug.pre = () => {
+        if (inp.move) { Input.move.x = inp.move[0]; Input.move.y = inp.move[1]; }
+        if (inp.attackHeld) Input.attackHeld = true;
+        if (first) for (const k of ['attack', 'roll', 'jump', 'pickup', 'grenade', 'ult', 'pause']) if (inp[k]) Input[k] = true;
+        first = false;
+      };
+      for (let i = 0; i < n; i++) api.step(1, dt);
+      G.debug.pre = prev;
+      return G.state;
+    },
+    // a round with nothing in it: the gladiator alone on the sand
+    arena(type = 'beasts', i = 3) {
+      api.startRound(type, i); api.skipIntro();
+      const rd = G.round;
+      rd.pending.length = 0; rd.waves = []; rd.parts = []; rd.update = () => {}; rd.objective = 'Test';
+      for (const e of [...G.enemies]) e.dispose();
+      G.enemies.length = 0;
+      return rd.def.name;
+    },
     // an empty stage for looking at things: no round logic, no HUD
     stage(floor = 'sand') {
       if (!G.run) Game.startRun(1);
@@ -72,7 +96,29 @@ export function initDebug(Game, q) {
   if (q.get('type') || q.get('round')) setTimeout(() => api.startRound(q.get('type') || null, Number(q.get('round') || 1), Number(q.get('seed') || 4242)), 50);
 
   // ---- autopilot ----
-  const B = { strafe: 1, t: 0, shopT: 0 };
+  const B = { strafe: 1, t: 0, shopT: 0, nav: null };
+  // breadth-first search across the floating stones; returns the point to head for
+  function voidNav(me, target) {
+    const ok = (b) => b.active && b.state === 'idle' && Math.abs(b.h - b.target) < 0.3 && b.h > Terrain.base + 0.5;
+    const cur = Terrain.blockAt(me.x, me.z);
+    if (!G.player.grounded || !cur) return B.nav;                        // in the air: hold the heading
+    const stones = Terrain.blocks.filter((b) => ok(b) || b === cur);      // the stone underfoot counts even while it crumbles
+    const C = (b) => Terrain.centreOf(b);
+    let goal = null, gd = 1e9;
+    for (const b of stones) { const c = C(b), d = Math.hypot(c.x - target.x, c.z - target.z); if (d < gd) { gd = d; goal = b; } }
+    if (goal === cur) return (B.nav = { x: target.x, z: target.z });
+    const prev = new Map([[cur, null]]), q = [cur];
+    while (q.length) {
+      const b = q.shift(), cb = C(b);
+      if (b === goal) break;
+      for (const n of stones) { if (prev.has(n)) continue; const cn = C(n); if (Math.hypot(cn.x - cb.x, cn.z - cb.z) - n.r1 - b.r1 < 3.3) { prev.set(n, b); q.push(n); } }
+    }
+    if (!prev.has(goal)) { G.debug.unreachable = (G.debug.unreachable || 0) + 1; const c = C(cur); return (B.nav = { x: c.x, z: c.z, wait: true }); }   // a stone has drifted away or crumbled: wait for it
+    let n = goal;
+    while (prev.get(n) !== cur) n = prev.get(n);
+    const c = C(n);
+    return (B.nav = { x: c.x, z: c.z });
+  }
   function bot(dt) {
     B.t += dt;
     const p = G.player;
@@ -106,8 +152,13 @@ export function initDebug(Game, q) {
       else { mx = dx / d; mz = dz / d; }
     }
     if (Math.random() < dt * 0.4) B.strafe *= -1;
+    // over the void: hop from stone to stone toward the relic
+    if (relic && Terrain.mode === 'void') {
+      const next = voidNav(me, relic);
+      if (next) { const dx = next.x - me.x, dz = next.z - me.z, d = Math.hypot(dx, dz) || 1; mx = dx / d; mz = dz / d; if (next.wait && d < 0.5) mx = mz = 0; }
+    }
     // danger: step off flooded ground / climb when gas rises
-    const danger = Terrain.dangerAt(me.x, me.z, me.y) || (Terrain.flood.type !== 'none' && Terrain.heightAt(me.x, me.z) < 0.4);
+    const danger = Terrain.dangerAt(me.x, me.z, me.y) || (Terrain.flood.type === 'gas' && Terrain.heightAt(me.x, me.z) < 0.4);
     if (danger || (G.round.objective || '').includes('climb')) {
       const b = Terrain.nearestSafe(me.x, me.z);
       if (b) { const c = Terrain.centreOf(b), dx = c.x - me.x, dz = c.z - me.z, d = Math.hypot(dx, dz) || 1; if (d > 0.8 || danger) { mx = dx / d; mz = dz / d; } }
@@ -116,8 +167,10 @@ export function initDebug(Game, q) {
     Input.move.x = s.x / sl; Input.move.y = (s.y / 0.57735) / sl;
     if (!mx && !mz) Input.move.x = Input.move.y = 0;
     // jump gaps and ledges
-    const ahead = Terrain.heightAt(me.x + mx * 1.3, me.z + mz * 1.3);
-    if (p.grounded && (ahead < me.y - 0.8 || ahead > me.y + 0.35)) Input.jump = true;
+    const look = Terrain.mode === 'void' ? 0.45 : 1.0;
+    const ahead = Terrain.heightAt(me.x + mx * look, me.z + mz * look);
+    const lavaAhead = Terrain.flood.type === 'lava' && ahead < 0.3 && me.y > 0.3;
+    if (p.grounded && (mx || mz) && (ahead < me.y - 0.8 || ahead > me.y + 0.35 || lavaAhead)) Input.jump = true;
     // fight
     if (foe && fd < reach + 0.6) { Input.attack = true; Input.attackHeld = true; }
     else if (foe && gun) { Input.attack = Math.random() < 0.2; Input.attackHeld = true; }

@@ -93,7 +93,8 @@ export class Enemy {
     if (!o.quiet) {
       const at = o.part || this;
       FX.blood(at.x, at.y + at.height * 0.55, at.z, dx, dz, o.heavy ? 12 : 7);
-      if (G.settings.damageNumbers) FX.text(at.x, at.y + at.height + 0.3, at.z, String(Math.round(dmg)), dmg >= 40 ? 'crit' : '');
+      const m = o.part ? o.part.mul : 1;
+      if (G.settings.damageNumbers) FX.text(at.x, at.y + at.height + 0.3, at.z, String(Math.round(dmg)), dmg >= 40 || m > 1 ? 'crit' : m < 1 ? 'dim' : '');
     }
     const killed = this.hp <= 0;
     if (o.src !== 'hazard' && G.player) G.player.onDealt(dmg, this, killed, o);

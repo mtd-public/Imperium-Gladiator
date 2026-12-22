@@ -310,19 +310,25 @@ export const UI = {
     const run = G.run, p = G.player;
     const n = el('div', 'veil');
     const mm = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-    n.innerHTML = `<div class="panel wide">
+    n.innerHTML = `<div class="panel wide armory">
       <h2>The Armory</h2>
       <p class="lede">Round ${roman(run.round)} survived · ${esc(run.rounds[run.round - 1].name)}</p>
-      <div class="report">
-        <div class="grade">${pay.grade}<small>Grade</small></div>
-        <div class="line">Harm taken <b>${pay.taken}</b>${pay.untouched ? ' · <b>untouched</b>' : ''} · Time <b>${mm(pay.time)}</b> · Kills <b>${pay.kills}</b> · Dodges <b>${pay.dodges}</b> · Flair <b>${pay.flair}</b></div>
-        <div class="line">Earned <b>+${pay.fromKills}</b> in the fight · <b>+${pay.amount}</b> for the round</div>
-      </div>
-      <div class="purse"></div>
-      <h3>Upgrades — kept for the whole run</h3><div class="tracks"></div>
-      <h3>Supplies</h3><div class="shop"></div>
-      <h3>The Eye grants one boon</h3><div class="cards"></div>
-      <div class="menu"><button type="button" class="btn primary" data-a="next">${esc(nextLabel)}</button></div></div>`;
+      <div class="arm-grid">
+        <div class="arm-col">
+          <div class="report">
+            <div class="grade">${pay.grade}<small>Grade</small></div>
+            <div class="line">Harm taken <b>${pay.taken}</b>${pay.untouched ? ' · <b>untouched</b>' : ''} · Time <b>${mm(pay.time)}</b> · Kills <b>${pay.kills}</b> · Dodges <b>${pay.dodges}</b> · Flair <b>${pay.flair}</b></div>
+            <div class="line">Earned <b>+${pay.fromKills}</b> in the fight · <b>+${pay.amount}</b> for the round</div>
+          </div>
+          <div class="purse"></div>
+          <h3>Upgrades — kept for the whole run</h3><div class="tracks"></div>
+        </div>
+        <div class="arm-col">
+          <h3>The Eye grants one boon</h3><div class="cards"></div>
+          <h3>Supplies</h3><div class="shop"></div>
+          <div class="menu"><button type="button" class="btn primary" data-a="next">${esc(nextLabel)}</button></div>
+        </div>
+      </div></div>`;
     const cards = n.querySelector('.cards'), shopBox = n.querySelector('.shop'), trackBox = n.querySelector('.tracks'), purse = n.querySelector('.purse'), next = n.querySelector('[data-a="next"]');
     const me = () => stack.find((q) => q.node === n);
     const refocus = (box, idx) => {

@@ -11,7 +11,7 @@ import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { spawnEnemy, livingEnemies } from './enemy.js';
-import { Pickups, spawnProjectile } from './items.js';
+import { Pickups, spawnProjectile, FirePools } from './items.js';
 import { makeWeapon, WEAPON_POOL, GRENADES } from '../items/weapons.js';
 import { Hazards, spikes, flameBars, saw, bombard, shockwave, turret } from './hazards.js';
 
@@ -27,7 +27,7 @@ const NAMES = {
   worm: ['The Devourer', 'Final round'],
   champion: ["The Imperator's Hand", 'Final round'],
 };
-const SAND = new Set(['beasts', 'gladiators', 'mixed', 'worm']);
+const SAND = new Set(['beasts', 'gladiators', 'mixed', 'worm', 'champion']);
 const COST = { duelist: 1.5, swordsman: 2, spearman: 2, gunner: 2.2, axeman: 3, tiger: 2.5, spider: 2.5, spiderRider: 3.6, shark: 3.2 };
 const POOLS = {
   beasts: ['tiger', 'tiger', 'spider', 'shark', 'spiderRider'],
@@ -60,7 +60,7 @@ export const ROUND_TYPES = Object.keys(NAMES);
 export function makeRound(def) {
   const i = def.i, tier = i <= 3 ? 1 : i <= 6 ? 2 : 3;
   const rd = {
-    i, def, tier, rng: makeRng(def.seed), t: 0, objective: '', boss: null, tokens: tier >= 3 ? 3 : 2, done: false,
+    i, def, tier, trapMul: [0.75, 1, 1.15][tier - 1], rng: makeRng(def.seed), t: 0, objective: '', boss: null, tokens: tier >= 3 ? 3 : 2, done: false,
     hpMul: 1 + 0.06 * (i - 1), dmgMul: 1 + 0.045 * (i - 1),
     zoom: 0.9, start: pol(DOWN, 5.5), entry: null, pending: [], spawnT: 0, gateT: [0, 0, 0, 0], idleT: 0,
     waves: [], waveIdx: -1, waveGap: 0, parts: [],
@@ -407,7 +407,8 @@ const SETUP = {
     };
     rd.parts.push(() => {
       rd.objective = 'Slay the Devourer';
-      if (rd.boss && !rd.boss.alive && !rd.done) rd.finish();
+      // the round ends once its death throes have played out
+      if (rd.boss && !rd.boss.alive && !rd.done) { Hazards.retire(); FirePools.clear(); G.player.iT = Math.max(G.player.iT, 0.5); if (rd.boss.deadT > 2.3) rd.finish(); }
     });
   },
   champion(rd) {
@@ -424,7 +425,8 @@ const SETUP = {
       rd.objective = "Fell the Imperator's Hand";
       if (rd.boss && !rd.boss.alive && !rd.done) {
         for (const e of G.enemies) if (e.alive && e !== rd.boss) e.die({ noLoot: true, noReward: true });
-        rd.finish();
+        Hazards.retire(); G.player.iT = Math.max(G.player.iT, 0.5);
+        if (rd.boss.deadT > 1.5) rd.finish();
       }
     });
   },

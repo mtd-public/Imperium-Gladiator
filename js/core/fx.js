@@ -25,6 +25,9 @@ function greyOf(v) { const k = Math.round(Math.min(1, v) * 40); let c = greys.ge
 const plenty = () => (gfx.quality === 'low' ? 0.5 : gfx.quality === 'medium' ? 0.8 : 1);
 let floatLayer, flashEl;
 
+// Where a text of this half width goes so that none of it is cut off by the side of the screen, as long as its own spot is on it.
+const whole = (x, half) => { half += 6; return x + clamp(half - x, 0, half) - clamp(x + half - gfx.w, 0, half); };
+
 export const FX = {
   ready: false,
   init() {
@@ -308,7 +311,7 @@ export const FX = {
     f.word = word; f.who = null; f.up = 0;
     const [cw, h] = word ? [17, 31] : /crit|big/.test(cls) ? [17, 28] : cls.includes('hurt') ? [13, 22] : cls.includes('credit') ? [12, 18] : cls.includes('dim') ? [10, 16] : [11, 19];
     f.w = str.length * cw; f.h = h;
-    const at = worldToScreen(f.x, f.y, f.z);
+    const at = worldToScreen(f.x, f.y, f.z); at.x = whole(at.x, f.w * 0.675);
     for (let k = 0; k < 7; k++) {
       const y0 = at.y - f.up, q = floaters.find((q) => q !== f && q.t > 0 && Math.abs(q.sx - at.x) < (q.w + f.w) / 2 && Math.abs(q.sy - y0) < (q.h + f.h) / 2);
       if (!q) break;
@@ -396,8 +399,9 @@ export const FX = {
       if (f.t <= 0) { f.el.style.display = 'none'; continue; }
       const k = 1 - f.t / f.dur;
       const sp = worldToScreen(f.x, f.y + k * 1.3, f.z);
-      f.sx = sp.x; f.sy = sp.y - f.up;
-      f.el.style.transform = `translate(${f.sx.toFixed(1)}px, ${f.sy.toFixed(1)}px) translate(-50%, -50%) scale(${(1 + (1 - k) * 0.35).toFixed(2)})`;
+      const big = 1 + (1 - k) * 0.35;
+      f.sx = whole(sp.x, f.w * big / 2); f.sy = sp.y - f.up;
+      f.el.style.transform = `translate(${f.sx.toFixed(1)}px, ${f.sy.toFixed(1)}px) translate(-50%, -50%) scale(${big.toFixed(2)})`;
       f.el.style.opacity = String(clamp01(f.t / (f.dur * 0.4)));
     }
   },

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1, 23 December 2026
+
+- Words and numbers that float up beside a fighter are no longer cut off at the sides of a phone's screen.
+
 ## 1.1.0 "Bone & Pixel", 23 December 2026
 
 The game is now shown as pixel art. Everything is still modelled and lit in 3D, then drawn small and

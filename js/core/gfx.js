@@ -186,8 +186,87 @@ function cached(key, make) {
   return g;
 }
 
+// The ink shell of a triangle soup: every triangle again, pushed outward and wound inside out.
+// Vertices that share a position move together (so the shell has no cracks), along the mitre of
+// the faces that meet there, so a box corner keeps an even line on all three sides.
+function inkHull(P, K, thick) {
+  const n = P.length / 3, id = new Int32Array(n), groups = new Map(), acc = [];
+  for (let i = 0; i < n; i++) {
+    const key = Math.round(P[i * 3] * 4096) + ',' + Math.round(P[i * 3 + 1] * 4096) + ',' + Math.round(P[i * 3 + 2] * 4096);
+    let g = groups.get(key);
+    if (g === undefined) { g = acc.length; groups.set(key, g); acc.push([]); }
+    id[i] = g;
+  }
+  const fn = new Float32Array(n);            // face normal per triangle, stored at its first vertex slot x3
+  const FN = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 3) {
+    const a = i * 3;
+    const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2];
+    const vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz);
+    if (l < 1e-12) { fn[i] = 0; continue; }
+    nx /= l; ny /= l; nz /= l; fn[i] = 1;
+    FN[a] = nx; FN[a + 1] = ny; FN[a + 2] = nz;
+    if (!(K[i] > 0 && K[i + 1] > 0 && K[i + 2] > 0)) continue;
+    for (let k = 0; k < 3; k++) {
+      const list = acc[id[i + k]];
+      let seen = false;
+      for (let q = 0; q < list.length; q += 3) if (list[q] * nx + list[q + 1] * ny + list[q + 2] * nz > 0.985) { seen = true; break; }
+      if (!seen) list.push(nx, ny, nz);
+    }
+  }
+  // offset direction per welded vertex: the summed normals, lengthened to the mitre (capped)
+  const off = new Float32Array(acc.length * 3);
+  for (let g = 0; g < acc.length; g++) {
+    const list = acc[g];
+    if (!list.length) continue;
+    let sx = 0, sy = 0, sz = 0;
+    for (let q = 0; q < list.length; q += 3) { sx += list[q]; sy += list[q + 1]; sz += list[q + 2]; }
+    const l = Math.hypot(sx, sy, sz);
+    if (l < 1e-6) continue;
+    sx /= l; sy /= l; sz /= l;
+    let min = 1;
+    for (let q = 0; q < list.length; q += 3) min = Math.min(min, sx * list[q] + sy * list[q + 1] + sz * list[q + 2]);
+    const m = 1 / Math.max(min, 0.42);
+    off[g * 3] = sx * m; off[g * 3 + 1] = sy * m; off[g * 3 + 2] = sz * m;
+  }
+  const out = [], src = [];
+  for (let i = 0; i < n; i += 3) {
+    if (!fn[i] || !(K[i] > 0 && K[i + 1] > 0 && K[i + 2] > 0)) continue;
+    for (const k of [0, 2, 1]) {                   // reversed winding
+      const v = i + k, g = id[v] * 3, t = thick * K[v];
+      out.push(P[v * 3] + off[g] * t, P[v * 3 + 1] + off[g + 1] * t, P[v * 3 + 2] + off[g + 2] * t);
+      src.push(v);
+    }
+  }
+  return { pos: out, src };
+}
+
+// Characters are drawn like inked comic panels: every part carries a black shell a little larger
+// than itself, wound inside out, so only its far side shows - as a line around the silhouette and
+// wherever one form stands proud of another. It lives in the part's own geometry (same mesh, same
+// material), so the outline costs no draw call.  new Geo({ ink: 0.02 })  turns it on for a model;
+// a primitive opts out with { ink: 0 } or scales its line with { ink: 0.5 }.
 export class Geo {
-  constructor() { this.P = []; this.N = []; this.C = []; this.parent = null; this.smoothN = false; }
+  constructor(o = {}) {
+    this.P = []; this.N = []; this.C = []; this.K = []; this.S = []; this.W = [];
+    this.parent = null; this.smoothN = false;
+    this.ink = o.ink ?? 0;          // thickness of the ink shell in model units (0 = none)
+    this.smooth = !!o.smooth;       // default shading for primitives: rounded (true) or faceted (false)
+    // Skinning: every vertex follows one bone, or blends between two (see SkinRig in actors/rig.js).
+    // `bone` is the bone new primitives are bound to; a primitive overrides it with { bone } or
+    // blends with { bw: (x, y, z) => [boneA, boneB, weightOfB] } (model space, bind pose).
+    this.skin = !!o.skin; this.bone = 0;
+  }
+  // Bind what follows to bone i (and, optionally, build it in that bone's bind-pose frame).
+  on(i, origin, fn) {
+    const prevB = this.bone, prevP = this.parent;
+    this.bone = i;
+    if (origin) { const m = new THREE.Matrix4().makeTranslation(origin[0], origin[1], origin[2]); this.parent = prevP ? prevP.clone().multiply(m) : m; }
+    if (fn) { fn(this); this.bone = prevB; this.parent = prevP; }
+    return this;
+  }
 
   // Run fn with every add() transformed by the given parent placement.
   at(p, r, fn, s) {
@@ -203,7 +282,9 @@ export class Geo {
   }
 
   // o: { p:[x,y,z], r:[x,y,z] (YXZ euler), s: number|[x,y,z], v: grey | [greyBottom, greyTop],
-  //      c: accent hex | [hexBottom, hexTop] (self-lit colour, replaces v), e: accent brightness (1) }
+  //      c: accent hex | [hexBottom, hexTop] (self-lit colour, replaces v), e: accent brightness (1),
+  //      sm: true = rounded shading (the primitive's own normals) / false = faceted,
+  //      ink: scale of this primitive's ink line (0 = none) }
   add(g, o = {}) {
     const p = o.p || [0, 0, 0], r = o.r, s = o.s;
     _mat.compose(
@@ -225,10 +306,12 @@ export class Geo {
     const c0 = grad || acc ? 0 : lin(v);
     // accents are stored negated: the shader shows a negative vertex colour unlit, exactly as authored
     const e = -(o.e ?? 1), ca = acc ? tint(grad ? o.c[0] : o.c) : null, cb = acc && grad ? tint(o.c[1]) : ca;
+    const ik = o.ink ?? 1, sm = (o.sm ?? this.smooth) && na ? 1 : 0, bn = o.bone ?? this.bone;
     for (let i = 0; i < pa.count; i++) {
       const ly = pa.getY(i);
       _v.set(pa.getX(i), ly, pa.getZ(i)).applyMatrix4(_mat);
-      this.P.push(_v.x, _v.y, _v.z);
+      this.P.push(_v.x, _v.y, _v.z); this.K.push(ik); this.S.push(sm);
+      if (o.bw) { const w = o.bw(_v.x, _v.y, _v.z); this.W.push(w[0], w[1], w[2]); } else this.W.push(bn, bn, 0);
       if (na) { _v.set(na.getX(i), na.getY(i), na.getZ(i)).applyMatrix3(_nm).normalize(); this.N.push(_v.x, _v.y, _v.z); }
       else this.N.push(0, 1, 0);
       if (acc) {
@@ -257,7 +340,7 @@ export class Geo {
     const len = _d.length() || 1e-4;
     _q2.setFromUnitVectors(_Y, _d.multiplyScalar(1 / len));
     return this.add(cached(`c${r1},${r0},1,${sides}`, () => new THREE.CylinderGeometry(r1, r0, 1, sides)),
-      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e });
+      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw });
   }
   // box beam (w x h cross-section) running from a to b
   beam(a, b, w, h, o = {}) {
@@ -265,21 +348,28 @@ export class Geo {
     const len = _d.length() || 1e-4;
     _q2.setFromUnitVectors(_Y, _d.multiplyScalar(1 / len));
     return this.add(cached(`b${w},1,${h}`, () => new THREE.BoxGeometry(w, 1, h)),
-      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e });
+      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw });
   }
   // Skin a tube along a polyline (parallel-transport frames, so it never twists).
   // pts: [[x,y,z], ...]; radius: number | (t, i) => number.
   // o: { sides, v: grey | [start, end] | (t, i) => grey, band: (i) => grey (hard-edged, per segment),
-  //      flat: [a, b] cross-section scale, up: [x,y,z] first normal hint, capA, capB }
+  //      flat: [a, b] cross-section scale | (t, i) => [a, b], up: [x,y,z] first normal hint, capA, capB,
+  //      sm: rounded shading, ink: ink line scale, c: accent hex | [start, end] (self-lit, replaces v),
+  //      bones: (t, i) => bone | [boneA, boneB, weightOfB]  (skin weights per ring),
+  //      sq: squareness of the cross-section, number | (t, i) => number (1 = ellipse, towards 0 = box) }
   sweep(pts, radius, o = {}) {
     const n = pts.length, sides = o.sides ?? 6;
     if (n < 2) return this;
     const rf = typeof radius === 'function' ? radius : () => radius;
     const v = o.v ?? 0.5;
     const vf = typeof v === 'function' ? v : Array.isArray(v) ? (t) => v[0] + (v[1] - v[0]) * t : () => v;
-    const fa = o.flat ? o.flat[0] : 1, fb = o.flat ? o.flat[1] : 1;
-    const T = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), N = new THREE.Vector3();
-    const rings = [], cols = [], ctr = [];
+    const ff = typeof o.flat === 'function' ? o.flat : () => o.flat || null;
+    const qf = typeof o.sq === 'function' ? o.sq : () => o.sq ?? 1;
+    const acc = o.c !== undefined, ca = acc ? tint(Array.isArray(o.c) ? o.c[0] : o.c) : null, cb = acc ? tint(Array.isArray(o.c) ? o.c[1] : o.c) : null;
+    const ik = o.ink ?? 1, sm = (o.sm ?? this.smooth) ? 1 : 0, skin = [];
+    const T = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Vector3();
+    const nm = this.parent ? new THREE.Matrix3().getNormalMatrix(this.parent) : null;
+    const rings = [], norms = [], cols = [], ctr = [], tans = [];
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       T.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
@@ -288,31 +378,84 @@ export class Geo {
       if (N.lengthSq() < 1e-8) N.set(T.y, T.z, T.x).addScaledVector(T, -(T.x * T.y + T.y * T.z + T.z * T.x));
       N.normalize();
       B.crossVectors(T, N);
-      const t = i / (n - 1), r = rf(t, i), ring = [];
+      const t = i / (n - 1), r = rf(t, i), ring = [], nr = [], fl = ff(t, i), fa = fl ? fl[0] : 1, fb = fl ? fl[1] : 1, sq = qf(t, i);
       for (let j = 0; j < sides; j++) {
-        const ang = (j / sides) * Math.PI * 2, c = Math.cos(ang) * r * fa, sn = Math.sin(ang) * r * fb;
-        P.set(pts[i][0] + N.x * c + B.x * sn, pts[i][1] + N.y * c + B.y * sn, pts[i][2] + N.z * c + B.z * sn);
+        const ang = ((j + (o.phase || 0)) / sides) * Math.PI * 2, c0 = Math.cos(ang), s0 = Math.sin(ang);
+        // a superellipse: sq < 1 pushes the outline out towards its bounding box
+        const cs = sq === 1 ? c0 : Math.sign(c0) * Math.pow(Math.abs(c0), sq), sn = sq === 1 ? s0 : Math.sign(s0) * Math.pow(Math.abs(s0), sq);
+        const c = cs * r * fa, s2 = sn * r * fb;
+        P.set(pts[i][0] + N.x * c + B.x * s2, pts[i][1] + N.y * c + B.y * s2, pts[i][2] + N.z * c + B.z * s2);
         if (this.parent) P.applyMatrix4(this.parent);
         ring.push(P.x, P.y, P.z);
+        // the outward normal of the (possibly flattened, possibly squared) cross-section
+        const nc = sq === 1 ? c0 : Math.sign(c0) * Math.pow(Math.abs(c0), 2 - sq), ns = sq === 1 ? s0 : Math.sign(s0) * Math.pow(Math.abs(s0), 2 - sq);
+        Q.set(N.x * nc / fa + B.x * ns / fb, N.y * nc / fa + B.y * ns / fb, N.z * nc / fa + B.z * ns / fb);
+        if (nm) Q.applyMatrix3(nm);
+        Q.normalize(); nr.push(Q.x, Q.y, Q.z);
       }
       P.set(pts[i][0], pts[i][1], pts[i][2]); if (this.parent) P.applyMatrix4(this.parent);
       ctr.push([P.x, P.y, P.z]);
-      rings.push(ring); cols.push(lin(vf(t, i)));
+      Q.copy(T); if (nm) Q.applyMatrix3(nm).normalize(); tans.push([Q.x, Q.y, Q.z]);
+      rings.push(ring); norms.push(nr);
+      { const w = o.bones ? o.bones(t, i) : (o.bone ?? this.bone); skin.push(typeof w === 'number' ? [w, w, 0] : w); }
+      cols.push(acc ? [-(ca.r + (cb.r - ca.r) * t), -(ca.g + (cb.g - ca.g) * t), -(ca.b + (cb.b - ca.b) * t)] : lin(vf(t, i)));
     }
-    const put = (ring, j, c) => { this.P.push(ring[j * 3], ring[j * 3 + 1], ring[j * 3 + 2]); this.N.push(0, 1, 0); this.C.push(c, c, c); };
-    const putC = (q, c) => { this.P.push(q[0], q[1], q[2]); this.N.push(0, 1, 0); this.C.push(c, c, c); };
+    const col = (c) => { if (typeof c === 'number') this.C.push(c, c, c); else this.C.push(c[0], c[1], c[2]); };
+    const put = (i, j, c) => {
+      const ring = rings[i], nr = norms[i];
+      this.P.push(ring[j * 3], ring[j * 3 + 1], ring[j * 3 + 2]); this.N.push(nr[j * 3], nr[j * 3 + 1], nr[j * 3 + 2]);
+      col(c); this.K.push(ik); this.S.push(sm); this.W.push(skin[i][0], skin[i][1], skin[i][2]);
+    };
+    const putC = (i, sgn, c) => { const q = ctr[i], nrm = tans[i]; this.P.push(q[0], q[1], q[2]); this.N.push(nrm[0] * sgn, nrm[1] * sgn, nrm[2] * sgn); col(c); this.K.push(ik); this.S.push(0); this.W.push(skin[i][0], skin[i][1], skin[i][2]); };
+    const putR = (i, j, sgn, c) => { const ring = rings[i], q = tans[i]; this.P.push(ring[j * 3], ring[j * 3 + 1], ring[j * 3 + 2]); this.N.push(q[0] * sgn, q[1] * sgn, q[2] * sgn); col(c); this.K.push(ik); this.S.push(0); this.W.push(skin[i][0], skin[i][1], skin[i][2]); };
     for (let i = 0; i < n - 1; i++) {
-      const A = rings[i], Bn = rings[i + 1];
-      let ca = cols[i], cb = cols[i + 1];
-      if (o.band) ca = cb = lin(o.band(i));
+      let c0 = cols[i], c1 = cols[i + 1];
+      if (o.band && !acc) c0 = c1 = lin(o.band(i));
       for (let j = 0; j < sides; j++) {
         const k = (j + 1) % sides;
-        put(A, j, ca); put(A, k, ca); put(Bn, k, cb);
-        put(A, j, ca); put(Bn, k, cb); put(Bn, j, cb);
+        put(i, j, c0); put(i, k, c0); put(i + 1, k, c1);
+        put(i, j, c0); put(i + 1, k, c1); put(i + 1, j, c1);
       }
     }
-    if (o.capA) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides, c = o.band ? lin(o.band(0)) : cols[0]; putC(ctr[0], c); put(rings[0], k, c); put(rings[0], j, c); }
-    if (o.capB) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides, c = o.band ? lin(o.band(n - 2)) : cols[n - 1]; putC(ctr[n - 1], c); put(rings[n - 1], j, c); put(rings[n - 1], k, c); }
+    if (o.capA) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides, c = o.band && !acc ? lin(o.band(0)) : cols[0]; putC(0, -1, c); putR(0, k, -1, c); putR(0, j, -1, c); }
+    if (o.capB) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides, c = o.band && !acc ? lin(o.band(n - 2)) : cols[n - 1]; putC(n - 1, 1, c); putR(n - 1, j, 1, c); putR(n - 1, k, 1, c); }
+    return this;
+  }
+  // A limb or a trunk: a tube lofted through key rings [x, y, z, radius, flatA = 1, flatB = 1] and
+  // resampled smoothly to o.n rings. Options as for sweep, except
+  //   bones: (point [x, y, z], t) => bone | [boneA, boneB, weightOfB]
+  loft(keys, o = {}) {
+    const m = keys.length - 1, n = o.n ?? m * 3 + 1, pts = [], rr = [], fl = [];
+    const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+    const K = (j, q) => { const v = keys[Math.max(0, Math.min(m, j))][q]; return v === undefined ? 1 : v; };
+    for (let i = 0; i < n; i++) {
+      const f = (i / (n - 1)) * m, k = Math.min(m - 1, Math.floor(f)), u = f - k;
+      const v = (q) => cr(K(k - 1, q), K(k, q), K(k + 1, q), K(k + 2, q), u);
+      pts.push([v(0), v(1), v(2)]); rr.push(Math.max(0.0015, v(3))); fl.push([Math.max(0.02, v(4)), Math.max(0.02, v(5))]);
+    }
+    const sub = { ...o, flat: (t, i) => fl[i] };
+    if (o.bones) sub.bones = (t, i) => o.bones(pts[i], t);
+    return this.sweep(pts, (t, i) => rr[i], sub);
+  }
+  // Repaint triangles already added (from vertex `from` on): fn(x, y, z, nx, ny, nz) of the face's
+  // centre and normal returns a new grey, or undefined to leave it. Whole faces, so edges stay hard.
+  paint(fn, from = 0, to = this.P.length / 3) {
+    const P = this.P, C = this.C;
+    for (let i = from; i < to; i += 3) {
+      const a = i * 3;
+      const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+      const v = fn((P[a] + P[a + 3] + P[a + 6]) / 3, (P[a + 1] + P[a + 4] + P[a + 7]) / 3, (P[a + 2] + P[a + 5] + P[a + 8]) / 3, nx / l, ny / l, nz / l);
+      if (v !== undefined) { const c = lin(v); for (let k = 0; k < 9; k++) C[a + k] = c; }
+    }
+    return this;
+  }
+  get count() { return this.P.length / 3; }       // vertices so far: a mark to hand to paint() or warp()
+  // Reshape everything added so far: fn(x, y, z, vertexIndex, out) writes the new position into out.
+  // (For proportions that no single matrix gives, e.g. longer legs under an unchanged trunk.)
+  warp(fn, from = 0, to = this.P.length / 3) {
+    const P = this.P, o = [0, 0, 0];
+    for (let i = from; i < to; i++) { fn(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], i, o); P[i * 3] = o[0]; P[i * 3 + 1] = o[1]; P[i * 3 + 2] = o[2]; }
     return this;
   }
   // extruded 2D shape (in XY, depth along +Z)
@@ -322,11 +465,46 @@ export class Geo {
   }
 
   build() {
+    const P = this.P, n = P.length / 3, S = this.S, K = this.K;
+    const H = this.ink > 0 ? inkHull(P, K, this.ink) : null, hull = H ? H.pos : null, hn = hull ? hull.length / 3 : 0;
+    const pos = new Float32Array((n + hn) * 3), col = new Float32Array((n + hn) * 3), nor = new Float32Array((n + hn) * 3);
+    pos.set(P); col.set(this.C);
+    // faceted by default; a vertex flagged smooth keeps the normal its primitive gave it
+    for (let i = 0; i < n; i += 3) {
+      const a = i * 3;
+      const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2];
+      const vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      for (let k = 0; k < 3; k++) {
+        const q = a + k * 3;
+        if (this.smoothN || S[i + k]) { nor[q] = this.N[q]; nor[q + 1] = this.N[q + 1]; nor[q + 2] = this.N[q + 2]; }
+        else { nor[q] = nx; nor[q + 1] = ny; nor[q + 2] = nz; }
+      }
+    }
+    if (hull) {
+      pos.set(hull, n * 3);                       // colour stays 0,0,0: black under any light
+      for (let i = 0; i < hn; i += 3) {
+        const a = (n + i) * 3;
+        const ux = pos[a + 3] - pos[a], uy = pos[a + 4] - pos[a + 1], uz = pos[a + 5] - pos[a + 2];
+        const vx = pos[a + 6] - pos[a], vy = pos[a + 7] - pos[a + 1], vz = pos[a + 8] - pos[a + 2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+        for (let k = 0; k < 3; k++) { const q = a + k * 3; nor[q] = nx; nor[q + 1] = ny; nor[q + 2] = nz; }
+      }
+    }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3));
-    if (this.smoothN) g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3));
-    else g.computeVertexNormals(); // non-indexed => faceted
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (this.skin) {
+      const W = this.W, si = new Uint16Array((n + hn) * 4), sw = new Float32Array((n + hn) * 4);
+      const put = (dst, v) => { const w = W[v * 3 + 2]; si[dst * 4] = W[v * 3]; si[dst * 4 + 1] = W[v * 3 + 1]; sw[dst * 4] = 1 - w; sw[dst * 4 + 1] = w; };
+      for (let i = 0; i < n; i++) put(i, i);
+      for (let i = 0; i < hn; i++) put(n + i, H.src[i]);
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+      g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    }
     g.computeBoundingSphere();
     return g;
   }
@@ -486,7 +664,10 @@ export function render() { gfx.renderer.render(gfx.scene, gfx.camera); }
 
 // Dispose a subtree's geometries (materials are shared and long-lived).
 export function disposeTree(obj) {
-  obj.traverse((o) => { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); });
+  obj.traverse((o) => {
+    if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose();
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();      // its bone texture
+  });
   if (obj.parent) obj.parent.remove(obj);
 }
 

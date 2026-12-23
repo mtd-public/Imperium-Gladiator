@@ -6,7 +6,7 @@
 
 import { G } from './state.js';
 import { Input, pollInput, endFrame } from './core/input.js';
-import { cam, render, worldToScreenDir, updateCamera } from './core/gfx.js';
+import { gfx, cam, render, worldToScreenDir, updateCamera } from './core/gfx.js';
 import { FX } from './core/fx.js';
 import { Terrain } from './world/terrain.js';
 import { Crowd } from './world/crowd.js';
@@ -20,7 +20,7 @@ import { TRACKS, trackCost } from './game/upgrades.js';
 export function initDebug(Game, q) {
   G.debug = { god: q.get('god') === '1', pre: null, frozen: false, log: [] };
   const api = {
-    G, Game, Input, UI, Terrain, Crowd, FX, cam, TYPES, ROUND_TYPES,
+    G, Game, Input, UI, Terrain, Crowd, FX, gfx, cam, TYPES, ROUND_TYPES,
     // advance the simulation by hand (no rendering): fast and deterministic for tests
     step(n = 1, dt = 1 / 60) {
       for (let i = 0; i < n; i++) { pollInput(dt); if (G.debug.pre) G.debug.pre(dt); Game.update(dt); endFrame(); }

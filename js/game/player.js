@@ -34,7 +34,7 @@ export class Player {
     gfx.scene.add(this.root);
     this.aura = glowSprite(5.5, 0); this.aura.renderOrder = 4;
     gfx.scene.add(this.aura);
-    this.r = PLAYER.radius; this.mass = 2; this.height = 1.9;
+    this.r = PLAYER.radius; this.mass = 2; this.height = this.rig.height;
     this.mods = { ...BASE_MODS };
     this.reset();
   }

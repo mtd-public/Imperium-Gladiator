@@ -20,7 +20,7 @@ export function buildHumanoid(e, look, scale = 1, held = null, shield = false) {
   e.meshes.push(...rig.meshes);
   if (held) { rig.setHeld(weaponModel(held)); rig.anim.armed = true; }
   if (shield) { rig.setShield(weaponModel('shield')); rig.anim.shield = true; }
-  e.height = 1.95 * scale;
+  e.height = rig.height;
 }
 
 export function animHumanoid(e, dt) {

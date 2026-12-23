@@ -1,9 +1,10 @@
 // The final round: either the Devourer (a colossal segmented worm that swims
 // through the sand) or the Imperator's Hand (a brute champion with a maul).
 
-import { THREE, Geo, MAT, gfx, disposeTree } from '../core/gfx.js';
+import { THREE, gfx, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ARENA_R as R } from '../config.js';
+import { ARENA_R as R, ACCENT, RAMP } from '../config.js';
+import { bakeModel, instance } from '../actors/rig.js';
 import { damp, angDiff, rand, clamp, clamp01, chance, lerp, smooth, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
@@ -23,82 +24,141 @@ const target = () => G.player.mount || G.player;
 // Segments are hit through invisible proxy enemies that pass damage to the head.
 const W_S = 1.2;                      // overall size
 const W_N = 15, W_SP = 1.2 * W_S, TP = 0.25, W_REST = 1.15 * W_S, W_DEEP = -5.4, W_GRAV = 22;
+const W_PET = 6;                      // petals of the maw
+const segR = (i) => lerp(1.2, 0.62, Math.pow(i / (W_N - 1), 1.6)) * W_S;
+const segZ = (i) => -(i + 1) * W_SP;
 let WM = null;
-function wormGeos() {
+// A leviathan of the void: a hide as black as space and flecked with stars, arched with bone, rowing
+// itself along on bristling fins. The head is a closed bud of bone in a ruff of thorns; it blooms into
+// a six-petalled maw around a throat lit by its own acid. The caged lantern on its tail is its weak spot.
+function wormModel() {
   if (WM) return WM;
-  WM = {};
-  // body segment: unit radius, axis along Z
-  let g = new Geo();
-  g.sph(0.88, 8, 6, { v: 0.03 });
-  g.cyl(1, 1, 0.92, 10, { r: [PI / 2, 0, 0], v: 0.1 });
-  for (const z of [-0.36, 0.36]) g.torus(1.02, 0.09, 4, 12, { p: [0, 0, z], v: 0.24 });
-  g.box(0.95, 0.2, 0.82, { p: [0, 0.96, 0], v: 0.74 });                       // pale dorsal plate
-  g.cone(0.17, 0.95, 4, { p: [0, 1.4, -0.12], r: [-0.45, 0, 0], v: [0.74, 0.1] });
-  for (const s of [-1, 1]) {
-    g.sph(0.11, 6, 4, { p: [s * 0.99, 0.15, 0], v: 2.8 });                     // running lights
-    g.box(0.12, 0.5, 0.6, { p: [s * 0.97, -0.45, 0], r: [0, 0, s * 0.35], v: 0.2 });
-  }
-  WM.seg = g.build();
-  // tail: tapers to a stinger with a glowing bulb — the weak point
-  g = new Geo();
-  g.cyl(0.45, 1, 1.1, 10, { r: [-PI / 2, 0, 0], p: [0, 0, -0.1], v: 0.1 });
-  g.torus(1.02, 0.09, 4, 12, { p: [0, 0, 0.36], v: 0.24 });
-  g.sph(0.62, 8, 6, { p: [0, 0.1, -0.95], v: 3.2 });
-  g.cone(0.2, 1.3, 5, { p: [0, 0.1, -1.9], r: [-PI / 2, 0, 0], v: [0.9, 0.3] });
-  for (const s of [-1, 1]) g.cone(0.1, 0.7, 4, { p: [s * 0.5, 0.1, -1.2], r: [-PI / 2, s * 0.5, 0], v: 0.8 });
-  WM.tail = g.build();
-  // head: an eyeless drum that opens into a ring of teeth
-  g = new Geo();
-  g.cyl(0.8, 1.05, 1.6, 10, { r: [PI / 2, 0, 0], p: [0, 0, 0.5], v: 0.1 });
-  g.sph(0.95, 8, 6, { p: [0, 0, -0.25], v: 0.05 });
-  g.torus(1.07, 0.1, 4, 12, { p: [0, 0, -0.1], v: 0.24 });
-  g.torus(0.84, 0.1, 4, 12, { p: [0, 0, 1.28], v: 0.5 });
-  g.cyl(0.74, 0.74, 0.06, 10, { r: [PI / 2, 0, 0], p: [0, 0, 1.3], v: 0.0 });  // the gullet
-  g.sph(1.0, 9, 6, { p: [0, 0.38, 0.35], s: [0.86, 0.6, 1.3], v: [0.5, 0.86] });   // skull plate
-  for (let k = 0; k < 3; k++) g.cone(0.16, 1.1 - k * 0.2, 4, { p: [0, 1.25 - k * 0.12, -0.1 - k * 0.5], r: [-0.7, 0, 0], v: [0.74, 0.1] });
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * TAU, c = Math.cos(a), s = Math.sin(a);
-    g.seg([c * 0.72, s * 0.72, 1.25], [c * 0.5, s * 0.5, 1.95], 0.11, 0.005, 4, { v: 0.97 });
-    if (k % 2 === 0) g.seg([c * 0.45, s * 0.45, 1.2], [c * 0.28, s * 0.28, 1.6], 0.08, 0.005, 4, { v: 0.85 });
-  }
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) g.sph(0.1, 6, 4, { p: [s * 0.98, 0.12, 0.9 - k * 0.45], v: 2.8 });
-  WM.head = g.build();
-  // one of four hooked mandibles: origin at the hinge, +X is outward
-  g = new Geo();
-  g.sweep([[0, 0, 0], [0.3, 0, 0.6], [0.28, 0, 1.3], [-0.2, 0, 1.9]], (t) => 0.2 * (1 - t) + 0.02, { sides: 5, v: [0.35, 0.97] });
-  WM.mand = g.build();
+  const table = [['head', null, 0, 0, 0], ['ruff', 'head', 0, 0, -0.35]];
+  for (let k = 0; k < W_PET; k++) { const a = (k / W_PET) * TAU + PI / 2; table.push(['pet' + k, 'head', Math.cos(a) * 1.3, Math.sin(a) * 1.3, 0.75]); }
+  for (let i = 0; i < W_N; i++) table.push(['seg' + i, null, 0, 0, segZ(i)]);
+  for (let i = 1; i < W_N - 1; i++) for (const s of [-1, 1]) table.push([(s > 0 ? 'finL' : 'finR') + i, 'seg' + i, s * segR(i) * 0.86, -segR(i) * 0.42, segZ(i)]);
+  const VOID = 0.055, BONE = 0.88, acid = ACCENT.acid;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;      // the same stars every time
+  WM = bakeModel(table, 0.045, (g, I, B) => {
+    // ---- one unbroken hide from the neck to the tail ----
+    const keys = [[0.45, 1.42], [0, 1.5]], own = [];
+    for (let i = 0; i < W_N; i++) {
+      const r = segR(i), z = segZ(i);
+      keys.push([z + W_SP * 0.5, r * 0.8], [z + W_SP * 0.18, r], [z - W_SP * 0.2, r * 0.98]);
+      own.push(z);
+    }
+    keys.push([segZ(W_N - 1) - 0.95, 0.4]);
+    const at = (p) => {                      // skin weights: glide from one segment's bone to the next
+      const f = -p[2] / W_SP - 1, i = Math.floor(f), u = smooth(f - i);
+      const bone = (k) => (k < 0 ? I.head : I['seg' + Math.min(W_N - 1, k)]);
+      return i >= W_N - 1 ? bone(W_N - 1) : [bone(i), bone(i + 1), u];
+    };
+    g.loft(keys.map(([z, r]) => [0, 0, z, r]), { n: 78, sides: 14, v: VOID, capB: true, up: [0, 1, 0], bones: at });
+    for (let i = 0; i < W_N; i++) {
+      const r = segR(i), S = I['seg' + i];
+      g.on(S, B['seg' + i], () => {
+        // bone arches: a broad vertebra over the back whose ribs run to points down the flanks
+        const arch = (z, rr, w, th, span, v) => {
+          const pts = []; for (let j = -8; j <= 8; j++) { const a = (j / 8) * span; pts.push([Math.sin(a) * rr, Math.cos(a) * rr, z - 0.16 * Math.abs(Math.sin(a))]); }
+          g.sweep(pts, (t) => { const q = 1 - Math.abs(t * 2 - 1); return 0.02 + w * Math.pow(q, 0.6); }, { sides: 6, flat: [th, 1], v, up: [0, -1, 0], ink: 0.8 });
+        };
+        arch(0.02, r * 1.02, 0.2 * r, 0.62, 2.05, i % 2 ? BONE - 0.1 : BONE);
+        arch(-0.42 * r, r * 0.95, 0.07 * r, 1, 1.75, 0.36);
+        // belly plates, overlapping like the soles of armoured boots: what you see when it rears up
+        for (const [z, w, v] of [[0.3, 0.86, 0.34], [-0.34, 0.8, 0.26]]) {
+          const pts = []; for (let j = -5; j <= 5; j++) { const q = PI + (j / 5) * w; pts.push([Math.sin(q) * r * 0.99, Math.cos(q) * r * 0.99, z * r + 0.14 * r * Math.cos((j / 5) * 1.5)]); }
+          g.sweep(pts, (t) => { const q = 1 - Math.abs(t * 2 - 1); return 0.02 + 0.24 * r * Math.pow(q, 0.45); }, { sides: 6, flat: [0.3, 1], v, up: [0, 1, 0], ink: 0.7 });
+        }
+        // dorsal thorns, tall behind the head and dwindling
+        const h = (i % 2 ? 0.7 : 1.25) * r * lerp(1.15, 0.6, i / W_N);
+        g.sweep([[0, r * 0.98, 0.12], [0, r + h * 0.5, 0.02], [0, r + h * 0.9, -0.3 * r], [0, r + h, -0.75 * r]], (t) => 0.17 * r * (1 - t) + 0.008, { sides: 5, flat: [1, 0.7], v: [BONE, 0.3], sm: false });
+        for (const s of [-1, 1]) {
+          // spiracles: acid-lit slits along the flanks
+          if (i < W_N - 1) {
+            const c = [s * Math.sin(1.42) * r * 0.99, Math.cos(1.42) * r * 0.99, 0.46 * r];
+            g.sph(0.17 * r, 7, 5, { p: c, s: [0.45, 1, 0.62], v: 0.02, ink: 0.6 });
+            g.sph(0.11 * r, 6, 5, { p: [c[0] * 1.045, c[1], c[2]], s: [0.4, 1.1, 0.55], c: acid.core, ink: 0 });
+          }
+          // stars in the hide
+          for (let k = 0; k < 5; k++) { const a = s * (0.25 + rnd() * 1.5), z = (rnd() - 0.5) * W_SP * 0.8, q = 0.018 + rnd() * rnd() * 0.05; g.octa(q, { p: [Math.sin(a) * r * 1.005, Math.cos(a) * r * 1.005, z], v: 2.4, ink: 0, sm: false }); }
+        }
+      });
+      // bristle fins: they row in a wave down the body
+      if (i > 0 && i < W_N - 1) for (const s of [-1, 1]) {
+        const n = (s > 0 ? 'finL' : 'finR') + i;
+        g.on(I[n], B[n], () => {
+          g.sweep([[0, 0, 0], [s * 0.45 * r, 0.1 * r, -0.05], [s * 0.85 * r, -0.12 * r, -0.2 * r], [s * 1.1 * r, -0.5 * r, -0.36 * r]], (t) => 0.2 * r * (1 - t) + 0.01, { sides: 5, flat: [0.5, 1.2], v: [0.12, 0.6], sm: false });
+          for (let k = 0; k < 2; k++) g.sweep([[s * 0.2 * r, 0.02, 0.06 - k * 0.16], [s * 0.75 * r, 0.2 * r, 0.14 - k * 0.3], [s * 1.05 * r, 0.06 * r, 0.1 - k * 0.42]], (t) => 0.05 * r * (1 - t) + 0.004, { sides: 4, v: [0.3, 0.92], ink: 0.6 });
+        });
+      }
+    }
+    // ---- the tail: a lantern of acid in a cage of ribs, and the sting beyond it ----
+    g.on(I['seg' + (W_N - 1)], B['seg' + (W_N - 1)], () => {
+      g.sph(0.62, 10, 8, { p: [0, 0.06, -1.55], c: [acid.core, acid.hot], ink: 0 });
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * TAU + 0.26, c = Math.cos(a), q = Math.sin(a);
+        g.sweep([[c * 0.36, q * 0.36, -0.75], [c * 0.72, q * 0.72 + 0.03, -1.2], [c * 0.74, q * 0.74 + 0.06, -1.75], [c * 0.36, q * 0.36 + 0.08, -2.25], [c * 0.05, q * 0.05 + 0.1, -2.5]], (t) => 0.075 * (1 - 0.4 * t), { sides: 5, v: [0.4, BONE] });
+      }
+      g.sweep([[0, 0.1, -2.35], [0, 0.22, -2.9], [0, 0.62, -3.35], [0, 1.2, -3.5]], (t) => 0.16 * (1 - t) + 0.008, { sides: 6, v: [0.5, 0.98] });
+      for (const s of [-1, 1]) g.sweep([[s * 0.1, 0.1, -2.4], [s * 0.45, 0.14, -2.75], [s * 0.7, 0.36, -2.95]], (t) => 0.09 * (1 - t) + 0.006, { sides: 5, v: [0.5, 0.95] });
+    });
+    // ---- the head: gullet, teeth, petals, ruff ----
+    g.on(I.head, null, () => {
+      g.torus(1.36, 0.16, 6, 18, { p: [0, 0, 0.72], v: 0.3 });
+      g.cyl(1.3, 1.3, 0.05, 18, { p: [0, 0, 0.78], r: [PI / 2, 0, 0], v: 0.015, ink: 0 });
+      for (const [r, hex, z] of [[0.86, acid.deep, 0.81], [0.66, acid.mid, 0.825], [0.46, acid.core, 0.84], [0.24, acid.hot, 0.855]]) g.cyl(r, r, 0.03, 16, { p: [0, 0, z], r: [PI / 2, 0, 0], c: hex, ink: 0 });   // a throat full of light
+      for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU, c = Math.cos(a), q = Math.sin(a), L = k % 2 ? 0.55 : 0.8; g.sweep([[c * 1.2, q * 1.2, 0.76], [c * 1.12, q * 1.12, 0.76 + L * 0.6], [c * 0.86, q * 0.86, 0.76 + L]], (t) => 0.09 * (1 - t) + 0.005, { sides: 5, v: 0.97, ink: 0.7 }); }
+      for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + 0.2, c = Math.cos(a), q = Math.sin(a); g.sweep([[c * 0.92, q * 0.92, 0.8], [c * 0.8, q * 0.8, 1.05], [c * 0.58, q * 0.58, 1.18]], (t) => 0.06 * (1 - t) + 0.004, { sides: 4, v: 0.9, ink: 0.6 }); }
+    });
+    for (let k = 0; k < W_PET; k++) {        // petals, modelled closed: together they make one bone bud
+      const a = (k / W_PET) * TAU + PI / 2, c = Math.cos(a), q = Math.sin(a), bn = I['pet' + k];
+      const P = (r, z, tan = 0) => [c * r - q * tan, q * r + c * tan, z];
+      const path = [[1.3, 0.62], [1.56, 1.1], [1.62, 1.7], [1.42, 2.35], [1.0, 2.95], [0.5, 3.4], [0.14, 3.72]], m0 = g.count;
+      const half = (t) => [0.74, 0.88, 0.92, 0.8, 0.56, 0.28, 0.05];
+      g.loft(path.map(([r, z], j) => [...P(r, z), 1, 0.15 - j * 0.012, half()[j]]), { n: 14, sides: 10, v: BONE, capA: true, capB: true, up: [c, q, 0], bone: bn, sq: 0.9 });
+      g.paint((x, y, z, nx, ny) => (nx * c + ny * q < -0.12 ? 0.06 : Math.abs(-x * q + y * c) < 0.07 && z > 0.9 && z < 3.1 ? 0.2 : undefined), m0);        // black lining, a dark seam down the back
+      g.sweep([P(1.5, 0.7), P(1.8, 1.2), P(1.86, 1.75), P(1.62, 2.45), P(1.14, 3.1)], (t) => 0.06 * (1 - 0.6 * t), { sides: 5, v: 0.97, bone: bn, ink: 0.6 });         // keel
+      for (let j = 0; j < 3; j++) g.sweep([P(1.76 - j * 0.03, 1.15 + j * 0.5), P(2.1 - j * 0.08, 1.05 + j * 0.5), P(2.3 - j * 0.16, 0.82 + j * 0.5)], (t) => 0.075 * (1 - t) + 0.005, { sides: 4, v: [BONE, 0.35], bone: bn, sm: false });
+      g.sweep([P(0.22, 3.6), P(0.1, 3.95), P(-0.16, 4.2)], (t) => 0.1 * (1 - t) + 0.006, { sides: 5, v: 0.98, bone: bn });                                               // the hook at the tip
+      for (const s of [-1, 1]) for (let j = 0; j < 5; j++) {                                                                                                         // teeth down both edges, folded inward
+        const u = j / 4, r = lerp(1.44, 0.72, u * u), z = lerp(1.1, 3.05, u), w = s * lerp(0.76, 0.34, u), L = 0.5 - 0.2 * u;
+        g.sweep([P(r - 0.06, z, w), P(r - L * 0.6, z + 0.08, w * 0.86), P(r - L, z + 0.18, w * 0.66)], (t) => 0.075 * (1 - t) + 0.004, { sides: 4, v: 0.97, bone: bn, ink: 0.6 });
+      }
+    }
+    g.on(I.ruff, B.ruff, () => {             // a ruff of thorns strung with torn membrane: a black sun behind the bud
+      const N = 14, len = (k) => (k % 2 ? 1.55 : 2.35), rib = [];
+      for (let k = 0; k < N; k++) {
+        const a = (k / N) * TAU + PI / 2, c = Math.cos(a), q = Math.sin(a), L = len(k) * (1 + 0.16 * q);
+        const pts = [[c * 1.34, q * 1.34, 0.1], [c * (1.4 + L * 0.45), q * (1.4 + L * 0.45), 0.12], [c * (1.4 + L * 0.85), q * (1.4 + L * 0.85), -0.22], [c * (1.35 + L), q * (1.35 + L), -0.75]];
+        g.sweep(pts, (t) => 0.13 * (1 - t) + 0.008, { sides: 5, v: [0.45, 0.97] }); rib.push(pts);
+      }
+      for (let k = 0; k < N; k++) {
+        const A = rib[k], Bq = rib[(k + 1) % N], sag = (p, r, z) => { const m = [(p[0] + r[0]) / 2, (p[1] + r[1]) / 2, (p[2] + r[2]) / 2 + z]; return [m[0] * 0.9, m[1] * 0.9, m[2]]; };
+        const web = (x, y, z, v) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...x, ...y, ...z, ...x, ...z, ...y]), 3)); geo.computeVertexNormals(); g.add(geo, { v, ink: 0, sm: false }); };
+        const m0 = sag(A[0], Bq[0], 0), m1 = sag(A[1], Bq[1], 0.04);
+        web(A[0], A[1], m1, 0.2); web(A[0], m1, m0, 0.16); web(m0, m1, Bq[0], 0.16); web(Bq[0], m1, Bq[1], 0.2);
+      }
+    });
+  });
   return WM;
 }
 
-const part = (e, geo, parent) => {
-  const m = new THREE.Mesh(geo, MAT.toon);
-  m.castShadow = true; m.userData.sharedGeo = true;
-  e.meshes.push(m); parent.add(m);
-  return m;
-};
 function buildWorm(e) {
-  const g = wormGeos();
   const body = new THREE.Group();
   gfx.scene.add(body);
   e.bodyGroup = body;
-  const head = new THREE.Group();
-  head.scale.setScalar(1.35 * W_S);
-  body.add(head);
-  part(e, g.head, head);
-  e.mands = [];
-  for (let i = 0; i < 4; i++) {
-    const pivot = new THREE.Group(); pivot.rotation.z = PI / 4 + (i * PI) / 2; head.add(pivot);
-    const hinge = new THREE.Group(); hinge.position.set(0.86, 0, 1.0); pivot.add(hinge);
-    part(e, g.mand, hinge); e.mands.push(hinge);
-  }
-  e.headG = head; e.headUp = new THREE.Vector3(0, 1, 0);
+  const { J, mesh } = instance(wormModel(), body);
+  e.meshes.push(mesh);
+  e.headG = J.head; e.ruff = J.ruff; e.headUp = new THREE.Vector3(0, 1, 0);
+  e.pets = [];
+  for (let k = 0; k < W_PET; k++) { const a = (k / W_PET) * TAU + PI / 2; e.pets.push({ b: J['pet' + k], axis: new THREE.Vector3(-Math.sin(a), Math.cos(a), 0), ph: k * 1.7 }); }
   e.segs = [];
   for (let i = 0; i < W_N; i++) {
-    const t = i / (W_N - 1), sc = lerp(1.2, 0.62, Math.pow(t, 1.6)) * W_S;
-    const m = part(e, i === W_N - 1 ? g.tail : g.seg, body);
-    m.scale.setScalar(sc);
-    e.segs.push({ mesh: m, r: sc, x: e.x, y: -8, z: e.z, up: new THREE.Vector3(0, 1, 0), proxy: null, under: true, burst: false });
+    e.segs.push({ mesh: J['seg' + i], fL: J['finL' + i], fR: J['finR' + i], r: segR(i), x: e.x, y: -8, z: e.z, up: new THREE.Vector3(0, 1, 0), proxy: null, under: true, burst: false });
   }
+  // light spills from the throat and from the lantern on the tail
+  e.throat = glowSprite(4.6, 0, ACCENT.acid.core); e.lamp = glowSprite(4.2, 0, ACCENT.acid.core);
+  body.add(e.throat, e.lamp);
   e.height = 2.7 * W_S;
 }
 
@@ -148,19 +208,27 @@ function animWorm(e, dt) {
   // ---- death: the body drops and bursts, head to tail ----
   if (!e.alive) {
     const n = Math.floor(e.deadT / 0.12);
-    if (n >= 1 && !e.headBurst) { e.headBurst = true; hs.visible = false; burst(e.px, Math.max(0.5, e.py), e.pz, 1.4); }
+    if (n >= 1 && !e.headBurst) { e.headBurst = true; burst(e.px, Math.max(0.5, e.py), e.pz, 1.4); }
     e.segs.forEach((s, i) => {
       if (s.burst) return;
       s.y = Math.max(s.r * 0.75, s.y - 9 * dt);
       s.mesh.position.set(s.x, s.y, s.z);
-      if (n >= i + 2) { s.burst = true; s.mesh.visible = false; burst(s.x, s.y, s.z, s.r); }
+      if (n >= i + 2) { s.burst = true; burst(s.x, s.y, s.z, s.r); }
     });
+    // what has burst shrinks away into the next living segment, leaving a torn stump
+    const next = e.segs.find((s) => !s.burst);
+    const gone = (b) => { b.scale.setScalar(0.001); if (next) b.position.copy(next.mesh.position); };
+    if (e.headBurst) gone(hs);
+    for (const s of e.segs) if (s.burst) gone(s.mesh);
+    if (!next) e.meshes[0].visible = false;
+    e.throat.material.opacity = 0; e.lamp.material.opacity = next ? 0.5 : 0;
     return;
   }
   // ---- head ----
   const gape = e.bite ? (e.bite.t < e.bite.wind ? 0.25 + 0.75 * smooth(e.bite.t / e.bite.wind) : 0) : e.mode === 'arc' || e.mode === 'tower' || e.mode === 'breachWind' ? 0.95 : 0.3 + Math.sin(e.t * 3) * 0.12;
   e.gape = damp(e.gape, gape, e.bite && e.bite.t >= e.bite.wind ? 40 : 10, dt);
-  for (const m of e.mands) m.rotation.y = 0.15 + e.gape * 0.85;
+  for (const p of e.pets) p.b.quaternion.setFromAxisAngle(p.axis, -0.03 + e.gape * 1.32 + Math.sin(e.t * 2.6 + p.ph) * 0.05 * e.gape);
+  e.ruff.scale.set(0.86 + e.gape * 0.26, 0.86 + e.gape * 0.26, 1 + e.gape * 0.3); e.ruff.rotation.z = Math.sin(e.t * 0.9) * 0.06;
   _dir.copy(e.dir);
   if (e.mode === 'tower' && e.tower.stage === 'hold') {      // the reared head bends toward its prey
     const t = target(), dx = t.x - e.px, dz = t.z - e.pz, l = Math.hypot(dx, dz) || 1;
@@ -169,6 +237,9 @@ function animWorm(e, dt) {
   e.hdir.lerp(_dir, 1 - Math.exp(-10 * dt)).normalize();
   hs.position.set(e.px, e.py, e.pz);
   orient(hs, e.hdir, e.headUp);
+  const lit = e.py > -0.4 ? 1 : 0;
+  e.throat.position.copy(e.hdir).multiplyScalar(1.5).add(hs.position);
+  e.throat.material.opacity = lit * e.gape * (0.42 + Math.sin(e.t * 9) * 0.06);
   // ---- body ----
   const sway = e.mode === 'tower' ? 1 : 0;
   _p0.set(e.px, e.py, e.pz);
@@ -180,17 +251,28 @@ function animWorm(e, dt) {
     if (_dir.lengthSq() > 1e-6) { _dir.normalize(); orient(s.mesh, _dir, s.up); }
     const w = sway * Math.max(0, s.y) * 0.07;
     s.mesh.position.set(s.x + Math.sin(e.t * 1.6 + s.y * 0.4) * w, s.y, s.z + Math.cos(e.t * 1.3 + s.y * 0.4) * w);
+    // muscle: a swell runs down the body, and the fins row in the same wave
+    const wv = Math.sin(e.t * 5.2 - i * 0.75), sw = 1 + wv * 0.055;
+    s.mesh.scale.set(sw, sw, 1);
+    if (s.fL) { s.fL.rotation.set(0, -wv * 0.55, 0.12 + wv * 0.22); s.fR.rotation.set(0, wv * 0.55, -0.12 - wv * 0.22); }
     const under = s.y < -s.r * 0.4;
     if (under !== s.under) { s.under = under; if (s.y > -2.5) FX.dust(s.x, s.z, 3, 0.05, 3); }
     const P = s.proxy;
     if (P) { P.x = s.x; P.z = s.z; P.y = s.y - s.r; P.untargetable = under; P.noCollide = under; }
+    if (i === W_N - 1) {                       // the lantern on the tail beats like a heart
+      e.lamp.position.copy(_dir).multiplyScalar(-1.55).add(s.mesh.position);
+      if (P) { P.x -= _dir.x * 1.1; P.z -= _dir.z * 1.1; P.y -= _dir.y * 1.1; }      // struck where it shows: on the lantern
+      e.lamp.material.opacity = under ? 0 : 0.38 + 0.2 * Math.max(0, Math.sin(e.t * 4.5));
+    }
     _p0.copy(_p1);
   }
 }
 function burst(x, y, z, r) {
   FX.blood(x, y, z, 0, 0, 16);
   FX.debris(x, y, z, 6, [0.05, 0.3]);
-  FX.burst(x, y, z, { n: 10, speed: 6 * r, up: 6, size: 0.3 * r, life: 0.6, grey: [0.5, 1], grav: 14 });
+  FX.burst(x, y, z, { n: 8, speed: 6 * r, up: 6, size: 0.3 * r, life: 0.6, grey: [0.5, 1], grav: 14 });
+  FX.burst(x, y, z, { n: 12, speed: 7 * r, up: 7, size: 0.2 * r, life: 0.8, grav: 16, ramp: RAMP.acid });
+  FX.flare(x, y, z, { size: 2.6 * r, grow: 1.7, dur: 0.25, color: ACCENT.acid.core, opacity: 0.7 });
   FX.shake(0.35); Audio.play('heavyHit');
 }
 
@@ -223,6 +305,8 @@ function wormSpit(e) {
   const T = 1.05, g = 20, c = e.hdir, x0 = e.px + c.x * 2.2, y0 = e.py + c.y * 2.2, z0 = e.pz + c.z * 2.2;
   spawnProjectile({ kind: 'spit', x: x0, y: y0, z: z0, ang: Math.atan2(tz - z0, tx - x0), speed: Math.hypot(tx - x0, tz - z0) / T, vy: (0.1 - y0 + 0.5 * g * T * T) / T, grav: g, owner: 'enemy', dmg: 14 * e.dmgMul, life: T + 0.6, r: 0.6, pool: 2.1, size: 1.7, kb: 4, src: 'shot' });
   FX.teleCircle(tx, tz, 2.1, T, { y: 0 });
+  FX.flare(x0, y0, z0, { size: 3.2, grow: 1.6, dur: 0.22, color: ACCENT.acid.core, opacity: 0.8 });
+  FX.burst(x0, y0, z0, { n: 9, speed: 6, up: 3, size: 0.17, life: 0.5, dirX: c.x, dirZ: c.z, cone: 0.7, ramp: RAMP.acid });
   Audio.play('hiss');
 }
 

@@ -9,7 +9,7 @@ const cache = new Map();
 const CARRY = { spear: 'pole', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', boltgunFoe: 'gun', axe: 'heavy', maul: 'heavy' };
 function build(key, fn) {
   let g = cache.get(key);
-  if (!g) { const geo = new Geo({ ink: 0.017 }); fn(geo); g = geo.build(); cache.set(key, g); }
+  if (!g) { const geo = new Geo({ ink: 0.017, gloss: (v) => (v >= 0.45 ? 0.8 : 0) }); fn(geo); g = geo.build(); cache.set(key, g); }
   const m = new THREE.Mesh(g, MAT.toon);
   m.castShadow = true; m.userData.sharedGeo = true;
   if (CARRY[key]) m.userData.carry = CARRY[key];

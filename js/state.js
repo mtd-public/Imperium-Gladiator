@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   shake: 1.0,
   pigment: 'ash',
   quality: 'high',
+  picture: 'pixel',                 // 'pixel', 'big pixel' or 'smooth' (core/pixels.js)
   vibration: true,
   aimAssist: true,
   damageNumbers: true,

@@ -129,7 +129,7 @@ function buildModel(L) {
   const shell = (y0, y1, out, v, o = {}) => {
     const keys = [], n = o.n ?? Math.max(4, Math.round((y1 - y0) / 0.045));
     for (let i = 0; i <= n; i++) { const y = lerp(y0, y1, i / n), [zc, w, d] = trunkAt(y), k = o.taper ? o.taper(i / n) : 1; keys.push([0, y, zc, 1, (w + out) * k, (d + out) * k]); }
-    g.loft(keys, { n: n + 1, sides: 12, v, sq: SQ, capA: o.capA ?? true, capB: o.capB ?? true, bones: trunk, ink: o.ink });
+    g.loft(keys, { n: n + 1, sides: 12, v, sq: SQ, capA: o.capA ?? true, capB: o.capB ?? true, bones: trunk, ink: o.ink, gloss: v === AR || v === TR ? 1 : 0 });
   };
 
   g.loft(TK.map((k) => [0, k[0], k[1], 1, k[2], k[3]]), { n: 23, sides: 12, v: [SK * 0.9, SK], sq: SQ, capA: true, capB: true, bones: trunk });
@@ -188,7 +188,7 @@ function buildModel(L) {
       g.seg([-s * 0.022, -0.028, 0.042], [-s * 0.012, -0.076, 0.062], 0.02 * hs, 0.016 * hs, 5, { v: gv });                              // thumb
       if (L.cestus) {        // hide wound round the fist, iron studs across the knuckles
         g.sph(0.074 * hs, 8, 6, { p: [s * 0.004, -0.062, 0.012], s: [0.86, 0.94, 1.02], v: LE * 1.5 });
-        g.torus(0.056 * hs, 0.012, 4, 10, { p: [0, -0.018, 0.01], r: [PI / 2, 0, 0], v: TR * 0.8, ink: 0.5 });
+        g.torus(0.056 * hs, 0.012, 4, 10, { p: [0, -0.018, 0.01], r: [PI / 2, 0, 0], v: TR * 0.8, gloss: 1, ink: 0.5 });
         for (let k = -1; k <= 1; k++) g.cone(0.02 * hs, 0.05 * hs, 4, { p: [s * 0.012, -0.128 * hs, 0.012 + k * 0.036 * hs], r: [PI, 0, 0], v: 0.95, sm: false, ink: 0.6 });
         for (let k = -1; k <= 1; k++) g.cone(0.018 * hs, 0.044 * hs, 4, { p: [s * 0.074 * hs, -0.074, 0.012 + k * 0.036 * hs], r: [0, 0, -s * PI / 2], v: 0.95, sm: false, ink: 0.6 });
       }
@@ -196,18 +196,18 @@ function buildModel(L) {
     rigid.push([h0, g.P.length / 3, wr]);
     // forearm guards
     const brace = (v, rim) => {
-      g.loft([[s * lerp(ex, wx, 0.22), 1.1, 0.004, 0.066 * am], [s * lerp(ex, wx, 0.55), 1.01, 0.008, 0.06 * am], [s * lerp(ex, wx, 0.9), 0.925, 0.012, 0.047 * am]], { n: 5, sides: 9, v, bone: F, capA: true, capB: true });
-      g.torus(0.064 * am, 0.012, 4, 9, { p: [s * lerp(ex, wx, 0.22), 1.1, 0.004], r: [PI / 2, 0, 0], v: rim, bone: F, ink: 0.6 });
-      g.torus(0.046 * am, 0.01, 4, 9, { p: [s * lerp(ex, wx, 0.9), 0.925, 0.012], r: [PI / 2, 0, 0], v: rim, bone: F, ink: 0.6 });
+      g.loft([[s * lerp(ex, wx, 0.22), 1.1, 0.004, 0.066 * am], [s * lerp(ex, wx, 0.55), 1.01, 0.008, 0.06 * am], [s * lerp(ex, wx, 0.9), 0.925, 0.012, 0.047 * am]], { n: 5, sides: 9, v, gloss: v === AR ? 1 : 0, bone: F, capA: true, capB: true });
+      g.torus(0.064 * am, 0.012, 4, 9, { p: [s * lerp(ex, wx, 0.22), 1.1, 0.004], r: [PI / 2, 0, 0], v: rim, gloss: 1, bone: F, ink: 0.6 });
+      g.torus(0.046 * am, 0.01, 4, 9, { p: [s * lerp(ex, wx, 0.9), 0.925, 0.012], r: [PI / 2, 0, 0], v: rim, gloss: 1, bone: F, ink: 0.6 });
     };
     if (L.manica === S) {
       // a sleeve of overlapping plates from shoulder to wrist
       for (let k = 0; k < 4; k++) {
         const y = 1.375 - k * 0.058, x = s * (sw + 0.004 + k * 0.004), r = (0.083 - k * 0.006) * am;
-        g.cyl(r * 0.92, r, 0.07, 9, { p: [x, y, 0.003], v: k % 2 ? AR * 0.86 : AR, bone: A });
+        g.cyl(r * 0.92, r, 0.07, 9, { p: [x, y, 0.003], v: k % 2 ? AR * 0.86 : AR, gloss: 1, bone: A });
       }
       brace(AR, TR);
-      g.sph(0.05 * am, 6, 5, { p: [s * ex - s * 0.004, el[1], -0.03], s: [1, 1.2, 0.8], v: TR, bone: F });         // elbow cop
+      g.sph(0.05 * am, 6, 5, { p: [s * ex - s * 0.004, el[1], -0.03], s: [1, 1.2, 0.8], v: TR, gloss: 1, bone: F });         // elbow cop
     } else if (L.chest !== 'bones' && L.bracers !== 'none') brace(L.chest === 'wraps' ? CL * 2 : LE, TR);
     // ---- shoulder guard ----
     const hasP = L.pauldron === 'both' || L.pauldron === 'spiked' || L.pauldron === S;
@@ -215,15 +215,15 @@ function buildModel(L) {
       const pw = (x, y, z) => [I.chest, A, 0.62];
       void pw;
       const big = L.pauldron === 'spiked' ? 1.22 : 1;
-      g.sph(0.108 * am * big, 9, 6, { p: [s * (sw + 0.012), 1.478, 0], s: [1.16, 0.74, 1.22], v: AR, bw: () => [I.chest, A, 0.55] });
-      g.sph(0.1 * am * big, 9, 6, { p: [s * (sw + 0.034), 1.43, 0], s: [1.08, 0.62, 1.2], v: AR * 0.9 + 0.02, bw: () => [I.chest, A, 0.8] });
-      g.sph(0.092 * am * big, 9, 6, { p: [s * (sw + 0.044), 1.385, 0.002], s: [1.0, 0.56, 1.14], v: AR, bone: A });
-      g.torus(0.1 * am * big, 0.011, 4, 10, { p: [s * (sw + 0.044), 1.365, 0.002], r: [PI / 2, 0, 0], s: [1, 1.14, 1], v: TR, bone: A, ink: 0.6 });
+      g.sph(0.108 * am * big, 9, 6, { p: [s * (sw + 0.012), 1.478, 0], s: [1.16, 0.74, 1.22], v: AR, gloss: 1, bw: () => [I.chest, A, 0.55] });
+      g.sph(0.1 * am * big, 9, 6, { p: [s * (sw + 0.034), 1.43, 0], s: [1.08, 0.62, 1.2], v: AR * 0.9 + 0.02, gloss: 1, bw: () => [I.chest, A, 0.8] });
+      g.sph(0.092 * am * big, 9, 6, { p: [s * (sw + 0.044), 1.385, 0.002], s: [1.0, 0.56, 1.14], v: AR, gloss: 1, bone: A });
+      g.torus(0.1 * am * big, 0.011, 4, 10, { p: [s * (sw + 0.044), 1.365, 0.002], r: [PI / 2, 0, 0], s: [1, 1.14, 1], v: TR, gloss: 1, bone: A, ink: 0.6 });
       if (L.pauldron === 'spiked') {
-        g.sweep([[s * (sw + 0.03), 1.52, 0], [s * (sw + 0.1), 1.62, 0.01], [s * (sw + 0.12), 1.75, -0.03], [s * (sw + 0.06), 1.84, -0.07]], (t) => 0.05 * (1 - t) + 0.006, { sides: 6, v: [TR * 0.7, TR], bw: null, bone: I.chest });
-        for (const q of [-1, 1]) g.cone(0.03, 0.14, 4, { p: [s * (sw + 0.07), 1.5, q * 0.09], r: [q * 0.9, 0, -s * 0.5], v: TR, bw: () => [I.chest, A, 0.55], sm: false });
+        g.sweep([[s * (sw + 0.03), 1.52, 0], [s * (sw + 0.1), 1.62, 0.01], [s * (sw + 0.12), 1.75, -0.03], [s * (sw + 0.06), 1.84, -0.07]], (t) => 0.05 * (1 - t) + 0.006, { sides: 6, v: [TR * 0.7, TR], gloss: 1, bw: null, bone: I.chest });
+        for (const q of [-1, 1]) g.cone(0.03, 0.14, 4, { p: [s * (sw + 0.07), 1.5, q * 0.09], r: [q * 0.9, 0, -s * 0.5], v: TR, gloss: 1, bw: () => [I.chest, A, 0.55], sm: false });
       } else {
-        g.box(0.02, 0.07, 0.2 * am, { p: [s * (sw - 0.03), 1.535, 0], r: [0, 0, s * 0.55], v: TR, bone: I.chest, sm: false });     // the raised lip that turns a blade from the neck
+        g.box(0.02, 0.07, 0.2 * am, { p: [s * (sw - 0.03), 1.535, 0], r: [0, 0, s * 0.55], v: TR, gloss: 1, bone: I.chest, sm: false });     // the raised lip that turns a blade from the neck
       }
     }
   }
@@ -258,11 +258,11 @@ function buildModel(L) {
     });
     // greaves: a shin plate with a ridge and a flared knee cop
     if (L.greaves === 'both' || L.greaves === S) {
-      g.loft([[kn[0], 0.455, 0.004, 0.074 * lm], [kn[0], 0.38, 0.0, 0.076 * lm, 0.95, 1.06], [kn[0], 0.27, -0.008, 0.062 * lm], [an[0], 0.14, -0.01, 0.052 * lm]], { n: 7, sides: 10, v: AR, bone: Sh, capA: true, capB: true });
-      g.box(0.02, 0.3, 0.02, { p: [kn[0], 0.3, 0.064 * lm], r: [-0.04, 0, 0], v: TR, bone: Sh, sm: false, ink: 0.5 });
-      g.sph(0.07 * lm, 8, 6, { p: [kn[0], 0.498, 0.045], s: [1.0, 1.1, 0.8], v: AR, bone: Sh });
-      if (L.spikes) g.cone(0.045, 0.12, 4, { p: [kn[0], 0.585, 0.052], r: [0.2, PI / 4, 0], s: [1, 1, 0.5], v: TR, bone: Sh, sm: false });
-      g.torus(0.054 * lm, 0.01, 4, 9, { p: [an[0], 0.14, -0.01], r: [PI / 2, 0, 0], v: TR, bone: Sh, ink: 0.6 });
+      g.loft([[kn[0], 0.455, 0.004, 0.074 * lm], [kn[0], 0.38, 0.0, 0.076 * lm, 0.95, 1.06], [kn[0], 0.27, -0.008, 0.062 * lm], [an[0], 0.14, -0.01, 0.052 * lm]], { n: 7, sides: 10, v: AR, gloss: 1, bone: Sh, capA: true, capB: true });
+      g.box(0.02, 0.3, 0.02, { p: [kn[0], 0.3, 0.064 * lm], r: [-0.04, 0, 0], v: TR, gloss: 1, bone: Sh, sm: false, ink: 0.5 });
+      g.sph(0.07 * lm, 8, 6, { p: [kn[0], 0.498, 0.045], s: [1.0, 1.1, 0.8], v: AR, gloss: 1, bone: Sh });
+      if (L.spikes) g.cone(0.045, 0.12, 4, { p: [kn[0], 0.585, 0.052], r: [0.2, PI / 4, 0], s: [1, 1, 0.5], v: TR, gloss: 1, bone: Sh, sm: false });
+      g.torus(0.054 * lm, 0.01, 4, 9, { p: [an[0], 0.14, -0.01], r: [PI / 2, 0, 0], v: TR, gloss: 1, bone: Sh, ink: 0.6 });
     } else if (L.legs !== 'wraps') {
       g.cyl(0.062 * lm, 0.05 * lm, 0.12, 9, { p: [an[0], 0.2, -0.012], v: bootV, bone: Sh });                              // boot top
     }
@@ -273,15 +273,15 @@ function buildModel(L) {
   g.loft([[0, 0.965, bz - 0.004, 1, bw_ + 0.02, bd + 0.02], [0, 1.005, bz, 1, bw_ + 0.024, bd + 0.022], [0, 1.045, bz + 0.004, 1, bw_ + 0.016 + gut * 0.02, bd + 0.018 + gut * 0.03]],
     { n: 4, sides: 12, sq: SQ, v: L.skirt === 'sash' ? CL * 2.2 : LE, capA: true, capB: true, bone: I.pelvis });
   if (L.skirt !== 'sash' && L.skirt !== 'loin') {
-    g.cyl(0.052, 0.052, 0.03, 8, { p: [0, 1.005, bz + bd + 0.026], r: [PI / 2, 0, 0], v: TR, bone: I.pelvis, ink: 0.7 });
-    g.sph(0.026, 6, 4, { p: [0, 1.005, bz + bd + 0.044], v: AR > 0.5 ? AR : TR * 1.3, bone: I.pelvis, ink: 0 });
-    for (const th of [-2.2, -1.1, 1.1, 2.2]) { const q = surf(1.005, th, 0.028); g.sph(0.016, 5, 4, { p: q, v: TR, bone: I.pelvis, ink: 0 }); }
+    g.cyl(0.052, 0.052, 0.03, 8, { p: [0, 1.005, bz + bd + 0.026], r: [PI / 2, 0, 0], v: TR, gloss: 1, bone: I.pelvis, ink: 0.7 });
+    g.sph(0.026, 6, 4, { p: [0, 1.005, bz + bd + 0.044], v: AR > 0.5 ? AR : TR * 1.3, gloss: 1, bone: I.pelvis, ink: 0 });
+    for (const th of [-2.2, -1.1, 1.1, 2.2]) { const q = surf(1.005, th, 0.028); g.sph(0.016, 5, 4, { p: q, v: TR, gloss: 1, bone: I.pelvis, ink: 0 }); }
   }
   const thighOf = (th) => (Math.sin(th) < 0 ? I.thighR : I.thighL);
   const hang = (th, len, wdt, v, o = {}) => {       // one strip hanging from the belt at angle th, swinging with the thigh below it
     const q = surf(0.965, th, 0.012), w = o.w ?? (Math.abs(Math.cos(th)) > 0.45 && Math.cos(th) > 0 ? 0.55 : Math.abs(Math.sin(th)) > 0.75 ? 0.4 : 0.28);
     g.at(q, [0, th, 0], () => {
-      g.box(wdt, len, o.thick ?? 0.016, { p: [0, -len / 2, 0.002], r: [-(o.flare ?? 0.1), 0, 0], v, bw: () => [I.pelvis, thighOf(th), w], sm: false, ink: o.ink ?? 0.8 });
+      g.box(wdt, len, o.thick ?? 0.016, { p: [0, -len / 2, 0.002], r: [-(o.flare ?? 0.1), 0, 0], v, gloss: v === AR ? 1 : 0, bw: () => [I.pelvis, thighOf(th), w], sm: false, ink: o.ink ?? 0.8 });
       if (o.tip !== undefined) g.box(wdt * 1.04, 0.03, (o.thick ?? 0.016) * 1.4, { p: [0, -len + 0.012, 0.002 + len * (o.flare ?? 0.1)], v: o.tip, bw: () => [I.pelvis, thighOf(th), w], sm: false, ink: 0 });
     });
   };
@@ -309,7 +309,7 @@ function buildModel(L) {
       g.on(bone, o, () => {
         g.sweep([[0, 0.01, 0], [0, -len * 0.5, dir * 0.012], [0, -len, dir * 0.02]], 1, { sides: 4, phase: 0.5, flat: (t) => [0.011, wdt * (0.5 - 0.1 * t) * 1.42], v: [cv, cv * 0.8], capA: true, capB: true, up: [0, 0, 1] });
         g.cone(wdt * 0.36, 0.09, 4, { p: [0, -len - 0.04, dir * 0.02], r: [PI, PI / 4, 0], s: [1, 1, 0.12], v: cv * 0.8, sm: false });                    // a pointed hem
-        g.box(wdt * 0.8, 0.018, 0.02, { p: [0, -len * 0.82, dir * 0.022], v: TR, sm: false, ink: 0 });
+        g.box(wdt * 0.8, 0.018, 0.02, { p: [0, -len * 0.82, dir * 0.022], v: TR, gloss: 1, sm: false, ink: 0 });
       });
     };
     if (front) { const o = surf(0.975, 0, 0.026); const [i1] = chain('skirtF', 'pelvis', [o], { stiff: 60, damp: 8, drag: 0.07, minX: -1.5, maxX: 0.12, maxZ: 0.5, minZ: -0.5, knee: 1 }); panel(i1, o, front, 0.13, 1); }
@@ -325,23 +325,23 @@ function buildModel(L) {
         strap([surf(1.5, s * 0.75 + (s > 0 ? 0 : 0), 0.014), surf(1.5, s * 1.7, 0.014), surf(1.4, PI - s * 0.5, 0.016), surf(1.3, PI - s * 0.04, 0.018), surf(1.18, PI + s * 0.6, 0.016), surf(1.06, PI + s * 1.0, 0.02)], 0.052, LE, { up: [0, 0.3, -1] });
       }
       const c = surf(1.325, 0, 0.02);
-      g.cyl(0.066, 0.066, 0.022, 10, { p: c, r: [PI / 2 - 0.05, 0, 0], v: AR > 0.5 ? AR : TR, bone: I.chest, ink: 0.8 });
-      g.sph(0.03, 6, 5, { p: [c[0], c[1], c[2] + 0.016], s: [1, 1, 0.7], v: TR, bone: I.chest, ink: 0 });
+      g.cyl(0.066, 0.066, 0.022, 10, { p: c, r: [PI / 2 - 0.05, 0, 0], v: AR > 0.5 ? AR : TR, gloss: 1, bone: I.chest, ink: 0.8 });
+      g.sph(0.03, 6, 5, { p: [c[0], c[1], c[2] + 0.016], s: [1, 1, 0.7], v: TR, gloss: 1, bone: I.chest, ink: 0 });
       break;
     }
     case 'plate': {         // a breastplate with a raised keel, gorget and fauld
       shell(1.085, 1.535, 0.02, AR, { taper: (u) => (u > 0.88 ? 1 - (u - 0.88) * 2.4 : 1) });
       shell(1.07, 1.11, 0.03, TR);
-      g.sweep([surf(1.5, 0, 0.03), surf(1.36, 0, 0.042), surf(1.22, 0, 0.034), surf(1.11, 0, 0.03)], 0.017, { sides: 4, v: TR, bones: (t, i) => trunk([0, [1.5, 1.36, 1.22, 1.11][i], 0]), ink: 0.5, sm: false });
-      for (const s of [-1, 1]) g.sweep([surf(1.46, s * 0.2, 0.026), surf(1.43, s * 0.7, 0.026), surf(1.37, s * 1.15, 0.026)], 0.012, { sides: 4, v: TR, bone: I.chest, ink: 0, sm: false });
-      g.cyl(0.082, 0.1, 0.06, 10, { p: [0, 1.555, 0.004], v: AR, bone: I.chest });
+      g.sweep([surf(1.5, 0, 0.03), surf(1.36, 0, 0.042), surf(1.22, 0, 0.034), surf(1.11, 0, 0.03)], 0.017, { sides: 4, v: TR, gloss: 1, bones: (t, i) => trunk([0, [1.5, 1.36, 1.22, 1.11][i], 0]), ink: 0.5, sm: false });
+      for (const s of [-1, 1]) g.sweep([surf(1.46, s * 0.2, 0.026), surf(1.43, s * 0.7, 0.026), surf(1.37, s * 1.15, 0.026)], 0.012, { sides: 4, v: TR, gloss: 1, bone: I.chest, ink: 0, sm: false });
+      g.cyl(0.082, 0.1, 0.06, 10, { p: [0, 1.555, 0.004], v: AR, gloss: 1, bone: I.chest });
       break;
     }
     case 'straps': {        // one heavy baldric and an iron plate over the gut
       strap([surf(1.51, -0.75, 0.014), surf(1.4, -0.4, 0.018), surf(1.28, 0.15, 0.02), surf(1.15, 0.7, 0.022), surf(1.06, 1.1, 0.026)], 0.08, LE);
       strap([surf(1.51, -0.75, 0.014), surf(1.5, -1.7, 0.014), surf(1.38, PI + 0.5, 0.018), surf(1.25, PI - 0.1, 0.02), surf(1.13, PI - 0.7, 0.022), surf(1.06, PI - 1.1, 0.026)], 0.08, LE, { up: [0, 0.3, -1] });
-      { const c = surf(1.13, 0, 0.022); g.sph(0.105, 8, 6, { p: c, s: [1.05, 0.9, 0.34], v: AR, bw: tw }); g.sph(0.035, 6, 4, { p: [c[0], c[1], c[2] + 0.03], v: TR, bw: tw, ink: 0 }); }
-      for (let k = 0; k < 3; k++) { const q = surf(1.4 - k * 0.115, -0.4 + k * 0.5, 0.03); g.cone(0.022, 0.06, 4, { p: q, r: [PI / 2, 0, 0], v: TR, bw: tw, sm: false, ink: 0 }); }
+      { const c = surf(1.13, 0, 0.022); g.sph(0.105, 8, 6, { p: c, s: [1.05, 0.9, 0.34], v: AR, gloss: 1, bw: tw }); g.sph(0.035, 6, 4, { p: [c[0], c[1], c[2] + 0.03], v: TR, gloss: 1, bw: tw, ink: 0 }); }
+      for (let k = 0; k < 3; k++) { const q = surf(1.4 - k * 0.115, -0.4 + k * 0.5, 0.03); g.cone(0.022, 0.06, 4, { p: q, r: [PI / 2, 0, 0], v: TR, gloss: 1, bw: tw, sm: false, ink: 0 }); }
       break;
     }
     case 'wraps': {         // cloth wound round the ribs
@@ -353,7 +353,7 @@ function buildModel(L) {
       shell(1.1, 1.53, 0.022, AR, { taper: (u) => (u > 0.9 ? 1 - (u - 0.9) * 2.2 : 1) });
       for (let k = 0; k < 3; k++) shell(1.14 + k * 0.1, 1.165 + k * 0.1, 0.03, TR * 0.8, { n: 2, ink: 0 });
       g.cyl(0.085, 0.105, 0.1, 10, { p: [0, 1.57, -0.004], v: CL * 1.6, bone: I.chest });
-      for (const s of [-1, 1]) g.box(0.07, 0.09, 0.03, { p: surf(1.38, s * 0.42, 0.034), v: TR * 0.7, bone: I.chest, sm: false, ink: 0.6 });
+      for (const s of [-1, 1]) g.box(0.07, 0.09, 0.03, { p: surf(1.38, s * 0.42, 0.034), v: TR * 0.7, gloss: 1, bone: I.chest, sm: false, ink: 0.6 });
       break;
     }
     case 'bones': {         // a necklace of teeth and a strap of finger bones
@@ -381,7 +381,7 @@ function buildModel(L) {
   if (L.quiver) {
     g.at(surf(1.34, PI - 0.25, 0.05), [0.12, 0, -0.42], () => {
       g.cyl(0.05, 0.042, 0.42, 7, { v: LE, bone: I.chest });
-      g.torus(0.052, 0.01, 4, 8, { p: [0, 0.19, 0], r: [PI / 2, 0, 0], v: TR, bone: I.chest, ink: 0 });
+      g.torus(0.052, 0.01, 4, 8, { p: [0, 0.19, 0], r: [PI / 2, 0, 0], v: TR, gloss: 1, bone: I.chest, ink: 0 });
       for (const [x, z, h] of [[-0.018, 0.01, 0.5], [0.02, -0.012, 0.56], [0.0, 0.022, 0.44]]) {
         g.cyl(0.008, 0.008, h, 4, { p: [x, 0.21 + h / 2 - 0.2, z], v: 0.4, bone: I.chest, sm: false, ink: 0.5 });
         g.cone(0.022, 0.09, 4, { p: [x, 0.25 + h - 0.2, z], s: [1, 1, 0.4], v: 0.95, bone: I.chest, sm: false, ink: 0.6 });
@@ -390,13 +390,13 @@ function buildModel(L) {
   }
   if (L.pack) {             // a power pack: ribbed cells that feed the gun
     g.at(surf(1.33, PI, 0.075), null, () => {
-      g.box(0.24, 0.3, 0.12, { v: AR * 0.8, bone: I.chest, sm: false });
-      g.box(0.26, 0.03, 0.13, { p: [0, 0.13, 0], v: TR, bone: I.chest, sm: false, ink: 0.5 });
+      g.box(0.24, 0.3, 0.12, { v: AR * 0.8, gloss: 1, bone: I.chest, sm: false });
+      g.box(0.26, 0.03, 0.13, { p: [0, 0.13, 0], v: TR, gloss: 1, bone: I.chest, sm: false, ink: 0.5 });
       for (const s of [-1, 1]) {
         g.cyl(0.036, 0.036, 0.24, 7, { p: [s * 0.07, 0, -0.07], v: DK * 2, bone: I.chest });
         g.cyl(0.03, 0.03, 0.14, 7, L.glowC ? { p: [s * 0.07, 0, -0.082], c: L.glowC, bone: I.chest, ink: 0 } : { p: [s * 0.07, 0, -0.082], v: 2, bone: I.chest, ink: 0 });
       }
-      g.cyl(0.012, 0.012, 0.24, 4, { p: [0.13, 0.22, 0.0], v: TR, bone: I.chest, sm: false, ink: 0.5 });     // aerial
+      g.cyl(0.012, 0.012, 0.24, 4, { p: [0.13, 0.22, 0.0], v: TR, gloss: 1, bone: I.chest, sm: false, ink: 0.5 });     // aerial
     });
     const hose = [surf(1.3, PI - 0.6, 0.09), surf(1.22, -PI / 2 - 0.5, 0.07), surf(1.12, -PI / 2 + 0.1, 0.05)];
     g.sweep(hose, 0.02, { sides: 5, band: (i) => (i % 2 ? DK * 2 : TR * 0.7), bones: (t, i) => trunk(hose[i]), ink: 0.6 });
@@ -404,7 +404,7 @@ function buildModel(L) {
   if (L.satchel) {          // a bandolier of fire pots slung across the back
     for (let k = 0; k < 3; k++) {
       const q = surf(1.36 - k * 0.1, PI - 0.5 + k * 0.5, 0.05);
-      g.sph(0.052, 7, 5, { p: q, v: AR * 1.2, bw: tw }); g.cyl(0.02, 0.026, 0.04, 6, { p: [q[0], q[1] + 0.052, q[2]], v: TR, bw: tw, ink: 0.6 });
+      g.sph(0.052, 7, 5, { p: q, v: AR * 1.2, gloss: 1, bw: tw }); g.cyl(0.02, 0.026, 0.04, 6, { p: [q[0], q[1] + 0.052, q[2]], v: TR, gloss: 1, bw: tw, ink: 0.6 });
       g.sph(0.014, 5, 4, { p: [q[0], q[1] + 0.08, q[2]], c: L.glowC || 0xffffff, bw: tw, ink: 0 });
     }
   }
@@ -447,39 +447,39 @@ function buildModel(L) {
           g.sph(0.026, 6, 5, { p: [s * 0.107, 0.112, -0.006], s: [0.5, 1.15, 0.8], v: SK, ink: 0.6 });
           g.box(0.052, 0.014, 0.018, { p: [s * 0.04, 0.156, 0.114], r: [0, 0, s * 0.22], v: HR, sm: false, ink: 0 });
         }
-        g.cyl(0.026, 0.03, 0.04, 7, { p: [0, 0.262, -0.118], r: [-0.9, 0, 0], v: TR, ink: 0.6 });
+        g.cyl(0.026, 0.03, 0.04, 7, { p: [0, 0.262, -0.118], r: [-0.9, 0, 0], v: TR, gloss: 1, ink: 0.6 });
         break;
       }
       case 'crest': {           // open-faced helm, broad neck guard, a tall crest that ends in a curl
         const pl = L.plume ?? TR;
-        g.sph(0.13, 10, 8, { p: [0, 0.16, 0.0], s: [0.98, 1.0, 1.12], v: AR });
-        g.cyl(0.136, 0.141, 0.028, 12, { p: [0, 0.128, 0.0], s: [0.98, 1, 1.12], v: TR, ink: 0.6 });
-        g.box(0.2, 0.016, 0.08, { p: [0, 0.128, 0.15], r: [0.24, 0, 0], v: AR, sm: false });
+        g.sph(0.13, 10, 8, { p: [0, 0.16, 0.0], s: [0.98, 1.0, 1.12], v: AR, gloss: 1 });
+        g.cyl(0.136, 0.141, 0.028, 12, { p: [0, 0.128, 0.0], s: [0.98, 1, 1.12], v: TR, gloss: 1, ink: 0.6 });
+        g.box(0.2, 0.016, 0.08, { p: [0, 0.128, 0.15], r: [0.24, 0, 0], v: AR, gloss: 1, sm: false });
         g.box(0.17, 0.05, 0.02, { p: [0, 0.14, 0.1], v: 0.03, sm: false, ink: 0 });                    // the shadow under the brow
-        g.box(0.03, 0.115, 0.024, { p: [0, 0.082, 0.142], r: [-0.06, 0, 0], v: AR, sm: false, ink: 0.7 });
-        for (const s of [-1, 1]) g.box(0.024, 0.13, 0.11, { p: [s * 0.112, 0.062, 0.058], r: [0, s * 0.3, s * 0.07], v: AR, sm: false });
-        g.torus(0.134, 0.03, 5, 10, { p: [0, 0.066, -0.006], r: [-PI / 2, 0, 0], s: [1.02, 1.14, 2.0], v: AR }, PI);
-        g.torus(0.15, 0.017, 4, 12, { p: [0, 0.145, 0.0], r: [0, PI / 2, 0], s: [1.14, 1, 1], v: TR, ink: 0.6 }, PI);
+        g.box(0.03, 0.115, 0.024, { p: [0, 0.082, 0.142], r: [-0.06, 0, 0], v: AR, gloss: 1, sm: false, ink: 0.7 });
+        for (const s of [-1, 1]) g.box(0.024, 0.13, 0.11, { p: [s * 0.112, 0.062, 0.058], r: [0, s * 0.3, s * 0.07], v: AR, gloss: 1, sm: false });
+        g.torus(0.134, 0.03, 5, 10, { p: [0, 0.066, -0.006], r: [-PI / 2, 0, 0], s: [1.02, 1.14, 2.0], v: AR, gloss: 1 }, PI);
+        g.torus(0.15, 0.017, 4, 12, { p: [0, 0.145, 0.0], r: [0, PI / 2, 0], s: [1.14, 1, 1], v: TR, gloss: 1, ink: 0.6 }, PI);
         g.torus(0.205, 0.068, 6, 16, { p: [0, 0.15, -0.008], r: [0, PI / 2, 0], s: [1.14, 1.0, 0.55], v: pl }, PI * 0.9);
         break;
       }
       case 'spike': {           // closed helm: a single slit, a single spike
-        g.sph(0.132, 10, 8, { p: [0, 0.155, 0.004], s: [0.98, 1.04, 1.1], v: AR });
-        g.cyl(0.118, 0.105, 0.13, 10, { p: [0, 0.07, 0.01], s: [1, 1, 1.08], v: AR });
+        g.sph(0.132, 10, 8, { p: [0, 0.155, 0.004], s: [0.98, 1.04, 1.1], v: AR, gloss: 1 });
+        g.cyl(0.118, 0.105, 0.13, 10, { p: [0, 0.07, 0.01], s: [1, 1, 1.08], v: AR, gloss: 1 });
         g.box(0.19, 0.026, 0.03, eye({ p: [0, 0.132, 0.128], sm: false }));
-        g.box(0.03, 0.15, 0.03, { p: [0, 0.095, 0.134], v: TR, sm: false, ink: 0.6 });
-        g.cyl(0.142, 0.15, 0.022, 12, { p: [0, 0.165, 0.0], s: [1, 1, 1.1], v: TR, ink: 0.6 });
-        g.sweep([[0, 0.27, 0], [0, 0.36, -0.005], [0, 0.47, -0.02], [0, 0.56, -0.05]], (t) => 0.04 * (1 - t) + 0.005, { sides: 6, v: [TR * 0.8, TR * 1.3] });
+        g.box(0.03, 0.15, 0.03, { p: [0, 0.095, 0.134], v: TR, gloss: 1, sm: false, ink: 0.6 });
+        g.cyl(0.142, 0.15, 0.022, 12, { p: [0, 0.165, 0.0], s: [1, 1, 1.1], v: TR, gloss: 1, ink: 0.6 });
+        g.sweep([[0, 0.27, 0], [0, 0.36, -0.005], [0, 0.47, -0.02], [0, 0.56, -0.05]], (t) => 0.04 * (1 - t) + 0.005, { sides: 6, v: [TR * 0.8, TR * 1.3], gloss: 1 });
         for (const s of [-1, 1]) for (let k = 0; k < 3; k++) g.box(0.012, 0.012, 0.05, { p: [s * 0.045, 0.06 + k * 0.022, 0.125], v: DK, sm: false, ink: 0 });   // breaths
         break;
       }
       case 'horned': {          // a headsman's hood under an iron mask, horns swept wide
         g.sph(0.132, 9, 7, { p: [0, 0.15, -0.004], s: [1.0, 1.04, 1.1], v: CL * 1.6 });
         g.cone(0.14, 0.2, 8, { p: [0, 0.03, -0.02], r: [PI, 0, 0], s: [1.1, 1, 1.0], v: CL * 1.4, sm: false });      // the hood's fall over the shoulders
-        g.box(0.15, 0.2, 0.03, { p: [0, 0.1, 0.118], r: [-0.05, 0, 0], v: AR, sm: false });
+        g.box(0.15, 0.2, 0.03, { p: [0, 0.1, 0.118], r: [-0.05, 0, 0], v: AR, gloss: 1, sm: false });
         g.box(0.13, 0.024, 0.02, eye({ p: [0, 0.142, 0.132], sm: false }));
         for (let k = -1; k <= 1; k++) g.box(0.014, 0.07, 0.02, { p: [k * 0.035, 0.06, 0.134], v: DK, sm: false, ink: 0 });
-        for (const s of [-1, 1]) g.sweep([[s * 0.11, 0.2, 0.0], [s * 0.24, 0.22, 0.02], [s * 0.34, 0.31, 0.05], [s * 0.37, 0.44, 0.09], [s * 0.33, 0.55, 0.13]], (t) => 0.05 * (1 - t) + 0.006, { sides: 6, v: [TR * 0.7, 0.95] });
+        for (const s of [-1, 1]) g.sweep([[s * 0.11, 0.2, 0.0], [s * 0.24, 0.22, 0.02], [s * 0.34, 0.31, 0.05], [s * 0.37, 0.44, 0.09], [s * 0.33, 0.55, 0.13]], (t) => 0.05 * (1 - t) + 0.006, { sides: 6, v: [TR * 0.7, 0.95], gloss: 1 });
         break;
       }
       case 'hood': {            // a deep cowl with a tail that curls, two lamps for eyes
@@ -507,12 +507,12 @@ function buildModel(L) {
         break;
       }
       case 'visor': {           // a sealed helmet: one glowing band, a rebreather
-        g.sph(0.134, 10, 8, { p: [0, 0.15, 0.0], s: [1.0, 1.0, 1.1], v: AR });
-        g.cyl(0.11, 0.095, 0.1, 10, { p: [0, 0.055, 0.012], s: [1, 1, 1.1], v: AR * 0.8 });
+        g.sph(0.134, 10, 8, { p: [0, 0.15, 0.0], s: [1.0, 1.0, 1.1], v: AR, gloss: 1 });
+        g.cyl(0.11, 0.095, 0.1, 10, { p: [0, 0.055, 0.012], s: [1, 1, 1.1], v: AR * 0.8, gloss: 1 });
         g.torus(0.13, 0.03, 5, 12, { p: [0, 0.122, 0.014], r: [-PI / 2, 0, PI], s: [1, 1.08, 1.0], ...(L.glowC ? { c: L.glowC, ink: 0 } : { v: L.glow ?? 2.2, ink: 0 }) }, PI * 1.02);
         g.cyl(0.04, 0.045, 0.06, 7, { p: [0, 0.055, 0.125], r: [PI / 2, 0, 0], v: DK * 2, ink: 0.6 });
         for (const s of [-1, 1]) g.sweep([[s * 0.035, 0.05, 0.13], [s * 0.1, 0.02, 0.1], [s * 0.13, 0.0, 0.02], [s * 0.1, -0.02, -0.06]], 0.018, { sides: 5, band: (i) => (i % 2 ? DK * 2 : TR * 0.7), ink: 0.5 });
-        g.box(0.02, 0.1, 0.16, { p: [0, 0.275, -0.01], v: TR, sm: false, ink: 0.6 });
+        g.box(0.02, 0.1, 0.16, { p: [0, 0.275, -0.01], v: TR, gloss: 1, sm: false, ink: 0.6 });
         break;
       }
       case 'skull': {           // a beast's skull worn as a mask, a crest of quills
@@ -527,8 +527,8 @@ function buildModel(L) {
         break;
       }
       case 'tyrant': {          // a bone death-mask under a crown of crooked horns
-        g.sph(0.135, 10, 8, { p: [0, 0.155, -0.006], s: [1.0, 1.02, 1.1], v: AR });
-        g.cyl(0.12, 0.108, 0.12, 10, { p: [0, 0.06, 0.0], s: [1, 1, 1.05], v: AR });
+        g.sph(0.135, 10, 8, { p: [0, 0.155, -0.006], s: [1.0, 1.02, 1.1], v: AR, gloss: 1 });
+        g.cyl(0.12, 0.108, 0.12, 10, { p: [0, 0.06, 0.0], s: [1, 1, 1.05], v: AR, gloss: 1 });
         g.sph(0.105, 9, 7, { p: [0, 0.135, 0.05], s: [1.0, 0.95, 0.85], v: 0.9 });                             // brow and cheeks
         g.box(0.12, 0.1, 0.06, { p: [0, 0.045, 0.1], r: [0.1, 0, 0], v: 0.84, sm: false });                    // the long jaw
         for (let k = -2; k <= 2; k++) g.box(0.01, 0.07, 0.02, { p: [k * 0.024, 0.04, 0.132], v: 0.04, sm: false, ink: 0 });

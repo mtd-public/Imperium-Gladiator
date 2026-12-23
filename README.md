@@ -42,6 +42,9 @@ can get past it. For real protection, put the page behind a login on the host.
 While paused, pan with the right stick, a drag, or W A S D, and zoom with LT and RT, a pinch, or the
 mouse wheel. Every gamepad button and the stick can be changed under **Settings, Gamepad buttons**.
 
+The game is drawn as pixel art. **Settings, Picture** also offers bigger pixels, and the smooth look of the
+3D models.
+
 - **Aim a throw:** hold attack with a spear or an empty gun, and let go to throw.
 - **Plunge:** attack in the air.
 - **Send a bolt back:** with a dagger or sword in hand, attack just as a magenta bolt reaches you. One

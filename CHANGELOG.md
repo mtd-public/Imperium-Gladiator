@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0 "Bone & Pixel", 23 December 2026
+
+The game is now shown as pixel art. Everything is still modelled and lit in 3D, then drawn small and
+developed like a sprite.
+
+- Square pixels that stay put on the ground as the camera moves, a small set of greys with a dither between
+  them, black lines around every figure and softer ones inside it, and a bright edge on the lit side.
+- Armour, blades, shells and wet hides catch the light. The land shark, the widow and the Devourer have
+  blotched hides.
+- Fire, blasts, lava and shots have hard-edged, dithered bands and move at the pace of a drawn sprite.
+  Embers climb off the pyres.
+- **Settings, Picture** chooses between *pixel*, *big pixel* and the former *smooth* look. The pixel look
+  is also lighter on the device.
+
 ## 1.0.3, 23 December 2026
 
 - A mouse resting on the screen no longer takes over a menu that opens beneath it. The first press of a key

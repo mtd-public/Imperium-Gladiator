@@ -14,7 +14,7 @@ import { UI } from './ui/ui.js';
 export async function start(report) {
   loadSettings();
   Profile.load();
-  initGfx(document.getElementById('game'), G.settings.quality);
+  initGfx(document.getElementById('game'), G.settings.quality, G.settings.picture);
   applyPigment(G.settings.pigment);
   initInput(document.body);
   Game.init();

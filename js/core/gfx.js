@@ -5,6 +5,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { CAM, PIGMENTS } from '../config.js';
 import { clamp, damp } from './util.js';
+import { Pixels } from './pixels.js';
 
 export { THREE };
 
@@ -164,11 +165,37 @@ uniform int fireN; uniform vec4 fireAt[${FIRES}]; uniform vec3 fireCol[${FIRES}]
   }`);
 }
 
+// For the pixel picture (pixels.js). A line of ink has to be a pixel wide to be there at all, so the shell is pushed
+// out by uInk more; and the alpha of the picture says what each pixel is: 0 ink, 0.5 the skin of an inked model, 1 the set.
+// The same mark carries the finish of the surface: the glint on metal and shell, and the blotches of a hide, which are
+// laid on in the pose the model was built in, so they stay where they are as it moves.
+gfx.ink = { value: 0 }; gfx.noise = { value: null };
+function inkPatch(shader) {
+  shader.uniforms.uInk = gfx.ink; shader.uniforms.uNoise = gfx.noise;
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 inked; uniform float uInk; varying vec3 vMark, vBind;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMark = vec3(inked.x, inked.yz / 255.0); vBind = position; if (inked.x > 1.5) transformed -= normal * uInk;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uInk; uniform sampler2D uNoise; varying vec3 vMark, vBind;')
+    .replace('#include <color_fragment>', `#include <color_fragment>
+  if (vMark.z > 0.0) {
+    vec3 hb = vBind * vec3(0.33, 0.5, 0.4); float hn = texture2D(uNoise, vec2(hb.z + hb.x * 0.31, hb.y + hb.x * 0.83)).r, hf = texture2D(uNoise, vec2(hb.z * 2.6 + hb.x, hb.y * 1.9 - hb.x * 0.7)).g;
+    float hw = max(fwidth(hn), 0.004), dark = clamp((0.4 - hn) / hw + 0.5, 0.0, 1.0), pale = clamp((hn * 0.6 + hf * 0.4 - 0.6) / hw + 0.5, 0.0, 1.0);
+    diffuseColor.rgb *= 1.0 + vMark.z * (pale * 1.1 - dark * 0.55) * (1.0 - smoothstep(0.12, 0.45, diffuseColor.g));        // bone and teeth stay clean
+  }`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+  if (vMark.y > 0.0) {
+    float gl = dot(normal, normalize(directionalLights[0].direction + vec3(0.0, 0.0, 1.0))), gw = max(fwidth(gl), 0.002);
+    reflectedLight.directDiffuse += directionalLights[0].color * vMark.y * (0.04 * clamp((gl - 0.925) / gw + 0.5, 0.0, 1.0) + 0.18 * clamp((gl - 0.975) / gw + 0.5, 0.0, 1.0));
+  }
+#endif`)
+    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (uInk > 0.0) gl_FragColor.a = vMark.x > 1.5 ? 0.0 : vMark.x > 0.5 ? 0.5 : 1.0;');
+}
+
 function initMaterials() {
   const gradientMap = makeGradientMap();
   MAT.gradient = gradientMap;
   MAT.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });
-  const patch = (shader) => { glowPatch(shader); firelit(shader); };
+  const patch = (shader) => { glowPatch(shader); firelit(shader); inkPatch(shader); };
   MAT.toon.onBeforeCompile = patch;
   // double sided variant for thin things (cloth, fins)
   MAT.toonDS = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, side: THREE.DoubleSide });
@@ -290,16 +317,17 @@ function inkHull(P, K, thick) {
     const m = 1 / Math.max(min, 0.42);
     off[g * 3] = sx * m; off[g * 3 + 1] = sy * m; off[g * 3 + 2] = sz * m;
   }
-  const out = [], src = [];
+  const out = [], src = [], dir = [];
   for (let i = 0; i < n; i += 3) {
     if (!fn[i] || !(K[i] > 0 && K[i + 1] > 0 && K[i + 2] > 0)) continue;
     for (const k of [0, 2, 1]) {                   // reversed winding
       const v = i + k, g = id[v] * 3, t = thick * K[v];
       out.push(P[v * 3] + off[g] * t, P[v * 3 + 1] + off[g + 1] * t, P[v * 3 + 2] + off[g + 2] * t);
+      dir.push(-off[g] * K[v], -off[g + 1] * K[v], -off[g + 2] * K[v]);
       src.push(v);
     }
   }
-  return { pos: out, src };
+  return { pos: out, src, dir };
 }
 
 // Characters are drawn like inked comic panels: every part carries a black shell a little larger
@@ -309,7 +337,7 @@ function inkHull(P, K, thick) {
 // a primitive opts out with { ink: 0 } or scales its line with { ink: 0.5 }.
 export class Geo {
   constructor(o = {}) {
-    this.P = []; this.N = []; this.C = []; this.K = []; this.S = []; this.W = [];
+    this.P = []; this.N = []; this.C = []; this.K = []; this.S = []; this.W = []; this.F = [];
     this.parent = null; this.smoothN = false;
     this.ink = o.ink ?? 0;          // thickness of the ink shell in model units (0 = none)
     this.smooth = !!o.smooth;       // default shading for primitives: rounded (true) or faceted (false)
@@ -317,6 +345,14 @@ export class Geo {
     // `bone` is the bone new primitives are bound to; a primitive overrides it with { bone } or
     // blends with { bw: (x, y, z) => [boneA, boneB, weightOfB] } (model space, bind pose).
     this.skin = !!o.skin; this.bone = 0;
+    // The finish of what is added, each a number or a function of its grey; a primitive can say otherwise.
+    // gloss: how hard metal, shell or wet hide throws back the light. hide: how blotched it is (0..1).
+    this.gloss = o.gloss ?? 0; this.hide = o.hide ?? 0;
+  }
+  finish(from, o, v) {
+    const f = (q) => (typeof q === 'function' ? q(Array.isArray(v) ? v[v.length - 1] : typeof v === 'number' ? v : 0.5) : q), a = f(o.gloss ?? this.gloss), b = f(o.hide ?? this.hide);
+    if (a || b) this.F.push([from, this.P.length / 3, a, b]);
+    return this;
   }
   // Bind what follows to bone i (and, optionally, build it in that bone's bind-pose frame).
   on(i, origin, fn) {
@@ -365,7 +401,7 @@ export class Geo {
     const c0 = grad || acc ? 0 : lin(v);
     // accents are stored negated: the shader shows a negative vertex colour unlit, exactly as authored
     const e = -(o.e ?? 1), ca = acc ? tint(grad ? o.c[0] : o.c) : null, cb = acc && grad ? tint(o.c[1]) : ca;
-    const ik = o.ink ?? 1, sm = (o.sm ?? this.smooth) && na ? 1 : 0, bn = o.bone ?? this.bone;
+    const ik = o.ink ?? 1, sm = (o.sm ?? this.smooth) && na ? 1 : 0, bn = o.bone ?? this.bone, from = this.P.length / 3;
     for (let i = 0; i < pa.count; i++) {
       const ly = pa.getY(i);
       _v.set(pa.getX(i), ly, pa.getZ(i)).applyMatrix4(_mat);
@@ -381,7 +417,7 @@ export class Geo {
         this.C.push(c, c, c);
       }
     }
-    return this;
+    return acc ? this : this.finish(from, o, v);
   }
 
   box(w, h, d, o) { return this.add(cached(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), o); }
@@ -399,7 +435,7 @@ export class Geo {
     const len = _d.length() || 1e-4;
     _q2.setFromUnitVectors(_Y, _d.multiplyScalar(1 / len));
     return this.add(cached(`c${r1},${r0},1,${sides}`, () => new THREE.CylinderGeometry(r1, r0, 1, sides)),
-      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw });
+      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw, gloss: o.gloss, hide: o.hide });
   }
   // box beam (w x h cross-section) running from a to b
   beam(a, b, w, h, o = {}) {
@@ -407,7 +443,7 @@ export class Geo {
     const len = _d.length() || 1e-4;
     _q2.setFromUnitVectors(_Y, _d.multiplyScalar(1 / len));
     return this.add(cached(`b${w},1,${h}`, () => new THREE.BoxGeometry(w, 1, h)),
-      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw });
+      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw, gloss: o.gloss, hide: o.hide });
   }
   // Skin a tube along a polyline (parallel-transport frames, so it never twists).
   // pts: [[x,y,z], ...]; radius: number | (t, i) => number.
@@ -425,7 +461,7 @@ export class Geo {
     const ff = typeof o.flat === 'function' ? o.flat : () => o.flat || null;
     const qf = typeof o.sq === 'function' ? o.sq : () => o.sq ?? 1;
     const acc = o.c !== undefined, ca = acc ? tint(Array.isArray(o.c) ? o.c[0] : o.c) : null, cb = acc ? tint(Array.isArray(o.c) ? o.c[1] : o.c) : null;
-    const ik = o.ink ?? 1, sm = (o.sm ?? this.smooth) ? 1 : 0, skin = [];
+    const ik = o.ink ?? 1, sm = (o.sm ?? this.smooth) ? 1 : 0, skin = [], from = this.P.length / 3;
     const T = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Vector3();
     const nm = this.parent ? new THREE.Matrix3().getNormalMatrix(this.parent) : null;
     const rings = [], norms = [], cols = [], ctr = [], tans = [];
@@ -478,7 +514,7 @@ export class Geo {
     }
     if (o.capA) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides, c = o.band && !acc ? lin(o.band(0)) : cols[0]; putC(0, -1, c); putR(0, k, -1, c); putR(0, j, -1, c); }
     if (o.capB) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides, c = o.band && !acc ? lin(o.band(n - 2)) : cols[n - 1]; putC(n - 1, 1, c); putR(n - 1, j, 1, c); putR(n - 1, k, 1, c); }
-    return this;
+    return acc ? this : this.finish(from, o, vf(0.5, n >> 1));
   }
   // A limb or a trunk: a tube lofted through key rings [x, y, z, radius, flatA = 1, flatB = 1] and
   // resampled smoothly to o.n rings. Options as for sweep, except
@@ -573,6 +609,7 @@ export class Geo {
     const P = this.P, n = P.length / 3, S = this.S, K = this.K;
     const H = this.ink > 0 ? inkHull(P, K, this.ink) : null, hull = H ? H.pos : null, hn = hull ? hull.length / 3 : 0;
     const pos = new Float32Array((n + hn) * 3), col = new Float32Array((n + hn) * 3), nor = new Float32Array((n + hn) * 3);
+    let mark = null;
     pos.set(P); col.set(this.C);
     // faceted by default; a vertex flagged smooth keeps the normal its primitive gave it
     for (let i = 0; i < n; i += 3) {
@@ -589,16 +626,13 @@ export class Geo {
     }
     if (hull) {
       pos.set(hull, n * 3);                       // colour stays 0,0,0: black under any light
-      for (let i = 0; i < hn; i += 3) {
-        const a = (n + i) * 3;
-        const ux = pos[a + 3] - pos[a], uy = pos[a + 4] - pos[a + 1], uz = pos[a + 5] - pos[a + 2];
-        const vx = pos[a + 6] - pos[a], vy = pos[a + 7] - pos[a + 1], vz = pos[a + 8] - pos[a + 2];
-        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-        for (let k = 0; k < 3; k++) { const q = a + k * 3; nor[q] = nx; nor[q + 1] = ny; nor[q + 2] = nz; }
-      }
+      nor.set(H.dir, n * 3);                      // so its normal is free to keep the way it was pushed out, turned inward (see inkPatch)
+      mark = new Uint8Array((n + hn) * 4);
+      for (let i = 0; i < n + hn; i++) mark[i * 4] = i < n ? 1 : 2;
+      for (const [a, b, gloss, hide] of this.F) for (let i = a; i < b; i++) { mark[i * 4 + 1] = gloss * 255; mark[i * 4 + 2] = hide * 255; }
     }
     const g = new THREE.BufferGeometry();
+    if (mark) g.setAttribute('inked', new THREE.BufferAttribute(mark, 4));
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -658,8 +692,8 @@ export function archFrameShape(w, h, t, k = 1) {
 }
 
 // ---------- init / resize / camera ----------
-export function initGfx(canvas, quality = 'high') {
-  gfx.quality = quality;
+export function initGfx(canvas, quality = 'high', picture = 'pixel') {
+  gfx.quality = quality; Pixels.set(picture);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -724,10 +758,18 @@ export function resize() {
   if (!r) return;
   const w = window.innerWidth, h = window.innerHeight;
   gfx.w = w; gfx.h = h;
-  const cap = gfx.quality === 'low' ? 1.25 : gfx.quality === 'medium' ? 1.75 : 2;
+  const cap = Pixels.on ? 3 : gfx.quality === 'low' ? 1.25 : gfx.quality === 'medium' ? 1.75 : 2;       // big square pixels cost next to nothing to put on a fine screen
   r.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
   r.setSize(w, h, false);
   updateFrustum();
+  if (Pixels.on) Pixels.resize(r.domElement.width, r.domElement.height, r.domElement.height / Math.max(CAM.viewH, CAM.minViewW * h / w));
+}
+
+// 'pixel' or 'big pixel': drawn small and shown in big square pixels (pixels.js). 'smooth': as fine as the screen allows.
+export function setPicture(mode) {
+  Pixels.set(mode);
+  if (!Pixels.on) gfx.ink.value = 0;
+  resize();
 }
 
 function updateFrustum() {
@@ -776,7 +818,10 @@ export function render() {
     c.updateMatrixWorld();
     for (let i = 0; i < F.n.value; i++) { const w = F.world[i]; _proj.set(w.x, w.y, w.z).applyMatrix4(c.matrixWorldInverse); F.at.value[i].set(_proj.x, _proj.y, _proj.z, w.w); }
   }
-  gfx.renderer.render(gfx.scene, c);
+  if (Pixels.on) {
+    gfx.ink.value = clamp(cam.viewH / (Pixels.H / Pixels.k) * 1.15 - 0.022, 0, 0.05);
+    Pixels.draw(gfx.renderer, gfx.scene, c, cam.viewH);
+  } else gfx.renderer.render(gfx.scene, c);
 }
 
 // Dispose a subtree's geometries (materials are shared and long-lived).

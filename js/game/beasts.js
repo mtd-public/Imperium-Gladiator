@@ -160,7 +160,7 @@ function tigerModel() {
       for (let i = 0; i <= 22; i++) { const a = (i / 22) * TAU * 1.55, rr = 0.42 * (1 - (i / 22) * 0.84); sp.push([0, 0.42 - rr * Math.cos(a), -0.02 - rr * Math.sin(a)]); }
       g.sweep(sp, (t) => 0.075 - 0.055 * t, { sides: 5, band: (i) => (i % 3 === 1 ? DARK : PALE), capB: true });
     });
-  });
+  }, { hide: 0.35 });
   return TG;
 }
 
@@ -492,7 +492,7 @@ function sharkModel() {
         g.sweep([[s * 0.3, 0.12, 0], [s * 0.5, 0.3, -0.2], [s * 0.56, 0.42, -0.45]], (t) => 0.08 * (1 - t) + 0.006, { sides: 4, v: [HIDE, 0.7] });                                                             // elbow blade
       });
     }
-  });
+  }, { hide: 0.75, gloss: (v) => (v < 0.4 ? 0.7 : 0.35) });
   return SG;
 }
 
@@ -765,7 +765,7 @@ function spiderModel() {
         for (const k of [0.2, 0.36, 0.52]) g.cone(0.022, 0.2, 4, { p: [0, L2 * k, bow(k) + 0.1], r: [1.9, 0, 0], v: 0.6, sm: false, ink: 0.6 });
       });
     }
-  });
+  }, { hide: 0.6, gloss: (v) => (v < 0.05 || v > 0.7 ? 0 : v < 0.4 ? 0.5 : 0.35) });
   const sg = new Geo({ ink: 0.022 });            // the rider's saddle: horn, girth straps, trophy skulls
   sg.box(0.56, 0.1, 0.66, { p: [0, 0.46, -0.04], v: 0.5 }); sg.box(0.44, 0.2, 0.1, { p: [0, 0.56, -0.38], r: [-0.25, 0, 0], v: 0.36 });
   for (const s of [-1, 1]) {

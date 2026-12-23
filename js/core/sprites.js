@@ -11,6 +11,7 @@
 // for the rest of the game.
 
 import { THREE, gfx, tint, FIRES } from './gfx.js';
+import { Pixels } from './pixels.js';
 import { ACCENT } from '../config.js';
 import { TAU, clamp01 } from './util.js';
 
@@ -50,13 +51,18 @@ const PAL = {};
 Object.keys(PALS).forEach((k, i) => { PAL[k] = i; });
 
 const U = {       // uniforms, shared by reference
-  uNoise: { value: null }, uTime: { value: 0 }, uDim: { value: 1 }, uInvDepth: { value: 1 },
+  uNoise: { value: null }, uTime: { value: 0 }, uDim: { value: 1 }, uInvDepth: { value: 1 }, uSoft: { value: 1 }, uGrain: { value: 0 },
   uPal: { value: [] },
 };
 const HEAD = /* glsl */`
-uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth; uniform vec3 uPal[${Object.keys(PALS).length * 4}];
-float ramp(float edge, float v) { return clamp((v - edge) / max(fwidth(v), 1e-4) + 0.5, 0.0, 1.0); }      // a hard edge, one pixel soft
+uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth, uSoft, uGrain; uniform vec3 uPal[${Object.keys(PALS).length * 4}];
+float ramp(float edge, float v) { return clamp((v - edge) / max(fwidth(v) * uSoft, 1e-4) + 0.5, 0.0, 1.0); }      // a hard edge, one pixel soft (or not at all: see pixels.js)
+float bayer(vec2 p) {             // 0..1 in sixteen steps
+  vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0);
+  return (4.0 * (2.0 * a.x + 3.0 * a.y - 4.0 * a.x * a.y) + (2.0 * b.x + 3.0 * b.y - 4.0 * b.x * b.y) + 0.5) / 16.0;
+}
 vec3 bands(int p, float h, float a, float b, float c) {
+  if (uGrain > 0.0) h += (bayer(gl_FragCoord.xy) - 0.5) * uGrain;      // in the pixel picture one tone gives way to the next in a dither
   return mix(mix(mix(uPal[p * 4], uPal[p * 4 + 1], ramp(a, h)), uPal[p * 4 + 2], ramp(b, h)), uPal[p * 4 + 3], ramp(c, h));
 }
 float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -81,6 +87,7 @@ function instanced(max, names, shape, vertexShader, fragmentShader, o, order) {
     },
   };
 }
+const BEAT = 14;                  // in the pixel picture fire is redrawn so many times a second, like a sprite
 const SQUARE = [[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], [0, 1, 2, 0, 2, 3]];
 const OPAQUE = { alphaToCoverage: true }, OVERLAY = { transparent: true, depthWrite: false };
 
@@ -322,6 +329,7 @@ export const Bits = {
     P.r[i] = a.r; P.g[i] = a.g; P.b[i] = a.b; P.r2[i] = b.r; P.g2[i] = b.g; P.b2[i] = b.b;
   },
   update(dt) {
+    const thin = Pixels.on ? Pixels.texel * 0.75 : 0.008;             // never thinner than what can be seen
     const [p, d, c] = P.set.a;
     let n = 0;
     for (let i = 0; i < P.n; i++) {
@@ -357,7 +365,7 @@ export const Bits = {
         cs = Math.cos(P.rot[n]); sn = Math.sin(P.rot[n]);
         if (shape === PETAL) long = 0.15 + 0.85 * Math.abs(Math.sin(P.rot[n] * 1.7 + P.seed[n])); else half = s * 0.68;
       }
-      p[q] = P.x[n]; p[q + 1] = P.y[n]; p[q + 2] = P.z[n]; p[q + 3] = Math.max(half, 0.008);
+      p[q] = P.x[n]; p[q + 1] = P.y[n]; p[q + 2] = P.z[n]; p[q + 3] = Math.max(half, thin);
       d[q] = cs; d[q + 1] = sn; d[q + 2] = long; d[q + 3] = shape;
       const u = left * left;
       c[q] = P.r2[n] + (P.r[n] - P.r2[n]) * u; c[q + 1] = P.g2[n] + (P.g[n] - P.g2[n]) * u; c[q + 2] = P.b2[n] + (P.b[n] - P.b2[n]) * u; c[q + 3] = P.seed[n];
@@ -656,7 +664,7 @@ void main() {
 
 // ---------------------------------------------------------------- setting up
 export function initSprites() {
-  U.uNoise.value = noiseTexture();
+  U.uNoise.value = gfx.noise.value = noiseTexture();
   U.uPal.value = Object.values(PALS).flat().map((h) => { const c = tint(h); return new THREE.Vector3(c.r, c.g, c.b); });
   U.uInvDepth.value = 1 / (gfx.camera.far - gfx.camera.near);
   const strip = [], ix = [];
@@ -669,8 +677,11 @@ export function initSprites() {
   for (const q of [M, B, P, W, A]) gfx.scene.add(q.set.mesh);
 }
 // While the game is held (dt 0), so is the picture.
+let clock = 0;
 export function updateSprites(dt, x, z, view) {
-  U.uTime.value = (U.uTime.value + dt) % 1000;
+  clock = (clock + dt) % 1000;
+  U.uSoft.value = Pixels.on ? 0.01 : 1; U.uGrain.value = Pixels.on ? 0.14 : 0;
+  U.uTime.value = Pixels.on ? Math.floor(clock * BEAT) / BEAT : clock;
   U.uDim.value = 0.2 + 0.8 * gfx.dim;
   Lights.update(dt, x, z, view);
   if (dt > 0) { Bits.update(dt); Blobs.update(dt); Marks.update(); Warnings.update(); Arcs.update(dt); } else once.length = 0;

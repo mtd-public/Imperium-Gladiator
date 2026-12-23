@@ -5,7 +5,7 @@ import { G, saveSettings, loadBest, clearBest } from '../state.js';
 import { VERSION, BUILD_DATE, BUILD_NAME, PIGMENTS, RUN_LENGTH } from '../config.js';
 import { Input, glyph, padButton, padGlyph, nextPadButton, pressAction, releaseAction } from '../core/input.js';
 import { PAD_ACTIONS, padBind, padDefaults } from '../core/padmap.js';
-import { applyPigment, setQuality, setLook, gfx } from '../core/gfx.js';
+import { applyPigment, setQuality, setPicture, setLook, gfx } from '../core/gfx.js';
 import { Audio } from '../core/audio.js';
 import { FX } from '../core/fx.js';
 import { clamp, roman } from '../core/util.js';
@@ -368,6 +368,7 @@ export const UI = {
       { k: 'music', label: 'Choir volume', type: 'range', min: 0, max: 1, step: 0.1 },
       { k: 'shake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.25 },
       { k: 'pigment', label: 'Pigment', type: 'pick', opts: pigNames },
+      { k: 'picture', label: 'Picture', type: 'pick', opts: ['pixel', 'big pixel', 'smooth'] },
       { k: 'quality', label: 'Detail', type: 'pick', opts: ['low', 'medium', 'high'] },
       { k: 'vibration', label: 'Vibration', type: 'bool' },
       { k: 'aimAssist', label: 'Aim assist', type: 'bool' },
@@ -669,4 +670,5 @@ function applySetting(k) {
   if (k === 'master' || k === 'sfx' || k === 'music') Audio.applyVolumes();
   if (k === 'pigment') { applyPigment(S.pigment); if (gfx.look === 'wrath') setLook('wrath'); }
   if (k === 'quality') setQuality(S.quality);
+  if (k === 'picture') setPicture(S.picture);
 }

@@ -139,7 +139,7 @@ function wormModel() {
         web(A[0], A[1], m1, 0.2); web(A[0], m1, m0, 0.16); web(m0, m1, Bq[0], 0.16); web(Bq[0], m1, Bq[1], 0.2);
       }
     });
-  });
+  }, { hide: 0.7, gloss: (v) => (v < 0.4 ? 0.9 : 0.5) });
   return WM;
 }
 

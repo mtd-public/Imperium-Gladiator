@@ -42,11 +42,12 @@ export function weaponIcon(model) {
 
   const rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4 });
   const oldTarget = R.getRenderTarget(), oldColor = R.getClearColor(new THREE.Color()), oldAlpha = R.getClearAlpha();
-  gfx.fire.n.value = 0;                 // no firelight from the pit on an icon
+  const ink = gfx.ink.value;
+  gfx.fire.n.value = gfx.ink.value = 0; // no firelight from the pit on an icon, and its own fine line
   R.setRenderTarget(rt); R.setClearColor(0x000000, 0); R.clear(); R.render(scene, camera);
   const px = new Uint8Array(SIZE * SIZE * 4);
   R.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, px);
-  R.setRenderTarget(oldTarget); R.setClearColor(oldColor, oldAlpha);
+  R.setRenderTarget(oldTarget); R.setClearColor(oldColor, oldAlpha); gfx.ink.value = ink;
   rt.dispose(); scene.remove(grp);
   if (!model) mesh.geometry.dispose();
 

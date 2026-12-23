@@ -46,8 +46,9 @@ export function skinMesh(geo, rig, mat = MAT.toon, reach = 5) {
 
 // A creature is modelled once: a bone table and one inked geometry bound to it.
 // fn(g, I, B): the Geo to fill, bone indices by name, bone origins by name.
-export function bakeModel(table, ink, fn) {
-  const g = new Geo({ ink, smooth: true, skin: true });
+// finish: { gloss, hide }, see Geo
+export function bakeModel(table, ink, fn, finish = {}) {
+  const g = new Geo({ ink, smooth: true, skin: true, ...finish });
   fn(g, boneIndex(table), bonePos(table));
   return { geo: g.build(), table, inverses: null };
 }

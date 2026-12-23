@@ -2,9 +2,9 @@
 // Tall architecture stands only on the far (up-screen) side so the isometric
 // camera always has a clear view of the pit; the near side is a low iron fence.
 
-import { THREE, Geo, MAT, gfx, archShape, archFrameShape, glowSprite, firelit } from '../core/gfx.js';
-import { Lights, standingFire } from '../core/sprites.js';
-import { ARENA_R as R, WALL_T, FAR_ANG, PIT_DEPTH, ACCENT } from '../config.js';
+import { THREE, Geo, MAT, gfx, tint, archShape, archFrameShape, glowSprite, firelit } from '../core/gfx.js';
+import { Lights, Bits, SPARK, standingFire } from '../core/sprites.js';
+import { ARENA_R as R, WALL_T, FAR_ANG, PIT_DEPTH, ACCENT, RAMP } from '../config.js';
 import { TAU, makeRng, damp, clamp01 } from '../core/util.js';
 import { makeFloorTexture, makeSandTexture, makeBannerTexture, HATCHES } from './floortex.js';
 
@@ -723,5 +723,12 @@ function updateArena(A, dt, realDt) {
     A.pyreFireY = fy;
     for (const f of A.pyreFlames) { f.y = fy; f.k = fk; f.glow.position.y = fy + 0.4; f.glow.visible = fk > 0; f.lamp.y = fy + 0.7; f.lamp.power = fk; }
     A.pyreFire.place();
+  }
+  // and embers climb off it
+  if (fk > 0.6) for (const f of A.pyreFlames) {
+    if (Math.random() < dt * 3.2) {
+      const s = f.s, r = () => (Math.random() - 0.5) * 2;
+      Bits.add(SPARK, f.x + r() * s * 0.3, f.y + s * (0.4 + Math.random() * 0.8), f.z + r() * s * 0.3, r() * 0.7, 1.6 + Math.random() * 2, r() * 0.7, 0.7 + Math.random() * 0.9, 0.05 + Math.random() * 0.04, -0.8, -99, tint(RAMP.ember.from[(Math.random() * 2) | 0]), tint(RAMP.ember.to), 0);
+    }
   }
 }

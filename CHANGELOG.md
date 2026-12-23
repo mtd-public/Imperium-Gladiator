@@ -1,0 +1,33 @@
+# Changelog
+
+## 1.0.0 "First Blood", 23 December 2026
+
+The first full release.
+
+**The run**
+- Ten rounds: nine drawn at random from forty, then the Devourer (a great worm) or the Imperator's Hand
+  (a champion).
+- Fights with beasts and rivals, gangs of one kind, trials, and rounds of nothing but hazards: traps,
+  lava, gas, rising ground, crumbling and drifting stones over the void.
+- Credits for every foe and round, by performance, for vitality, stamina, weapon, armour and
+  durability. One free boon after each round. Repairs and supplies.
+- Laurels and a store of permanent upgrades. Starting weapons, claimed from fallen rivals.
+
+**The fight**
+- Fists, daggers, swords, axes, spears, las-pistols and bolt guns; weapons wear out, and empty guns are
+  thrown. Bags of timed, flame and sticky grenades.
+- Dodge roll, jump, plunge, and an aiming line for shots and throws.
+- A dagger or sword swung just as a bolt lands sends it back.
+- Executions on beaten rivals, reeling beasts and bosses.
+- Great beasts can be mounted and ridden against the rest.
+- Wrath: a gauge that fills with the fight and, once unleashed, changes the gladiator and the picture.
+
+**The look**
+- A black and white arena with crooked spires and an all-seeing Eye. Colour is kept for shots, fire,
+  blasts and glowing eyes.
+- A crowd that murmurs, cheers, jeers and gasps at what happens below.
+
+**The rest**
+- Gamepad, touch, and keyboard and mouse, with gamepad buttons that can be changed.
+- Pause with a free camera. Settings with the version number.
+- A password at the door. An installable copy that plays offline.

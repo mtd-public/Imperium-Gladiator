@@ -1,0 +1,111 @@
+# Imperium Gladiator
+
+A monochrome gothic space gladiator game for phones, tablets and computers. Ten random rounds in the
+pit, a boss at the end, and a gladiator who starts with bare fists and no armour.
+
+It is a plain web page: no build step, no server code, no outside requests. Three.js and the fonts are
+in the repository.
+
+## Play it here
+
+Any static web server will do. From this folder:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>. Opening `index.html` straight from disk does not work, because
+browsers refuse to load JavaScript modules that way.
+
+**The password is `imperium`.** To change it:
+
+```bash
+node tools/set-password.mjs "new password"
+```
+
+The gate runs in the browser. It keeps casual visitors out, but anyone who can read the page's source
+can get past it. For real protection, put the page behind a login on the host.
+
+## Controls
+
+| | Gamepad | Touch | Keyboard and mouse |
+|---|---|---|---|
+| Move | Left stick, D-pad | Left thumb: virtual stick | W A S D, arrows |
+| Attack | X or RT | Tap the right side | J or click |
+| Dodge roll | B | Swipe the right side | Shift or K |
+| Jump | A | Jump | Space |
+| Take, claim, mount | Y | Take | E |
+| Grenade (hold to aim) | RB | Bomb | G |
+| Wrath, when the gauge is full | LB | Wrath | R |
+| Pause | Start | II | Esc |
+
+While paused, pan with the right stick, a drag, or W A S D, and zoom with LT and RT, a pinch, or the
+mouse wheel. Every gamepad button and the stick can be changed under **Settings, Gamepad buttons**.
+
+- **Aim a throw:** hold attack with a spear or an empty gun, and let go to throw.
+- **Plunge:** attack in the air.
+- **Send a bolt back:** with a dagger or sword in hand, attack just as a magenta bolt reaches you. One
+  well-timed blow does it; hammering or holding the button does not. Spears, webs and acid cannot be
+  turned.
+- **Execute:** attack beside anyone with a white blade over their head.
+- **Ride:** a great beast near death can be mounted instead, and turned on the rest.
+
+## How a run works
+
+1. **Choose a weapon.** Fists and the dagger are yours from the start. Fell a rival who carries a
+   weapon you have never held, take it from where it lies, and later runs can begin with it.
+2. **Survive nine rounds**, drawn from forty: beasts, rivals, gangs of one kind, traps, lava, gas,
+   rising ground and stones over the void.
+3. **Spend credits between rounds** on vitality, stamina, weapon, armour and durability, on repairs and
+   supplies, and take one free boon. Credits are paid for every foe and every round, more for clean,
+   fast and stylish fighting. They last for the run.
+4. **Face a boss** in round ten: the Devourer or the Imperator's Hand.
+
+Laurels outlive the run. Spend them in the **Store** on the title screen, on upgrades that are kept.
+
+Progress and settings are saved in the browser, on that device only.
+
+## On the Home Screen
+
+Put the folder on any host that serves `https`. Open the page on the phone or tablet and choose **Add
+to Home Screen**, on the title screen or in the browser's menu. After it has been opened once from its
+icon it needs no connection.
+
+An installed copy fetches the new version the next time it is opened online, and offers it on the title
+screen.
+
+## Changing the game
+
+| | |
+|---|---|
+| `js/config.js` | Version, password hash, sizes, the gladiator's base numbers, colours |
+| `js/items/weapons.js` | Weapons and grenades |
+| `js/game/roundlist.js` | The forty rounds and the two bosses |
+| `js/game/gladiators.js`, `beasts.js`, `bosses.js` | Enemies: looks, numbers, behaviour |
+| `js/game/upgrades.js`, `progress.js` | Armory, boons, store |
+| `js/world/` | The arena, the crowd, the ground |
+| `js/core/` | Drawing, effects, sound, input, the offline copy |
+| `css/style.css` | Menus and the display over the arena |
+
+**Before every push**, run this. It lists the files of the offline copy again; without it, installed
+copies never notice the change:
+
+```bash
+node tools/release.mjs
+```
+
+For a release, give it the version, which is shown on the title screen and in Settings:
+
+```bash
+node tools/release.mjs 1.0.1 "First Blood"
+```
+
+For testing, `index.html?debug` puts a small toolkit in the browser's console as `__ig`:
+`__ig.startRound('pride', 3)` starts a round, `__ig.give('axe')` hands over a weapon, and
+`__ig.bot(true)` lets the machine play. The rounds are named in `js/game/roundlist.js`.
+
+## Licences
+
+Three.js is under the MIT licence (`vendor/three.LICENSE`). The fonts Pirata One and Cinzel are under
+the SIL Open Font License (`vendor/fonts.LICENSE`). All models, effects, sounds and music are made in
+code, for this game.

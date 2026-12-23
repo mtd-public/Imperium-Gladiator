@@ -3,9 +3,9 @@
 
 import { G, saveBest, loadBest } from '../state.js';
 import { RUN_LENGTH, FAR_ANG, CAM } from '../config.js';
-import { gfx, cam, screenToWorldDir, updateCamera, clampPan, updateLights } from '../core/gfx.js';
+import { gfx, cam, screenToWorldDir, updateCamera, clampPan, updateLights, setDim } from '../core/gfx.js';
 import { Input, resetGameplayInput } from '../core/input.js';
-import { damp, makeRng, rand, pick, roman, clamp01, smooth } from '../core/util.js';
+import { angDamp, damp, makeRng, rand, pick, roman, clamp01, smooth } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { buildArena } from '../world/arena.js';
@@ -22,6 +22,7 @@ import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, Fir
 import { AimLine } from './aim.js';
 import { Plate } from './execute.js';
 import { Hazards } from './hazards.js';
+import { TitleView } from '../world/titleview.js';
 import { planRun, makeRound, beginRound, updateRound, endRound } from './rounds.js';
 import { TRACKS, rollBoons, rollSupplies } from './upgrades.js';
 import { Profile, STORE, laurelsFor } from './progress.js';
@@ -30,6 +31,7 @@ import { UI, resetHudCache } from '../ui/ui.js';
 
 const UP = { x: Math.cos(FAR_ANG), z: Math.sin(FAR_ANG) };   // up-screen on the ground
 const ACROSS = { x: -UP.z, z: UP.x };                         // and to the right
+const TO_US = FAR_ANG + Math.PI - 0.35;                       // facing the camera, a little aside
 const LIVE = new Set(['play', 'clear']);                    // the gladiator answers to the player (a cleared round can still be walked and looted)
 
 export const Game = {
@@ -71,6 +73,7 @@ export const Game = {
   // ------------------------------------------------------------------ flow
   // an empty pit, no run: the ground both the title and the arms rack stand on
   outOfRun() {
+    TitleView.leave(G.player);
     this.clearWorld();
     G.run = null; G.round = null;
     G.player.root.visible = false; G.player.aura.material.opacity = 0;
@@ -84,6 +87,7 @@ export const Game = {
   toTitle() {
     this.outOfRun();
     this.setState('title');
+    TitleView.enter(G.player, G.arena);
     UI.title();
   },
 
@@ -94,7 +98,8 @@ export const Game = {
     this.setState('arms');
     const p = G.player;
     p.reset(); p.wearKit(Profile.level('armour'));
-    p.place(0, 0); p.facing = FAR_ANG + Math.PI - 0.35;      // toward the camera, a little aside
+    p.place(0, 0); p.facing = TO_US;
+    setDim(0.5);
     p.arm(Profile.d.weapon);
     UI.arms();
   },
@@ -108,7 +113,7 @@ export const Game = {
 
   startRun(seed) {
     Audio.unlock(); Audio.startAmbient();
-    UI.closeAll();
+    UI.closeAll(); TitleView.leave(G.player);
     const s = seed ?? ((Math.random() * 2 ** 31) | 0);
     G.run = {
       seed: s, rng: makeRng(s ^ 0x9e3779b9), rounds: planRun(s), round: 0, boons: [], boonNames: [], boonChoices: 3, reinforced: 0,
@@ -142,7 +147,7 @@ export const Game = {
   beginRound(i) {
     const run = G.run, p = G.player;
     if (p.mount) p.dismount(false);
-    this.clearWorld();
+    this.clearWorld(); setDim(1);
     run.round = i;
     const def = run.rounds[i - 1];
     G.arena.setPyres(true);
@@ -183,7 +188,7 @@ export const Game = {
     const run = G.run, p = G.player;
     if (p.mount) p.dismount(false);
     if (p.wrath) { p.ultT = 0; p.ult = 0; this.setWrath(false); }
-    this.setState('armory');
+    this.setState('armory'); setDim(0.46);                  // the pit sinks away, and the light stays on whoever won
     UI.hideBanner();
     const next = run.rounds[run.round];
     UI.armory({
@@ -198,7 +203,7 @@ export const Game = {
   },
 
   playerDied() {
-    this.setState('dead');
+    this.setState('dead'); setDim(0.17);                   // every light goes but the one on the body
     Crowd.cheer(0.4); Crowd.boo(0.5); Audio.play('defeat');
   },
 
@@ -207,7 +212,7 @@ export const Game = {
     const mine = { round: won ? RUN_LENGTH + 1 : run.round, won, kills: st.kills };
     if (won) { Profile.d.wins++; Profile.save(); }
     if (!best || mine.round > best.round || (mine.round === best.round && mine.kills > best.kills)) saveBest(mine);
-    UI.hideBanner();
+    UI.hideBanner(); if (won) setDim(0.34);
     const rd = G.round;
     const how = { lava: 'Consumed by the Crucible', gas: 'Choked in the Miasma', fell: 'Lost to the long drop', fire: 'Burned on the sand', spikes: 'Broken on the Teeth', saw: 'Carved by the Blades', bombard: 'Judged by the Eye', shockwave: 'Shaken apart', blast: 'Torn apart by a blast' }[G.player.cause];
     UI.ending(won, won ? '' : `${how || 'Fell'} in round ${roman(run.round)} — ${rd.def.name}`);
@@ -322,6 +327,7 @@ export const Game = {
         if (this.stateT > 2.4 && !UI.open) this.finishRun(false);
       } else if (s === 'armory' || s === 'victory') {
         p.rig.anim.action = s === 'victory' ? 'cheer' : 'idle'; p.rig.anim.moving = 0;
+        p.facing = angDamp(p.facing, TO_US, 3.5, dt);
         p.sync(dt);
       }
       if (s !== 'intro') {
@@ -345,26 +351,22 @@ export const Game = {
 
   camera(realDt) {
     const p = G.player, A = G.arena, s = G.state;
-    if (s === 'title' || s === 'arms') updateLights(realDt, p.x, 0, p.z);
+    if (s === 'arms') updateLights(realDt, p.x, 0, p.z);
     if (s === 'title') {
-      // a slow drift across the set, from the pit up to the Eye and back
-      const t = this.titleT * 0.11, k = 0.5 - 0.5 * Math.cos(t);
-      cam.tx = damp(cam.tx, UP.x * (6 + k * 24) + Math.sin(t * 0.7) * 6, 1.5, realDt);
-      cam.tz = damp(cam.tz, UP.z * (6 + k * 24) - Math.sin(t * 0.7) * 6, 1.5, realDt);
-      cam.ty = damp(cam.ty, 0, 2, realDt);
-      cam.zoom = damp(cam.zoom, 0.3 - k * 0.1, 1.2, realDt);
-      A.watch.x = Math.sin(this.titleT * 0.4) * 12; A.watch.z = Math.cos(this.titleT * 0.31) * 12; A.watch.y = 0;
-      updateCamera(realDt, realDt, 0);
+      TitleView.update(realDt, p, A);
       return;
     }
-    if (s === 'arms') {
-      // the gladiator fills whatever part of the screen the rack leaves free
-      const a = gfx.w / gfx.h, wide = a > 1, z = wide ? 2.5 : 2.1, vh = Math.max(CAM.viewH, CAM.minViewW / a) / z;
-      const d = wide ? screenToWorldDir(vh * a * 0.27, 0) : screenToWorldDir(0, (-vh * 0.3) / 0.57735);
+    if (s === 'arms' || s === 'armory') {
+      // the gladiator fills whatever part of the screen the menu leaves free
+      const shop = s === 'armory', a = gfx.w / gfx.h, wide = a > 1.08, z = shop ? (wide ? 2.35 : 2.6) : wide ? 2.5 : 2.1, vh = Math.max(CAM.viewH, CAM.minViewW / a) / z, y = Terrain.heightAt(p.x, p.z);
+      const d = wide ? screenToWorldDir(vh * a * (shop ? 0.355 : 0.27), shop && gfx.h < 461 ? (-vh * 0.06) / 0.57735 : 0)
+        : screenToWorldDir(shop ? -vh * a * 0.22 : 0, (-vh * (shop ? 0.375 : 0.3)) / 0.57735);
+      if (shop) updateLights(realDt, p.x, p.y, p.z);
       cam.tx = damp(cam.tx, p.x + d.x, 4, realDt); cam.tz = damp(cam.tz, p.z + d.z, 4, realDt);
-      cam.ty = damp(cam.ty, 1.05, 4, realDt); cam.zoom = damp(cam.zoom, z, 3.2, realDt);
-      A.watch.x = p.x; A.watch.z = p.z; A.watch.y = 0;
-      updateCamera(realDt, realDt, 0);
+      cam.ty = damp(cam.ty, y + (shop ? 0.85 : 1.05), 4, realDt); cam.zoom = damp(cam.zoom, z, 3.2, realDt);
+      cam.panX = damp(cam.panX, 0, 7, realDt); cam.panZ = damp(cam.panZ, 0, 7, realDt); cam.zoomUser = damp(cam.zoomUser, 1, 7, realDt);
+      A.watch.x = p.x; A.watch.z = p.z; A.watch.y = y;
+      updateCamera(realDt, realDt, shop ? 1 : 0);
       return;
     }
     const f = p.mount || p;
@@ -377,8 +379,7 @@ export const Game = {
       const boss = G.round.def.boss, k = 1 - smooth(clamp01((this.stateT - (boss ? 0.55 : 0)) / (this.introDur * (boss ? 0.68 : 0.85))));
       if (boss) { out += (24 - out) * k; lift = 38 * k; zoom += (0.35 - zoom) * k; }        // the last round begins with the Eye itself, then falls into the pit
       else { out += 12 * k; zoom *= 1 - 0.5 * k; }                                      // sweep down from the far wall to the gladiator
-    } else if (s === 'dead') zoom *= 1.25;
-    else if (s === 'armory') zoom *= 0.8;
+    } else if (s === 'dead' || s === 'victory') { zoom = 1.75; if (s === 'victory') { out = -0.4; over = 0; lift = 0.8; } }
     else if (p.exec) zoom *= p.exec.kind === 'beast' ? 1.28 : 1.34;           // leans in for the kill
     else if (p.wrath) zoom *= 1.06;
     const rate = s === 'intro' ? (this.cut ? 1e6 : 30) : 6.5;      // a round begins with a cut, not with a dash across the pit

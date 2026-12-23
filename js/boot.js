@@ -5,6 +5,8 @@
 import { PASS_HASH, VERSION } from './config.js';
 import { Offline } from './core/offline.js';
 import { buttonName } from './core/padmap.js';
+import { paintWordmark } from './ui/wordmark.js';
+import { paintNight } from './ui/night.js';
 
 Offline.listen();
 
@@ -55,12 +57,43 @@ const keysEl = document.getElementById('gate-keys');
 const KEY = 'imperium-gladiator.gate';
 let opening = false, padLoop = 0;
 
+// ---- the picture: painted here, in the look that was chosen in Settings, and gone with the gate ----
+const sky = document.getElementById('gate-sky'), mark = document.getElementById('gate-mark');
+let chosen = {}, look = null, mood = '', gazing = 0;
+try { chosen = JSON.parse(localStorage.getItem('imperium-gladiator.settings.v1')) || {}; } catch (e) { /* storage unavailable: the usual look */ }
+const mono = !!chosen.colour && chosen.colour !== 'full';
+document.documentElement.classList.toggle('mono', mono);
+function paint() {
+  if (!gate.isConnected) return;
+  const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3), smooth = chosen.picture === 'smooth';
+  const cell = Math.max(2, Math.round((h * dpr) / Math.max(15, (13 * h) / w) / (chosen.picture === 'big pixel' ? 18 : 30) - 0.1));       // as in core/pixels.js
+  const wide = Math.max(150, Math.min(w - 40, 460, h * (keysEl.hidden ? 0.56 : 0.34)));
+  look = paintWordmark(mark, { width: wide, cell: smooth ? 1 : cell, dpr, mono, light: [0.5, 0.12], eye });
+  const r = mark.getBoundingClientRect();
+  paintNight(sky, { w, h, dpr, cell, mono, high: Math.min(0.5, Math.max(0.2, (r.top + r.height * 0.4) / h)) });
+}
+// The Eye wanders, blinks, turns to whatever moves, lowers itself to the word being written, and narrows at a wrong one.
+const eye = { x: 0, y: 0, open: 1 }, want = { x: 0, y: 0, open: 1, until: 0, blink: 2600 }, still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function gaze() {
+  if (!gate.isConnected) { clearInterval(gazing); window.removeEventListener('resize', paint); return; }
+  const now = performance.now();
+  if (now > want.until) { want.until = now + 900 + Math.random() * 2600; want.x = (Math.random() * 2 - 1) * 0.8; want.y = Math.random() * 0.7 - 0.2; want.open = 1; mood = ''; }
+  const shut = now > want.blink; if (now > want.blink + 130) want.blink = now + 2200 + Math.random() * 4200;
+  const to = shut && mood !== 'wide' ? 0.06 : want.open;
+  eye.x += (want.x - eye.x) * 0.45; eye.y += (want.y - eye.y) * 0.45; eye.open += (to - eye.open) * (shut ? 0.8 : 0.5);
+  if (look && !document.hidden) look(eye);
+}
+const glance = (x, y, ms, open = 1, how = '') => { if (mood === 'wide' || (mood === 'cross' && !how)) return; Object.assign(want, { x, y, open, until: performance.now() + ms }); mood = how; };
+window.addEventListener('pointermove', (e) => { const r = mark.getBoundingClientRect(); glance(Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (window.innerWidth * 0.4))), Math.max(-1, Math.min(1, (e.clientY - r.top - r.height * 0.16) / (window.innerHeight * 0.5))), 1600); }, { passive: true });
+window.addEventListener('resize', paint);
+
 const remembered = () => { try { return sessionStorage.getItem(KEY) === PASS_HASH; } catch (e) { return false; } };
 const remember = () => { try { sessionStorage.setItem(KEY, PASS_HASH); } catch (e) { /* storage unavailable */ } };
 
 async function open() {
   if (opening) return;
   opening = true;
+  glance(0, 0.1, 1e7, 1.3, 'wide');
   input.blur();                      // a phone's keyboard slides away while the game loads, and the title hears the first key
   msg.textContent = 'The gate rises…';
   cancelAnimationFrame(padLoop);
@@ -70,7 +103,7 @@ async function open() {
     gate.classList.add('open');
     setTimeout(() => { gate.remove(); }, 700);
   } catch (err) {
-    opening = false;
+    opening = false; mood = ''; want.until = 0;
     console.error(err);
     msg.textContent = 'The pit failed to open: ' + (err && err.message ? err.message : err);
     padLoop = requestAnimationFrame(pollPad);
@@ -83,6 +116,7 @@ function attempt() {
   if (!word) { msg.textContent = 'Speak the word.'; return; }
   if (sha256(word) === PASS_HASH) { remember(); open(); return; }
   msg.textContent = 'The Eye does not know you.';
+  glance(0, 0.25, 1900, 0.5, 'cross');
   input.value = '';
   form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
 }
@@ -125,6 +159,7 @@ function pollPad(now) {
   let p = null;
   for (const q of pads) if (q && q.connected && q.buttons.length >= 10) { p = q; break; }
   if (!p) return;
+  if (keysEl.hidden) { keysEl.hidden = false; paint(); focusKey(); }      // only a gamepad needs letters to pick from
   const b = (i) => !!(p.buttons[i] && p.buttons[i].pressed), hit = (i) => b(i) && !prev[i];
   const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
   const dx = b(14) || ax < -0.55 ? -1 : b(15) || ax > 0.55 ? 1 : 0, dy = b(12) || ay < -0.55 ? -1 : b(13) || ay > 0.55 ? 1 : 0;
@@ -147,11 +182,13 @@ function step(dx, dy) {
 form.addEventListener('submit', (e) => { e.preventDefault(); attempt(); });
 document.getElementById('gate-go').addEventListener('click', (e) => { e.preventDefault(); attempt(); });
 input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); attempt(); } });
-input.addEventListener('input', () => { msg.textContent = ''; });
+input.addEventListener('input', () => { msg.textContent = ''; glance(Math.min(0.7, input.value.length * 0.1 - 0.5), 1, 1300); });
 window.addEventListener('gamepadconnected', (e) => { const b = (i) => buttonName(i, e.gamepad.id, e.gamepad.mapping === 'standard'); focusKey(); msg.textContent = `Gamepad: pick letters with the stick, ${b(0)} to type, ${b(9)} to enter.`; });
 padLoop = requestAnimationFrame(pollPad);
 document.title = 'Imperium Gladiator';
 form.dataset.version = VERSION;
+paint();
+if (!still) gazing = setInterval(gaze, 90);
 
 if (remembered()) open();
 else if (!('ontouchstart' in window)) input.focus();

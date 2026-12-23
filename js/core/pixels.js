@@ -16,7 +16,7 @@ const VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
 // Everything here is in the values the eye sees (sRGB), as they were written by the scene's own shaders. The alpha of
 // the picture says what a pixel is (see inkPatch in gfx.js): ink, the skin of an inked model, or the set.
 const DEVELOP = /* glsl */`
-uniform sampler2D tCol, tDep; uniform ivec2 uSize; uniform vec2 uGrid; uniform float uRange, uTexel, uInner, uRim, uLift, uLight, uDark, uColour; uniform vec2 uSkin, uSet; uniform vec3 uRimCol, uLine;
+uniform sampler2D tCol, tDep; uniform ivec2 uSize; uniform vec2 uGrid; uniform float uRange, uTexel, uInner, uRim, uBoth, uLift, uLight, uDark, uColour; uniform vec2 uSkin, uSet; uniform vec3 uRimCol, uLine;
 vec4 pic(ivec2 p) { return texelFetch(tCol, clamp(p, ivec2(0), uSize - 1), 0); }
 float depth(ivec2 p) { return texelFetch(tDep, clamp(p, ivec2(0), uSize - 1), 0).x * uRange; }             // metres from the camera
 float bayer(vec2 p) {             // 0..1 in sixteen steps
@@ -37,7 +37,7 @@ void main() {
   }
   float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), v = hi;
   float grey = own ? 0.0 : mix(1.0 - smoothstep(0.3, 0.6, (hi - lo) / max(hi, 0.001)), 1.0, uColour), light = 0.0, dark = 0.0, rim = 0.0;
-  if (!ink && hi > 0.055) {
+  if (!ink && hi > (uBoth > 0.0 ? 0.004 : 0.055)) {
     for (int i = 0; i < 4; i++) k[i] = pic(p + side[i]).a < 0.25 ? 0.0 : depth(p + side[i]) - d;           // what lies beyond a line of ink is another matter
     float h = k[0] + k[1], u = k[2] + k[3], bend = abs(h) > abs(u) ? h : u, least = uTexel * 0.55, far = uTexel * 9.0;      // how the surface folds here; beyond \`far\` it is not a fold but a gap
     if (bend > least && bend < far) light = grey * (0.35 + 0.65 * hi);
@@ -47,7 +47,8 @@ void main() {
       v = mix(v, pow(v, uLift), grey);                                                                      // the dark figures are lifted a little out of the dark,
       ivec2 up[3] = ivec2[3](ivec2(-1, 1), ivec2(0, 1), ivec2(-1, 0)); float lit = 0.0;                    // and have a thin bright edge on the side the light comes from
       for (int i = 0; i < 3; i++) if (pic(p + up[i]).a < 0.25 && depth(p + up[i] * 3) - d > 0.5) lit += i == 0 ? 0.4 : 0.6;
-      rim = grey * min(lit, 1.0) * smoothstep(0.03, 0.12, hi);
+      if (uBoth > 0.0) for (int i = 0; i < 2; i++) { ivec2 q = ivec2(1, i); if (pic(p + q).a < 0.25 && depth(p + q * 3) - d > 0.5) lit += uBoth * 0.6; }      // the light stands behind them: both sides
+      rim = grey * min(lit, 1.0) * (uBoth > 0.0 ? 1.0 : smoothstep(0.03, 0.12, hi));
       v += uRim * rim;
     }
   }
@@ -77,16 +78,16 @@ const pass = (fragmentShader, uniforms) => {
 let first = null, second = null, soft = null, develop = null, show = null;
 // The scene's shaders write to such a target exactly what they write to the screen: the same colours, mixed the same
 // way, and no shader has to be built twice. (That is what three.js does for a headset's screens.)
-const likeScreen = (t) => { t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; t.texture.internalFormat = 'RGBA8'; return t; };
+export const likeScreen = (t) => { t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; t.texture.internalFormat = 'RGBA8'; return t; };
 const NEAREST = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
 function passes() {
   if (develop) return;
-  develop = pass(DEVELOP, { tCol: { value: null }, tDep: { value: null }, uSize: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() }, uRange: { value: 1 }, uTexel: { value: 1 }, uInner: { value: 0 }, uRim: { value: 0 }, uLift: { value: 1 }, uLight: { value: 0 }, uDark: { value: 0 }, uSkin: { value: [16, 0] }, uSet: { value: [16, 0] }, uColour: Pixels.colour, uRimCol: { value: new THREE.Color(1, 1, 1) }, uLine: { value: new THREE.Color(0, 0, 0) } });
+  develop = pass(DEVELOP, { tCol: { value: null }, tDep: { value: null }, uSize: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() }, uRange: { value: 1 }, uTexel: { value: 1 }, uInner: { value: 0 }, uRim: { value: 0 }, uBoth: { value: 0 }, uLift: { value: 1 }, uLight: { value: 0 }, uDark: { value: 0 }, uSkin: { value: [16, 0] }, uSet: { value: [16, 0] }, uColour: Pixels.colour, uRimCol: { value: new THREE.Color(1, 1, 1) }, uLine: { value: new THREE.Color(0, 0, 0) } });
   show = pass(SHOW, { tPic: { value: null }, uPic: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector2() }, uK: { value: 1 } });
 }
 
 export const Pixels = {
-  on: false, fine: 30, edge: 1,
+  on: false, fine: 30, edge: 1, both: 0,         // edge: how strong the bright edge of a figure is; both: how much of it falls on the side away from the light too
   k: 2,                           // screen pixels to one of these
   texel: 1 / 30,                  // metres to one of these, at the zoom of the moment
   tune: { skin: [16, 0.3], set: [14, 0.45], inner: 0.45, rim: 0.3, lift: 0.78, light: 0.12, dark: 0.3 },
@@ -143,7 +144,7 @@ export const Pixels = {
     if (this.rim) D.uRimCol.value.copy(this.rim);
     if (this.colour.value) D.uLine.value.copy(this.line); else D.uLine.value.setRGB(0, 0, 0);
     D.uGrid.value.copy(this.grid.value); D.uRange.value = camera.far - camera.near; D.uTexel.value = t;
-    D.uSkin.value = T.skin; D.uSet.value = T.set; D.uInner.value = T.inner; D.uRim.value = T.rim * this.edge; D.uLift.value = T.lift; D.uLight.value = T.light; D.uDark.value = T.dark;
+    D.uSkin.value = T.skin; D.uSet.value = T.set; D.uInner.value = T.inner; D.uRim.value = T.rim * this.edge; D.uBoth.value = this.both; D.uLift.value = T.lift; D.uLight.value = T.light; D.uDark.value = T.dark;
     renderer.setRenderTarget(second); renderer.render(develop.scene, eye);
     this.lay(renderer, second, w / 2 + fa - this.W / (2 * k), h / 2 + fb - this.H / (2 * k), k);
   },

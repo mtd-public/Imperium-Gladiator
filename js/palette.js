@@ -95,9 +95,9 @@ export const MOODS = {
 
 // The interface.
 export const INK = {
-  ink: '#0d0a15', ink2: '#17131f', ink3: '#2b2438', mid: '#9c93a3', pale: '#c4bbb0', bone: '#efe7d4', veil: 'rgba(9, 6, 15, 0.84)',
+  ink: '#0d0a15', ink2: '#17131f', ink3: '#2b2438', line: '#5d5369', mid: '#9c93a3', pale: '#c4bbb0', bone: '#efe7d4', veil: 'rgba(9, 6, 15, 0.84)',
 };
 // What the numbers and bars of the interface say with a colour (all white in black and white).
 export const TONES = {
-  gold: '#ffd277', boon: '#9ceadb', vita: '#c9404e', 'vita-lit': '#ff9d92', breath: '#5fb3ab', 'breath-lit': '#c0eada', boss: '#b8326e', 'boss-lit': '#f08ab0', wine: '#7a1a34', ember: '#ffc96b',
+  gold: '#ffd277', boon: '#9ceadb', vita: '#c9404e', 'vita-lit': '#ff9d92', breath: '#5fb3ab', 'breath-lit': '#c0eada', boss: '#8a70c4', 'boss-lit': '#cfbef2', wine: '#a02c4a', ember: '#ffc96b',
 };

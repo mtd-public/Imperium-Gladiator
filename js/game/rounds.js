@@ -483,7 +483,7 @@ const SETUP = {
       t -= dt;
       if (phase === 'calm') { rd.objective = rd.tally; if (t <= 0 && !rd.done) { phase = 'rise'; t = 2.6; up = refuge(rd, B, 5); shout('CLIMB'); } }
       else if (phase === 'rise') { rd.objective = 'The miasma rises — climb!'; if (t <= 0) { phase = 'gas'; t = 7.5 + rd.tier; Terrain.setFlood('gas', 1); Audio.play('gas'); } }
-      else if (phase === 'gas') { rd.objective = rd.tally + ' · gas ' + Math.ceil(t); if (t <= 0 || rd.done) { phase = 'drain'; t = 2.4; Terrain.setFlood('gas', 0); } }
+      else if (phase === 'gas') { rd.objective = rd.tally + ' · miasma ' + Math.ceil(t); if (t <= 0 || rd.done) { phase = 'drain'; t = 2.4; Terrain.setFlood('gas', 0); } }
       else if (phase === 'drain') { rd.objective = rd.tally; if (t <= 0) { phase = 'calm'; t = 7 - rd.tier * 0.6; for (const b of up) Terrain.raise(b, 0, 1.6); up = []; } }
     });
     rd.ends.push(() => Terrain.setFlood('gas', 0));

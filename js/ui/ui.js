@@ -6,6 +6,9 @@ import { VERSION, BUILD_DATE, BUILD_NAME, PIGMENTS, RUN_LENGTH } from '../config
 import { Input, glyph, padButton, padGlyph, nextPadButton, pressAction, releaseAction } from '../core/input.js';
 import { PAD_ACTIONS, padBind, padDefaults } from '../core/padmap.js';
 import { applyPigment, setQuality, setPicture, setLook, gfx } from '../core/gfx.js';
+import { Pixels } from '../core/pixels.js';
+import { TitleView } from '../world/titleview.js';
+import { paintWordmark } from './wordmark.js';
 import { Audio } from '../core/audio.js';
 import { FX } from '../core/fx.js';
 import { clamp, roman } from '../core/util.js';
@@ -46,6 +49,7 @@ export const UI = {
       if (b) { e.preventDefault(); e.stopPropagation(); pressAction(b.dataset.act); }
     });
     $('pause-btn').addEventListener('click', () => UI.actions.pause && UI.actions.pause());
+    window.addEventListener('resize', () => UI.wordmark());
   },
 
   // ------------------------------------------------------------------ HUD
@@ -204,25 +208,34 @@ export const UI = {
   title() {
     UI.closeAll();
     const best = loadBest();
-    const n = el('div', 'veil');
-    n.innerHTML = `<div class="panel title">
-      <div class="title-art"><span class="eye"><i></i></span></div>
-      <h1>Imperium Gladiator</h1>
-      <p class="lede">Ten rounds in the pit · one champion</p>
-      ${best ? `<p>Furthest: round ${roman(Math.min(RUN_LENGTH, best.round))}${best.won ? ' — champion' : ''} · ${best.kills} kills</p>` : ''}
+    const n = el('div', 'title');
+    n.innerHTML = `<div class="title-col">
+      <h1 class="sr">Imperium Gladiator</h1>
+      <canvas class="wordmark" aria-hidden="true"></canvas>
+      <p class="boast">${best ? `${best.won ? 'Champion of the pit' : `Furthest: round ${roman(Math.min(RUN_LENGTH, best.round))}`} · ${best.kills} kills` : 'Ten rounds in the pit · one champion'}</p>
       <div class="menu">
         <button type="button" class="btn update" data-a="update" hidden>A new version is ready<small>Restart</small></button>
         <button type="button" class="btn primary" data-a="play">Enter the Pit</button>
-        <button type="button" class="btn" data-a="store">Store<small class="tally"><span class="laurel"></span>${Profile.d.laurels}</small></button>
-        <button type="button" class="btn" data-a="settings">Settings</button>
-        <button type="button" class="btn" data-a="controls">How to Fight</button>
-        <button type="button" class="btn" data-a="install" hidden>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button>
+        <div class="title-links">
+          <button type="button" class="link" data-a="store">Store<small class="tally"><span class="laurel"></span>${Profile.d.laurels}</small></button>
+          <button type="button" class="link" data-a="settings">Settings</button>
+          <button type="button" class="link" data-a="controls">How to Fight</button>
+        </div>
       </div>
-      <div class="version">Version ${VERSION} · ${esc(BUILD_NAME)}<span data-offline></span></div>
+      <div class="version"><button type="button" class="link small" data-a="install" hidden>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button><span>Version ${VERSION} · ${esc(BUILD_NAME)}</span><span data-offline></span></div>
     </div>`;
     wire(n, { play: () => UI.actions.play(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
     UI.push('title', n, { focus: n.querySelector('[data-a="play"]') });
     UI.offline();
+    UI.wordmark();
+  },
+  // The lettering is painted on the picture's own pixels, lit from where the Eye is: again whenever either changes.
+  wordmark() {
+    const cv = document.querySelector('.title .wordmark');
+    if (!cv) return;
+    const col = cv.parentElement, dpr = gfx.renderer.domElement.width / gfx.w, tall = gfx.w / gfx.h < 1.08, cs = getComputedStyle(col), room = col.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const wide = Math.min(room, tall ? 460 : 560, gfx.h * (tall ? 0.36 : 0.62)), r = col.getBoundingClientRect(), E = TitleView.eyeAt(), left = tall ? (gfx.w - wide) / 2 : r.left;
+    paintWordmark(cv, { width: wide, cell: Pixels.on ? Pixels.k : 1, dpr, mono: !gfx.colour.value, light: [(E.x * gfx.w - left) / wide, (E.y * gfx.h - cv.getBoundingClientRect().top) / wide] });
   },
 
   // the offline copy or the browser's offer has changed: every open screen that speaks of it follows
@@ -274,7 +287,7 @@ export const UI = {
     for (const a of ARMS) {
       const w = WEAPONS[a.id], own = Profile.has(a.id), b = el('button', 'card arm' + (own ? '' : ' locked'));
       b.type = 'button';
-      b.innerHTML = `${Profile.d.fresh.includes(a.id) ? '<em>New</em>' : ''}<img alt="" src="${weaponIcon(w.model)}"><b>${own ? esc(w.name) : 'Unclaimed'}</b>`;
+      b.innerHTML = `${Profile.d.fresh.includes(a.id) ? '<em>New</em>' : ''}<img alt="" src="${weaponIcon(w.model)}"><b>${own ? esc(w.name) : 'Locked'}</b>`;
       b.setAttribute('aria-label', own ? w.name : `${w.name}, not yet claimed`);
       b._focus = () => tell(a);
       b.addEventListener('click', () => {
@@ -295,24 +308,21 @@ export const UI = {
   // ---- the store: permanent upgrades, bought with laurels ----
   store(done) {
     const n = el('div', 'veil');
-    n.innerHTML = `<div class="panel wide store">
+    n.innerHTML = `<div class="panel store">
       <h2>The Store</h2>
       <p class="lede">Bought once, carried into every run</p>
       <div class="purse"></div>
-      <div class="tracks"></div>
+      <div class="wares"></div>
       <p>Laurels are won for every round survived, more for a high grade, most for a champion, and for each weapon claimed. They are yours even when you fall.</p>
       <div class="menu"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
-    const box = n.querySelector('.tracks'), purse = n.querySelector('.purse'), back = n.querySelector('[data-a="back"]');
+    const box = n.querySelector('.wares'), purse = n.querySelector('.purse'), back = n.querySelector('[data-a="back"]');
     const draw = (keep) => {
       const d = Profile.d;
       purse.innerHTML = `<span class="laurel"></span><b>${d.laurels}</b>${d.laurels === 1 ? 'laurel' : 'laurels'}`;
       box.innerHTML = '';
       STORE.forEach((w, idx) => {
         const lv = Profile.level(w.id), maxed = lv >= w.max, cost = storeCost(w, lv), poor = d.laurels < cost;
-        const b = el('button', 'btn track' + (maxed ? ' maxed' : poor ? ' poor' : ''));
-        b.type = 'button';
-        b.innerHTML = `<span class="t-name">${esc(w.name)}</span><span class="t-pips">${Array.from({ length: w.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`
-          + `<span class="t-desc">${esc(w.unit)}${lv ? ' · now ' + esc(w.now(lv)) : ''}</span><span class="t-cost">${maxed ? 'Owned' : `<span class="laurel"></span>${cost}`}</span>`;
+        const b = ware(w.name, w.unit + (lv ? ' · now ' + w.now(lv) : ''), maxed ? 'Owned' : `<span class="laurel"></span>${cost}`, lv, w.max, maxed ? ' owned' : poor ? ' poor' : '');
         b.addEventListener('click', () => {
           if (!Profile.buy(w.id)) { Audio.play('deny'); return; }
           Audio.play('coin'); Audio.play('bell');
@@ -375,7 +385,7 @@ export const UI = {
       { k: 'aimAssist', label: 'Aim assist', type: 'bool' },
       { k: 'damageNumbers', label: 'Damage numbers', type: 'bool' },
     ];
-    n.innerHTML = `<div class="panel"><h2>Settings</h2><div class="rows"></div>
+    n.innerHTML = `<div class="panel wide settings"><h2>Settings</h2><div class="rows two"></div>
       <dl class="kv"><dt>Version</dt><dd>${VERSION}</dd><dt>Release</dt><dd>${esc(BUILD_NAME)}</dd><dt>Built</dt><dd>${BUILD_DATE}</dd><dt>Controller</dt><dd id="set-pad"></dd>${Offline.possible ? '<dt>Offline</dt><dd data-offline></dd>' : ''}</dl>
       <div class="menu inline"><button type="button" class="btn small" data-a="controls">Controls</button>${G.run ? '' : '<button type="button" class="btn small" data-a="erase">Erase progress</button>'}<button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
     const box = n.querySelector('.rows');
@@ -386,7 +396,7 @@ export const UI = {
       const draw = () => {
         const v = S[r.k];
         let val;
-        if (r.type === 'range') val = `<span class="arrow" data-d="-1">‹</span><span class="track"><b style="width:${((v - r.min) / (r.max - r.min) * 100).toFixed(0)}%"></b></span><span class="arrow" data-d="1">›</span><span class="num">${Math.round(v * 100)}%</span>`;
+        if (r.type === 'range') val = `<span class="arrow" data-d="-1">‹</span><span class="track-line"><b style="width:${((v - r.min) / (r.max - r.min) * 100).toFixed(0)}%"></b></span><span class="arrow" data-d="1">›</span><span class="num">${Math.round(v * 100)}%</span>`;
         else if (r.type === 'pick') val = `<span class="arrow" data-d="-1">‹</span><span>${esc(r.names ? r.names[v] ?? v : v)}</span><span class="arrow" data-d="1">›</span>`;
         else val = `<span>${v ? 'On' : 'Off'}</span>`;
         row.innerHTML = `<span>${r.label}</span><span class="val">${val}</span>`;
@@ -476,62 +486,81 @@ export const UI = {
   },
 
   controls() {
-    const n = el('div', 'veil'), P = padGlyph, hit = P('attack');
-    const rows = [
-      ['Move', G.settings.padStick === 'right' ? 'Right stick / D-pad' : 'Left stick / D-pad', 'W A S D', 'Left thumb: virtual stick'],
-      ['Attack', `${hit} or ${P('attack2')}`, 'J or mouse', 'Tap the right side'],
-      ['Send a bolt back', `${hit} as it lands, dagger or sword in hand`, 'J or mouse as it lands, dagger or sword in hand', 'Tap as it lands, dagger or sword in hand'],
-      ['Execute the beaten', `${hit} beside them`, 'J or mouse beside them', 'Tap the right side beside them'],
-      ['Aim a spear, or an empty gun', `Hold ${hit}, let go to throw`, 'Hold J or mouse, let go to throw', 'Hold the right side, let go to throw'],
-      ['Dodge roll (stamina)', P('roll'), 'Shift or K', 'Swipe the right side'],
-      ['Jump', P('jump'), 'Space', 'Jump button'],
-      ['Take · claim · mount', P('pickup'), 'E', 'Take button'],
-      ['Grenade', `${P('grenade')} · hold to aim`, 'G · hold to aim', 'Bomb button · hold to aim'],
-      ['Wrath (ultimate)', P('ult'), 'R', 'Wrath button'],
-      ['Pause · free camera', P('pause'), 'Esc', 'II button'],
+    const n = el('div', 'veil'), P = (id) => cap(padGlyph(id)), K = cap, hit = P('attack');
+    const DEVICES = [['kbm', 'Keyboard'], ['pad', 'Gamepad'], ['touch', 'Touch']];
+    const rows = [        // what to do, and how on each device
+      ['Move', `${K('W')} ${K('A')} ${K('S')} ${K('D')}`, G.settings.padStick === 'right' ? 'Right stick or D-pad' : 'Left stick or D-pad', 'Left thumb'],
+      ['Attack', `${K('J')} or mouse`, `${hit} or ${P('attack2')}`, 'Tap the right side'],
+      ['Dodge roll', `${K('Shift')} or ${K('K')}`, P('roll'), 'Swipe the right side'],
+      ['Jump', K('Space'), P('jump'), 'Jump button'],
+      ['Aim a throw', `Hold ${K('J')}, let go`, `Hold ${hit}, let go`, 'Hold the right side, let go'],
+      ['Take, claim, mount', K('E'), P('pickup'), 'Take button'],
+      ['Throw a grenade', `${K('G')}, hold to aim`, `${P('grenade')}, hold to aim`, 'Bomb button, hold to aim'],
+      ['Send a bolt back', `${K('J')} as it lands`, `${hit} as it lands`, 'Tap as it lands'],
+      ['Execute the beaten', `${K('J')} beside them`, `${hit} beside them`, 'Tap beside them'],
+      ['Unleash your Wrath', K('R'), P('ult'), 'Wrath button'],
+      ['Pause and look around', K('Esc'), P('pause'), 'Pause button'],
     ];
-    const col = Input.device === 'pad' ? 1 : Input.device === 'touch' ? 3 : 2;
-    n.innerHTML = `<div class="panel wide"><h2>How to Fight</h2>
-      <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${esc(r[col])}</span></div>`).join('')}</div>
-      <p>Weapons wear out: blades break, guns run dry and are thrown. Jump and attack to plunge. Roll through blows to dodge them.</p>
-      <p>Swing a dagger or sword just as a magenta bolt reaches you and it flies back at whoever fired it, harder than it came. One blow, well timed: hammering the button will not do it.</p>
-      <p>A rival near death falls to one knee; a great beast near death reels. A white blade hangs over them: strike beside them to execute them. It mends you, feeds your Wrath, pays more, and nothing can touch you while it lasts. Left alone, they get up again.</p>
-      <p>Or climb onto the reeling beast and ride it against the rest. When the Wrath gauge is full, unleash it.</p>
-      <p>Every foe felled and every round survived pays credits — more for clean, fast, stylish fighting. Spend them in the armory on vitality, stamina, weapon, armour and durability.</p>
-      <p>Fell a rival whose weapon you have never held and it is left standing in the light: claim it, and any later run can begin with it. Laurels outlive you; spend them in the store on the title screen.</p>
-      <h3>All devices</h3>
-      <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${esc([1, 2, 3].filter((c) => c !== col).map((c) => r[c]).join(' · '))}</span></div>`).join('')}</div>
+    const tips = [
+      ['Weapons wear out.', 'Blades break; guns run dry and are thrown.'],
+      ['Fall on them.', 'Jump, then attack in the air to plunge.'],
+      ['Roll through blows.', 'Nothing touches you in the middle of a roll.'],
+      ['Send bolts back.', 'With a dagger or sword, swing just as a magenta bolt reaches you: it flies back harder. One blow, well timed.'],
+      ['Execute.', 'The beaten fall to one knee, or reel, with a hooked blade over them. Strike beside them: it mends you, feeds your Wrath and pays more. Left alone, they get up again.'],
+      ['Or ride.', 'Climb onto the reeling beast and set it on the rest.'],
+      ['Wrath.', 'When the gauge is full, unleash it.'],
+      ['Credits', 'are paid for every foe and every round, more for clean, fast, stylish fighting.'],
+      ['Claim weapons.', 'Fell a rival whose weapon you have never held and it stands in the light. Claim it, and later runs can begin with it.'],
+      ['Laurels', 'outlive you. Spend them in the store on the title screen.'],
+    ];
+    n.innerHTML = `<div class="panel wide primer"><h2>How to Fight</h2>
+      <div class="tabs" role="tablist">${DEVICES.map(([id, name]) => `<button type="button" class="btn small" role="tab" data-d="${id}">${name}</button>`).join('')}</div>
+      <div class="controls"></div>
+      <div class="tips">${tips.map(([a, b]) => `<p><b>${esc(a)}</b> ${esc(b)}</p>`).join('')}</div>
       <div class="menu"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
+    const list = n.querySelector('.controls'), tabs = [...n.querySelectorAll('[data-d]')];
+    const show = (id) => {
+      const c = 1 + Math.max(0, DEVICES.findIndex((d) => d[0] === id));
+      list.innerHTML = rows.map((r) => `<div><span>${r[0]}</span><span>${r[c]}</span></div>`).join('');
+      for (const b of tabs) { b.classList.toggle('on', b.dataset.d === id); b.setAttribute('aria-selected', b.dataset.d === id); }
+    };
+    for (const b of tabs) b.addEventListener('click', () => { Audio.play('ui'); show(b.dataset.d); });
+    show(Input.device);
     wire(n, { back: () => UI.pop('controls') });
-    UI.push('controls', n, { onBack: () => UI.pop('controls') });
+    UI.push('controls', n, { onBack: () => UI.pop('controls'), focus: n.querySelector('[data-a="back"]') });
+    n.scrollTop = 0;
   },
 
   // ---- armory (between rounds): performance report, credit upgrades, supplies, one free boon ----
   armory({ boons, supplies, pay, nextLabel, next: ahead }) {
     const run = G.run, p = G.player;
-    const n = el('div', 'veil');
+    const n = el('div', 'armory');
     const mm = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-    n.innerHTML = `<div class="panel wide armory">
-      <h2>The Armory</h2>
-      <p class="lede">Round ${roman(run.round)} survived · ${esc(run.rounds[run.round - 1].name)}</p>
-      <div class="arm-grid">
-        <div class="arm-col">
-          <div class="report">
-            <div class="grade">${pay.grade}<small>Grade</small></div>
-            <div class="line">Harm taken <b>${pay.taken}</b>${pay.untouched ? ' · <b>untouched</b>' : ''} · Time <b>${mm(pay.time)}</b> · Kills <b>${pay.kills}</b> · Dodges <b>${pay.dodges}</b>${pay.deflects ? ` · Bolts returned <b>${pay.deflects}</b>` : ''} · Flair <b>${pay.flair}</b></div>
-            <div class="line">Earned <b>+${pay.fromKills}</b> in the fight · <b>+${pay.amount}</b> for the round · <span class="laurel"></span> <b>+${pay.laurels}</b> laurels</div>
-          </div>
-          <div class="purse"></div>
-          <h3>Upgrades — kept for the whole run</h3><div class="tracks"></div>
+    n.innerHTML = `<div class="worth">
+        <div class="worth-head"><div class="grade" aria-label="Grade ${pay.grade}">${pay.grade}</div><p>Round ${roman(run.round)} survived<br>${esc(run.rounds[run.round - 1].name)}</p></div>
+        <dl class="sums">
+          <dt>Harm taken</dt><dd>${pay.untouched ? 'None' : pay.taken}</dd>
+          <dt>Time</dt><dd>${mm(pay.time)}</dd>
+          <dt>Kills</dt><dd>${pay.kills}</dd>
+          <dt>Dodges</dt><dd>${pay.dodges}</dd>
+          ${pay.deflects ? `<dt>Bolts returned</dt><dd>${pay.deflects}</dd>` : ''}
+          <dt>Flair</dt><dd>${pay.flair}</dd>
+          <dt>Kill pay</dt><dd class="pay">+${pay.fromKills}</dd>
+          <dt>Round pay</dt><dd class="pay">+${pay.amount}</dd>
+          <dt>Laurels</dt><dd class="pay">+${pay.laurels}</dd>
+        </dl>
+      </div>
+      <div class="wares-side">
+        <div class="wares-head"><h2>The Armory</h2><div class="purse"></div></div>
+        <section><h3>The Eye grants you one boon</h3><div class="boons"></div></section>
+        <div class="arm-grid">
+          <section><h3>Upgrades for this run</h3><div class="wares tracks"></div></section>
+          <section><h3>Supplies</h3><div class="wares shop"></div></section>
         </div>
-        <div class="arm-col">
-          <h3>The Eye grants one boon</h3><div class="cards"></div>
-          <h3>Supplies</h3><div class="shop"></div>
-          <p class="ahead">Next · <b>${esc(ahead.name)}</b><span>${esc(ahead.boss ? 'Nobody has walked away from this one' : ahead.sub)}</span></p>
-          <div class="menu"><button type="button" class="btn primary" data-a="next">${esc(nextLabel)}</button></div>
-        </div>
-      </div></div>`;
-    const cards = n.querySelector('.cards'), shopBox = n.querySelector('.shop'), trackBox = n.querySelector('.tracks'), purse = n.querySelector('.purse'), next = n.querySelector('[data-a="next"]');
+        <div class="onward"><p>Next<b>${esc(ahead.name)}</b>${esc(ahead.boss ? 'Nobody has walked away from this one' : ahead.sub)}</p>
+          <button type="button" class="btn primary" data-a="next">${esc(nextLabel)}</button></div>
+      </div>`;
+    const cards = n.querySelector('.boons'), shopBox = n.querySelector('.shop'), trackBox = n.querySelector('.tracks'), purse = n.querySelector('.purse'), next = n.querySelector('[data-a="next"]');
     const me = () => stack.find((q) => q.node === n);
     const refocus = (box, idx) => {
       const sc = me(); if (!sc) return;
@@ -540,16 +569,13 @@ export const UI = {
       for (const f of list) hover(sc, f);
     };
     const draw = () => {
-      purse.innerHTML = `<span class="credit-mark"></span><b>${Math.floor(run.credits)}</b>credits · ${p.weapon ? esc(p.weapon.def.name) : 'Fists'}${p.bag ? ' · ' + esc(bagLabel(p.bag)) : ''}`;
+      purse.innerHTML = `<span class="credit-mark"></span><b>${Math.floor(run.credits)}</b>credits`;
       // upgrade tracks
       trackBox.innerHTML = '';
       TRACKS.forEach((t, idx) => {
         const lv = run.levels[t.id], maxed = lv >= t.max, cost = trackCost(t, lv);
-        const b = el('button', 'btn track' + (maxed ? ' maxed' : ''));
-        b.type = 'button';
-        b.innerHTML = `<span class="t-name">${esc(t.name)}</span><span class="t-pips">${Array.from({ length: t.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`
-          + `<span class="t-desc">${esc((t.next && t.next(lv)) || t.unit)} · now ${esc(t.now(p))}</span><span class="t-cost">${maxed ? 'Max' : cost}</span>`;
-        b.disabled = maxed || run.credits < cost;
+        const poor = run.credits < cost;
+        const b = ware(t.name, `${(t.next && t.next(lv)) || t.unit} · now ${t.now(p)}`, maxed ? 'Finished' : `<span class="credit-mark"></span>${cost}`, lv, t.max, maxed ? ' owned' : poor ? ' poor' : '');
         b.addEventListener('click', () => {
           if (maxed || run.credits < cost) { Audio.play('deny'); return; }
           run.credits -= cost; run.levels[t.id]++; t.apply(p); Audio.play('coin'); Audio.play('uiOk');
@@ -560,9 +586,8 @@ export const UI = {
       // supplies
       shopBox.innerHTML = '';
       supplies.forEach((it, idx) => {
-        const b = el('button', 'btn', `${esc(it.name)} — ${it.cost}<small>${esc(it.sold ? 'Sold' : it.note())}</small>`);
-        b.type = 'button';
-        b.disabled = !!it.sold || !it.can() || run.credits < it.cost;
+        const poor = !it.sold && (!it.can() || run.credits < it.cost);
+        const b = ware(it.name, it.note(), it.sold ? 'Yours' : `<span class="credit-mark"></span>${it.cost}`, 0, 0, it.sold ? ' owned' : poor ? ' poor' : '');
         b.addEventListener('click', () => {
           if (it.sold || !it.can() || run.credits < it.cost) { Audio.play('deny'); return; }
           run.credits -= it.cost; it.buy(); Audio.play('coin');
@@ -573,14 +598,15 @@ export const UI = {
     };
     let picked = false;
     boons.forEach((b) => {
-      const c = el('button', 'card', `<em>Boon</em><b>${esc(b.name)}</b><span>${esc(b.desc)}</span>`);
+      const c = el('button', 'card', `<b>${esc(b.name)}</b><span>${esc(b.desc)}</span>`);
       c.type = 'button';
       c.addEventListener('click', () => {
         if (picked) return;
         picked = true;
         UI.actions.pickBoon(b);
         for (const o of cards.children) if (o !== c) { o.classList.add('taken'); o.disabled = true; }
-        c.querySelector('em').textContent = 'Taken'; c.disabled = true; c.style.pointerEvents = 'none';
+        c.classList.add('mine'); c.classList.remove('focus'); c.disabled = true;
+        c.setAttribute('aria-label', b.name + ', yours');
         Audio.play('bell');
         draw(); refocus(cards, -1);
       });
@@ -593,32 +619,42 @@ export const UI = {
 
   // ---- end of run ----
   ending(won, info) {
-    const run = G.run, st = run.stats;
-    const n = el('div', 'veil');
+    const run = G.run, st = run.stats, n = el('div', 'ending' + (won ? ' won' : ''));
+    n.innerHTML = `<header><h1>${won ? 'Champion of the Pit' : 'You Died'}</h1>
+        <p class="how">${won ? 'The Eye closes. The crowd will not forget.' : esc(info || '')}</p></header>
+      <div class="ending-foot">
+        <div class="tallies"><div><b>${won ? RUN_LENGTH : run.round - 1}</b>of ${RUN_LENGTH} rounds</div><div><b>${st.kills}</b>${st.kills === 1 ? 'kill' : 'kills'}</div><div class="pay"><b><span class="laurel"></span>+${run.laurels}</b><span data-laurels></span></div></div>
+        <div class="menu"><button type="button" class="btn primary" data-a="again">${won ? 'Fight again' : 'Return to the pit'}</button>
+          <button type="button" class="btn" data-a="store">Store</button><button type="button" class="btn" data-a="deeds">Details</button><button type="button" class="btn" data-a="title">Title</button></div>
+      </div>`;
+    const purse = () => { n.querySelector('[data-laurels]').textContent = `laurels, ${Profile.d.laurels} to spend`; };
+    purse();
+    wire(n, { again: () => UI.actions.play(), store: () => UI.store(purse), deeds: () => UI.deeds(won), title: () => UI.actions.title() });
+    UI.push('ending', n);
+  },
+  // everything that was counted on the way
+  deeds(won) {
+    const run = G.run, st = run.stats, n = el('div', 'veil');
     const mm = Math.floor(st.time / 60), ss = String(Math.floor(st.time % 60)).padStart(2, '0');
-    n.innerHTML = `<div class="panel">
-      <h1>${won ? 'Champion of the Pit' : 'You Died'}</h1>
-      <p class="lede">${won ? 'The Eye closes. The crowd will not forget.' : esc(info || '')}</p>
+    n.innerHTML = `<div class="panel deeds"><h2>The Record</h2>
       <dl class="kv">
         <dt>Rounds survived</dt><dd>${won ? RUN_LENGTH : run.round - 1} of ${RUN_LENGTH}</dd>
+        <dt>Time in the pit</dt><dd>${mm}:${ss}</dd>
         <dt>Kills</dt><dd>${st.kills}</dd>
         <dt>Executions</dt><dd>${st.executions}</dd>
-        <dt>Harm dealt</dt><dd>${Math.round(st.dealt)}</dd>
-        <dt>Harm taken</dt><dd>${Math.round(st.taken)}</dd>
         <dt>Beasts ridden</dt><dd>${st.mounts}</dd>
         ${st.deflects ? `<dt>Bolts returned</dt><dd>${st.deflects}</dd>` : ''}
-        <dt>Time in the pit</dt><dd>${mm}:${ss}</dd>
+        <dt>Harm dealt</dt><dd>${Math.round(st.dealt)}</dd>
+        <dt>Harm taken</dt><dd>${Math.round(st.taken)}</dd>
         <dt>Credits earned</dt><dd>${run.earned}</dd>
         ${run.claims.length ? `<dt>Weapons claimed</dt><dd>${esc(run.claims.map((c) => WEAPONS[c].name).join(', '))}</dd>` : ''}
         <dt>Upgrades bought</dt><dd>${Object.values(run.levels).reduce((a, b) => a + b, 0) - Profile.level('armour')}</dd>
         <dt>Boons</dt><dd>${run.boons.length ? esc(run.boonNames.join(', ')) : 'None'}</dd>
       </dl>
-      <div class="purse"><span class="laurel"></span><b>+${run.laurels}</b>laurels · ${Profile.d.laurels} to spend</div>
-      <div class="menu"><button type="button" class="btn primary" data-a="again">${won ? 'Fight again' : 'Return to the pit'}</button>
-      <div class="menu inline"><button type="button" class="btn small" data-a="store">Store</button><button type="button" class="btn small" data-a="title">Title</button></div></div>
+      <div class="menu"><button type="button" class="btn small primary" data-a="back">Back</button></div>
       <div class="version">Version ${VERSION}</div></div>`;
-    wire(n, { again: () => UI.actions.play(), store: () => UI.store(() => { n.querySelector('.purse').lastChild.textContent = `laurels · ${Profile.d.laurels} to spend`; }), title: () => UI.actions.title() });
-    UI.push('ending', n);
+    wire(n, { back: () => UI.pop('deeds') });
+    UI.push('deeds', n, { onBack: () => UI.pop('deeds') });
   },
 };
 
@@ -626,6 +662,13 @@ export const UI = {
 function set(key, value, fn) { if (last[key] !== value) { last[key] = value; fn(value); } }
 export function resetHudCache() { last = {}; }
 
+// something for sale: its name over what it does, its price over how much of it is owned already
+function ware(name, desc, price, level, max, cls) {
+  const b = el('button', 'btn ware' + cls, `<span class="w-name">${esc(name)}</span><span class="w-cost">${price}</span><span class="w-desc">${esc(desc)}</span>`
+    + `<span class="w-pips">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`);
+  b.type = 'button';
+  return b;
+}
 // a button cap; the four shapes on a PlayStation pad are drawn larger than their letters would be
 const cap = (t) => `<kbd${/^[✕○□△]$/.test(t) ? ' class="shape"' : ''}>${esc(t)}</kbd>`;
 // the gamepad's own name, without the numbers the browser adds
@@ -636,7 +679,7 @@ function wire(node, map) {
     if (fn) b.addEventListener('click', () => { if (!b.disabled) { Audio.unlock(); Audio.play('uiOk'); fn(); } });
   }
 }
-function focusables(s) { return [...s.node.querySelectorAll('.btn, .row, .card')].filter((e) => !e.disabled && !e.hidden && !e.classList.contains('taken')); }
+function focusables(s) { return [...s.node.querySelectorAll('.btn, .row, .card, .link')].filter((e) => !e.disabled && !e.hidden && !e.classList.contains('taken')); }
 // The mouse takes the focus when it moves. A menu that opens beneath a resting pointer keeps its own choice, so the
 // first press of a key or a pad button does what the menu shows.
 const mouse = { x: NaN, y: NaN, moved: false };
@@ -669,7 +712,7 @@ function neighbour(list, cur, dx, dy) {
 function applySetting(k) {
   const S = G.settings;
   if (k === 'master' || k === 'sfx' || k === 'music') Audio.applyVolumes();
-  if (k === 'colour') { applyPigment(S.colour); if (gfx.look === 'wrath') setLook('wrath'); }
+  if (k === 'colour') { applyPigment(S.colour); if (gfx.look === 'wrath') setLook('wrath'); UI.wordmark(); }
   if (k === 'quality') setQuality(S.quality);
-  if (k === 'picture') setPicture(S.picture);
+  if (k === 'picture') { setPicture(S.picture); UI.wordmark(); }
 }

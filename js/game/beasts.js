@@ -613,6 +613,7 @@ function sharkBite(e) {
 }
 
 TYPES.shark = {
+  unmoved: true,                    // goes on circling whatever lies on the sand
   id: 'shark', name: 'Land Shark', r: 1.25, mass: 8, height: 1.9, hp: 150, speed: 5.2, credits: 26, mount: true, dash: 'Rush',
   noHop: true, poise: true, kbMul: 0.5, stunMul: 0.6,
   build: buildShark,

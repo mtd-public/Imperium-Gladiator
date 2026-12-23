@@ -325,12 +325,14 @@ function wormSpit(e) {
 }
 
 TYPES.wormSeg = {
+  unmoved: true,
   id: 'wormSeg', name: 'The Devourer', r: 1, mass: 12, height: 2, hp: 1e6, speed: 0, credits: 0,
   build() {}, ai() {},
   init(e) { e.flying = true; e.untargetable = true; e.noCollide = true; },
 };
 
 TYPES.worm = {
+  unmoved: true,
   id: 'worm', name: 'The Devourer', r: 1.45 * W_S, mass: 14, height: 2.7 * W_S, hp: 1600, speed: 6.6, credits: 150, boss: true, poise: true, kbMul: 0, wound: true,
   build: buildWorm,
   init(e) {

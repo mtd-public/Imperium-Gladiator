@@ -303,6 +303,7 @@ export class Enemy {
         }
       } else if (this.stunT > 0) this.stunT -= dt;
       else if (this.atk) this.tickAttack(dt);
+      else if (G.state === 'dead' && !this.def.unmoved) this.gloat(dt);
       else this.def.ai(this, dt);
       this.physics(dt);
     }
@@ -327,6 +328,16 @@ export class Enemy {
       if (a.after) a.after(this, dt, (a.t - a.windup) / a.recover);
       if (a.t >= a.windup + a.recover) this.endAttack(a.cd ?? 1);
     }
+  }
+
+  // The gladiator is down: step back from the body, then let the crowd see who did it.
+  gloat(dt) {
+    const P = this.toPlayer(), room = 1.9 + this.r;
+    this.gloatT = (this.gloatT || 0) + dt;
+    this.blocking = false;
+    if (P.d < room && this.gloatT < 1.6) { this.face(P.ang, 6, dt); this.advance(Math.min(this.speed, 2.6), dt, P.ang + Math.PI); }
+    else if (P.d > room + 1.6 && this.gloatT < 1.6) { this.face(P.ang, 6, dt); this.advance(Math.min(this.speed, 3), dt, P.ang); }
+    else { this.pose = 'cheer'; this.aside ??= Math.random() - 0.5; this.face(Math.PI / 4 + this.aside, 4, dt); }        // toward us, no two alike
   }
 
   sync() {

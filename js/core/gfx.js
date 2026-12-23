@@ -206,12 +206,22 @@ export function applyPigment(name) {
   root.setProperty('--ink', full ? INK.ink : c(4));
   root.setProperty('--ink-2', full ? INK.ink2 : c(9));
   root.setProperty('--ink-3', full ? INK.ink3 : c(16));
-  root.setProperty('--mid', full ? INK.mid : c(42, 1, 0.8));
+  root.setProperty('--line', full ? INK.line : c(40, 1, 0.8));
+  root.setProperty('--mid', full ? INK.mid : c(60, 1, 0.8));
   root.setProperty('--pale', full ? INK.pale : c(72, 1, 0.7));
   root.setProperty('--bone', full ? INK.bone : c(90, 1, 0.6));
   root.setProperty('--veil', full ? INK.veil : c(3, 0.82));
   for (const [name, hex] of Object.entries(TONES)) root.setProperty('--' + name, full ? hex : '#ffffff');
   document.documentElement.classList.toggle('mono', !full);
+}
+
+// Draw something as it looks by itself: in no mood, outside Wrath, away from the fires of the pit, in unbroken tones.
+let plainDyes = null;
+export function apart(draw) {
+  const steps = Pixels.steps.value, was = [gfx.dyes.value, steps.toArray(), gfx.turn.value.w, gfx.ink.value, gfx.fire.n.value];
+  if (!plainDyes) { plainDyes = new THREE.DataTexture(new Uint8Array(moodRamps('plain')), RAMP_W, DYE_N, THREE.RGBAFormat); plainDyes.magFilter = plainDyes.minFilter = THREE.LinearFilter; plainDyes.needsUpdate = true; }
+  gfx.dyes.value = plainDyes; steps.set(0, 0, 0, 0); gfx.turn.value.w = 0; gfx.ink.value = 0; gfx.fire.n.value = 0;
+  try { return draw(); } finally { gfx.dyes.value = was[0]; steps.fromArray(was[1]); gfx.turn.value.w = was[2]; gfx.ink.value = was[3]; gfx.fire.n.value = was[4]; }
 }
 
 // The Wrath look. In colour the whole picture turns: a ring runs out from the gladiator, and within it the world is
@@ -988,7 +998,7 @@ export function render() {
     for (let i = 0; i < F.n.value; i++) { const w = F.world[i]; _proj.set(w.x, w.y, w.z).applyMatrix4(c.matrixWorldInverse); F.at.value[i].set(_proj.x, _proj.y, _proj.z, w.w); }
   }
   if (Pixels.on) {
-    gfx.ink.value = clamp(cam.viewH / (Pixels.H / Pixels.k) * 1.15 - 0.022, 0, 0.05);
+    gfx.ink.value = clamp(cam.viewH / (Pixels.H / Pixels.k) * 1.15 - 0.022, 0, 0.05) / (gfx.big || 1);
     Pixels.draw(gfx.renderer, gfx.scene, c, cam.viewH, placeTurn);
     return;
   }

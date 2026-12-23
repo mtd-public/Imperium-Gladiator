@@ -855,6 +855,14 @@ function computePose(a, P, M) {
       if (!a.armed) { P.rSx = -1.0; P.rEl = 0.6; P.rSy = 0; }
       P.lSx = -1.15; P.lEl = 0.5; P.lSy = -0.15;
       break;
+    case 'behold': {       // before the Eye: at their full height, arms hanging clear of the body, the weapon low, the face turned up
+      const br = Math.sin(t * 1.5);
+      P.rHip = -0.05; P.lHip = 0.02; P.rKnee = 0.06; P.lKnee = 0.05; P.rHipZ = -0.2; P.lHipZ = 0.17; P.hy = -0.03; P.pelY = -0.06; P.lean = -0.05; P.headX = -0.5 + br * 0.02; P.headY = 0;
+      P.rSx = -0.12 + br * 0.015; P.rSz = -0.42; P.rSy = 0; P.rEl = 0.24; P.lSx = 0.02 + br * 0.015; P.lSz = 0.36; P.lSy = 0; P.lEl = 0.3; P.lWr = 0.2;
+      if (a.carry === 'pole') { P.rSx = -0.25; P.rEl = 1.25; P.rSz = 0.2; P.rSy = -1.0; point(P, -1.5); } else point(P, a.carry === 'gun' ? 1.3 : 1.12);
+      if (!a.armed) P.rWr = 0.15;
+      break;
+    }
     case 'cheer':
       P.rSx = P.lSx = -2.9 + Math.sin(t * 9) * 0.15; P.rSz = -0.4; P.lSz = 0.4; P.rEl = P.lEl = 0.25; P.rWr = 0.3; P.lSy = 0; P.rSy = 0;
       P.hy = Math.abs(Math.sin(t * 9)) * 0.08; P.lean = -0.1; P.headX = -0.3; P.pelY = 0;

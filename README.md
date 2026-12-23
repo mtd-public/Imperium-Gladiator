@@ -1,7 +1,7 @@
 # Imperium Gladiator
 
-A monochrome gothic space gladiator game for phones, tablets and computers. Ten random rounds in the
-pit, a boss at the end, and a gladiator who starts with bare fists and no armour.
+A gothic space gladiator game for phones, tablets and computers. Ten random rounds in the pit, a boss at
+the end, and a gladiator who starts with bare fists and no armour, all under one enormous Eye.
 
 It is a plain web page: no build step, no server code, no outside requests. Three.js and the fonts are
 in the repository.
@@ -42,23 +42,24 @@ can get past it. For real protection, put the page behind a login on the host.
 While paused, pan with the right stick, a drag, or W A S D, and zoom with LT and RT, a pinch, or the
 mouse wheel. Every gamepad button and the stick can be changed under **Settings, Gamepad buttons**.
 
-The game is drawn as pixel art. **Settings, Picture** also offers bigger pixels, and the smooth look of the
-3D models.
+The game is drawn as pixel art in muted colour, so that fire, shots and glowing eyes are the brightest
+things in it. **Settings, Colour** shows it in black and white instead, where only those keep their colour.
+**Settings, Picture** also offers bigger pixels, and the smooth look of the 3D models.
 
 - **Aim a throw:** hold attack with a spear or an empty gun, and let go to throw.
 - **Plunge:** attack in the air.
 - **Send a bolt back:** with a dagger or sword in hand, attack just as a magenta bolt reaches you. One
   well-timed blow does it; hammering or holding the button does not. Spears, webs and acid cannot be
   turned.
-- **Execute:** attack beside anyone with a white blade over their head.
+- **Execute:** attack beside anyone with a hooked blade hanging over their head.
 - **Ride:** a great beast near death can be mounted instead, and turned on the rest.
 
 ## How a run works
 
 1. **Choose a weapon.** Fists and the dagger are yours from the start. Fell a rival who carries a
    weapon you have never held, take it from where it lies, and later runs can begin with it.
-2. **Survive nine rounds**, drawn from forty: beasts, rivals, gangs of one kind, traps, lava, gas,
-   rising ground and stones over the void.
+2. **Survive nine rounds**, drawn from forty: beasts, rivals, gangs of one kind, traps, lava, a
+   creeping miasma, rising ground and stones over the void.
 3. **Spend credits between rounds** on vitality, stamina, weapon, armour and durability, on repairs and
    supplies, and take one free boon. Credits are paid for every foe and every round, more for clean,
    fast and stylish fighting. They last for the run.
@@ -81,7 +82,8 @@ screen.
 
 | | |
 |---|---|
-| `js/config.js` | Version, password hash, sizes, the gladiator's base numbers, colours |
+| `js/config.js` | Version, password hash, sizes, the gladiator's base numbers, the colours of fire and shots |
+| `js/palette.js` | The colours of everything else: one ramp for each material, and the moods of the rounds |
 | `js/items/weapons.js` | Weapons and grenades |
 | `js/game/roundlist.js` | The forty rounds and the two bosses |
 | `js/game/gladiators.js`, `beasts.js`, `bosses.js` | Enemies: looks, numbers, behaviour |
@@ -109,6 +111,6 @@ For testing, `index.html?debug` puts a small toolkit in the browser's console as
 
 ## Licences
 
-Three.js is under the MIT licence (`vendor/three.LICENSE`). The fonts Pirata One and Cinzel are under
-the SIL Open Font License (`vendor/fonts.LICENSE`). All models, effects, sounds and music are made in
+Three.js is under the MIT licence (`vendor/three.LICENSE`). The lettering, Imperium Thorn, is made
+from Metal Mania; with Cinzel and Alegreya it is under the SIL Open Font License (`vendor/fonts.LICENSE`). All models, effects, sounds and music are made in
 code, for this game.

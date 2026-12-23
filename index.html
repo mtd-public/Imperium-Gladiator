@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Imperium Gladiator</title>
-<meta name="claude:search" content="Imperium Gladiator is a playable action game set in a gothic arena in space, drawn in black and white with colour kept for fire, shots and blasts. You fight as a gladiator through ten random rounds of space tigers, land sharks, giant spiders, rival fighters, traps and lava, then a boss, and buy upgrades between rounds. It is seen from above at an angle: an isometric roguelike, arena brawler or colosseum hack and slash. It opens with a password prompt and is played by touch, keyboard and mouse, or gamepad.">
-<meta name="theme-color" content="#050506">
+<meta name="claude:search" content="Imperium Gladiator is a playable action game set in a gothic arena in space, drawn as pixel art in muted colour, so that fire, shots and glowing eyes stand out; it can also be shown in black and white. You fight as a gladiator through ten random rounds of space tigers, land sharks, giant spiders, rival fighters, traps and lava, then a boss, and buy upgrades between rounds. It is seen from above at an angle: an isometric roguelike, arena brawler or colosseum hack and slash. It opens with a password prompt and is played by touch, keyboard and mouse, or gamepad.">
+<meta name="theme-color" content="#0a0b18">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Imperium">
@@ -45,7 +45,7 @@
   </div>
   <div id="hud-tr">
     <div id="credits" title="Credits"><span class="credit-mark"></span><span id="credits-n">0</span><small>credits</small></div>
-    <button type="button" id="pause-btn" aria-label="Pause">II</button>
+    <button type="button" id="pause-btn" aria-label="Pause"><i></i><i></i></button>
   </div>
   <div id="hud-bl">
     <div id="weapon-card">
@@ -63,14 +63,15 @@
 
 <!-- The gate: nothing else loads until the password is given. -->
 <div id="gate" class="screen show">
-  <form id="gate-form" class="panel gate-panel" autocomplete="off">
-    <div class="gate-eye" aria-hidden="true"><i></i></div>
-    <h1>Imperium Gladiator</h1>
+  <canvas id="gate-sky" aria-hidden="true"></canvas>
+  <form id="gate-form" autocomplete="off">
+    <h1 class="sr">Imperium Gladiator</h1>
+    <canvas id="gate-mark" aria-hidden="true"></canvas>
     <p class="gate-lede">The Eye admits only those who know the word.</p>
     <label class="sr" for="gate-input">Password</label>
     <input id="gate-input" type="password" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="speak the word" maxlength="40">
-    <div id="gate-keys" aria-label="On-screen keys"></div>
-    <button type="submit" id="gate-go" class="btn primary">Enter the Pit</button>
+    <div id="gate-keys" aria-label="On-screen keys" hidden></div>
+    <button type="submit" id="gate-go" class="btn">Enter</button>
     <p id="gate-msg" role="status" aria-live="polite"></p>
   </form>
 </div>

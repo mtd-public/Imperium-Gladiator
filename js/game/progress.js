@@ -14,7 +14,7 @@ export const ARMS = [
   { id: 'sword', holder: 'Shieldbearer', note: 'A wide, even cut. Good at everything.' },
   { id: 'spear', holder: 'Javelineer', note: 'Thrown. Runs through two foes; fetch it back.' },
   { id: 'axe', holder: 'Executioner', note: 'Slow and enormous. Breaks any guard.' },
-  { id: 'laser', holder: 'Gunner', note: 'Rapid las bolts. Hurl it when the clip runs dry.' },
+  { id: 'laser', holder: 'Gunner', note: 'Rapid bolts of light. Hurl it when the clip runs dry.' },
   { id: 'boltgun', holder: 'Breacher', note: 'A few heavy bolts that punch straight through.' },
 ];
 const GIVEN = ['fists', 'dagger'];

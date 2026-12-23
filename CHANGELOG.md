@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.4, 23 December 2026
+
+- A boss beaten to its knees says so on its bar, which then shows the time left before it gets up again.
+- The number on the health bar stays readable just after a hit.
+- Words side by side over a fight keep a gap between them.
+- The outer hull has rows of narrow pointed windows in place of single white lamps, which on a phone held upright
+  looked like a fault in the picture.
+
 ## 1.1.3, 23 December 2026
 
 - Words and numbers over the fight never cover the round title, the bars, the credits, a notice or a boss's bar, and

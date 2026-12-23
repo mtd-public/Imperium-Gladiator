@@ -611,13 +611,18 @@ function buildHull(A) {
     g.box(1.2, PIT_DEPTH + 1, 0.6, { p: [x, -(PIT_DEPTH + 1) / 2 - 0.5, z], r: [0, yawIn(th), 0], v: [0.05, 0.3] });
     if (i % 3 === 0) g.box(1.2, 0.16, 0.8, { p: [x, -5.5, z], r: [0, yawIn(th), 0], v: 0.62 });
   }
-  // a plain drum hull: two bands and a sparse ring of running lights
+  // a plain drum hull: two bands, and a ring of narrow windows in pairs, pointed like a chapel's
   g.tube(HR + 0.03, HR + 0.03, PIT_DEPTH + 1.5, 72, { p: [cx, -0.05 - (PIT_DEPTH + 1.5) / 2, cz], v: [0.05, 0.2] });
   g.torus(HR + 0.25, 0.55, 5, 72, { p: [cx, -0.3, cz], r: [Math.PI / 2, 0, 0], v: 0.34 });
   g.torus(HR + 0.3, 0.45, 5, 72, { p: [cx, -10.5, cz], r: [Math.PI / 2, 0, 0], v: 0.22 });
-  for (let i = 0; i < 18; i++) {
-    const th = (i / 18) * TAU + 0.1, x = cx + Math.cos(th) * (HR + 0.08), z = cz + Math.sin(th) * (HR + 0.08);
-    g.box(0.5, 1.0, 0.2, { p: [x, -5.2, z], r: [0, yawIn(th), 0], v: 1.7 });
+  for (let i = 0; i < 44; i++) {
+    const th = (i / 44) * TAU + 0.1;
+    g.at([cx + Math.cos(th) * (HR + 0.05), -5.4, cz + Math.sin(th) * (HR + 0.05)], [0, yawIn(th), 0], (g) => {
+      for (const s of [-1, 1]) {
+        g.box(0.62, 1.9, 0.2, { p: [s * 0.36, 0, 0], v: 0.05 }); g.octa(0.31, { p: [s * 0.36, 0.95, 0], s: [1, 2.4, 0.33], v: 0.05 });
+        g.box(0.24, 1.6, 0.34, { p: [s * 0.36, -0.05, 0], v: 0.62, ink: 0 }); g.octa(0.12, { p: [s * 0.36, 0.75, 0], s: [1, 3.6, 1.42], v: 0.62, ink: 0 });
+      }
+    });
   }
   // underside: inverted cone, hanging spires, reactor ring
   g.cyl(HR, 10, 24, 24, { p: [cx, -PIT_DEPTH - 1.5 - 12, cz], v: [0.04, 0.2] });

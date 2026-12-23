@@ -117,7 +117,9 @@ export const UI = {
     const foe = rd && (rd.boss || rd.bar), boss = foe && foe.alive && !foe.tamed ? foe : null;
     set('boss', boss ? boss.title || boss.def.name : '', (v) => { D.boss.hidden = !v; D.bossName.textContent = v; FX.makeWay(); });
     if (boss) {
-      const k = clamp(boss.hp / boss.maxHp, 0, 1);
+      // beaten: what the bar shows now is the time until it gets up again
+      const beaten = boss.downT > 0, k = clamp(beaten ? boss.downT / boss.downMax : boss.hp / boss.maxHp, 0, 1);
+      set('bossDown', beaten ? 1 : 0, (v) => { D.boss.classList.toggle('beaten', !!v); });
       set('bossHp', k.toFixed(3), () => { D.bossFill.style.transform = `scaleX(${k})`; D.bossLag.style.transform = `scaleX(${k})`; });
     }
     // context prompt

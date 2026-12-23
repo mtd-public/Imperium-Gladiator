@@ -29,7 +29,7 @@ let floatLayer, flashEl;
 const whole = (x, half) => { half += 6; return x + clamp(half - x, 0, half) - clamp(x + half - gfx.w, 0, half); };
 // Floating words all rise at one pace. One that comes to the HUD, or to a word above it, stops there; so what was
 // stacked stays stacked, and nothing runs into anything.
-const rising = [], meets = (q, f, y) => Math.abs(q.sx - f.sx) < (q.w + f.w) / 2 && Math.abs(q.sy - y) < (q.h + f.h) / 2;
+const rising = [], meets = (q, f, y) => Math.abs(q.sx - f.sx) < (q.w + f.w) / 2 + 9 && Math.abs(q.sy - y) < (q.h + f.h) / 2;
 function floatWords(dt) {
   rising.length = 0;
   for (const f of floaters) {

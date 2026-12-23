@@ -125,7 +125,7 @@ export class Enemy {
 
   // Beaten: for a few seconds this one cannot fight, and can be executed. If nobody does, it gets up again.
   fallToKnees() {
-    this.wasDowned = true; this.downT = this.boss ? 9 : 5; this.openT = 0; this.stunT = 0;
+    this.wasDowned = true; this.downT = this.downMax = this.boss ? 9 : 5; this.openT = 0; this.stunT = 0;
     if (this.atk) this.endAttack(1);
     this.blocking = false; this.pose = null;
     if (this.def.onDown) this.def.onDown(this);

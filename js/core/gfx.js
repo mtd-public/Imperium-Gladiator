@@ -126,15 +126,15 @@ export function dyeAt(name, y, out = new THREE.Color()) {
   return out.setRGB(mood.now[i] / 255, mood.now[i + 1] / 255, mood.now[i + 2] / 255, THREE.SRGBColorSpace);
 }
 
-// Give a shader its dye: a name, or a uniform { value: id }, or nothing for models made with Geo, whose every part knows its own.
+// Give a shader its dye: a uniform { value: dyeId(name) }, or nothing for models made with Geo, whose every part knows its own.
 export function dyed(shader, dye) {
-  const own = dye === undefined, fixed = typeof dye === 'string';
+  const own = dye === undefined;
   shader.uniforms.uDyes = gfx.dyes; shader.uniforms.uColour = gfx.colour; shader.uniforms.uGrid = Pixels.grid; shader.uniforms.uSteps = Pixels.steps; shader.uniforms.uTurn = gfx.turn;
-  if (!own && !fixed) shader.uniforms.uDye = dye;
+  if (!own) shader.uniforms.uDye = dye;
   if (own) shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float dyeOf; varying float vDye;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vDye = inked.w > 254.5 ? dyeOf : inked.w;');      // 255: each member of a crowd has its own (crowd.js)
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uDyes; uniform float uColour; uniform vec2 uGrid; uniform vec4 uSteps, uTurn; ${own ? 'varying float vDye; uniform float uKeep;' : fixed ? '' : 'uniform float uDye;'}
+uniform sampler2D uDyes; uniform float uColour; uniform vec2 uGrid; uniform vec4 uSteps, uTurn; ${own ? 'varying float vDye; uniform float uKeep;' : 'uniform float uDye;'}
 float bayer4(vec2 p) { vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0); return (4.0 * (2.0 * a.x + 3.0 * a.y - 4.0 * a.x * a.y) + (2.0 * b.x + 3.0 * b.y - 4.0 * b.x * b.y) + 0.5) / 16.0; }`)
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
   if (uColour > 0.5${own ? ' && vColor.r + vColor.g + vColor.b >= 0.0' : ''}) {
@@ -142,7 +142,7 @@ float bayer4(vec2 p) { vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(
     y = clamp(y, 0.0, 1.0);
     vec2 st = ${own ? 'vMark.x > 0.5 ? uSteps.xy : uSteps.zw' : 'uSteps.zw'};                                    // in the pixel picture: so many tones, and a dither between them
     if (st.x > 0.0) y = clamp(floor(y * st.x + 0.5 + (bayer4(floor(gl_FragCoord.xy) + uGrid) - 0.5) * st.y) / st.x, 0.0, 1.0);
-    float row = ${own ? 'floor(vDye + 0.5)' : fixed ? dyeId(dye) + '.0' : 'uDye'};
+    float row = ${own ? 'floor(vDye + 0.5)' : 'uDye'};
     if (uTurn.w > 0.0${own ? ' && uKeep < 0.5' : ''}) {                                                       // within the ring of Wrath: two other inks, and its edge burns
       float in1 = uTurn.z - length((gl_FragCoord.xy - uTurn.xy) * vec2(1.0, 1.732)) + (bayer4(floor(gl_FragCoord.xy)) - 0.5) * uTurn.w;
       if (in1 > 0.0) { row = ${own ? 'vMark.x > 0.5 ? ' + BANE + '.0 : ' + WINE + '.0' : WINE + '.0'}; if (in1 < uTurn.w * 0.5) y = min(1.0, y * 0.5 + 0.55); }
@@ -390,6 +390,7 @@ function initMaterials() {
   gfx.onMood.push(() => { MAT.white.color.set(hue(0xfff4dc)); MAT.black.color.set(hue(0x07040d, 0x000000)); MAT.flash.color.set(hue(0xfff6e4)); });
   MAT.tele = (opacity = 0.5, color = 0xffffff) => overlay(new THREE.MeshBasicMaterial({ color, opacity, side: THREE.DoubleSide }));
   MAT.glowTex = makeGlowTexture();
+  MAT.shadeTex = makeGlowTexture([[0, 1], [0.42, 0.86], [0.72, 0.4], [1, 0]]);       // the dark under someone's feet (shade.js)
   // Soft halo. Additive reads as light but bleaches to white over a pale floor; `additive: false`
   // lays the colour over the picture instead, so a hue keeps its saturation on sand.
   MAT.glow = (opacity = 1, color = 0xffffff, additive = true) => overlay(new THREE.MeshBasicMaterial({ map: MAT.glowTex, color, opacity }), additive);
@@ -402,15 +403,12 @@ function initMaterials() {
   };
 }
 
-function makeGlowTexture() {
+function makeGlowTexture(stops = [[0, 1], [0.25, 0.55], [0.6, 0.12], [1, 0]]) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
   const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-  grd.addColorStop(0.6, 'rgba(255,255,255,0.12)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  for (const [at, a] of stops) grd.addColorStop(at, `rgba(255,255,255,${a})`);
   g.fillStyle = grd;
   g.fillRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c);

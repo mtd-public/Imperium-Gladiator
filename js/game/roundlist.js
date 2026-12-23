@@ -71,8 +71,8 @@ export const ROUNDS = [
   { id: 'hold', name: 'Hold the Ground', sub: 'Stand on the marked stones until they are yours', fam: 'rise', kind: 'hold', from: 3 },
 ];
 export const FINALS = [
-  { id: 'worm', name: 'The Devourer', sub: 'Final round', fam: 'final', kind: 'worm', boss: true, floor: 'sand', mood: 'gore' },
-  { id: 'champion', name: "The Imperator's Hand", sub: 'Final round', fam: 'final', kind: 'champion', boss: true, floor: 'sand', mood: 'throne' },
+  { id: 'worm', name: 'The Devourer', sub: 'It swims beneath the sand', fam: 'final', kind: 'worm', boss: true, floor: 'sand', mood: 'gore' },
+  { id: 'champion', name: "The Imperator's Hand", sub: 'Twice your height, with a maul to match', fam: 'final', kind: 'champion', boss: true, floor: 'sand', mood: 'throne' },
 ];
 // open fights are on sand unless told otherwise; anything built from the floor itself is on stone
 const SANDY = new Set(['gang', 'fight', 'elite']);

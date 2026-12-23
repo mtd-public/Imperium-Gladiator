@@ -35,7 +35,7 @@ export const DYES = {
   planet:  { 0: 0x0a0611, 12: 0x241a31, 24: 0x463754, 36: 0x6a5471, 48: 0x8c7389, 60: 0xaf919e, 74: 0xd5b6b3, 88: 0xf4dcca, 100: 0xfff7df },
 
   // ---- flesh and dress. The first three belong to the gladiator, and to nobody else in the world ----
-  tan:     { 0: 0x10050b, 12: 0x301720, 24: 0x5b3236, 36: 0x834f47, 48: 0xa86d58, 60: 0xc78e6c, 74: 0xe1b590, 88: 0xf6ddbb, 100: 0xfff7de },
+  tan:     { 0: 0x10050b, 12: 0x331821, 24: 0x633638, 36: 0x91574b, 48: 0xba795f, 60: 0xd89b75, 74: 0xedc098, 88: 0xfae2c0, 100: 0xfff7de },
   hero:    { 0: 0x02090f, 12: 0x031922, 24: 0x062e38, 36: 0x08444d, 48: 0x0e5c62, 60: 0x1a7577, 74: 0x2b908e, 88: 0x4aaaa3, 100: 0x74bfb4 },                 // darker than its greys, so that his white cloth comes out turquoise and not mint
   hair:    { 0: 0x0d060c, 12: 0x281b22, 24: 0x4d383a, 36: 0x6f564e, 48: 0x907564, 60: 0xaf947d, 74: 0xd0b99c, 88: 0xeedfc2, 100: 0xfff7de },
   skin:    { 0: 0x0f070e, 12: 0x2c1a26, 24: 0x533a44, 36: 0x795a5e, 48: 0x9b7b76, 60: 0xb99b8d, 74: 0xd6bda8, 88: 0xefdfc8, 100: 0xfef6e0 },

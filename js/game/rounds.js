@@ -636,6 +636,7 @@ const SETUP = {
   },
   champion(rd) {
     rd.zoom = 0.76; rd.tokens = 3; rd.par = 120;
+    G.arena.setPyres(false);                 // nothing in the pit stands taller than he does
     rd.begins.push(() => {
       dispense(rd, 2);
       const A = G.arena, far = A.gates.reduce((a, b) => (Math.abs(Math.atan2(Math.sin(a.ang - FAR_ANG), Math.cos(a.ang - FAR_ANG))) < Math.abs(Math.atan2(Math.sin(b.ang - FAR_ANG), Math.cos(b.ang - FAR_ANG))) ? a : b));

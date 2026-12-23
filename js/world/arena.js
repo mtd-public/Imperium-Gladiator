@@ -421,7 +421,7 @@ function buildMoon(A) {
   moon.quaternion.copy(q);
   moon.renderOrder = -3;
   A.group.add(moon);
-  const halo = toned(glowSprite(110, 0.2), 0xb49ae6);
+  const halo = toned(glowSprite(110, 0.2), 0x8f9ae0);
   halo.position.copy(moon.position).addScaledVector(fwd, 2);
   halo.renderOrder = -4;
   A.group.add(halo);
@@ -606,7 +606,7 @@ function buildMonuments(A) {
   // Pennants (alpha-cut cloth), each on a crooked rod
   const cloth = (aspect, seed, hues) => {
     const m = new THREE.MeshToonMaterial({ map: makePennantTexture(aspect, seed, hues), gradientMap: MAT.gradient, alphaTest: 0.5, side: THREE.DoubleSide });
-    m.onBeforeCompile = painted('rag');
+    m.onBeforeCompile = painted({ value: dyeId('rag') });
     return m;
   };
   const PURPLE = ['#5a1c74', '#c08a2c'], GREEN = ['#4a1c6a', '#2f8a78'];

@@ -12,6 +12,7 @@ import { buildArena } from '../world/arena.js';
 import { buildSpace } from '../world/space.js';
 import { Crowd } from '../world/crowd.js';
 import { Terrain } from '../world/terrain.js';
+import { Shade } from '../world/shade.js';
 import { Player } from './player.js';
 import { updateEnemies, clearEnemies } from './enemy.js';
 import './gladiators.js';
@@ -43,7 +44,7 @@ export const Game = {
     G.space = buildSpace();
     FX.init(); Plate.init();
     Crowd.init(G.arena);
-    Terrain.init(); AimLine.init();
+    Terrain.init(); Shade.init(); AimLine.init();
     G.player = new Player();
     G.player.root.visible = false;
     UI.init();
@@ -339,7 +340,7 @@ export const Game = {
       Terrain.update(dt);
       AimLine.update(dt);
     }
-    FX.update(dt, realDt); Plate.update(realDt);
+    FX.update(dt, realDt); Plate.update(realDt); Shade.update();
     G.arena.update(dt || (G.paused ? 0 : realDt), realDt);
     this.camera(realDt);
     Crowd.update(G.paused ? 0 : realDt);           // after the camera: only those in the picture are drawn

@@ -90,8 +90,8 @@ export const Pixels = {
   on: false, fine: 30, edge: 1, both: 0,         // edge: how strong the bright edge of a figure is; both: how much of it falls on the side away from the light too
   k: 2,                           // screen pixels to one of these
   texel: 1 / 30,                  // metres to one of these, at the zoom of the moment
-  tune: { skin: [16, 0.3], set: [14, 0.45], inner: 0.45, rim: 0.3, lift: 0.78, light: 0.12, dark: 0.3 },
-  hues: { skin: [16, 0.45], set: [16, 0.7], inner: 0.5, rim: 0.34, lift: 0.9, light: 0.16, dark: 0.3 },      // the same, in colour
+  tune: { skin: [16, 0.3], set: [14, 0.34], inner: 0.45, rim: 0.3, lift: 0.78, light: 0.12, dark: 0.3 },
+  hues: { skin: [16, 0.38], set: [16, 0.34], inner: 0.5, rim: 0.34, lift: 0.9, light: 0.16, dark: 0.3 },      // the same, in colour
   // shared with the scene's own shaders, which mix the tones of a dyed surface themselves (dyed() in gfx.js)
   grid: { value: new THREE.Vector2() }, steps: { value: new THREE.Vector4() }, colour: { value: 1 }, rim: null, line: new THREE.Color(0.03, 0.015, 0.055),
 

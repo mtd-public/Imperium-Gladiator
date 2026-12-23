@@ -37,7 +37,7 @@ function wormModel() {
   for (let k = 0; k < W_PET; k++) { const a = (k / W_PET) * TAU + PI / 2; table.push(['pet' + k, 'head', Math.cos(a) * 1.3, Math.sin(a) * 1.3, 0.75]); }
   for (let i = 0; i < W_N; i++) table.push(['seg' + i, null, 0, 0, segZ(i)]);
   for (let i = 1; i < W_N - 1; i++) for (const s of [-1, 1]) table.push([(s > 0 ? 'finL' : 'finR') + i, 'seg' + i, s * segR(i) * 0.86, -segR(i) * 0.42, segZ(i)]);
-  const VOID = 0.055, BONE = 0.88, acid = ACCENT.acid;
+  const VOID = 0.12, BONE = 0.88, acid = ACCENT.acid;
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;      // the same stars every time
   WM = bakeModel(table, 0.045, (g, I, B) => {
     // ---- one unbroken hide from the neck to the tail ----
@@ -326,14 +326,14 @@ function wormSpit(e) {
 
 TYPES.wormSeg = {
   unmoved: true,
-  id: 'wormSeg', name: 'The Devourer', r: 1, mass: 12, height: 2, hp: 1e6, speed: 0, credits: 0,
+  id: 'wormSeg', name: 'The Devourer', shade: 0, r: 1, mass: 12, height: 2, hp: 1e6, speed: 0, credits: 0,
   build() {}, ai() {},
   init(e) { e.flying = true; e.untargetable = true; e.noCollide = true; },
 };
 
 TYPES.worm = {
   unmoved: true,
-  id: 'worm', name: 'The Devourer', r: 1.45 * W_S, mass: 14, height: 2.7 * W_S, hp: 1600, speed: 6.6, credits: 150, boss: true, poise: true, kbMul: 0, wound: true,
+  id: 'worm', name: 'The Devourer', shade: 0, r: 1.45 * W_S, mass: 14, height: 2.7 * W_S, hp: 1600, speed: 6.6, credits: 150, boss: true, poise: true, kbMul: 0, wound: true,
   build: buildWorm,
   init(e) {
     e.flying = true; e.multi = true;
@@ -491,10 +491,10 @@ TYPES.worm = {
 };
 
 // ================================================================ THE IMPERATOR'S HAND
-// A brute nearly twice the height of a man. Slow, armoured, and every swing
+// A brute more than twice the height of a man. Slow, armoured, and every swing
 // of the maul is telegraphed — until half its blood is gone.
 function champSlam(e, leap) {
-  const r = leap ? 3.4 : 2.9, reach = leap ? 0 : 2.6;
+  const r = leap ? 3.4 : 3, reach = leap ? 0 : 3.1;
   const cx = e.x + Math.cos(e.facing) * reach, cz = e.z + Math.sin(e.facing) * reach;
   const tele = FX.teleCircle(cx, cz, r, leap ? 0.5 : 0.95, { y: e.y });
   e.startAttack({
@@ -526,13 +526,13 @@ function champCharge(e) {
         en.rush = null; en.endAttack(0.8);
         en.stagger = 2.4;
         FX.debris(en.x, en.y + 1, en.z, 14, [0.2, 0.6]); FX.shake(1); Audio.play('explode'); Crowd.cheer(0.5);
-        FX.text(en.x, en.y + 4, en.z, 'STAGGERED', 'word');
+        FX.text(en.x, en.y + 4.7, en.z, 'STAGGERED', 'word');
       } else if (r.t >= r.dur) { en.rush = null; en.atk.recover = en.atk.t - en.atk.windup + 0.5; }
     },
   });
 }
 function champSpin(e) {
-  const tele = FX.teleCircle(e.x, e.z, 3.6, 0.7, { follow: e, y: e.y });
+  const tele = FX.teleCircle(e.x, e.z, 4, 0.7, { follow: e, y: e.y });
   e.startAttack({
     anim: 'spin', windup: 0.7, recover: 2.6, tele, cd: 1.6,
     strike(en) { en.spinT = 0; Audio.play('whoosh'); },
@@ -544,8 +544,8 @@ function champSpin(e) {
       en.spinT -= dt;
       if (en.spinT <= 0) {
         en.spinT = 0.33;
-        FX.slash(en.x, en.y + 1.6, en.z, en.spinA, 3.6, 5.6, { dur: 0.3, opacity: 0.6, foe: true }); Audio.play('heavySwing');
-        hurtPlayerCircle(en.x, en.z, 3.6, 15 * en.dmgMul, { kb: 12, y: en.y, height: 2.4, attacker: en, src: 'melee' });
+        FX.slash(en.x, en.y + 1.9, en.z, en.spinA, 4, 5.6, { dur: 0.3, opacity: 0.6, foe: true }); Audio.play('heavySwing');
+        hurtPlayerCircle(en.x, en.z, 4, 15 * en.dmgMul, { kb: 12, y: en.y, height: 2.4, attacker: en, src: 'melee' });
       }
     },
   });
@@ -600,8 +600,8 @@ function champRoar(e, call) {
 }
 
 TYPES.champion = {
-  id: 'champion', name: "The Imperator's Hand", r: 1.0, mass: 10, hp: 1500, speed: 3.1, credits: 150, boss: true, poise: true, kbMul: 0.12,
-  build(e) { buildHumanoid(e, 'champion', 1.75, 'maul'); e.rig.anim.twoHand = true; },
+  id: 'champion', name: "The Imperator's Hand", r: 1.2, mass: 10, hp: 1500, speed: 3.1, credits: 150, boss: true, poise: true, kbMul: 0.12,
+  build(e) { buildHumanoid(e, 'champion', 2.15, 'maul'); e.rig.anim.twoHand = true; },
   init(e) { e.phase = 1; e.cd = 1.6; e.calls = 0; e.called = 0; e.stagger = 0; e.last = ''; },
   hurtMul: (e) => (e.stagger > 0 ? 1.4 : 1),
   lastStand: true,                       // he is not killed outright: he is brought to his knees, and must be executed
@@ -611,11 +611,11 @@ TYPES.champion = {
     if (e.stagger > 0) { e.stagger -= dt; e.pose = 'stun'; return; }
     e.cd -= dt;
     // the fight turns at half health, and he calls for help twice
-    if (e.phase === 1 && e.hp < e.maxHp * 0.5) { e.phase = 2; e.speed *= 1.3; e.called = 2; champRoar(e, 3); FX.text(e.x, e.y + 4.2, e.z, 'ENRAGED', 'word'); return; }
+    if (e.phase === 1 && e.hp < e.maxHp * 0.5) { e.phase = 2; e.speed *= 1.3; e.called = 2; champRoar(e, 3); FX.text(e.x, e.y + 4.9, e.z, 'ENRAGED', 'word'); return; }
     if (e.called === 0 && e.hp < e.maxHp * 0.78) { e.called = 1; champRoar(e, 2); return; }
-    const P = stalk(e, dt, { range: 2.9, turn: 5, speedMul: 1 });
+    const P = stalk(e, dt, { range: 3.3, turn: 5, speedMul: 1 });
     if (e.cd > 0) return;
-    const near = P.d < 4.3, aimed = Math.abs(angDiff(e.facing, P.ang)) < 0.5;
+    const near = P.d < 4.8, aimed = Math.abs(angDiff(e.facing, P.ang)) < 0.5;
     const opts = [];
     if (near && aimed) opts.push('slam', 'sweep');
     if (P.d > 6 && aimed) opts.push('charge');
@@ -626,7 +626,7 @@ TYPES.champion = {
     const a = pick[Math.floor(Math.random() * pick.length)];
     e.last = a;
     if (a === 'slam') champSlam(e, false);
-    else if (a === 'sweep') meleeAttack(e, { anim: 'slash', windup: 0.7, recover: 0.75, range: 3.3, arc: 3.3, dmg: 24, kb: 15, lunge: 2.5, sound: 'heavySwing', cd: 1.2, track: 2.5 });
+    else if (a === 'sweep') meleeAttack(e, { anim: 'slash', windup: 0.7, recover: 0.75, range: 3.6, arc: 3.3, dmg: 24, kb: 15, lunge: 2.5, sound: 'heavySwing', cd: 1.2, track: 2.5 });
     else if (a === 'charge') champCharge(e);
     else if (a === 'spin') champSpin(e);
     else champLeap(e, P);

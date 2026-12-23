@@ -361,7 +361,7 @@ function tigerPounce(e, P) {
 }
 
 TYPES.tiger = {
-  id: 'tiger', name: 'Void Tiger', r: 0.95, mass: 5, height: 1.9, hp: 96, speed: 5.4, credits: 18, mount: true, dash: 'Pounce', kbMul: 0.8,
+  id: 'tiger', name: 'Void Tiger', shade: [1.75, 0.95], r: 0.95, mass: 5, height: 1.9, hp: 96, speed: 5.4, credits: 18, mount: true, dash: 'Pounce', kbMul: 0.8,
   build: buildTiger,
   ai(e, dt) {
     e.cd -= dt;
@@ -614,7 +614,7 @@ function sharkBite(e) {
 
 TYPES.shark = {
   unmoved: true,                    // goes on circling whatever lies on the sand
-  id: 'shark', name: 'Land Shark', r: 1.25, mass: 8, height: 1.9, hp: 150, speed: 5.2, credits: 26, mount: true, dash: 'Rush',
+  id: 'shark', name: 'Land Shark', shade: [2, 1.05], r: 1.25, mass: 8, height: 1.9, hp: 150, speed: 5.2, credits: 26, mount: true, dash: 'Rush',
   noHop: true, poise: true, kbMul: 0.5, stunMul: 0.6,
   build: buildShark,
   init(e, o) {
@@ -925,7 +925,7 @@ function spiderSpit(e) {
 }
 
 TYPES.spider = {
-  id: 'spider', name: 'Widow', r: 1.1, mass: 5.5, height: 1.9, hp: 84, speed: 4.5, credits: 18, mount: true, dash: 'Web', perch: 0.34, kbMul: 0.7,
+  id: 'spider', name: 'Widow', shade: [1.7, 1.35], r: 1.1, mass: 5.5, height: 1.9, hp: 84, speed: 4.5, credits: 18, mount: true, dash: 'Web', perch: 0.34, kbMul: 0.7,
   build: buildSpider,
   init(e, o) { e.modeT = rand(0.6, 1.6); e.scuttle = 1; e.landed = !o.drop; if (o.rider) e.bounty = 8; },
   ai(e, dt) {

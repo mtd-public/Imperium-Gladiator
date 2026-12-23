@@ -371,6 +371,13 @@ export function updateGrenades(dt) {
 export function clearGrenades() { for (const g of grenades) gfx.scene.remove(g.mesh); grenades.length = 0; }
 
 // ------------------------------------------------------------------ burning / corroding ground
+// Is somebody standing right there? The flames stay below their waist, so that a fight in a fire can still be seen.
+function crowded(x, z) {
+  const p = G.player;
+  if (p && p.alive && Math.hypot(p.x - x, p.z - z) < 0.95) return true;
+  for (const e of G.enemies) if (e.alive && Math.hypot(e.x - x, e.z - z) < e.r + 0.45) return true;
+  return false;
+}
 export const FirePools = {
   list: [],
   // fire: burning pitch under standing flames. acid: a film of the Devourer's green that bubbles.
@@ -397,7 +404,7 @@ export const FirePools = {
       for (let i = 0; i < n; i++) {
         const a = Math.random() * TAU, u = Math.sqrt(Math.random()), px = f.x + Math.cos(a) * u * f.r, pz = f.z + Math.sin(a) * u * f.r;
         if (fire) {   // tongues of flame, tallest in the middle, with embers and smoke climbing out of them
-          FX.flame(px, f.y + 0.03, pz, rand(1.0, 1.75) * heat * (1.3 - 0.5 * u), rand(0.5, 0.9));
+          FX.flame(px, f.y + 0.03, pz, rand(1.0, 1.75) * heat * (1.3 - 0.5 * u) * (crowded(px, pz) ? 0.5 : 1), rand(0.5, 0.9));
           if (Math.random() < 0.3) FX.spawn(px, f.y + 0.7, pz, rand(-0.5, 0.5), rand(2.6, 5.2), rand(-0.5, 0.5), rand(0.5, 0.9), rand(0.04, 0.08), 1, -2.5, f.y, RAMP.ember.from, RAMP.ember.to);
           if (Math.random() < 0.07) FX.smoke(px, f.y + 1.2, pz, rand(0.22, 0.36), rand(0.8, 1.2), { vy: 1.8, vx: 0.4, vz: -0.4, h: 1.2 });
         } else {

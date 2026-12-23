@@ -86,7 +86,7 @@ function passes() {
 }
 
 export const Pixels = {
-  on: false, fine: 30,
+  on: false, fine: 30, edge: 1,
   k: 2,                           // screen pixels to one of these
   texel: 1 / 30,                  // metres to one of these, at the zoom of the moment
   tune: { skin: [16, 0.3], set: [14, 0.45], inner: 0.45, rim: 0.3, lift: 0.78, light: 0.12, dark: 0.3 },
@@ -126,7 +126,8 @@ export const Pixels = {
     renderer.setRenderTarget(null); renderer.render(show.scene, eye);
   },
 
-  draw(renderer, scene, camera, viewH) {
+  // ready(w, h, metre): called once the camera is set for the small picture, with its size and the pixels to a metre
+  draw(renderer, scene, camera, viewH, ready) {
     const w = first.width, h = first.height, k = this.k, t = this.texel = viewH / (this.H / k), p = camera.position;
     // where the camera is on the grid, along its own right and up (it never turns)
     const a = (p.x - p.z) * S2 / t, b = (2 * p.y - p.x - p.z) * S6 / t, ga = Math.round(a), gb = Math.round(b), fa = a - ga, fb = b - gb;
@@ -135,13 +136,14 @@ export const Pixels = {
     camera.updateProjectionMatrix();
     const T = this.colour.value ? this.hues : this.tune;
     this.grid.value.set(mod4(ga - w / 2), mod4(gb - h / 2)); this.steps.value.set(...T.skin, ...T.set);
+    camera.updateMatrixWorld(); if (ready) ready(w, h, 1 / t);
     renderer.setRenderTarget(first); renderer.render(scene, camera);
     camera.left = left; camera.right = right; camera.top = top; camera.bottom = bottom; camera.updateProjectionMatrix();
     const D = develop.u;
     if (this.rim) D.uRimCol.value.copy(this.rim);
     if (this.colour.value) D.uLine.value.copy(this.line); else D.uLine.value.setRGB(0, 0, 0);
     D.uGrid.value.copy(this.grid.value); D.uRange.value = camera.far - camera.near; D.uTexel.value = t;
-    D.uSkin.value = T.skin; D.uSet.value = T.set; D.uInner.value = T.inner; D.uRim.value = T.rim; D.uLift.value = T.lift; D.uLight.value = T.light; D.uDark.value = T.dark;
+    D.uSkin.value = T.skin; D.uSet.value = T.set; D.uInner.value = T.inner; D.uRim.value = T.rim * this.edge; D.uLift.value = T.lift; D.uLight.value = T.light; D.uDark.value = T.dark;
     renderer.setRenderTarget(second); renderer.render(develop.scene, eye);
     this.lay(renderer, second, w / 2 + fa - this.W / (2 * k), h / 2 + fb - this.H / (2 * k), k);
   },

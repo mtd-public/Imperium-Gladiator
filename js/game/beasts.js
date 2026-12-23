@@ -343,7 +343,7 @@ function tigerSwipe(e) {
     during(en, dt, k) { if (k > 0.5) en.advance(3.5, dt); },
     strike(en) {
       Audio.play('heavySwing');
-      FX.slash(en.x, en.y + 1.0, en.z, en.facing, reach, 2.0, { dir: en.atk.variant, opacity: 0.7 });
+      FX.slash(en.x, en.y + 1.0, en.z, en.facing, reach, 2.0, { dir: en.atk.variant, opacity: 0.7, foe: true });
       hurtPlayerArc(en.x, en.z, en.facing, reach, 2.0, 15 * en.dmgMul, { kb: 9, y: en.y, attacker: en, src: 'melee' });
     },
   });
@@ -702,8 +702,8 @@ function buildSpider(e, o) {
   if (o.rider) {
     part(e, widowSaddle(), J.body);
     const rr = makeHumanoid('rider', 1);
-    rr.setHeld(weaponModel('spear')); rr.anim.armed = true; rr.anim.action = 'ride'; rr.anim.snap = true;
-    rr.root.position.set(0, -0.36, -0.05);
+    rr.setHeld(weaponModel('spear')); rr.anim.armed = true; rr.anim.action = 'perch'; rr.anim.snap = true;
+    rr.root.position.set(0, 0.18, -0.1);                                   // high on the cushion, over the curls of the mask: a rider nobody sees is no warning
     J.body.add(rr.root); e.meshes.push(...rr.meshes);
     e.riderRig = rr; e.riderCd = rand(1.5, 3); e.aim = { x: e.x, z: e.z, facing: e.facing };
   }
@@ -831,12 +831,13 @@ function widowFace(e, r, dt) {
   // the eyes: a slow orbit; drawn in before the mask when it is about to strike; on the ground when it is dead
   const tx = P ? (G.player.x - e.x) / S : 0, tz = P ? (G.player.z - e.z) / S : 0, sf = Math.sin(e.facing), cf = Math.cos(e.facing), lx = tx * sf - tz * cf, lz = tx * cf + tz * sf;
   _V.set(ISO_DIR.x * sf - ISO_DIR.z * cf, ISO_DIR.y, ISO_DIR.x * cf + ISO_DIR.z * sf);           // towards the viewer, seen from the body
+  const ridden = e.riderRig || e.tamed || e.gift;             // then they keep to the lantern, like moons, and out of the way
   const wind = busy && !e.atk.struck ? smooth(clamp01(e.atk.t / e.atk.windup)) : 0, low = e.alive && (e.dazeT > 0 || e.stunT > 0), n = r.eyes.length;
   r.eyes.forEach((q, k) => {
     if (e.alive) {
       q.a += dt * (low ? 0.35 : 0.8 + wind * 3) * (k % 2 ? 1 : 0.82);
       const R = 1.38 + 0.2 * Math.sin(e.t * 0.7 + q.h), c = (k / n) * TAU + e.t * 2.2;
-      let x = Math.cos(q.a) * R, y = r.by + (low ? 0.35 + 0.2 * Math.sin(e.t * 2 + q.h) : 1.55 + 0.28 * Math.sin(e.t * 1.1 + q.h) + (e.riderRig || e.tamed ? 0.5 : 0)), z = -0.45 + Math.sin(q.a) * R;
+      let x = Math.cos(q.a) * R, y = r.by + (low ? 0.35 + 0.2 * Math.sin(e.t * 2 + q.h) : 1.55 + 0.28 * Math.sin(e.t * 1.1 + q.h) - (ridden ? 0.5 : 0)), z = (ridden ? -1.75 : -0.45) + Math.sin(q.a) * R;
       if (wind) { x = lerp(x, Math.cos(c) * 0.72, wind); y = lerp(y, r.by + 1.05 + Math.sin(c) * 0.72, wind); z = lerp(z, 1.35, wind); }
       if (!q.seeded) { q.x = x; q.y = y; q.z = z; q.seeded = true; }
       const f = wind ? 14 : 5; q.x = damp(q.x, x, f, dt); q.y = damp(q.y, y, f, dt); q.z = damp(q.z, z, f, dt); q.vy = 1.5;
@@ -868,13 +869,13 @@ function riderThrow(e, dt) {
     if (T.t > T.wind * 0.75) T.locked = true;
     if (!T.fired && T.t >= T.wind) {
       T.fired = true; T.tele.cancel();
-      const c = Math.cos(e.aim.facing), s = Math.sin(e.aim.facing), tt = Math.max(0.2, P.d / 21);
-      spawnProjectile({ kind: 'spear', x: e.x + c * 0.9, y: e.y + 2.45, z: e.z + s * 0.9, ang: e.aim.facing, speed: 21, vy: (-1.35 + 1.25 * tt * tt) / tt, grav: 2.5, owner: 'enemy', dmg: 15 * e.dmgMul, kb: 8, life: 2.4, src: 'shot' });
+      const c = Math.cos(e.aim.facing), s = Math.sin(e.aim.facing), tt = Math.max(0.2, P.d / 21), up = 2.9;
+      spawnProjectile({ kind: 'spear', x: e.x + c * 0.9, y: e.y + up, z: e.z + s * 0.9, ang: e.aim.facing, speed: 21, vy: (1.1 - up + 1.25 * tt * tt) / tt, grav: 2.5, owner: 'enemy', dmg: 15 * e.dmgMul, kb: 8, life: 2.4, src: 'shot' });
       Audio.play('throw');
     }
     if (T.t >= T.wind + 0.45) { e.rThrow = null; e.riderCd = rand(2.2, 3.4); }
   } else {
-    A.action = 'ride';
+    A.action = 'perch';
     if (e.riderCd <= 0 && P.d > 4 && P.d < 16 && e.grounded && e.stunT <= 0) {
       e.rThrow = { t: 0, wind: 0.8, fired: false, locked: false, tele: FX.teleLine(e.x, e.z, e.aim.facing, 17, 0.6, 0.8, { follow: e.aim, followAng: true, y: e.y }) };
     }
@@ -923,7 +924,7 @@ function spiderSpit(e) {
 }
 
 TYPES.spider = {
-  id: 'spider', name: 'Widow', r: 1.1, mass: 5.5, height: 1.9, hp: 84, speed: 4.5, credits: 18, mount: true, dash: 'Web', kbMul: 0.7,
+  id: 'spider', name: 'Widow', r: 1.1, mass: 5.5, height: 1.9, hp: 84, speed: 4.5, credits: 18, mount: true, dash: 'Web', perch: 0.34, kbMul: 0.7,
   build: buildSpider,
   init(e, o) { e.modeT = rand(0.6, 1.6); e.scuttle = 1; e.landed = !o.drop; if (o.rider) e.bounty = 8; },
   ai(e, dt) {

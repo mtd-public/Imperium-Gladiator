@@ -21,6 +21,7 @@ export const DYES = {
   spire:   { 0: 0x05040b, 6: 0x0d0b18, 12: 0x1b1a2e, 24: 0x363a54, 36: 0x4f5c76, 48: 0x6a7f92, 60: 0x86a0a9, 74: 0xaac4c0, 88: 0xd6e5d2, 100: 0xf7f9df },
   basalt:  { 0: 0x060409, 12: 0x181118, 24: 0x2b232e, 36: 0x443841, 48: 0x5d4f55, 74: 0x9a8a88, 100: 0xe8dccf },                                               // burnt rock: no orange of its own, the lava throws that
   bone:    { 0: 0x0a070f, 12: 0x241b2a, 24: 0x463949, 36: 0x695761, 48: 0x897673, 60: 0xa69786, 74: 0xc8bca0, 88: 0xebe0c0, 100: 0xfef7dc },
+  chalk:   { 0: 0x09070f, 12: 0x1f1c2c, 24: 0x3f3b51, 36: 0x5f5c75, 48: 0x7d7b94, 60: 0x9a9cb2, 74: 0xbcbdcd, 88: 0xe0e1e6, 100: 0xf9f7f2 },                 // the bone the Imperium wears: cold, so that ivory is the gladiator's
   brass:   { 0: 0x0c060e, 12: 0x2b1821, 24: 0x543534, 36: 0x785641, 48: 0x967750, 60: 0xb19763, 74: 0xd1bb83, 88: 0xefe0ad, 100: 0xfff8d5 },
   iron:    { 0: 0x07060f, 12: 0x181a2c, 26: 0x343c54, 42: 0x5a687e, 60: 0x8c9dab, 80: 0xc6d2d2, 100: 0xfaffff },
   patina:  { 0: 0x0b0710, 14: 0x2a1a26, 28: 0x4f3a36, 42: 0x786048, 58: 0xa58c62, 76: 0xcfba86, 100: 0xfcf0bc },
@@ -30,7 +31,7 @@ export const DYES = {
   window:  { 0: 0x1a0f1a, 40: 0x7c5440, 70: 0xcf9f5a, 100: 0xffe09c },
   eyeball: { 0: 0x0b060f, 12: 0x251b29, 24: 0x4a3846, 36: 0x6d565b, 48: 0x8d756d, 60: 0xa89684, 74: 0xc8bca0, 88: 0xeae1c0, 100: 0xfff7d9 },
   iris:    { 0: 0x090615, 12: 0x20193f, 24: 0x3f3470, 36: 0x5f50a0, 48: 0x806cca, 60: 0x9a86e6, 74: 0xb3a0f8, 88: 0xc5b5ff, 100: 0xd2c4ff },
-  gaze:    { 0: 0x0d0620, 25: 0x2c1466, 55: 0x5a2fb8, 80: 0x8a55ec, 100: 0xb08cff },                                                // the iris of the Eye: the violet that watches
+  gaze:    { 0: 0x090a24, 25: 0x1d2268, 55: 0x3d48b4, 80: 0x6b78e6, 100: 0xb9c4ff },                                                // the iris of the Eye: a cold blue-violet, bluer than the light in the Widow
   planet:  { 0: 0x0a0611, 12: 0x241a31, 24: 0x463754, 36: 0x6a5471, 48: 0x8c7389, 60: 0xaf919e, 74: 0xd5b6b3, 88: 0xf4dcca, 100: 0xfff7df },
 
   // ---- flesh and dress. The first three belong to the gladiator, and to nobody else in the world ----
@@ -51,7 +52,7 @@ export const DYES = {
   // ---- the beasts ----
   tiger:   { 0: 0x08050f, 10: 0x1b1330, 22: 0x3a3057, 36: 0x625a82, 52: 0x9089a6, 68: 0xbdb6bf, 84: 0xe2dccb, 100: 0xfffae4 },
   gum:     { 0: 0x11050a, 12: 0x321620, 24: 0x5f2d39, 36: 0x8a4850, 48: 0xae6767, 60: 0xcb877e, 74: 0xe5b19f, 88: 0xf8dbc5, 100: 0xfff7df },
-  shark:   { 0: 0x050812, 10: 0x0d1a2c, 22: 0x1c3a50, 36: 0x35606f, 52: 0x5f8a8c, 68: 0x9cb5a6, 84: 0xd0d8bc, 100: 0xf8f8de },
+  shark:   { 0: 0x050812, 10: 0x0e1728, 22: 0x223448, 36: 0x415768, 52: 0x6d8290, 68: 0xa3aeb0, 84: 0xd3d5c6, 100: 0xf8f6e2 },
   pearl:   { 0: 0x07050f, 8: 0x130f2a, 18: 0x2a2352, 30: 0x4c437c, 45: 0x71709e, 60: 0x94a5b6, 74: 0xc3cdc4, 88: 0xf0e6d8, 100: 0xfffaf0 },      // grey-violet, then green, then cream: what mother-of-pearl does
   porcelain: { 0: 0x120a1c, 20: 0x3e3056, 40: 0x7a6a8c, 60: 0xb9a9b4, 80: 0xecdcd2, 100: 0xfffaf0 },
   worm:    { 0: 0x0a070f, 12: 0x241b2c, 24: 0x47394a, 36: 0x6a5760, 48: 0x8b776f, 60: 0xaa9880, 74: 0xccbd9a, 88: 0xecdfbc, 100: 0xfffbdd },
@@ -60,15 +61,21 @@ export const DYES = {
 
   // ---- things that shine of themselves: only the end of the ramp counts ----
   vitae:   { 0: 0x1c0610, 40: 0x7e1c38, 75: 0xe0566a, 100: 0xffa39a },
+  gilt:    { 0: 0x1a0c10, 30: 0x5e3418, 60: 0xb57a2c, 85: 0xecb650, 100: 0xffd98a },
+  boon:    { 0: 0x04151a, 40: 0x1c6a6c, 75: 0x6fd0c2, 100: 0xb4f5e6 },
   chill:   { 0: 0x061018, 40: 0x2c6a7c, 75: 0x86c8c8, 100: 0xe2fff4 },
   haunt:   { 0: 0x08120f, 24: 0x2f4a45, 48: 0x5f8a7c, 74: 0xa9c7b2, 100: 0xeaf6dc },
+
+  // ---- the two inks of Wrath: the world turns to wine, and whoever is in it to a violet black edged with gold ----
+  wine:    { 0: 0x07030f, 12: 0x1c0a2a, 26: 0x3b0f2f, 42: 0x651734, 58: 0x92303a, 72: 0xbf5c47, 86: 0xeda76a, 100: 0xffe2b0 },
+  bane:    { 0: 0x05030c, 15: 0x120a26, 35: 0x241446, 55: 0x43265c, 72: 0x704068, 86: 0xc58060, 100: 0xffd596 },
 
   // ---- smoke, dust, vapour ----
   smoke:   { 0: 0x09070f, 12: 0x211c2d, 36: 0x60596b, 50: 0x847b8c, 74: 0xc5bac3, 100: 0xfff0e4 },
 };
 
 // Dyes that belong to the gladiator. A mood touches them only lightly, so that the same person walks through every
-// round, and Wrath not at all: then they are the only thing in the picture that did not turn.
+// round. (In Wrath the gladiator, and the Eye that watches, are the only things in the picture that do not turn.)
 export const OWN = ['tan', 'hero', 'hair'];
 
 // A mood leans every ramp the same way, the shadows towards one colour and the lights towards another. k: how far
@@ -79,14 +86,18 @@ export const MOODS = {
   moon:   { shade: 0x1a2c5e, light: 0xd2ecdc, k: 0.40, sky: 0x101a2a, haze: 0x2a3a50, rim: 0xd8f4ea },                 // moonlit slate
   gas:    { shade: 0x123a32, light: 0xd4e2a4, k: 0.64, sky: 0x0d1d18, haze: 0x2c4038, rim: 0xe2f7b4 },                 // bottle-green air
   lava:   { shade: 0x40142f, light: 0xf0d0c2, k: 0.52, sky: 0x1c0f18, haze: 0x40242f, rim: 0xffc98a },                 // burnt plum; the only orange is the lava
-  void:   { shade: 0x2c1c60, light: 0xd2c8f4, k: 0.56, sky: 0x0f0b22, haze: 0x34245c, rim: 0xc9d4ff },                 // ultramarine and violet, the round out of a dream
+  void:   { shade: 0x182660, light: 0xc6d0f2, k: 0.56, sky: 0x0a0c20, haze: 0x1f2b56, rim: 0xc9dcff },                 // ultramarine, the round out of a dream
   night:  { shade: 0x06224e, light: 0xb0d0ee, k: 0.70, sky: 0x060a18, haze: 0x161f40, rim: 0xc4dcff },
   gore:   { shade: 0x3a1542, light: 0xf0d4e0, k: 0.52, sky: 0x1a0f2a, haze: 0x3e2650, rim: 0xffdcd0 },                 // bruised rose, the inside of a throat
   throne: { shade: 0x201a5a, light: 0xffd896, k: 0.56, sky: 0x181020, haze: 0x40283a, rim: 0xffe2a4 },                 // candle gold and night blue
-  wrath:  { shade: 0x1c1a78, light: 0xffe6da, mid: 0xc01230, k: 1, sky: 0x2a0818, haze: 0x5a1230, rim: 0xffe0b8 },     // a print in three inks
+  wrath:  { sky: 0x120222, haze: 0x3a0e2c, rim: 0xffd27a },                                                            // only the air: the rest is printed in `wine` and `bane`
 };
 
 // The interface.
 export const INK = {
   ink: '#0d0a15', ink2: '#17131f', ink3: '#2b2438', mid: '#9c93a3', pale: '#c4bbb0', bone: '#efe7d4', veil: 'rgba(9, 6, 15, 0.84)',
+};
+// What the numbers and bars of the interface say with a colour (all white in black and white).
+export const TONES = {
+  gold: '#ffd277', boon: '#9ceadb', vita: '#c9404e', 'vita-lit': '#ff9d92', breath: '#5fb3ab', 'breath-lit': '#c0eada', boss: '#b8326e', 'boss-lit': '#f08ab0', wine: '#7a1a34', ember: '#ffc96b',
 };

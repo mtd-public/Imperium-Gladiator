@@ -1,7 +1,7 @@
 // Things that fly, lie on the ground, or burn: projectiles, grenades, fire
 // pools and pickups.
 
-import { THREE, gfx, MAT, Geo, glowSprite, disposeTree } from '../core/gfx.js';
+import { THREE, gfx, MAT, Geo, hue, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
 import { ACCENT, RAMP } from '../config.js';
 import { rand, TAU, clamp01, perFrame } from '../core/util.js';
@@ -14,7 +14,7 @@ import { WEAPONS, GRENADES, makeWeapon } from '../items/weapons.js';
 import { beyond, edge, explode, hitEnemiesInCircle, nearestEnemy } from './combat.js';
 
 // ------------------------------------------------------------------ projectiles
-const slugGeo = new THREE.BoxGeometry(0.2, 0.2, 0.6);
+const slugGeo = new Geo({ dye: 'iron' }).box(0.2, 0.2, 0.6, { v: 0.4 }).build();
 const blobGeo = new THREE.IcosahedronGeometry(0.3, 0);
 
 // Shots are where the picture breaks into colour. The gladiator's las bolts burn cyan and their
@@ -34,13 +34,15 @@ function shotGeo(kind, look) {
   const key = kind + ':' + look.id;
   let geo = shotGeos.get(key);
   if (!geo) {
-    const g = new Geo(), A = look.acc;
+    const g = new Geo(), A = look.acc, heart = look.id === 'foe' ? 0xfff2fa : A.hot;       // a hostile shot has a white heart: no floor, and no eye that takes magenta for grey, can lose it
     if (kind === 'laser') {
       g.box(0.09, 1.0, 0.09, { p: [0, 0, -0.125], r: NOSE, c: [A.mid, A.core] });
-      g.box(0.1, 0.25, 0.1, { p: [0, 0, 0.5], r: NOSE, c: [A.core, A.hot] });
+      g.box(0.1, 0.25, 0.1, { p: [0, 0, 0.5], r: NOSE, c: [A.core, heart] });
+      if (look.id === 'foe') g.box(0.1, 0.62, 0.05, { p: [0, 0.035, 0.12], r: NOSE, c: heart, ink: 0 });
     } else if (kind === 'bolt') {
       g.box(0.2, 0.46, 0.2, { p: [0, 0, -0.07], r: NOSE, c: [A.deep, A.core] });
-      g.cone(0.14, 0.26, 4, { p: [0, 0, 0.29], r: NOSE, c: [A.core, A.hot] });
+      g.cone(0.14, 0.26, 4, { p: [0, 0, 0.29], r: NOSE, c: [A.core, heart] });
+      if (look.id === 'foe') g.box(0.13, 0.36, 0.08, { p: [0, 0.09, 0.02], r: NOSE, c: heart, ink: 0 });
     } else g.ico(0.3, 0, { c: [A.deep, A.core] });          // a glob: dark underside, bright crown
     geo = g.build(); shotGeos.set(key, geo);
   }
@@ -433,20 +435,22 @@ export const Pickups = {
     if (kind === 'relic') model.scale.setScalar(1.2);
     inner.add(model);
     grp.add(inner);
-    const ring = new THREE.Mesh(ringGeo, MAT.tele(0.55)); ring.userData.sharedGeo = true; ring.renderOrder = 2;
+    // everything that lies there to be taken is ringed in the same sea-green; what is won, a trophy or credits, in gold
+    const shine = [], lit = (m, hex) => { shine.push(m.material, hex); return m; }, A = data.trophy || kind === 'credit' ? ACCENT.gold : ACCENT.boon;
+    const ring = lit(new THREE.Mesh(ringGeo, MAT.tele(0.7)), A.core); ring.userData.sharedGeo = true; ring.renderOrder = 2;
     const s = kind === 'relic' ? 1.7 : kind === 'credit' ? 0.7 : 1.15;
     ring.scale.set(s, 1, s);
     grp.add(ring);
-    if (kind === 'relic' || kind === 'vial') { const gl = glowSprite(kind === 'relic' ? 3.4 : 1.8, 0.5); gl.position.y = 0.9; grp.add(gl); }
+    if (kind === 'relic' || kind === 'vial') { const gl = lit(glowSprite(kind === 'relic' ? 3.4 : 1.8, 0.5, 0xffffff, !gfx.colour.value), kind === 'vial' ? ACCENT.vita.mid : A.mid); gl.position.y = 0.9; grp.add(gl); }
     if (data.trophy) {
-      const halo = glowSprite(3.6, 0.5), shaft = glowSprite(1, 0.55);
+      const halo = lit(glowSprite(3.6, 0.5, 0xffffff, !gfx.colour.value), A.mid), shaft = lit(glowSprite(1, 0.55), A.hot);
       halo.position.y = 0.9; shaft.scale.set(1.5, 9, 1); shaft.position.y = 3.2;
       grp.add(halo, shaft); ring.scale.set(2.1, 1, 2.1);
     }
     gfx.scene.add(grp);
     const over = beyond(x, z, 1.2);                          // within reach, not under the wall
     if (over > 0) { x += edge.x * over; z += edge.z * over; }
-    const p = { kind, x, z, y: 0, data, grp, inner, ring, t: rand(0, 6), age: 0, dead: false, life: o.life ?? (kind === 'credit' ? 14 : kind === 'vial' ? 30 : 1e9), from: o.from || null, hop: o.from ? 0 : 1, block: o.block || null };
+    const p = { kind, x, z, y: 0, data, grp, inner, ring, shine, t: rand(0, 6), age: 0, dead: false, life: o.life ?? (kind === 'credit' ? 14 : kind === 'vial' ? 30 : 1e9), from: o.from || null, hop: o.from ? 0 : 1, block: o.block || null };
     if (o.from) { p.fx = o.from.x; p.fy = o.from.y; p.fz = o.from.z; }
     G.pickups.push(p);
     return p;
@@ -455,6 +459,7 @@ export const Pickups = {
     const pl = G.player;
     for (const p of G.pickups) {
       p.t += dt; p.age += dt;
+      for (let i = 0; i < p.shine.length; i += 2) p.shine[i].color.set(hue(p.shine[i + 1]));
       if (p.block) { const c = Terrain.centreOf(p.block); p.x = c.x; p.z = c.z; if (!p.block.active) p.grp.visible = false; else p.grp.visible = true; }
       const gy = Terrain.heightAt(p.x, p.z);
       let x = p.x, z = p.z, y = gy;

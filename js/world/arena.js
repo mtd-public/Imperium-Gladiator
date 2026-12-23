@@ -2,7 +2,7 @@
 // Tall architecture stands only on the far (up-screen) side, so the camera always has a clear view of the pit; the
 // near side is a low black rim with a chain. What stands round the pit is nearly black: the light belongs to the fight.
 
-import { THREE, Geo, MAT, gfx, tint, archShape, archFrameShape, glowSprite, firelit, dyed, dyeId, faded, toned, setRoundMood } from '../core/gfx.js';
+import { THREE, Geo, MAT, gfx, tint, archShape, archFrameShape, glowSprite, firelit, dyed, dyeId, faded, toned, setMood } from '../core/gfx.js';
 import { Lights, Bits, SPARK, standingFire } from '../core/sprites.js';
 import { ARENA_R as R, WALL_T, FAR_ANG, PIT_DEPTH, ACCENT, RAMP } from '../config.js';
 import { TAU, makeRng, damp, clamp01 } from '../core/util.js';
@@ -45,7 +45,7 @@ export function buildArena() {
   A.setFloor = (lowered) => { A.floorTarget = lowered ? -PIT_DEPTH : 0; };
   // the ground and the light it lies in; over lava the stone is burnt black
   A.setVariant = (name, mood = 'sand', secs = 1.2) => {
-    setRoundMood(mood, secs);
+    setMood(mood, secs);
     if (A.variant === name || !A.floorTex[name]) return;
     A.variant = name;
     A.floorMat.map = A.floorTex[name]; A.floorDye.value = dyeId(mood === 'lava' && name === 'stone' ? 'basalt' : name);
@@ -71,7 +71,7 @@ function buildFloor(A) {
   for (const k in A.floorTex) A.floorTex[k].anisotropy = aniso;
   A.variant = 'stone';
   const mat = new THREE.MeshToonMaterial({ map: A.floorTex.stone, gradientMap: MAT.gradient });
-  A.floorDye = { value: dyeId('stone') };
+  A.floorDye = gfx.ground = { value: dyeId('stone') };
   A.floorPatch = painted(A.floorDye);
   mat.onBeforeCompile = A.floorPatch;
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 96), mat);
@@ -110,7 +110,7 @@ function buildFloor(A) {
   // the Eye's gaze: a faint pool of light that follows whoever it watches
   const gaze = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), MAT.glow(0.13));
   gaze.rotation.x = -Math.PI / 2; gaze.scale.setScalar(9.5); gaze.position.y = 0.06; gaze.renderOrder = 1;
-  A.gaze = toned(gaze, 0xc9a8ff);
+  A.gaze = toned(gaze, 0xfff0d8);                                // ivory: a violet one would swallow a magenta shot at the gladiator's feet
   gfx.scene.add(gaze);
 }
 
@@ -509,7 +509,7 @@ function buildEye(A) {
     const a = (i / 16) * TAU + 0.2, c = Math.cos(a), s2 = Math.sin(a);
     sg.beam([c * 3.1, s2 * 2.6, 0.08], [c * 6.6, s2 * 2.7, 0.08], 0.05, 0.02, { v: 0.7, dye: 'gum' });
   }
-  const sclera = sg.mesh(MAT.toon, false);
+  const sclera = sg.mesh(MAT.own, false);
   const ig = new Geo({ dye: 'gaze' });
   ig.cyl(2.6, 2.6, 0.08, 28, { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.12], v: 0.02 });   // dark limbal ring
   ig.cyl(1.95, 1.95, 0.08, 28, { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.15], v: 2.3 });  // burning iris
@@ -519,10 +519,10 @@ function buildEye(A) {
     ig.beam([c * 1.1, s2 * 1.1, 0.2], [c * 1.95, s2 * 1.95, 0.2], 0.09, 0.02, { v: 0.25 });
   }
   ig.extrude(lensShape(4.2, 1.15), 0.06, { p: [0, 0, 0.21], r: [0, 0, Math.PI / 2], v: 0.0 }); // slit pupil
-  const iris = ig.mesh(MAT.toon, false);
+  const iris = ig.mesh(MAT.own, false);
   eye.add(sclera, iris);
   A.group.add(eye);
-  const glow = toned(glowSprite(40, 0.34), 0xb48cff);
+  const glow = toned(glowSprite(40, 0.34), 0x93a0ff);
   const [gx, gz] = pol(th, R0 - zf - 1.5);
   glow.position.set(gx, EY, gz);
   A.group.add(glow);

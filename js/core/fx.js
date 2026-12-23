@@ -2,12 +2,12 @@
 // telegraphs, floating damage numbers, hit-stop and shake. How the drawn ones look is in sprites.js;
 // here is what they are made to do.
 //
-// Everything is grey unless a caller asks for an accent: particles take `col` (a hex, or a list to pick
-// from) and optionally `col2` to cool towards over their life; fire and smoke take a palette by name
+// Everything is of the arena (stone, bone, dust, ink) unless a caller asks for an accent: particles take `col`
+// (a hex, or a list to pick from) and optionally `col2` to cool towards over their life; fire and smoke take a palette by name
 // (see PALS in sprites.js); rings, flares and the screen flash take `color`. Accent hues live in
 // ACCENT / RAMP in config.js.
 
-import { THREE, gfx, cam, lin, tint, glowSprite, addShake, worldToScreen, worldToScreenDir } from './gfx.js';
+import { THREE, gfx, cam, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir } from './gfx.js';
 import { Blobs, Bits, Marks, Warnings, Arcs, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN } from './sprites.js';
 import { ACCENT, RAMP } from '../config.js';
 import { G } from '../state.js';
@@ -20,7 +20,13 @@ const SHAPE = { chip: CHIP, spark: SPARK, drop: DROP, petal: PETAL };
 // how far a sprite of size s whose middle hangs h above the floor must stand toward the camera to clear it (in sizes)
 const clearOf = (s, h) => clamp(1.42 - (1.73 * h) / s, 0.15, 1.35);
 const greys = new Map();
-function greyOf(v) { const k = Math.round(Math.min(1, v) * 40); let c = greys.get(k); if (!c) { const g = lin(k / 40); greys.set(k, c = { r: g, g, b: g }); } return c; }
+// what flies in no colour of its own: drops of dark blood, shards of the arena, chips of bone and steel
+function greyOf(v) {
+  const k = Math.round(Math.min(1, v) * 40);
+  let c = greys.get(k);
+  if (!c) { const g = lin(k / 40); greys.set(k, c = dyeAt(k <= 4 ? 'crimson' : k < 38 ? 'stone' : 'bone', k <= 4 ? 0.1 + k * 0.05 : k / 40) || { r: g, g, b: g }); }
+  return c;
+}
 // the share of the smoke, flames and shards that the Detail setting pays for
 const plenty = () => (gfx.quality === 'low' ? 0.5 : gfx.quality === 'medium' ? 0.8 : 1);
 let floatLayer, flashEl;
@@ -74,6 +80,7 @@ export const FX = {
   ready: false,
   init() {
     initSprites();
+    gfx.onMood.push(() => greys.clear());
     floatLayer = document.getElementById('floaters');
     flashEl = document.getElementById('flash');
     FX.ready = true;
@@ -137,7 +144,7 @@ export const FX = {
 
   // ---- expanding ground rings (impacts, shockwaves). o: { y, color, opacity, w (width in metres) } ----
   ring(x, z, r0, r1, dur = 0.35, o = {}) {
-    const c = tint(o.color ?? 0xffffff);
+    const c = tint(o.color ?? hue(0xfff4dc));
     const m = Marks.add(RING, x, (o.y ?? 0) + 0.05, z, r0, { a: c.r, b: c.g, c: c.b, w: o.w ?? 0.16 + Math.max(r0, r1) * 0.06, op: o.opacity ?? 0.9 });
     if (m.dead) return;
     rings.push({ m, t: 0, dur, r0, r1 });
@@ -164,7 +171,7 @@ export const FX = {
       flares.push(f);
     }
     f.t = f.dur = o.dur ?? 0.14; f.s0 = o.size ?? 1.6; f.s1 = f.s0 * (o.grow ?? 1.6); f.op = o.opacity ?? 0.9;
-    f.mesh.material.color.set(o.color ?? 0xffffff);
+    f.mesh.material.color.set(o.color ?? hue(0xfff0d2));
     f.mesh.material.opacity = f.op;
     f.mesh.renderOrder = o.order ?? (additive ? 6.6 : 6.3);
     f.mesh.position.set(x, y, z);
@@ -219,7 +226,7 @@ export const FX = {
     s.t = s.dur = o.dur ?? 9; s.r = r; s.ground = o.ground || null;
     s.mesh.position.set(x, y + 0.035, z);
     s.mesh.rotation.y = -(o.ang ?? rand(0, TAU));
-    s.mesh.scale.set(0.01, 1, 0.01); s.mesh.material.opacity = 0.86;
+    s.mesh.scale.set(0.01, 1, 0.01); s.mesh.material.opacity = 0.86; s.mesh.material.color.set(hue(0x2a0612, 0x000000));
     s.mesh.visible = true;
     return s;
   },
@@ -281,16 +288,17 @@ export const FX = {
     FX.burst(x, y + 0.1, z, { n: Math.round(3 + 8 * k), speed: 3, up: 4 + 4 * k, size: 0.13, life: 0.7, grav: 15, ramp: RAMP.fire, shape: 'drop', floorY: y });
     FX.light(x, y + 0.8, z, { color: ACCENT.fire.core, r: 3 + 2 * k, power: 1.6, dur: 0.4 });
   },
-  // ---- Wrath breaking out of the gladiator: a burst of white light that throws back the dust ----
+  // ---- Wrath breaking out of the gladiator: a burst of gold (white in black and white) that throws back the dust ----
   outburst(x, y, z) {
-    FX.star(x, y + 1.1, z, 3.6, 'white', { dur: 0.17, points: 15, grow: 1.5 });
-    FX.flare(x, y + 1.1, z, { size: 5, grow: 1.9, dur: 0.35, opacity: 0.7 });
-    FX.light(x, y + 1.6, z, { color: 0xffffff, r: 13, power: 3, dur: 0.6 });
+    const full = gfx.colour.value;
+    FX.star(x, y + 1.1, z, 3.6, full ? 'gold' : 'white', { dur: 0.17, points: 15, grow: 1.5 });
+    FX.flare(x, y + 1.1, z, { size: 5, grow: 1.9, dur: 0.35, opacity: 0.7, color: hue(ACCENT.gold.core) });
+    FX.light(x, y + 1.6, z, { color: hue(ACCENT.gold.core), r: 13, power: 3, dur: 0.6 });
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU + rand(-0.15, 0.15), s = rand(0.35, 0.6);
-      Blobs.add(PUFF, 'white', x + Math.cos(a), y + s * 0.5, z + Math.sin(a), s, rand(0.4, 0.7), { vx: Math.cos(a) * rand(9, 15), vz: Math.sin(a) * rand(9, 15), vy: 0.6, drag: 3.6, grow: 1.9, pull: 1 });
+      Blobs.add(PUFF, full ? 'dust' : 'white', x + Math.cos(a), y + s * 0.5, z + Math.sin(a), s, rand(0.4, 0.7), { vx: Math.cos(a) * rand(9, 15), vz: Math.sin(a) * rand(9, 15), vy: 0.6, drag: 3.6, grow: 1.9, pull: 1 });
     }
-    FX.burst(x, y + 1, z, { n: 40, speed: 14, up: 9, size: 0.12, life: 0.7, grey: 1, grav: 10, floorY: y });
+    FX.burst(x, y + 1, z, { n: 40, speed: 14, up: 9, size: 0.12, life: 0.7, grey: 1, grav: 10, floorY: y, ramp: full ? RAMP.gold : undefined });
   },
   // ---- something full of acid bursting open; r: how large it was ----
   gore(x, y, z, r = 1) {

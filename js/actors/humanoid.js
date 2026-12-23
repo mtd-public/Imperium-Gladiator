@@ -24,24 +24,24 @@ export const LOOKS = {
   swordsman: { skin: 0.46, armor: 0.23, trim: 0.7, leather: 0.13, cloth: 0.24, dark: 0.05, helm: 'fin', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.06, glow: 2.4,
     dye: { sk: 'pallor', cl: 'indigo' } },
   axeman: { skin: 0.5, armor: 0.18, trim: 0.64, leather: 0.13, cloth: 0.22, dark: 0.05, helm: 'horned', pauldron: 'L', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'cloth', bulk: 1.3, gut: 1, glow: 2.2,
-    dye: { sk: 'pallor', cl: 'crimson', tr: 'bone' } },
+    dye: { sk: 'pallor', cl: 'crimson', tr: 'chalk' } },
   duelist: { skin: 0.46, armor: 0.17, trim: 0.72, leather: 0.11, cloth: 0.19, dark: 0.04, helm: 'hood', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.84, glow: 2.6, scarf: true,
     dye: { sk: 'pallor', cl: 'indigo', tr: 'iron' } },
-  spearman: { skin: 0.36, armor: 0.48, trim: 0.7, leather: 0.15, cloth: 0.46, dark: 0.05, helm: 'crest', plume: 0.62, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 0.97, quiver: true,
-    dye: { sk: 'umber', ar: 'patina', tr: 'bone', cl: 'rag', pl: 'bone' } },
+  spearman: { skin: 0.5, armor: 0.27, trim: 0.74, leather: 0.13, cloth: 0.27, dark: 0.05, helm: 'crest', plume: 0.66, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 0.97, quiver: true,
+    dye: { sk: 'pallor', tr: 'chalk', cl: 'verdigris', pl: 'chalk' } },
   gunner: { skin: 0.44, armor: 0.25, trim: 0.66, leather: 0.11, cloth: 0.22, dark: 0.05, helm: 'husk', pauldron: 'R', chest: 'vest', skirt: 'coat', greaves: 'none', legs: 'wraps', bulk: 1, glowC: ACCENT.foe.core, pack: true,   // eyes lit in the colour of their shots
-    dye: { sk: 'pallor', ar: 'husk', tr: 'bone', cl: 'tyrian', dk: 'husk' } },
+    dye: { sk: 'pallor', ar: 'husk', tr: 'chalk', cl: 'tyrian', dk: 'husk' } },
   // a walking wall behind a bolt gun
   breacher: { skin: 0.4, armor: 0.23, trim: 0.7, leather: 0.1, cloth: 0.21, dark: 0.05, helm: 'husk', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.3, glowC: ACCENT.foe.core, pack: true,
-    dye: { sk: 'pallor', ar: 'husk', tr: 'bone', cl: 'tyrian', dk: 'husk' } },
+    dye: { sk: 'pallor', ar: 'husk', tr: 'chalk', cl: 'tyrian', dk: 'husk' } },
   // a cowled arsonist: eyes like coals
   firebrand: { skin: 0.42, armor: 0.24, trim: 0.62, leather: 0.15, cloth: 0.12, dark: 0.05, helm: 'hood', pauldron: 'none', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'wraps', bulk: 0.94, glowC: ACCENT.fire.core, scarf: true, satchel: true,
     dye: { sk: 'pallor', cl: 'smoke', ar: 'rust' } },
   // fists and nothing else: a sack over the head, studded wraps on the knuckles
-  brawler: { skin: 0.48, armor: 0.2, trim: 0.66, leather: 0.15, cloth: 0.34, dark: 0.05, helm: 'sack', pauldron: 'none', chest: 'bare', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 1.26, glow: 2.6, cestus: true,
-    dye: { cl: 'rag', tr: 'iron' } },
+  brawler: { skin: 0.52, armor: 0.2, trim: 0.66, leather: 0.15, cloth: 0.22, dark: 0.05, helm: 'sack', pauldron: 'none', chest: 'bare', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 1.26, glow: 2.6, cestus: true,
+    dye: { sk: 'pallor', cl: 'tyrian', tr: 'iron' } },
   rider: { skin: 0.6, armor: 0.2, trim: 0.86, leather: 0.12, cloth: 0.2, dark: 0.05, helm: 'skull', pauldron: 'none', chest: 'bones', skirt: 'loin', greaves: 'none', legs: 'bare', bulk: 0.9,
-    dye: { sk: 'pallor', cl: 'tyrian', tr: 'bone' } },
+    dye: { sk: 'pallor', cl: 'tyrian', tr: 'chalk' } },
   champion: { skin: 0.36, armor: 0.17, trim: 0.8, leather: 0.1, cloth: 0.2, dark: 0.05, helm: 'tyrant', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.42, cape: 'tatters', glow: 3.0, spikes: true,
     dye: { sk: 'pallor', cl: 'tyrian', ey: 'iris' } },
 };
@@ -848,6 +848,12 @@ function computePose(a, P, M) {
       P.flat = 0; P.rAnk = P.lAnk = 0.3;
       if (!a.armed) { P.rSx = -0.7; P.rEl = 0.9; P.rSy = 0; }
       P.lSx = -0.8; P.lEl = 0.8; P.lSy = -0.2;
+      break;
+    case 'perch':          // crouched on a back too thin to sit astride
+      P.rHip = -1.5; P.lHip = -1.3; P.rKnee = 1.8; P.lKnee = 1.65; P.rHipZ = -0.5; P.lHipZ = 0.5; P.lean = 0.3 + Math.sin(t * 3) * 0.03; P.pelY = 0; P.headX = -0.24;
+      P.hy = HIP - M.hip; P.flat = 0; P.rAnk = P.lAnk = 0.12;
+      if (!a.armed) { P.rSx = -1.0; P.rEl = 0.6; P.rSy = 0; }
+      P.lSx = -1.15; P.lEl = 0.5; P.lSy = -0.15;
       break;
     case 'cheer':
       P.rSx = P.lSx = -2.9 + Math.sin(t * 9) * 0.15; P.rSz = -0.4; P.lSz = 0.4; P.rEl = P.lEl = 0.25; P.rWr = 0.3; P.lSy = 0; P.rSy = 0;

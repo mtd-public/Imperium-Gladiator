@@ -43,31 +43,34 @@ function noiseTexture() {
 const four = (a) => [a.deep, a.mid, a.core, a.hot];
 const PALS = {
   fire: four(ACCENT.fire), las: four(ACCENT.las), bolt: four(ACCENT.bolt), foe: four(ACCENT.foe), acid: four(ACCENT.acid),
+  gold: four(ACCENT.gold),
   smoke: [0x0c0c0e, 0x25252a, 0x47474f, 0x787882],
   dust: [0x4a4a4f, 0x77777d, 0xa0a0a6, 0xc8c8ce],
   white: [0x9b9ba0, 0xe4e4e8, 0xffffff, 0xffffff],
 };
 // In colour, what is only smoke, dust or steel takes its tones from the dyes of palette.js, and so from the mood of the round.
-const DYED = { smoke: ['smoke', 0.07, 0.2, 0.34, 0.52], dust: ['sand', 0.34, 0.5, 0.64, 0.8], white: ['bone', 0.62, 0.86, 1, 1] };
+const DYED = { smoke: ['smoke', 0.07, 0.2, 0.34, 0.52], dust: ['sand', 0.34, 0.5, 0.64, 0.8], white: ['bone', 0.62, 0.86, 1, 1] };      // dust: of whatever is underfoot (gfx.ground)
 const PAL = {};
 Object.keys(PALS).forEach((k, i) => { PAL[k] = i; });
 
 const U = {       // uniforms, shared by reference
   uNoise: { value: null }, uTime: { value: 0 }, uDim: { value: 1 }, uInvDepth: { value: 1 }, uSoft: { value: 1 }, uGrain: { value: 0 },
   uPal: { value: [] },
-  uOwn: { value: 1 }, uInk: { value: new THREE.Color(0, 0, 0) }, uWarn: { value: new THREE.Color(1, 1, 1) }, uFog: { value: [new THREE.Color(0.3, 0.3, 0.3), new THREE.Color(0.62, 0.62, 0.62)] },
+  uOwn: { value: 1 }, uInk: { value: new THREE.Color(0, 0, 0) }, uWarn: { value: new THREE.Color(1, 1, 1) }, uHatch: { value: new THREE.Color(1, 1, 1) }, uCrust: { value: [new THREE.Color(), new THREE.Color()] }, uFog: { value: [new THREE.Color(0.3, 0.3, 0.3), new THREE.Color(0.62, 0.62, 0.62)] },
 };
 function mixPalettes() {
   Object.entries(PALS).forEach(([name, hexes], i) => hexes.forEach((hex, k) => {
-    const d = DYED[name], c = (d && dyeAt(d[0], d[k + 1])) || tint(hex);
+    const d = DYED[name], c = (d && dyeAt(name === 'dust' && gfx.ground ? gfx.ground.value : d[0], d[k + 1])) || tint(hex);
     U.uPal.value[i * 4 + k].set(c.r, c.g, c.b);
   }));
   const on = gfx.colour.value;
+  U.uHatch.value.set(on ? 0xd8485a : 0xffffff);
+  if (on) { dyeAt('basalt', 0.05, U.uCrust.value[0]); dyeAt('basalt', 0.15, U.uCrust.value[1]); } else { U.uCrust.value[0].setRGB(0.004, 0.003, 0.004); U.uCrust.value[1].setRGB(0.03, 0.02, 0.022); }
   if (on) { dyeAt('smoke', 0.03, U.uInk.value); dyeAt('bone', 1, U.uWarn.value); dyeAt('haunt', 0.34, U.uFog.value[0]); dyeAt('haunt', 0.7, U.uFog.value[1]); }
   else { U.uInk.value.setRGB(0, 0, 0); U.uWarn.value.setRGB(1, 1, 1); U.uFog.value[0].setRGB(0.3, 0.3, 0.3); U.uFog.value[1].setRGB(0.62, 0.62, 0.62); }
 }
 const HEAD = /* glsl */`
-uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth, uSoft, uGrain, uOwn; uniform vec3 uInk, uWarn, uFog[2], uPal[${Object.keys(PALS).length * 4}];
+uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth, uSoft, uGrain, uOwn; uniform vec3 uInk, uWarn, uHatch, uCrust[2], uFog[2], uPal[${Object.keys(PALS).length * 4}];
 float ramp(float edge, float v) { return clamp((v - edge) / max(fwidth(v) * uSoft, 1e-4) + 0.5, 0.0, 1.0); }      // a hard edge, one pixel soft (or not at all: see pixels.js)
 float bayer(vec2 p) {             // 0..1 in sixteen steps
   vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0);
@@ -522,7 +525,7 @@ void main() {
   float a = max(max(fill, edge * 0.85), line * 0.95) * (1.0 - far), dark = ink * (1.0 - line) * 0.55 * (1.0 - far);
   a = max(a, dark) * vExt.y;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(dark > max(fill, line) ? uInk : uWarn, a);
+  gl_FragColor = vec4(dark > max(fill, line) ? uInk : mix(uHatch, uWarn, max(line, edge)), a);          // the edge is ivory; what fills it is red, but not the magenta of a shot that may be on its way through
   #include <colorspace_fragment>
 }`;
 export const Warnings = {
@@ -550,7 +553,7 @@ const A = { list: [], set: null };
 const ARC_VERT = /* glsl */`
 attribute vec4 aPos;              // centre, reach
 attribute vec4 aDat;              // direction, width of the arc, which way it runs, age 0..1
-attribute vec4 aExt;              // opacity, seed, inner edge (share of the reach), tilt
+attribute vec4 aExt;              // opacity (below zero: a foe's), seed, inner edge (share of the reach), tilt
 varying vec2 vU; flat varying vec4 vDat; flat varying vec4 vExt; flat varying float vR;
 void main() {
   vU = position.xy; vDat = aDat; vExt = aExt; vR = aPos.w;
@@ -571,15 +574,15 @@ void main() {
   float hair = ramp(0.62 + 0.3 * s - k * 0.3, m);                                          // hairs of the brush
   float body = ramp(0.0, f) * max(hair, ramp(0.5, (f + 0.12) / max(thick, 0.05)));
   float ink = ramp(-0.05 / (vR * (1.0 - vExt.z)), f) * ramp(0.955, v);
-  float a = max(body, ink * 0.9) * vExt.x;
+  float a = max(body, ink * 0.9) * abs(vExt.x);
   if (a < 0.02) discard;
-  gl_FragColor = vec4(mix(uWarn, uInk, ink), a);
+  gl_FragColor = vec4(mix(vExt.x < 0.0 ? mix(uWarn, uHatch, 0.45) : uWarn, uInk, ink), a);
   #include <colorspace_fragment>
 }`;
 export const Arcs = {
   add(x, y, z, reach, ang, arc, dir, dur, o = {}) {
     if (A.list.length >= MAXA) A.list.shift();
-    const a = { x, y, z, r: reach, ang, arc, dir, t: 0, dur, op: o.opacity ?? 1, seed: seedOf(), inner: o.inner ?? 0.42, tilt: o.tilt ?? 0 };
+    const a = { x, y, z, r: reach, ang, arc, dir, t: 0, dur, op: (o.opacity ?? 1) * (o.foe ? -1 : 1), seed: seedOf(), inner: o.inner ?? 0.42, tilt: o.tilt ?? 0 };
     A.list.push(a);
     return a;
   },
@@ -643,8 +646,8 @@ void main() {
   float w = texture2D(uNoise, u * 0.8 + vec2(t, -t * 0.7)).a, big = texture2D(uNoise, u * 0.31 - t * 0.9).b;
   vec2 q = u + vec2(w * 0.11 + t * 0.8, w * 0.09 - t);
   float plate = 1.0 - abs(texture2D(uNoise, q).r - 0.5) * 2.0, fine = 1.0 - abs(texture2D(uNoise, q * 2.3 + 0.37).g - 0.5) * 2.0;
-  float heat = (plate - 0.7) * 3.2 + (fine - 0.86) * 1.5 * step(0.5, plate) + (big - 0.5) * 1.5 + sin(uTime * 1.7 + big * 14.0) * 0.07;
-  vec3 crust = mix(vec3(0.004, 0.003, 0.004), vec3(0.03, 0.02, 0.022), ramp(0.56, texture2D(uNoise, q * 1.6 + vec2(0.012, -0.015)).b));      // a little relief on the plates
+  float heat = (plate - 0.735) * 3.2 + (fine - 0.86) * 1.5 * step(0.5, plate) + (big - 0.5) * 1.5 + sin(uTime * 1.7 + big * 14.0) * 0.07;
+  vec3 crust = mix(uCrust[0], uCrust[1], ramp(0.56, texture2D(uNoise, q * 1.6 + vec2(0.012, -0.015)).b));      // a little relief on the plates
   vec3 col = mix(crust, bands(0, heat, 0.24, 0.62, 1.05), ramp(0.0, heat));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>

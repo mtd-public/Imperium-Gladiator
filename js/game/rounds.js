@@ -2,8 +2,8 @@
 // and decides when the round is won. What each round *is* lives in roundlist.js; how it works is here.
 
 import { G } from '../state.js';
-import { ARENA_R as R, FAR_ANG, CAM } from '../config.js';
-import { THREE, gfx, MAT, setDim, readyLamp } from '../core/gfx.js';
+import { ARENA_R as R, FAR_ANG, CAM, ACCENT } from '../config.js';
+import { THREE, gfx, MAT, hue, setDim } from '../core/gfx.js';
 import { makeRng, TAU, rand, pick, chance, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
@@ -46,7 +46,6 @@ export function makeRound(def) {
     finish() { rd.done = true; },
   };
   if (def.mob) rd.tokens++;                  // weaker foes, but more of them at once
-  if (def.dark) readyLamp();
   SETUP[def.kind](rd, def);
   return rd;
 }
@@ -583,7 +582,7 @@ const SETUP = {
     const off = rd.rng.range(0, TAU), spots = [], need = 4.2 + rd.tier * 0.5;
     for (let k = 0; k < 3; k++) {
       const [x, z] = pol(off + (k * TAU) / 3, 10.5), b = Terrain.addDisc(x, z, 2.7, { h: 0, depth: 1.6 });
-      const grp = new THREE.Group(), ring = new THREE.Mesh(holdRing, MAT.tele(0.75)), fill = new THREE.Mesh(holdFill, MAT.tele(0.5));
+      const grp = new THREE.Group(), ring = new THREE.Mesh(holdRing, MAT.tele(0.75, hue(ACCENT.boon.core))), fill = new THREE.Mesh(holdFill, MAT.tele(0.5, hue(ACCENT.boon.core)));
       for (const m of [ring, fill]) { m.userData.sharedGeo = true; m.renderOrder = 2; grp.add(m); }
       fill.position.y = 0.02; fill.scale.setScalar(0.001); grp.position.set(x, 0.05, z); grp.visible = false;
       gfx.scene.add(grp);
@@ -603,6 +602,7 @@ const SETUP = {
         if (on) { tick -= dt; if (tick <= 0) { tick = 0.45; Audio.play('ui'); } best = s.k; }
         s.fill.scale.setScalar(Math.max(0.001, s.held ? 1 : s.k));
         s.ring.material.opacity = s.held ? 1 : 0.5 + 0.3 * Math.sin(rd.t * 4);
+        s.ring.material.color.set(hue(s.held ? ACCENT.gold.core : ACCENT.boon.core)); s.fill.material.color.copy(s.ring.material.color);
         s.grp.position.y = 0.05 + s.b.h;
         if (s.k >= 1 && !s.held) {
           s.held = true; held++;

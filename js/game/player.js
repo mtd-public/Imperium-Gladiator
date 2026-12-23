@@ -1,6 +1,6 @@
 // The gladiator: movement, roll, jump, weapons, grenades, Wrath and riding.
 
-import { THREE, gfx, screenToWorldDir, glowSprite, disposeTree } from '../core/gfx.js';
+import { THREE, gfx, MAT, hue, screenToWorldDir, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
 import { PLAYER, FAR_ANG, ACCENT } from '../config.js';
 import { Input, rumble, glyph } from '../core/input.js';
@@ -44,7 +44,8 @@ export class Player {
     this.rig = makeHumanoid(playerLook(0));
     this.root = this.rig.root;
     gfx.scene.add(this.root);
-    this.aura = glowSprite(5.5, 0); this.aura.renderOrder = 4;
+    // the light of Wrath, on the ground at their feet: a card held up behind them would be cut off by the floor
+    this.aura = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 7.5).rotateX(-Math.PI / 2), MAT.glow(0, 0xffffff, false)); this.aura.renderOrder = 1.05;
     gfx.scene.add(this.aura);
     this.r = PLAYER.radius; this.mass = 2; this.height = this.rig.height;
     this.mods = { ...BASE_MODS };
@@ -112,6 +113,7 @@ export class Player {
   setHeld() {
     const w = this.weapon;
     this.rig.setHeld(w && w.def.model ? weaponModel(w.def.model) : null);
+    this.root.traverse((m) => { if (m.material === MAT.toon) m.material = MAT.own; });       // Wrath turns the world, not them
     this.rig.anim.armed = !!w;
     this.rig.anim.twoHand = !!(w && w.def.heavy);
   }
@@ -327,7 +329,7 @@ export class Player {
       AimLine.show({ kind: 'gun', path: traceShot(this.gunShot(d, s.ang)), hue: c.core, hot: c.hot, strong: Input.attackHeld || !!this.atk });
     } else {
       const s = this.throwSight(mv, ml);
-      AimLine.show({ kind: 'throw', path: traceShot(this.throwShot(s.ang, s.e)), hue: 0xffffff, hot: 0xffffff, strong: !!(this.atk && this.atk.held > 0) });
+      AimLine.show({ kind: 'throw', path: traceShot(this.throwShot(s.ang, s.e)), hue: hue(0xfff0d2), hot: 0xffffff, strong: !!(this.atk && this.atk.held > 0) });
     }
   }
 
@@ -645,10 +647,10 @@ export class Player {
     this.facing = e.facing;
     this.grenades(dt, mv, 0);
     const c = Math.cos(e.facing), s = Math.sin(e.facing);
-    this.x = e.x + c * e.seat.z; this.z = e.z + s * e.seat.z; this.y = e.y + e.seat.y + (e.seatBob || 0) * e.size;
+    this.x = e.x + c * e.seat.z; this.z = e.z + s * e.seat.z; this.y = e.y + e.seat.y + ((e.def.perch || 0) + (e.seatBob || 0)) * e.size;
     this.grounded = false; this.vy = 0;
     this.prompt = { act: 'pickup', key: glyph('pickup'), text: 'Dismount · ' + glyph('roll') + ' ' + e.def.dash, short: 'Off' };
-    A.action = 'ride'; A.moving = 0;
+    A.action = e.def.perch ? 'perch' : 'ride'; A.moving = 0;
     this.sync(dt);
     this.tips(dt);
     this.showAim(mv, 0);
@@ -669,25 +671,25 @@ export class Player {
     this.heal(this.maxHp * 0.35);
     const c = this.mount || this;
     hitEnemiesInCircle(c.x, c.z, 5.5, 22, { kb: 18, stun: 0.9, src: 'wrath' });
-    FX.ring(c.x, c.z, 0.5, 9, 0.5, { y: c.y }); FX.ring(c.x, c.z, 0.3, 5.5, 0.3, { y: c.y });
+    FX.ring(c.x, c.z, 0.5, 9, 0.5, { y: c.y, color: hue(ACCENT.gold.core) });
     FX.outburst(c.x, c.y, c.z);
     FX.shake(1); FX.hitstop(0.14); rumble(1, 1, 400);
     Audio.play('ult'); Audio.play('roar');
     Crowd.cheer(1); Crowd.wave();
     G.arena.eyeWide = 1;
     G.game.setWrath(true);
-    FX.text(c.x, c.y + 3, c.z, 'WRATH', 'word big');
+    FX.text(c.x, c.y + 3, c.z, 'WRATH', 'word big gold');
   }
   updateWrath(dt) {
     if (this.ultT > 0) {
       this.ultT -= dt;
       this.ult = 100 * Math.max(0, this.ultT / this.ultDur);
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.025 * dt);
-      if (Math.random() < dt * 26) FX.spawn(this.x + rand(-0.4, 0.4), this.y + rand(0.2, 1.8), this.z + rand(-0.4, 0.4), 0, rand(1, 3), 0, 0.35, rand(0.1, 0.22), 1, -1, this.y);
-      if (this.ultT <= 0) { this.ult = 0; G.game.setWrath(false); Audio.play('ultEnd'); FX.ring(this.x, this.z, 3, 0.4, 0.4, { y: this.y }); }
+      if (Math.random() < dt * 26) FX.spawn(this.x + rand(-0.4, 0.4), this.y + rand(0.2, 1.8), this.z + rand(-0.4, 0.4), 0, rand(1, 3), 0, 0.35, rand(0.1, 0.22), 1, -1, this.y, hue(ACCENT.gold.hot), hue(ACCENT.gold.mid));
+      if (this.ultT <= 0) { this.ult = 0; G.game.setWrath(false); Audio.play('ultEnd'); FX.ring(this.x, this.z, 3, 0.4, 0.4, { y: this.y, color: hue(ACCENT.gold.core) }); }
     }
-    const want = this.ultT > 0 ? 0.55 + Math.sin(G.time * 12) * 0.12 : 0;
-    this.aura.material.opacity = damp(this.aura.material.opacity, want, 8, dt);
+    const want = this.ultT > 0 ? 0.46 + Math.sin(G.time * 12) * 0.08 : 0;
+    this.aura.material.opacity = damp(this.aura.material.opacity, want, 8, dt); this.aura.material.color.set(hue(ACCENT.gold.mid));
   }
 
   // ---------------------------------------------------------------- damage
@@ -764,7 +766,8 @@ export class Player {
     // blink while invulnerable after a hit
     r.visible = !(this.alive && this.hurtT > 0 && this.iT > 0 && Math.sin(G.time * 50) > 0.3);
     this.rig.update(dt, this.speedNow);
-    this.aura.position.set(this.x, this.y + 1.1, this.z);
+    const gy = Terrain.heightAt(this.x, this.z);
+    this.aura.position.set(this.x, (gy > this.y - 6 ? gy : this.y) + 0.07, this.z);
     this.shownHp = damp(this.shownHp, this.hp, 10, dt || 0.016);
   }
 }

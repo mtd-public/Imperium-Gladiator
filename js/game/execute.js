@@ -198,7 +198,7 @@ function strike(p, X) {
 }
 
 // ---------------------------------------------------------------- the plate
-// For a few frames only the two of them are drawn, inked on a burst of white against pure black.
+// For a few frames only the two of them are drawn, on a ragged burst of white against black, whatever the light of the round.
 // They (and the lights, and whatever sparks fly) are put on a second layer that the camera switches to.
 const L = 1, CUT = new THREE.Color(0x000000);
 export const Plate = {
@@ -230,6 +230,8 @@ export const Plate = {
     this.mesh.position.set(x, y, z).addScaledVector(gfx.camera.getWorldDirection(new THREE.Vector3()), 14);      // behind them both
     this.mesh.scale.setScalar(this.size * 0.8);
     this.mesh.visible = true;
+    const full = gfx.colour.value;                       // (ivory and ink in colour)
+    this.mesh.material.color.set(full ? 0xfff1d8 : 0xffffff); CUT.set(full ? 0x07040d : 0x000000);
     this.paper = gfx.scene.background; gfx.scene.background = CUT;
     gfx.camera.layers.set(L);
     G.player.root.visible = true;

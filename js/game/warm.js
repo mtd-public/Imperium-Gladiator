@@ -12,7 +12,7 @@ const breathe = () => new Promise((go) => setTimeout(go));        // lets the pa
 
 // report(k): how far along, 0..1
 export async function warmUp(report = () => {}) {
-  const ids = Object.keys(TYPES).filter((id) => id !== 'wormSeg'), steps = ids.length + 3, stand = new THREE.Group();
+  const ids = Object.keys(TYPES).filter((id) => id !== 'wormSeg'), steps = ids.length + 2, stand = new THREE.Group();
   let done = 0;
   const step = async () => { report(++done / steps); await breathe(); };
   gfx.scene.add(stand);
@@ -23,18 +23,15 @@ export async function warmUp(report = () => {}) {
     G.player.root.visible = true;
     FX.star(0, 1, 0, 1, 'fire'); FX.sparks(0, 1, 0); FX.ring(0, 0, 0.5, 2); FX.slash(0, 1, 0, 0, 1.5, 2); FX.teleCircle(2, 2, 1, 1); FX.flare(0, 1, 0); FX.splat(1, 0, 1, 1);
     FX.update(1 / 60, 1 / 60);
-    // as it all looks by daylight and by lamplight, whole and when struck
-    for (const lamp of [false, true]) {
-      gfx.lamp.visible = lamp;
-      gfx.renderer.compile(gfx.scene, gfx.camera);
-      render();
-      await step();
-    }
+    // as it all looks whole, and when struck
+    gfx.renderer.compile(gfx.scene, gfx.camera);
+    render();
+    await step();
     for (const e of G.enemies) for (const m of e.meshes) m.material = e.def.wound ? MAT.wound : MAT.flash;
     render();
     await step();
   } finally {
-    gfx.lamp.visible = false; G.player.root.visible = false;
+    G.player.root.visible = false;
     clearEnemies(); FX.reset();
     disposeTree(stand);
   }

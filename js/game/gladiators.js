@@ -62,7 +62,7 @@ export function meleeAttack(e, o) {
         FX.ring(cx, cz, 0.3, o.circle, 0.28, { y: en.y }); FX.dust(cx, cz, 8, en.y + 0.1, 4); FX.shake(0.3);
         hurtPlayerCircle(cx, cz, o.circle, o.dmg * en.dmgMul, { kb: o.kb, y: en.y, attacker: en, src: 'melee' });
       } else {
-        FX.slash(en.x, en.y + 1.05 * (en.rig ? en.rig.scale : 1), en.z, en.facing, reach, o.arc, { dir: en.atk.variant, opacity: 0.6 });
+        FX.slash(en.x, en.y + 1.05 * (en.rig ? en.rig.scale : 1), en.z, en.facing, reach, o.arc, { dir: en.atk.variant, opacity: 0.6, foe: true });
         hurtPlayerArc(en.x, en.z, en.facing, reach, o.arc, o.dmg * en.dmgMul, { kb: o.kb, y: en.y, attacker: en, src: 'melee' });
       }
     },

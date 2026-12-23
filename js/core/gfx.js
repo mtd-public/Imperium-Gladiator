@@ -4,7 +4,7 @@
 
 import * as THREE from '../../vendor/three.module.min.js';
 import { CAM, PIGMENTS } from '../config.js';
-import { DYES, MOODS, INK, OWN } from '../palette.js';
+import { DYES, MOODS, INK, TONES, OWN } from '../palette.js';
 import { clamp, clamp01, damp, smooth } from './util.js';
 import { Pixels } from './pixels.js';
 
@@ -53,6 +53,8 @@ export function tint(hex) {
   if (!c) { c = new THREE.Color(hex); _tints.set(hex, c); }
   return c;
 }
+// An accent that is only there in colour: white, or that grey, in black and white.
+export const hue = (hex, was = 0xffffff) => (gfx.colour.value ? hex : was);
 
 // ---------- dyes ----------
 // The ramps of palette.js, one to a row of a small texture, already leaning towards the mood of the moment. Every
@@ -61,6 +63,7 @@ const RAMP_W = 64, DYE_NAMES = Object.keys(DYES), DYE_N = DYE_NAMES.length, DYE_
 gfx.colour = Pixels.colour;                                      // 1 in colour, 0 in black and white
 gfx.dyes = { value: null };
 export function dyeId(name) { const i = DYE_ID.get(name); if (i === undefined) throw new Error('no such dye: ' + name); return i; }
+const WINE = dyeId('wine'), BANE = dyeId('bane');
 
 const toLab = (hex) => {                                         // OKLab: even steps for the eye, so that a mixture is never muddy
   const c = tint(hex), l = Math.cbrt(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b), m = Math.cbrt(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b), s = Math.cbrt(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
@@ -78,12 +81,12 @@ const _moods = new Map();
 function moodRamps(name) {
   let R = _moods.get(name);
   if (R) return R;
-  const M = MOODS[name], shade = toLab(M.shade), light = toLab(M.light), mid = M.mid ? toLab(M.mid) : null;
+  const M = MOODS[name], shade = toLab(M.shade), light = toLab(M.light);
   R = new Float32Array(RAMP_W * DYE_N * 4);
-  for (let d = 0; d < DYE_N; d++) for (let i = 0, own = OWN.includes(DYE_NAMES[d]) ? (mid ? 0 : 0.4) : 1; i < RAMP_W; i++) {
+  for (let d = 0; d < DYE_N; d++) for (let i = 0, own = OWN.includes(DYE_NAMES[d]) ? 0.4 : d === WINE || d === BANE ? 0 : 1; i < RAMP_W; i++) {
     const y = i / (RAMP_W - 1), c = rampAt(RAMPS[d], y);
-    const t = mid ? (y < 0.4 ? mix3(shade, mid, smooth(y / 0.4)) : mix3(mid, light, smooth((y - 0.4) / 0.45))) : mix3(shade, light, smooth(clamp01((y - 0.12) / 0.6)));
-    const k = own * M.k * (mid ? 1 : 0.55 + 0.9 * Math.abs(y - 0.42));      // a mood shows most at both ends; the middle keeps the colour of the thing itself
+    const t = mix3(shade, light, smooth(clamp01((y - 0.12) / 0.6)));
+    const k = own * M.k * (0.55 + 0.9 * Math.abs(y - 0.42));      // a mood shows most at both ends; the middle keeps the colour of the thing itself
     fromLab(c[0], c[1] + (t[1] - c[1]) * k, c[2] + (t[2] - c[2]) * k, R, (d * RAMP_W + i) * 4);
     R[(d * RAMP_W + i) * 4 + 3] = 255;
   }
@@ -93,13 +96,10 @@ function moodRamps(name) {
 const mood = { name: 'plain', from: null, to: null, t: 1, dur: 1, now: null, sky: new THREE.Color(), sky0: new THREE.Color(), sky1: new THREE.Color(), haze: new THREE.Color(), haze0: new THREE.Color(), haze1: new THREE.Color(), rim: new THREE.Color(1, 1, 1), rim0: new THREE.Color(1, 1, 1), rim1: new THREE.Color(1, 1, 1) };
 gfx.haze = mood.haze;                                            // what drifts in the sky of this mood (space.js)
 gfx.onMood = [];                                                 // called whenever the ramps have changed (sprites.js mixes its smoke from them)
-// The mood of the round. Wrath has one of its own, and covers it for as long as it burns.
-let roundMood = 'plain';
-export function setRoundMood(name, secs = 1.2) { roundMood = name; if (gfx.look !== 'wrath') setMood(name, secs); }
-// Lean the picture towards a mood of palette.js, over so many seconds.
+// Lean the picture towards a mood of palette.js, over so many seconds. While Wrath burns the air is its own.
 export function setMood(name, secs = 0) {
   if (!MOODS[name]) name = 'plain';
-  const M = MOODS[name];
+  const M = gfx.look === 'wrath' ? MOODS.wrath : MOODS[name];
   mood.name = name; mood.to = moodRamps(name); mood.from = mood.now ? mood.now.slice() : mood.to; mood.t = 0; mood.dur = secs;
   mood.sky0.copy(mood.sky); mood.sky1.set(M.sky); mood.haze0.copy(mood.haze); mood.haze1.set(M.haze); mood.rim0.copy(mood.rim); mood.rim1.set(M.rim).convertLinearToSRGB();
   if (!secs || !gfx.dyes.value) stepMood(0);
@@ -119,22 +119,22 @@ function stepMood(dt) {
   if (gfx.colour.value && gfx.scene) gfx.scene.background = mood.sky;
   for (const fn of gfx.onMood) fn();
 }
-// The colour of a dye at a grey 0..1, as it is now: linear, or null in black and white.
+// The colour of a dye (its name or id) at a grey 0..1, as it is now: linear, or null in black and white.
 export function dyeAt(name, y, out = new THREE.Color()) {
   if (!gfx.colour.value || !mood.now) return null;
-  const i = (dyeId(name) * RAMP_W + Math.round(clamp01(y) * (RAMP_W - 1))) * 4;
+  const i = ((gfx.look === 'wrath' ? WINE : typeof name === 'number' ? name : dyeId(name)) * RAMP_W + Math.round(clamp01(y) * (RAMP_W - 1))) * 4;
   return out.setRGB(mood.now[i] / 255, mood.now[i + 1] / 255, mood.now[i + 2] / 255, THREE.SRGBColorSpace);
 }
 
 // Give a shader its dye: a name, or a uniform { value: id }, or nothing for models made with Geo, whose every part knows its own.
 export function dyed(shader, dye) {
   const own = dye === undefined, fixed = typeof dye === 'string';
-  shader.uniforms.uDyes = gfx.dyes; shader.uniforms.uColour = gfx.colour; shader.uniforms.uGrid = Pixels.grid; shader.uniforms.uSteps = Pixels.steps;
+  shader.uniforms.uDyes = gfx.dyes; shader.uniforms.uColour = gfx.colour; shader.uniforms.uGrid = Pixels.grid; shader.uniforms.uSteps = Pixels.steps; shader.uniforms.uTurn = gfx.turn;
   if (!own && !fixed) shader.uniforms.uDye = dye;
   if (own) shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float dyeOf; varying float vDye;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vDye = inked.w > 254.5 ? dyeOf : inked.w;');      // 255: each member of a crowd has its own (crowd.js)
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uDyes; uniform float uColour; uniform vec2 uGrid; uniform vec4 uSteps; ${own ? 'varying float vDye;' : fixed ? '' : 'uniform float uDye;'}
+uniform sampler2D uDyes; uniform float uColour; uniform vec2 uGrid; uniform vec4 uSteps, uTurn; ${own ? 'varying float vDye; uniform float uKeep;' : fixed ? '' : 'uniform float uDye;'}
 float bayer4(vec2 p) { vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0); return (4.0 * (2.0 * a.x + 3.0 * a.y - 4.0 * a.x * a.y) + (2.0 * b.x + 3.0 * b.y - 4.0 * b.x * b.y) + 0.5) / 16.0; }`)
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
   if (uColour > 0.5${own ? ' && vColor.r + vColor.g + vColor.b >= 0.0' : ''}) {
@@ -142,8 +142,14 @@ float bayer4(vec2 p) { vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(
     y = clamp(y, 0.0, 1.0);
     vec2 st = ${own ? 'vMark.x > 0.5 ? uSteps.xy : uSteps.zw' : 'uSteps.zw'};                                    // in the pixel picture: so many tones, and a dither between them
     if (st.x > 0.0) y = clamp(floor(y * st.x + 0.5 + (bayer4(floor(gl_FragCoord.xy) + uGrid) - 0.5) * st.y) / st.x, 0.0, 1.0);
-    gl_FragColor.rgb = clamp(texture2D(uDyes, vec2((y * ${RAMP_W - 1}.0 + 0.5) / ${RAMP_W}.0, (${own ? 'floor(vDye + 0.5)' : fixed ? dyeId(dye) + '.0' : 'uDye'} + 0.5) / ${DYE_N}.0)).rgb + thrown, 0.0, 1.0);
-  }`);
+    float row = ${own ? 'floor(vDye + 0.5)' : fixed ? dyeId(dye) + '.0' : 'uDye'};
+    if (uTurn.w > 0.0${own ? ' && uKeep < 0.5' : ''}) {                                                       // within the ring of Wrath: two other inks, and its edge burns
+      float in1 = uTurn.z - length((gl_FragCoord.xy - uTurn.xy) * vec2(1.0, 1.732)) + (bayer4(floor(gl_FragCoord.xy)) - 0.5) * uTurn.w;
+      if (in1 > 0.0) { row = ${own ? 'vMark.x > 0.5 ? ' + BANE + '.0 : ' + WINE + '.0' : WINE + '.0'}; if (in1 < uTurn.w * 0.5) y = min(1.0, y * 0.5 + 0.55); }
+    }
+    gl_FragColor.rgb = clamp(texture2D(uDyes, vec2((y * ${RAMP_W - 1}.0 + 0.5) / ${RAMP_W}.0, (row + 0.5) / ${DYE_N}.0)).rgb + thrown, 0.0, 1.0);
+  }${own ? `
+  else if (uKeep > 0.5 && uTurn.w < 0.0 && vColor.r + vColor.g + vColor.b >= 0.0) gl_FragColor.rgb = vec3(min(1.0, dot(gl_FragColor.rgb, vec3(0.4, 0.4, 0.55))));      // Wrath in black and white: they stay black and white` : ''}`);
 }
 
 // For whatever is painted in its own colours and takes no dye (a moon, a star, a halo): in black and white it keeps only its brightness.
@@ -204,18 +210,28 @@ export function applyPigment(name) {
   root.setProperty('--pale', full ? INK.pale : c(72, 1, 0.7));
   root.setProperty('--bone', full ? INK.bone : c(90, 1, 0.6));
   root.setProperty('--veil', full ? INK.veil : c(3, 0.82));
+  for (const [name, hex] of Object.entries(TONES)) root.setProperty('--' + name, full ? hex : '#ffffff');
   document.documentElement.classList.toggle('mono', !full);
 }
 
-// The Wrath look: lights flood one saturated hue; self-lit whites stay white-hot.
+// The Wrath look. In colour the whole picture turns: a ring runs out from the gladiator, and within it the world is
+// printed in wine and gold-edged black. In black and white the lights flood one violet, and self-lit whites stay white-hot.
+gfx.turn = { value: new THREE.Vector4() };                       // the ring as every shader sees it: its middle and radius in pixels, and how ragged its edge is (0: there is none)
+const turn = { k: 0, x: 0, y: 0, z: 0 };
+function placeTurn(w, h, metre) {                                // w, h: the picture about to be drawn. metre: pixels to one
+  const v = gfx.turn.value, k = turn.k;
+  if (!k) { v.w = gfx.look === 'wrath' ? -1 : 0; return; }        // below nothing: black and white, where the lights do the turning
+  _proj.set(turn.x, turn.y, turn.z).project(gfx.camera);
+  v.set((_proj.x * 0.5 + 0.5) * w, (_proj.y * 0.5 + 0.5) * h, k >= 1 ? 1e5 : 110 * k ** 2.4 * metre, k >= 1 ? 1 : 0.55 * metre);
+}
 export function setLook(mode) {
   gfx.look = mode;
-  setMood(mode === 'wrath' ? 'wrath' : roundMood, mode === 'wrath' ? 0.3 : 0.7);
+  setMood(mood.name, mode === 'wrath' ? 0.3 : 0.5);
   if (mode === 'wrath' && gfx.sun && !gfx.colour.value) {
-    const h = gfx.pigment === 'blood' ? 252 : 356;      // under the red pigment: a cold violet, clear of every accent hue
-    gfx.sun.color.copy(hsl(h, 0.96, 0.56));
-    gfx.hemi.color.copy(hsl(h, 0.92, 0.42)); gfx.hemi.groundColor.copy(hsl(h, 1, 0.07));
-    gfx.fill.color.copy(hsl(h, 0.9, 0.45));
+    const h = 264;
+    gfx.sun.color.copy(hsl(h, 0.62, 0.52));
+    gfx.hemi.color.copy(hsl(h, 0.7, 0.4)); gfx.hemi.groundColor.copy(hsl(h, 1, 0.07));
+    gfx.fill.color.copy(hsl(h, 0.7, 0.42));
     gfx.scene.background = hsl(h, 0.9, 0.03);
   } else if (gfx.sun) applyPigment(gfx.pigment);
   if (gfx.sun) setLights();
@@ -226,18 +242,19 @@ export function setLook(mode) {
 function setLights() {
   const wrath = gfx.look === 'wrath' && !gfx.colour.value, k = gfx.dim;
   gfx.sun.intensity = (wrath ? 3.3 : 2.5) * k; gfx.hemi.intensity = 0.95 * k; gfx.fill.intensity = 0.5 * k;
-  gfx.lamp.color.copy(gfx.sun.color); gfx.lamp.intensity = 34 * (1 - k);
+  gfx.lamp.color.copy(gfx.sun.color); gfx.lamp.intensity = (gfx.colour.value ? 19 : 34) * (1 - k);      // always hung, if only at nothing: another light would mean other shaders, built in the middle of a fight
 }
-export function setDim(k) { gfx.dimTo = k; if (k < 1) gfx.lamp.visible = true; else if (gfx.dim === 1) gfx.lamp.visible = false; }
-// switched on ahead of time so that the shaders for one more light are built behind the round banner, not in play
-export function readyLamp() { gfx.lamp.visible = true; }
+export function setDim(k) { gfx.dimTo = k; }
 export function updateLights(dt, x, y, z) {
   stepMood(dt);
-  gfx.lamp.position.set(x, y + 4.2, z);
-  const to = gfx.look === 'wrath' ? Math.max(gfx.dimTo, 0.4) : gfx.dimTo;
+  gfx.lamp.position.set(x, y + (gfx.colour.value ? 5.4 : 4.2), z);        // in colour a little higher, or it bleaches the gladiator before it reaches the floor
+  const wrath = gfx.look === 'wrath', want = wrath && gfx.colour.value ? 1 : 0;
+  turn.x = x; turn.y = y; turn.z = z;
+  if (turn.k !== want) turn.k = gfx.colour.value ? clamp01(turn.k + (want ? dt / 0.45 : -dt / 0.6)) : 0;
+  Pixels.edge = 1 + turn.k * 0.9;                                // the thin bright edge of a figure, broader in Wrath
+  const to = !wrath ? gfx.dimTo : gfx.colour.value ? Math.min(gfx.dimTo, 0.62) : Math.max(gfx.dimTo, 0.4);
   if (gfx.dim === to) return;
   gfx.dim = Math.abs(gfx.dim - to) < 0.004 ? to : damp(gfx.dim, to, to < gfx.dim ? 1.7 : 3.2, dt);
-  if (gfx.dim === 1) gfx.lamp.visible = false;
   setLights();
 }
 
@@ -337,8 +354,11 @@ function initMaterials() {
   const gradientMap = makeGradientMap();
   MAT.gradient = gradientMap;
   MAT.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });
-  const patch = (shader) => { glowPatch(shader); firelit(shader); inkPatch(shader); dyed(shader); };
+  // keep: whether it holds on to its colours when Wrath turns the world. Both kinds share one program.
+  const patched = (keep) => (shader) => { glowPatch(shader); firelit(shader); inkPatch(shader); dyed(shader); shader.uniforms.uKeep = { value: keep }; }, patch = patched(0);
   MAT.toon.onBeforeCompile = patch;
+  MAT.own = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });       // the gladiator, what they hold, and the Eye
+  MAT.own.onBeforeCompile = patched(1);
   // double sided variant for thin things (cloth, fins)
   MAT.toonDS = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, side: THREE.DoubleSide });
   MAT.toonDS.onBeforeCompile = patch;
@@ -357,6 +377,7 @@ function initMaterials() {
   };
   MAT.white = new THREE.MeshBasicMaterial({ color: 0xffffff });
   MAT.black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  gfx.onMood.push(() => { MAT.white.color.set(hue(0xfff4dc)); MAT.black.color.set(hue(0x07040d, 0x000000)); MAT.flash.color.set(hue(0xfff6e4)); });
   MAT.tele = (opacity = 0.5, color = 0xffffff) => overlay(new THREE.MeshBasicMaterial({ color, opacity, side: THREE.DoubleSide }));
   MAT.glowTex = makeGlowTexture();
   // Soft halo. Additive reads as light but bleaches to white over a pale floor; `additive: false`
@@ -880,7 +901,6 @@ export function initGfx(canvas, quality = 'high', picture = 'pixel') {
   gfx.fill = fill;
 
   const lamp = new THREE.PointLight(0xffffff, 0, 17, 1.15);
-  lamp.visible = false;
   scene.add(lamp);
   gfx.lamp = lamp; gfx.dim = gfx.dimTo = 1;
 
@@ -969,8 +989,12 @@ export function render() {
   }
   if (Pixels.on) {
     gfx.ink.value = clamp(cam.viewH / (Pixels.H / Pixels.k) * 1.15 - 0.022, 0, 0.05);
-    Pixels.draw(gfx.renderer, gfx.scene, c, cam.viewH);
-  } else if (gfx.edges) gfx.renderer.render(gfx.scene, c);
+    Pixels.draw(gfx.renderer, gfx.scene, c, cam.viewH, placeTurn);
+    return;
+  }
+  const D = gfx.renderer.domElement;
+  c.updateMatrixWorld(); placeTurn(D.width, D.height, D.height / cam.viewH);
+  if (gfx.edges) gfx.renderer.render(gfx.scene, c);
   else Pixels.smooth(gfx.renderer, gfx.scene, c);      // the canvas was made for pixels, and smooths nothing itself
 }
 

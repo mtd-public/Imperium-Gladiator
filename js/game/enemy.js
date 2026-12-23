@@ -370,11 +370,11 @@ export function clearEnemies() {
 // how many are left to beat (a saddled beast that waits to be ridden is not a foe)
 export const livingEnemies = () => { let n = 0; for (const e of G.enemies) if (e.alive && !e.gift) n++; return n; };
 
-// An elite wears a ring of white thorns above the head, and is not put off its stroke by light blows.
+// An elite wears a ring of gilded thorns above the head, and is not put off its stroke by light blows.
 let CROWN = null;
 export function crown(e) {
   if (!CROWN) {
-    const g = new Geo();
+    const g = new Geo({ dye: 'gilt' });
     g.torus(0.3, 0.028, 4, 18, { r: [Math.PI / 2, 0, 0], v: 1.5 });
     for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2, tall = k % 2 ? 0.2 : 0.32; g.cone(0.055, tall, 4, { p: [Math.cos(a) * 0.3, tall / 2, Math.sin(a) * 0.3], r: [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25], v: [1.3, 2.4] }); }
     CROWN = g.build();
@@ -390,9 +390,10 @@ export function crown(e) {
 let BLADE = null;
 function markBlade() {
   if (!BLADE) {
+    // a hooked knife, point down. It has a guard on one side only: with two it would be a cross over someone on their knees
     const g = new Geo({ ink: 0.035 }), sh = new THREE.Shape();
-    sh.moveTo(0, 0); sh.lineTo(0.085, 0.16); sh.lineTo(0.085, 0.72); sh.lineTo(0.25, 0.78); sh.lineTo(0.25, 0.86); sh.lineTo(0.05, 0.86); sh.lineTo(0.05, 1.04);
-    sh.lineTo(0.085, 1.1); sh.lineTo(0, 1.19); sh.lineTo(-0.085, 1.1); sh.lineTo(-0.05, 1.04); sh.lineTo(-0.05, 0.86); sh.lineTo(-0.25, 0.86); sh.lineTo(-0.25, 0.78); sh.lineTo(-0.085, 0.72); sh.lineTo(-0.085, 0.16);
+    sh.moveTo(-0.13, 0); sh.quadraticCurveTo(0.23, 0.3, 0.17, 0.8); sh.lineTo(0.3, 0.76); sh.quadraticCurveTo(0.31, 0.93, 0.09, 0.93); sh.lineTo(0.07, 1.16);
+    sh.quadraticCurveTo(0.13, 1.3, 0.0, 1.33); sh.quadraticCurveTo(-0.13, 1.3, -0.06, 1.15); sh.lineTo(-0.06, 0.88); sh.quadraticCurveTo(0.03, 0.42, -0.13, 0);
     g.extrude(sh, 0.05, { p: [0, 0, -0.025], v: 2.8, sm: false }, 'markblade');
     BLADE = g.build();
   }

@@ -6,7 +6,7 @@
 //   bombs    the same dashes, and the reach of the blast ringed in fire
 // It is asked for afresh every frame: AimLine.show(...) from the gladiator, or it fades.
 
-import { THREE, gfx, MAT, glowSprite } from '../core/gfx.js';
+import { THREE, gfx, MAT, hue, glowSprite } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { damp, clamp01, lerp } from '../core/util.js';
 import { Terrain } from '../world/terrain.js';
@@ -133,7 +133,7 @@ export const AimLine = {
       for (let s = 4; s < len - 0.6; s += 4) { const p = at(s - 0.09), q = at(s + 0.09); quad(...p, ...q, 0.2, 0.2, o.hue, 0.7 * k, 0.7 * k); }
       dot.visible = true; dot.position.set(b[0], b[1], b[2]); dot.material.color.set(o.hue); dot.material.opacity = Math.min(1, 1.3 * k); dot.scale.setScalar(foe ? 0.85 : 0.6);
     } else {
-      dashes(P, this.t, 0xffffff, k, 0.095);
+      dashes(P, this.t, hue(0xfff0d2), k, 0.095);
       if (T.end !== 'lost' && T.end !== 'far') {
         const x = foe ? foe.x : P[e], z = foe ? foe.z : P[e + 2], y = Math.max(-0.2, Terrain.heightAt(x, z)) + 0.07;
         if (o.kind === 'bomb') {
@@ -144,7 +144,7 @@ export const AimLine = {
         }
         if (!foe && T.end !== 'wall') {
           pip.visible = true; pip.position.set(x, y + 0.01, z); pip.scale.set(0.42, 1, 0.42);
-          pip.material.color.set(o.kind === 'bomb' ? o.hot : 0xffffff); pip.material.opacity = 0.9 * k;
+          pip.material.color.set(o.kind === 'bomb' ? o.hot : hue(0xfff0d2)); pip.material.opacity = 0.9 * k;
         }
       }
     }

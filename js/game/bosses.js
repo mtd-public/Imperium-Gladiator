@@ -542,7 +542,7 @@ function champSpin(e) {
       en.spinT -= dt;
       if (en.spinT <= 0) {
         en.spinT = 0.33;
-        FX.slash(en.x, en.y + 1.6, en.z, en.spinA, 3.6, 5.6, { dur: 0.3, opacity: 0.6 }); Audio.play('heavySwing');
+        FX.slash(en.x, en.y + 1.6, en.z, en.spinA, 3.6, 5.6, { dur: 0.3, opacity: 0.6, foe: true }); Audio.play('heavySwing');
         hurtPlayerCircle(en.x, en.z, 3.6, 15 * en.dmgMul, { kb: 12, y: en.y, height: 2.4, attacker: en, src: 'melee' });
       }
     },

@@ -19,7 +19,7 @@ const hued = (v, hex, a = 1, k = 1) => {
   const q = k * Math.min(1, v / y);
   return `rgba(${c.map((x) => Math.round(Math.max(0, Math.min(1, v + (x - y) * q)) * 255)).join(',')},${a})`;
 };
-const BLOOD = '#742206', DUNE = '#a06a34', IRIS = '#4c3872';
+const BLOOD = '#742206', DUNE = '#a06a34', IRIS = '#45405f';
 
 export const HATCHES = [
   { ang: FAR_ANG + Math.PI - 0.62, r: 11.5 },
@@ -135,7 +135,7 @@ function carveEye(g, seed) {
   const n = 19;
   for (let i = 0; i < n; i++) {                      // fibres, no two alike
     const a = ((i + rng.range(-0.3, 0.3)) / n) * TAU, r0 = rng.range(1.3, 1.9), r1 = rng.range(3.2, 4.4), b = a + rng.range(-0.16, 0.16), m = (r0 + r1) / 2, k = a + rng.range(-0.22, 0.22);
-    g.fillStyle = i % 2 ? hued(0.43, '#8a72ac', 0.6) : hued(0.15, IRIS, 0.7);
+    g.fillStyle = i % 2 ? hued(0.43, '#7f789c', 0.6) : hued(0.15, IRIS, 0.7);
     claw(g, Math.cos(a) * r0, Math.sin(a) * r0, Math.cos(k) * m, Math.sin(k) * m, Math.cos(b) * r1, Math.sin(b) * r1, i % 2 ? 0.24 : 0.34);
   }
   ring(R, 1); g.strokeStyle = g8(0.11); g.lineWidth = 0.42; g.stroke();

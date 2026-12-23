@@ -35,13 +35,13 @@ export function spikes(x, z, r = 1.5) {
   const y = Terrain.heightAt(x, z);
   const grp = new THREE.Group();
   const plate = mesh('spikePlate', (g) => {
-    g.cyl(1, 1, 0.05, 20, { p: [0, 0.025, 0], v: 0.1 });
-    g.torus(0.96, 0.035, 4, 24, { p: [0, 0.05, 0], r: [Math.PI / 2, 0, 0], v: 0.5 });
+    g.cyl(1, 1, 0.05, 20, { p: [0, 0.025, 0], v: 0.14, dye: 'iron' });
+    g.torus(0.96, 0.035, 4, 24, { p: [0, 0.05, 0], r: [Math.PI / 2, 0, 0], v: 0.5, dye: 'rust' });
     for (let i = 0; i < 7; i++) { const a = i * (TAU / 6), d = i === 6 ? 0 : 0.58; g.cyl(0.13, 0.13, 0.02, 6, { p: [Math.cos(a) * d, 0.055, Math.sin(a) * d], v: 0.0 }); }
   });
   plate.receiveShadow = true;
   const sp = mesh('spikeSet', (g) => {
-    for (let i = 0; i < 7; i++) { const a = i * (TAU / 6), d = i === 6 ? 0 : 0.58; g.cone(0.12, 1.15, 5, { p: [Math.cos(a) * d, 0.575, Math.sin(a) * d], v: [0.35, 1.0] }); }
+    for (let i = 0; i < 7; i++) { const a = i * (TAU / 6), d = i === 6 ? 0 : 0.58; g.cone(0.12, 1.15, 5, { p: [Math.cos(a) * d, 0.575, Math.sin(a) * d], v: [0.35, 1.0], dye: 'bone' }); }
   });
   sp.castShadow = true;
   grp.add(plate, sp);
@@ -84,10 +84,12 @@ export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
   const y = Terrain.heightAt(cx, cz);
   const grp = new THREE.Group();
   const pylon = mesh('pylon', (g) => {
-    g.cyl(0.5, 0.75, 0.5, 8, { p: [0, 0.25, 0], v: 0.14 });
-    g.cyl(0.3, 0.42, 1.0, 8, { p: [0, 1.0, 0], v: [0.1, 0.3] });
+    g.dye = 'iron';
+    g.cyl(0.5, 0.75, 0.5, 8, { p: [0, 0.25, 0], v: 0.2 });
+    g.cyl(0.3, 0.42, 1.0, 8, { p: [0, 1.0, 0], v: [0.16, 0.34] });
+    for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.6, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 0.5, 0.5, s * 0.5], [c * 0.66, 0.95, s * 0.66], [c * 0.42, 1.5, s * 0.42], [c * 0.6, 1.95, s * 0.6]], (t) => 0.075 * (1 - t) + 0.014, { sides: 5, v: [0.3, 0.75], dye: 'bone' }); }
     g.cyl(0.46, 0.46, 0.12, 8, { p: [0, 0.56, 0], c: ACCENT.fire.mid });   // the burner collar
-    g.cone(0.3, 0.7, 6, { p: [0, 1.85, 0], v: 0.5 });
+    g.cone(0.3, 0.7, 6, { p: [0, 1.85, 0], v: 0.4 });
   });
   pylon.castShadow = true;
   grp.add(pylon);
@@ -157,10 +159,12 @@ export function saw(x1, z1, x2, z2, speed = 7) {
   const y = Terrain.heightAt(x1, z1);
   const len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(z2 - z1, x2 - x1);
   const grp = new THREE.Group();
-  const track = new THREE.Mesh(new THREE.BoxGeometry(len + 2, 0.03, 0.22), MAT.black);
+  const track = new THREE.Mesh(new THREE.BoxGeometry(len + 2, 0.03, 0.22), MAT.black);      // a slot in the floor
   track.position.set((x1 + x2) / 2, y + 0.03, (z1 + z2) / 2); track.rotation.y = -ang;
   const blade = mesh('sawBlade', (g) => {
-    g.cyl(0.95, 0.95, 0.07, 18, { r: [Math.PI / 2, 0, 0], v: 0.7 });
+    g.dye = 'iron';
+    g.cyl(0.95, 0.95, 0.07, 18, { r: [Math.PI / 2, 0, 0], v: 0.62 });
+    g.cyl(0.62, 0.62, 0.09, 14, { r: [Math.PI / 2, 0, 0], v: 0.34, dye: 'rust' });
     g.cyl(0.4, 0.4, 0.12, 10, { r: [Math.PI / 2, 0, 0], v: 0.15 });
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; g.cone(0.14, 0.34, 4, { p: [Math.cos(a) * 1.02, Math.sin(a) * 1.02, 0], r: [0, 0, a - Math.PI / 2 + 0.5], s: [1, 1, 0.35], v: 1.0 }); }
   });
@@ -252,10 +256,13 @@ export function shockwave(x, z, maxR, speed = 9, dmg = 14, o = {}) {
 export function turret(x, z, period = 3.2, fire) {
   const y = Terrain.heightAt(x, z);
   const m = mesh('turret', (g) => {
-    g.cyl(0.5, 0.65, 0.5, 6, { p: [0, 0.25, 0], v: 0.12 });
-    g.sph(0.42, 7, 5, { p: [0, 0.75, 0], v: 0.2 });
-    g.cyl(0.11, 0.14, 0.9, 6, { p: [0, 0.78, 0.6], r: [Math.PI / 2, 0, 0], v: 0.5 });
-    g.torus(0.16, 0.04, 4, 8, { p: [0, 0.78, 1.02], c: ACCENT.foe.core });   // charged in the colour of what it fires
+    g.dye = 'husk';
+    g.cyl(0.42, 0.68, 0.5, 7, { p: [0, 0.25, 0], v: 0.16 });
+    for (let k = 0; k < 7; k++) { const a = k * TAU / 7; g.sweep([[Math.cos(a) * 0.5, 0.06, Math.sin(a) * 0.5], [Math.cos(a) * 0.56, 0.5, Math.sin(a) * 0.56], [Math.cos(a) * 0.34, 0.95, Math.sin(a) * 0.34 - 0.06]], (t) => 0.06 * (1 - t) + 0.012, { sides: 4, v: 0.72, dye: 'bone', ink: 0.5 }); }      // ribs hold it
+    g.sph(0.42, 8, 6, { p: [0, 0.75, 0], v: 0.26 });
+    g.loft([[0, 0.76, 0.24, 0.24], [0, 0.78, 0.55, 0.12], [0, 0.78, 0.86, 0.09], [0, 0.78, 1.06, 0.19]], { n: 8, sides: 8, v: 0.42, capB: true });
+    for (const z of [0.5, 0.66, 0.82]) g.torus(0.13, 0.022, 4, 8, { p: [0, 0.78, z], v: 0.8, dye: 'bone', ink: 0.5 });
+    g.torus(0.17, 0.04, 4, 8, { p: [0, 0.78, 1.07], c: ACCENT.foe.core });   // charged in the colour of what it fires
   });
   m.castShadow = true; m.position.set(x, y, z);
   gfx.scene.add(m);

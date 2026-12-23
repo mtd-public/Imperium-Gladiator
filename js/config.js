@@ -47,9 +47,9 @@ export const PLAYER = {
 
 export const RUN_LENGTH = 10; // rounds per run; the last one is the boss
 
-// Accent colours. The picture is monochrome; these are the only saturated hues in it, and they are
-// kept for what fires, burns or explodes, and for the eyes of a tiger about to spring. Each family runs from its white-hot heart to a dying edge.
-// The hues sit in the widest gaps left by the pigments below and by the Wrath red.
+// Accent colours: the only saturated hues in the picture, kept for what fires, burns or explodes, for eyes that
+// shine, and for what is there to be taken. They are never dyed, and they stay when the rest is black and white.
+// Each family runs from its white-hot heart to a dying edge.
 export const ACCENT = {
   fire: { hot: 0xfff1a6, core: 0xffc12e, mid: 0xff7d12, deep: 0xe22c08, ember: 0x8a1404, light: 0xff9c30 },  // flame, blast, lava; and the light they throw
   las:  { hot: 0xc8f8ff, core: 0x22e0ff, mid: 0x12b4e6, deep: 0x0a6f9c },                   // the gladiator's las bolts
@@ -58,6 +58,10 @@ export const ACCENT = {
   acid: { hot: 0xf0ff8a, core: 0xb4f01c, mid: 0x86c80a, deep: 0x4f8a00 },                   // the Devourer's spit
   brood: { hot: 0xf3dfff, core: 0xb67dff, mid: 0x7d3df2, deep: 0x3b1596 },                  // the light in the Widow
   eye:  { hot: 0xfff3b0, core: 0xffc400, mid: 0xff9a00, deep: 0xd06000 },                   // the Void Tiger's eyes
+  // these three only in colour: in black and white they are white (hue() in gfx.js)
+  boon: { hot: 0xe6fff6, core: 0x9ceadb, mid: 0x4fb8ac, deep: 0x1c6a6c },                   // what helps: relics, stones to hold, where a weapon lies
+  vita: { hot: 0xffd9cf, core: 0xff7f7a, mid: 0xd8404f, deep: 0x7e1c38 },                   // blood given back
+  gold: { hot: 0xfff2c4, core: 0xffd277, mid: 0xd99c3c, deep: 0x7d4f1c },                   // credits, trophies, and the crowns of the few
 };
 // Particle ramps: a particle starts on a random `from` colour and cools to `to` over its life. `pal` is the
 // palette of the fire and smoke that go with it (sprites.js), `shape` what it flies as if not a spark.
@@ -69,6 +73,7 @@ export const RAMP = {
   bolt:  { pal: 'bolt', from: [ACCENT.bolt.hot, ACCENT.bolt.core], to: ACCENT.bolt.deep },
   foe:   { pal: 'foe', from: [ACCENT.foe.hot, ACCENT.foe.core], to: ACCENT.foe.deep },
   acid:  { pal: 'acid', shape: 'drop', from: [ACCENT.acid.hot, ACCENT.acid.core], to: ACCENT.acid.deep },
+  gold:  { pal: 'gold', from: [ACCENT.gold.hot, ACCENT.gold.core], to: ACCENT.gold.deep },
 };
 
 // The picture without its colours (palette.js), under a light with a faint tint. Full colour is the usual look.

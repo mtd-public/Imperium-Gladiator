@@ -80,8 +80,8 @@ const BUILDERS = {
     g.torus(0.07, 0.017, 4, 10, { p: [0, 0.05, 0.885], c: acc.hot, ink: 0 });
     g.sweep([[0, 0.0, 0.2], [0, -0.09, 0.19], [0, -0.13, 0.12]], (t) => 0.018 * (1 - t) + 0.005, { sides: 4, v: 0.7, ink: 0 });          // a claw for the finger
   },
-  laserFoe(g) { BUILDERS.laser(g, ACCENT.foe, ['husk', 'bone', 'husk']); },
-  boltgunFoe(g) { BUILDERS.boltgun(g, ACCENT.foe, ['husk', 'bone', 'husk']); },
+  laserFoe(g) { BUILDERS.laser(g, ACCENT.foe, ['husk', 'chalk', 'husk']); },
+  boltgunFoe(g) { BUILDERS.boltgun(g, ACCENT.foe, ['husk', 'chalk', 'husk']); },
   boltgun(g, A = ACCENT.bolt, [body, fit, grip] = ['iron', 'brass', 'husk']) {
     g.dye = fit;
     g.sweep([[0, 0.02, 0.14], [0, -0.09, 0.05], [0, -0.2, 0.02], [0, -0.28, -0.03]], (t) => 0.056 * (1 - t) ** 0.6 + 0.013, { sides: 6, v: [0.4, 0.22], dye: grip });
@@ -129,31 +129,29 @@ const BUILDERS = {
     g.cone(0.06, 0.16, 5, { p: [0, 0.3, 0], c: [ACCENT.fire.hot, ACCENT.fire.mid] });   // the lit wick
     g.box(0.24, 0.07, 0.02, { p: [0, 0, 0.12], c: ACCENT.fire.mid });
   },
-  sticky(g) {
-    g.dye = 'bone';
-    g.ico(0.15, 0, { v: 0.22, dye: 'tyrian' });
-    for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
-      g.seg([d[0] * 0.1, d[1] * 0.1, d[2] * 0.1], [d[0] * 0.27, d[1] * 0.27, d[2] * 0.27], 0.035, 0.0, 4, { v: 0.7 });
-    }
-    g.sph(0.06, 5, 4, { p: [0.09, 0.09, 0.09], c: ACCENT.fire.deep });   // red arming lamp
+  sticky(g) {           // an egg with hooked feelers, that clings to whatever it touches
+    g.dye = 'tyrian';
+    g.sph(0.17, 8, 6, { s: [1, 1.2, 1], v: 0.32 });
+    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, c = Math.cos(a), s = Math.sin(a), y = k % 2 ? 0.07 : -0.07; g.sweep([[c * 0.12, y, s * 0.12], [c * 0.24, y * 1.6, s * 0.24], [c * 0.31, y * 0.6, s * 0.31], [c * 0.26, y * -0.4, s * 0.26]], (t) => 0.034 * (1 - t) + 0.008, { sides: 4, v: [0.4, 0.75], ink: 0.5 }); }
+    g.sph(0.07, 6, 4, { p: [0.05, 0.17, 0.05], c: ACCENT.fire.deep });   // it reddens before it bursts
   },
   clip(g) {
     g.box(0.16, 0.3, 0.1, { v: 0.4, dye: 'brass' });
-    g.box(0.17, 0.05, 0.11, { p: [0, 0.07, 0], v: 2.0, dye: 'window' });
-    g.box(0.17, 0.05, 0.11, { p: [0, -0.05, 0], v: 2.0, dye: 'window' });
+    g.box(0.17, 0.05, 0.11, { p: [0, 0.07, 0], c: ACCENT.bolt.core });
+    g.box(0.17, 0.05, 0.11, { p: [0, -0.05, 0], c: ACCENT.bolt.core });
   },
   vial(g) {
     g.octa(0.2, { s: [1, 1.5, 1], v: 2.1, dye: 'vitae' });
     g.torus(0.2, 0.03, 4, 10, { r: X90, v: 0.5, dye: 'brass' });
   },
   credit(g) {
-    g.dye = 'brass';
-    g.cyl(0.16, 0.16, 0.04, 10, { r: X90, v: 0.7 });
+    g.dye = 'gilt';
+    g.cyl(0.16, 0.16, 0.04, 10, { r: X90, v: 0.8 });
     g.cyl(0.1, 0.1, 0.05, 6, { r: X90, v: 1.6 });
   },
   relic(g) {
     g.dye = 'brass';
-    g.octa(0.34, { s: [1, 1.7, 1], v: 2.2, dye: 'chill' });
+    g.octa(0.34, { s: [1, 1.7, 1], v: 2.2, dye: 'boon' });
     g.torus(0.46, 0.035, 4, 16, { r: X90, v: 0.9 });
     g.torus(0.46, 0.035, 4, 16, { r: [0, 0, 0], v: 0.9 });
   },

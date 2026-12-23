@@ -1,7 +1,7 @@
 // Imperium Gladiator — global configuration and tuning.
 // Bump VERSION on every release; it is shown on the title screen and in Settings.
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 export const BUILD_DATE = '2026-12-23';
 export const BUILD_NAME = 'First Blood';
 

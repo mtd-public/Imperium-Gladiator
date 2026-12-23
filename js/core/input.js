@@ -191,7 +191,8 @@ const MENU_BUTTONS = [0, 1, 12, 13, 14, 15];      // confirm, back and the D-pad
 const dz = (v) => (Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD));
 
 function getPad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let pads = [];
+  try { pads = navigator.getGamepads(); } catch (e) { /* none here, or not allowed in this frame */ }
   for (const p of pads) if (p && p.connected && p.buttons.length >= 10) return p;
   return null;
 }

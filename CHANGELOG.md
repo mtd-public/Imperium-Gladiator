@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2, 23 December 2026
+
+- The round number, the wave count, the bar labels and the small lines of the round titles are brighter,
+  heavier and set on a strip of shadow, so they can be read over sand, lava and the crowd.
+- The game runs inside another page's frame even if that page forbids forms, gamepads or storage. The
+  password could not be entered there before.
+- The on-screen Enter key no longer wipes the message that the password was wrong.
+
 ## 1.0.1, 23 December 2026
 
 - Fighters, shots, grenades and loot now stop at the front of the four gatehouses. A rival driven back

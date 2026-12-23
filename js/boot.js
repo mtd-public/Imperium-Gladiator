@@ -72,6 +72,7 @@ async function open() {
     opening = false;
     console.error(err);
     msg.textContent = 'The pit failed to open: ' + (err && err.message ? err.message : err);
+    padLoop = requestAnimationFrame(pollPad);
   }
 }
 
@@ -103,7 +104,7 @@ function mk(label, name, fn, wide, tail) {
   b.type = 'button'; b.textContent = label; b.setAttribute('aria-label', name);
   if (wide) b.className = 'wide';
   if (tail) b.style.gridColumn = 'span 1';
-  b.addEventListener('click', () => { fn(); msg.textContent = ''; });
+  b.addEventListener('click', () => { msg.textContent = ''; fn(); });
   keysEl.appendChild(b);
   return b;
 }
@@ -118,7 +119,8 @@ const prev = [];
 let repeat = 0, lastDir = '';
 function pollPad(now) {
   padLoop = requestAnimationFrame(pollPad);
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let pads = [];
+  try { pads = navigator.getGamepads(); } catch (e) { /* none here, or not allowed in this frame */ }
   let p = null;
   for (const q of pads) if (q && q.connected && q.buttons.length >= 10) { p = q; break; }
   if (!p) return;
@@ -140,7 +142,10 @@ function step(dx, dy) {
   focusKey();
 }
 
+// The browser's own form submission is not relied on: a page that embeds the game can forbid it.
 form.addEventListener('submit', (e) => { e.preventDefault(); attempt(); });
+document.getElementById('gate-go').addEventListener('click', (e) => { e.preventDefault(); attempt(); });
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); attempt(); } });
 input.addEventListener('input', () => { msg.textContent = ''; });
 window.addEventListener('gamepadconnected', (e) => { const b = (i) => buttonName(i, e.gamepad.id, e.gamepad.mapping === 'standard'); focusKey(); msg.textContent = `Gamepad: pick letters with the stick, ${b(0)} to type, ${b(9)} to enter.`; });
 padLoop = requestAnimationFrame(pollPad);

@@ -38,6 +38,10 @@ export const UI = {
       const up = (e) => { releaseAction(b.dataset.act, e.type === 'pointercancel'); b.classList.remove('down'); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
     }
+    D.prompt.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (b) { e.preventDefault(); e.stopPropagation(); pressAction(b.dataset.act); }
+    });
     $('pause-btn').addEventListener('click', () => UI.actions.pause && UI.actions.pause());
   },
 
@@ -115,15 +119,17 @@ export const UI = {
     }
     // context prompt
     const pr = (G.state === 'play' || G.state === 'clear') && p.alive ? p.prompt : null;
-    set('prompt', pr ? pr.key + pr.text : '', () => {
+    set('prompt', pr ? Input.device + pr.key + pr.text + (pr.also ? pr.also.key + pr.also.text : '') : '', () => {
       D.prompt.hidden = !pr;
-      if (pr) D.prompt.innerHTML = `<kbd>${esc(pr.key)}</kbd>${esc(pr.text)}`;
+      // with a finger on the glass each half is itself the button: a tap that missed would strike whoever stands there
+      const touch = Input.device === 'touch';
+      if (pr) D.prompt.innerHTML = [pr, pr.also].filter(Boolean).map((q) => (touch && q.act ? `<button type="button" tabindex="-1" data-act="${q.act}">${esc(q.text)}</button>` : `<span><kbd>${esc(q.key)}</kbd>${esc(q.text)}</span>`)).join('');
       const act = pr && !pr.tip;           // a tip only tells; anything else is something the Take button does
       D.tbPickup.classList.toggle('off', !act);
       D.tbPickup.textContent = act ? (pr.short || 'Take') : 'Take';
     });
     // screen-edge moods
-    const mood = p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
+    const mood = p.exec ? (p.wrath ? 'wrath exec' : 'exec') : p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
     set('mood', mood, (v) => { D.vfx.className = v; });
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) D.toast.hidden = true; }
     // banner timing
@@ -380,6 +386,7 @@ export const UI = {
     const rows = [
       ['Move', 'Left stick / D-pad', 'W A S D', 'Left thumb: virtual stick'],
       ['Attack', 'X or RT', 'J or mouse', 'Tap the right side'],
+      ['Execute the beaten', 'X beside them', 'J or mouse beside them', 'Tap the right side beside them'],
       ['Aim a spear, or an empty gun', 'Hold X, let go to throw', 'Hold J or mouse, let go to throw', 'Hold the right side, let go to throw'],
       ['Dodge roll (stamina)', 'B', 'Shift or K', 'Swipe the right side'],
       ['Jump', 'A', 'Space', 'Jump button'],
@@ -392,7 +399,8 @@ export const UI = {
     n.innerHTML = `<div class="panel wide"><h2>How to Fight</h2>
       <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${r[col]}</span></div>`).join('')}</div>
       <p>Weapons wear out: blades break, guns run dry and are thrown. Jump and attack to plunge. Roll through blows to dodge them.</p>
-      <p>Wound a great beast and it reels — climb on and ride it against the rest. When the Wrath gauge is full, unleash it.</p>
+      <p>A rival near death falls to one knee; a great beast near death reels. A white blade hangs over them: strike beside them to execute them. It mends you, feeds your Wrath, pays more, and nothing can touch you while it lasts. Left alone, they get up again.</p>
+      <p>Or climb onto the reeling beast and ride it against the rest. When the Wrath gauge is full, unleash it.</p>
       <p>Every foe felled and every round survived pays credits — more for clean, fast, stylish fighting. Spend them in the armory on vitality, stamina, weapon, armour and durability.</p>
       <p>Fell a rival whose weapon you have never held and it is left standing in the light: claim it, and any later run can begin with it. Laurels outlive you; spend them in the store on the title screen.</p>
       <h3>All devices</h3>
@@ -498,6 +506,7 @@ export const UI = {
       <dl class="kv">
         <dt>Rounds survived</dt><dd>${won ? RUN_LENGTH : run.round - 1} of ${RUN_LENGTH}</dd>
         <dt>Kills</dt><dd>${st.kills}</dd>
+        <dt>Executions</dt><dd>${st.executions}</dd>
         <dt>Harm dealt</dt><dd>${Math.round(st.dealt)}</dd>
         <dt>Harm taken</dt><dd>${Math.round(st.taken)}</dd>
         <dt>Beasts ridden</dt><dd>${st.mounts}</dd>

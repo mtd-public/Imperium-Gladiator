@@ -23,7 +23,7 @@ const target = () => G.player.mount || G.player;
 // (a trail of points), so it can arc out of the ground and dive back in.
 // Segments are hit through invisible proxy enemies that pass damage to the head.
 const W_S = 1.2;                      // overall size
-const W_N = 15, W_SP = 1.2 * W_S, TP = 0.25, W_REST = 1.15 * W_S, W_DEEP = -5.4, W_GRAV = 22;
+const W_N = 15, W_SP = 1.2 * W_S, TP = 0.25, W_REST = 1.15 * W_S, W_DEEP = -5.4, W_GRAV = 22, W_LIE = 1.0 * W_S, W_CROWN = 1.42;      // lying beaten: height of the head, and of the skull above its middle
 const W_PET = 6;                      // petals of the maw
 const segR = (i) => lerp(1.2, 0.62, Math.pow(i / (W_N - 1), 1.6)) * W_S;
 const segZ = (i) => -(i + 1) * W_SP;
@@ -184,7 +184,7 @@ function trailAt(e, D, out) {
 }
 
 const _p0 = new THREE.Vector3(), _p1 = new THREE.Vector3(), _dir = new THREE.Vector3(), _rt = new THREE.Vector3(), _up = new THREE.Vector3();
-const _m4 = new THREE.Matrix4(), _YW = new THREE.Vector3(0, 1, 0);
+const _lie = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _YW = new THREE.Vector3(0, 1, 0);
 // orient a mesh so +Z runs along dir, keeping `up` continuous (no flips when it points straight up)
 function orient(mesh, dir, up) {
   up.addScaledVector(dir, -up.dot(dir));
@@ -197,6 +197,14 @@ function orient(mesh, dir, up) {
   mesh.quaternion.setFromRotationMatrix(_m4);
 }
 
+// where the head is, for everything else in the game
+function wormWhere(e) {
+  const under = e.py < -0.5;
+  if (under !== e.wasUnder) { e.wasUnder = under; if (e.mode !== 'arc' && e.mode !== 'breachWind') erupt(e.px, e.pz, false); }
+  e.x = e.px; e.z = e.pz; e.y = e.py - 1.3 * W_S; e.facing = e.yaw;
+  e.untargetable = under; e.noCollide = under;
+}
+
 function erupt(x, z, big) {
   FX.ring(x, z, 0.5, big ? 3.4 : 2.4, 0.35, { y: 0 });
   FX.debris(x, 0.2, z, big ? 18 : 9, [0.25, 0.6]); FX.dust(x, z, big ? 18 : 9, 0.1, 6);
@@ -207,16 +215,22 @@ function animWorm(e, dt) {
   const hs = e.headG;
   // ---- death: the body drops and bursts, head to tail ----
   if (!e.alive) {
-    const n = Math.floor(e.deadT / 0.12);
-    if (n >= 1 && !e.headBurst) { e.headBurst = true; burst(e.px, Math.max(0.5, e.py), e.pz, 1.4); }
+    // executed, it goes the other way: from the tail up, while the gladiator still stands on its skull
+    const rev = !!e.slain, n = rev ? Math.floor((e.deadT - 0.1) / 0.062) : Math.floor(e.deadT / 0.12);
+    if (n >= (rev ? W_N + 1 : 1) && !e.headBurst) { e.headBurst = true; burst(e.px, Math.max(0.5, e.py), e.pz, rev ? 2 : 1.4); }
+    if (rev && !e.headBurst) {
+      e.py = Math.max(0.7 * W_S, e.py - 1.2 * dt); hs.position.y = e.py;
+      e.gape = damp(e.gape, 0.12, 9, dt);
+      for (const p of e.pets) p.b.quaternion.setFromAxisAngle(p.axis, -0.03 + e.gape * 1.32);
+    }
     e.segs.forEach((s, i) => {
       if (s.burst) return;
       s.y = Math.max(s.r * 0.75, s.y - 9 * dt);
       s.mesh.position.set(s.x, s.y, s.z);
-      if (n >= i + 2) { s.burst = true; burst(s.x, s.y, s.z, s.r); }
+      if (n >= (rev ? W_N - i : i + 2)) { s.burst = true; burst(s.x, s.y, s.z, s.r); }
     });
     // what has burst shrinks away into the next living segment, leaving a torn stump
-    const next = e.segs.find((s) => !s.burst);
+    const next = rev ? e.segs.findLast((s) => !s.burst) || (e.headBurst ? null : { mesh: hs }) : e.segs.find((s) => !s.burst);
     const gone = (b) => { b.scale.setScalar(0.001); if (next) b.position.copy(next.mesh.position); };
     if (e.headBurst) gone(hs);
     for (const s of e.segs) if (s.burst) gone(s.mesh);
@@ -225,7 +239,7 @@ function animWorm(e, dt) {
     return;
   }
   // ---- head ----
-  const gape = e.bite ? (e.bite.t < e.bite.wind ? 0.25 + 0.75 * smooth(e.bite.t / e.bite.wind) : 0) : e.mode === 'arc' || e.mode === 'tower' || e.mode === 'breachWind' ? 0.95 : 0.3 + Math.sin(e.t * 3) * 0.12;
+  const gape = e.bite ? (e.bite.t < e.bite.wind ? 0.25 + 0.75 * smooth(e.bite.t / e.bite.wind) : 0) : e.mode === 'arc' || e.mode === 'tower' || e.mode === 'breachWind' ? 0.95 : e.mode === 'down' ? 0.62 + Math.sin(e.t * 1.9) * 0.1 : 0.3 + Math.sin(e.t * 3) * 0.12;
   e.gape = damp(e.gape, gape, e.bite && e.bite.t >= e.bite.wind ? 40 : 10, dt);
   for (const p of e.pets) p.b.quaternion.setFromAxisAngle(p.axis, -0.03 + e.gape * 1.32 + Math.sin(e.t * 2.6 + p.ph) * 0.05 * e.gape);
   e.ruff.scale.set(0.86 + e.gape * 0.26, 0.86 + e.gape * 0.26, 1 + e.gape * 0.3); e.ruff.rotation.z = Math.sin(e.t * 0.9) * 0.06;
@@ -440,18 +454,36 @@ TYPES.worm = {
       }
       if (b.t >= b.wind + 0.45 || e.mode !== 'surface') { b.tele.cancel(); e.bite = null; e.biteCd = rand(1.6, 2.4); }
     }
-    // ---- bookkeeping: where the head is for everything else in the game ----
-    const under = e.py < -0.5;
-    if (under !== e.wasUnder) { e.wasUnder = under; if (e.mode !== 'arc' && e.mode !== 'breachWind') erupt(e.px, e.pz, false); }
-    e.x = e.px; e.z = e.pz; e.y = e.py - 1.3 * W_S; e.facing = e.yaw;
-    e.untargetable = under; e.noCollide = under;
+    wormWhere(e);
   },
+  // Brought to nothing: it falls out of the air, or heaves itself up out of the sand, and lies with its maw hanging
+  // open. Then somebody has to climb onto its skull and finish it.
+  giant: true, lastStand: true,
+  onDown(e) {
+    if (e.bite) { e.bite.tele.cancel(); e.bite = null; }
+    if (e.breach) { e.breach.tele.cancel(); e.breach = null; }
+    if (e.mode === 'tower') e.yaw = Math.atan2(target().z - e.pz, target().x - e.px);      // the tower topples toward its prey
+    e.rise = e.py < W_LIE; e.vy = e.mode === 'arc' ? Math.min(e.vy, 5) : 0; e.lying = false; e.mode = 'down';
+  },
+  whileDown(e, dt) {
+    const c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+    if (!e.lying) {
+      e.vy = e.rise ? 8 : e.vy - W_GRAV * dt;
+      const v = Math.hypot(e.px + c * 3, e.pz + s * 3) < R - 3 ? 5 : 0;
+      wormStep(e, c * v, e.vy, s * v, dt);
+      if (e.rise ? e.py >= W_LIE : e.py <= W_LIE) { e.py = W_LIE; e.lying = true; erupt(e.px, e.pz, true); Audio.play('growl'); }
+    } else e.dir.lerp(_lie.set(c, -0.1, s), 1 - Math.exp(-7 * dt)).normalize();
+    wormWhere(e);
+  },
+  onUp(e) { e.mode = 'dive'; Audio.play('bossRoar'); FX.shake(0.6); },
+  // where the gladiator stands on its skull
+  perch: (e) => ({ x: e.px + e.hdir.x * 0.55, y: e.py + W_CROWN, z: e.pz + e.hdir.z * 0.55 }),
   animate: animWorm,
   onDeath(e) {
     if (e.bite) e.bite.tele.cancel();
     if (e.breach) e.breach.tele.cancel();
     for (const s of e.segs) if (s.proxy && s.proxy.alive) s.proxy.die({ noLoot: true, noReward: true });
-    FX.shake(1.2); FX.flash(0.3); G.slowmo = 1.4;
+    FX.shake(1.2); if (!e.slain) FX.flash(0.3); G.slowmo = 1.4;
   },
   dispose(e) { disposeTree(e.bodyGroup); },
 };
@@ -570,6 +602,8 @@ TYPES.champion = {
   build(e) { buildHumanoid(e, 'champion', 1.75, 'maul'); e.rig.anim.twoHand = true; },
   init(e) { e.phase = 1; e.cd = 1.6; e.calls = 0; e.called = 0; e.stagger = 0; e.last = ''; },
   hurtMul: (e) => (e.stagger > 0 ? 1.4 : 1),
+  lastStand: true,                       // he is not killed outright: he is brought to his knees, and must be executed
+  onDown(e) { e.stagger = 0; e.jump = null; e.rush = null; },
   ai(e, dt) {
     e.pose = null;
     if (e.stagger > 0) { e.stagger -= dt; e.pose = 'stun'; return; }
@@ -601,5 +635,5 @@ TYPES.champion = {
     const spinning = e.alive && e.atk && e.atk.anim === 'spin' && e.atk.struck && (e.atk.t - e.atk.windup) / e.atk.recover < 0.85;
     e.rig.root.rotation.y = spinning ? -(e.spinA || 0) : damp(e.rig.root.rotation.y % TAU, 0, 12, dt);
   },
-  onDeath() { FX.shake(1.2); FX.flash(0.3); G.slowmo = 1.4; },
+  onDeath(e) { FX.shake(1.2); if (!e.slain) FX.flash(0.3); G.slowmo = 1.4; },
 };

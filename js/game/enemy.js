@@ -1,6 +1,6 @@
-// Enemy base: shared physics, damage, staggering, telegraphed attacks and the
-// "dazed -> mountable" state for large beasts. Types live in gladiators.js,
-// beasts.js and bosses.js and register themselves in TYPES.
+// Enemy base: shared physics, damage, staggering, telegraphed attacks, and the two ways of being beaten
+// short of death: large beasts are dazed (and can be mounted), rivals go down on one knee. Either can be
+// executed (execute.js). Types live in gladiators.js, beasts.js and bosses.js and register themselves in TYPES.
 
 import { THREE, gfx, Geo, MAT, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
@@ -29,6 +29,7 @@ export class Enemy {
     this.kx = 0; this.kz = 0; this.stunT = 0; this.flashT = 0; this.hitT = 0;
     this.atk = null; this.cd = rand(0.5, 1.6); this.state = 'idle'; this.stateT = 0;
     this.untargetable = false; this.mountable = false; this.tamed = false; this.dazeT = 0; this.wasDazed = false;
+    this.downT = 0; this.wasDowned = false; this.openT = 0; this.doomed = false; this.slain = null;      // see fallToKnees() and execute.js
     this.vx = 0; this.vz = 0; this.speedNow = 0; this.hitWall = false; this.noCollide = false;
     this.boss = !!def.boss; this.strafe = Math.random() < 0.5 ? 1 : -1; this.opts = o;
     this.root = new THREE.Group();
@@ -63,6 +64,7 @@ export class Enemy {
   }
   canAttack() {
     if (this.boss) return true;
+    if (G.player.exec) return false;                 // nobody steps in on an execution
     let n = 0;
     for (const e of G.enemies) if (e.alive && e.atk && !e.boss) n++;
     return n < (G.round ? G.round.tokens || 2 : 2);
@@ -79,12 +81,20 @@ export class Enemy {
   hurt(dmg, o = {}) {
     // a body part of something larger (the worm's segments): the owner takes the blow
     if (this.proxy) return this.alive && this.proxy.alive ? this.proxy.hurt(dmg, { ...o, part: this }) : false;
-    if (!this.alive || (this.untargetable && !o.part)) return false;
+    if (!this.alive || this.doomed || (this.untargetable && !o.part)) return false;
+    // a beast just dazed takes little harm for a moment: time to choose between riding it and killing it
+    if (this.mountable && this.openT < 0.8 && o.src === 'melee') dmg *= 0.3;
+    // and a champion on its knees is only ever finished by hand (or trampled from the saddle)
+    if (this.boss && this.downT > 0 && !(G.player.mount && this.openT > 0.8)) {
+      if (this.openT > 1 && this.t - (this.hintT2 || -9) > 1.6) { this.hintT2 = this.t; FX.text(this.x, this.y + this.height + 0.5, this.z, 'END IT WITH YOUR OWN HANDS', 'dim'); }
+      return false;
+    }
     if (this.def.guard && this.def.guard(this, dmg, o)) return false;
     if (this.def.hurtMul) dmg *= this.def.hurtMul(this, o);
     if (o.src === 'hazard' && G.round) dmg *= G.round.hazardMul ?? 1;
     dmg = Math.max(1, dmg);
     this.hp -= dmg;
+    if (this.hp <= 0 && this.def.lastStand && !this.wasDowned) this.hp = 1;          // a boss is not simply killed: it falls to its knees first
     this.flashT = 0.08; this.hitT = 0.2;
     for (const m of this.meshes) m.material = MAT.flash;
     const fx = o.fromX ?? this.x, fz = o.fromZ ?? this.z;
@@ -109,23 +119,51 @@ export class Enemy {
     if (this.def.onHurt) this.def.onHurt(this, dmg, o);
     // a badly wounded beast reels: it can be mounted while it is dazed
     if (this.def.mount && !this.wasDazed && !this.tamed && this.hp <= this.maxHp * 0.38 && o.src !== 'hazard') this.daze();
+    // a rival near death goes down on one knee
+    else if (!this.wasDowned && !this.entering && o.src !== 'hazard' && (this.boss ? this.def.lastStand && this.hp <= 1 : this.rig && this.hp <= this.maxHp * (this.elite ? 0.22 : 0.35))) this.fallToKnees();
     return true;
   }
 
+  // Beaten: for a few seconds this one cannot fight, and can be executed. If nobody does, it gets up again.
+  fallToKnees() {
+    this.wasDowned = true; this.downT = this.boss ? 9 : 5; this.openT = 0; this.stunT = 0;
+    if (this.atk) this.endAttack(1);
+    this.blocking = false; this.pose = null;
+    if (this.def.onDown) this.def.onDown(this);
+    this.mark();
+    FX.text(this.x, this.y + this.height + 1.5, this.z, this.boss ? 'BEATEN' : 'DOWNED', 'word');
+    FX.ring(this.x, this.z, 0.3, this.r + 1.6, 0.35, { y: this.y }); FX.dust(this.x, this.z, 6, this.y + 0.1);
+    Audio.play('kneel');
+    if (this.boss) { G.slowmo = Math.max(G.slowmo, 1); FX.shake(0.9); Crowd.gasp(1); G.arena.eyeWide = 1; }
+  }
+  getUp() {
+    this.downT = 0; this.unmark();
+    this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (this.boss ? 0.12 : 0.2)); this.cd = 0.8;
+    if (this.boss) this.wasDowned = false;           // and must be beaten down again
+    if (this.def.onUp) this.def.onUp(this);
+    FX.text(this.x, this.y + this.height + 0.5, this.z, 'BACK UP', 'dim');
+  }
+  // a white blade hangs over whoever can be executed
+  mark() {
+    if (this.blade) return;
+    this.blade = markBlade(); this.root.add(this.blade);
+  }
+  unmark() { if (this.blade) { this.root.remove(this.blade); this.blade = null; } }
+
   daze() {
-    this.wasDazed = true; this.mountable = true;
+    this.wasDazed = true; this.mountable = true; this.openT = 0; this.mark();
     this.dazeT = 6.5 * (G.player ? G.player.mods.beast : 1);
     if (this.atk) this.endAttack(1);
     this.untargetable = false;
     if (this.def.onDaze) this.def.onDaze(this);
-    FX.text(this.x, this.y + this.height + 0.9, this.z, 'WOUNDED', 'word');
+    FX.text(this.x, this.y + this.height + 1.5, this.z, 'WOUNDED', 'word');
     FX.ring(this.x, this.z, 0.4, this.r + 2, 0.4, { y: this.y });
     Audio.play('growl');
   }
 
   die(o = {}) {
     if (!this.alive) return;
-    this.alive = false; this.deadT = 0; this.mountable = false;
+    this.alive = false; this.deadT = 0; this.mountable = false; this.downT = 0; this.doomed = false; this.unmark();
     if (this.atk && this.atk.tele) this.atk.tele.cancel();
     this.atk = null; this.noCollide = true;
     if (this.crown) { this.root.remove(this.crown); this.crown = null; FX.burst(this.x, this.y + this.height + 0.6, this.z, { n: 14, speed: 5, up: 5, size: 0.13, life: 0.6, grey: 1, grav: 12 }); }
@@ -136,14 +174,22 @@ export class Enemy {
     else {
       Crowd.cheer(this.boss ? 1 : 0.16 + this.mass * 0.03);
       if (!o.noReward) G.game.enemyDefeated(this, o);          // credits, scaled by how well it was done
-      if (!o.noLoot) dropLoot(this.x, this.z, { y: this.y, ...(this.def.loot ? this.def.loot(this) : {}) });
+      if (!o.noLoot) this.spill();
       if (G.round && G.round.onKill) G.round.onKill(this, o);
     }
+  }
+
+  // what falls from the dead: if it is a weapon, it is the one they were holding
+  spill() {
+    const L = this.def.loot ? this.def.loot(this) : {};
+    if (L.weapon && this.rig) this.rig.setHeld(null);
+    dropLoot(this.x, this.z, { y: this.y, ...L });
   }
 
   // ---- taming (see beasts.js for ride()) ----
   tame(rider) {
     if (this.bounty) G.game.addCredits(this.bounty, this.x, this.y + this.height + 0.9, this.z, 'BROKEN IN');   // a great beast is worth as much under the saddle
+    this.unmark();
     this.tamed = true; this.mountable = false; this.gift = false; this.dazeT = 0; this.stunT = 0; this.rider = rider;
     const m = rider.mods.beast;
     this.hp = Math.max(this.hp, Math.round(this.maxHp * 0.6 * m)); this.maxHp = Math.max(this.maxHp, this.hp);
@@ -197,7 +243,7 @@ export class Enemy {
     if (this.y < -5.5 && this.alive) { this.hp = 0; this.die({ noLoot: true, fell: true }); } // into the void
     const b = this.grounded ? Terrain.blockAt(this.x, this.z) : null;
     if (b) { this.onBlock = b; Terrain.carry(this, dt); }
-    if (!this.boss && this.alive && this.grounded) {
+    if (!this.boss && this.alive && this.grounded && !this.doomed) {
       const d = Terrain.dangerAt(this.x, this.z, this.y);
       if (d === 'lava') {
         this.lavaT = (this.lavaT || 0) - dt;
@@ -218,6 +264,7 @@ export class Enemy {
       this.deadT += dt;
       if (this.def.animate) this.def.animate(this, dt);
       if (this.deadT > 1.1) this.sink = (this.sink || 0) + dt * 1.3;
+      if (this.slain && Math.abs(this.kx) + Math.abs(this.kz) > 0.05) { this.kx = damp(this.kx, 0, 5, dt); this.kz = damp(this.kz, 0, 5, dt); moveEntity(this, this.kx * dt, this.kz * dt); }      // flung by the blow
       this.physics(dt);
       this.sync(dt);
       return;
@@ -233,12 +280,19 @@ export class Enemy {
     } else {
       this.kx = damp(this.kx, 0, 7, dt); this.kz = damp(this.kz, 0, 7, dt);
       if (Math.abs(this.kx) + Math.abs(this.kz) > 0.05) moveEntity(this, this.kx * dt, this.kz * dt);
-      if (this.dazeT > 0) {
-        this.dazeT -= dt;
+      if (this.doomed) { /* in the gladiator's hands */ }
+      else if (this.downT > 0) {
+        this.downT -= dt; this.openT += dt;
+        this.dazeRing = (this.dazeRing || 0) - dt;
+        if (this.dazeRing <= 0) { this.dazeRing = 0.6; FX.ring(this.x, this.z, this.r + 1.2, this.r + 0.25, 0.5, { y: this.y, opacity: 0.6 }); }
+        if (this.def.whileDown) this.def.whileDown(this, dt);
+        if (this.downT <= 0) this.getUp();
+      } else if (this.dazeT > 0) {
+        this.dazeT -= dt; this.openT += dt;
         this.dazeRing = (this.dazeRing || 0) - dt;
         if (this.dazeRing <= 0) { this.dazeRing = this.gift ? 1.3 : 0.55; FX.ring(this.x, this.z, this.r + 1.6, this.r + 0.5, 0.5, { y: this.y, opacity: 0.6 }); }
         if (this.dazeT <= 0) { // shakes it off, angrier
-          this.mountable = false; this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.15);
+          this.mountable = false; this.unmark(); this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.15);
           this.speed *= 1.12; this.dmgMul *= 1.15;
           FX.text(this.x, this.y + this.height + 0.6, this.z, 'ENRAGED', 'dim'); Audio.play('roar');
         }
@@ -273,6 +327,7 @@ export class Enemy {
   sync() {
     this.root.position.set(this.x, this.y - (this.sink || 0), this.z);
     this.root.rotation.y = Math.PI / 2 - this.facing;
+    if (this.blade) { this.blade.visible = !this.gift && !this.doomed; this.blade.position.y = this.height / this.size + 0.3 + (this.crown ? 0.75 : 0) + (this.seatBob || 0) + Math.abs(Math.sin(this.t * 3.6)) * 0.24; this.blade.rotation.y = Math.PI / 4 - this.root.rotation.y; }
     if (this.crown) { this.crown.position.y = this.height / this.size + 0.42 + (this.seatBob || 0) + Math.sin(this.t * 2.2) * 0.05; this.crown.rotation.y = this.t * 0.9; }
   }
 
@@ -324,6 +379,21 @@ export function crown(e) {
   m.scale.setScalar(1 + e.def.r * 0.35);
   e.root.add(m);
   e.crown = m; e.elite = true;
+}
+
+// The mark over anyone who can be executed: a broad white blade, point down.
+let BLADE = null;
+function markBlade() {
+  if (!BLADE) {
+    const g = new Geo({ ink: 0.035 }), sh = new THREE.Shape();
+    sh.moveTo(0, 0); sh.lineTo(0.085, 0.16); sh.lineTo(0.085, 0.72); sh.lineTo(0.25, 0.78); sh.lineTo(0.25, 0.86); sh.lineTo(0.05, 0.86); sh.lineTo(0.05, 1.04);
+    sh.lineTo(0.085, 1.1); sh.lineTo(0, 1.19); sh.lineTo(-0.085, 1.1); sh.lineTo(-0.05, 1.04); sh.lineTo(-0.05, 0.86); sh.lineTo(-0.25, 0.86); sh.lineTo(-0.25, 0.78); sh.lineTo(-0.085, 0.72); sh.lineTo(-0.085, 0.16);
+    g.extrude(sh, 0.05, { p: [0, 0, -0.025], v: 2.8, sm: false }, 'markblade');
+    BLADE = g.build();
+  }
+  const m = new THREE.Mesh(BLADE, MAT.toon);
+  m.userData.sharedGeo = true;
+  return m;
 }
 
 // Common "circle the player and close in" movement for melee fighters.

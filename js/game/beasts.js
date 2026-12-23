@@ -184,7 +184,7 @@ function tigerSaddle() {
   return TSADDLE;
 }
 
-const T_KEYS = ['by', 'fx', 'hx', 'roll', 'headX', 'headY', 'jaw', 'ear', 'droop', 'lid', 'glow', 'flh', 'flk', 'frh', 'frk', 'hlh', 'hlk', 'hrh', 'hrk', 'tailX', 'tailC', 'sway'];
+const T_KEYS = ['by', 'fx', 'hx', 'roll', 'headX', 'headY', 'jaw', 'ear', 'droop', 'lid', 'glow', 'flh', 'flk', 'frh', 'frk', 'hlh', 'hlk', 'hrh', 'hrk', 'splay', 'tailX', 'tailC', 'sway'];
 function buildTiger(e, o) {
   const J = skinned(e, tigerModel());
   if (o.saddled) part(e, tigerSaddle(), J.body);
@@ -223,7 +223,14 @@ function animTiger(e, dt) {
   if (e.alive && !e.tamed && G.player) T.headY = -clamp(angDiff(e.facing, e.toPlayer().ang), -0.75, 0.75);
   const a = e.atk;
   let rate = 16;
-  if (!e.alive) {
+  T.splay = 0;
+  if (!e.alive && e.slain) {           // flattened under the gladiator: legs flung wide, chin on the ground
+    T.by = 0.5; T.roll = 0.07 * e.dieSide; T.fx = 0.05; T.hx = 0; T.splay = 1.12;
+    T.flh = T.frh = -0.35; T.flk = T.frk = -0.25; T.hlh = T.hrh = 0.35; T.hlk = T.hrk = 0.35;
+    T.headX = 0.12; T.headY = 0.3 * e.dieSide; T.jaw = 0.42; T.tailX = -0.12; T.tailC = -0.06; T.sway = 0.06;
+    T.droop = 0.7; T.ear = -0.3; T.lid = 0; T.glow = 0;
+    rate = 24;
+  } else if (!e.alive) {
     const k = smooth(e.deadT / 0.5);
     T.roll = 1.45 * k * e.dieSide; T.by = lerp(T_BODY, 0.42, k); T.fx = T.hx = 0;
     T.flh = T.frh = 0.5; T.hlh = T.hrh = 0.3; T.flk = T.frk = -0.2; T.hlk = T.hrk = 0.3;
@@ -270,6 +277,7 @@ function animTiger(e, dt) {
   r.head.rotation.set(P.headX, P.headY, 0); r.jaw.rotation.x = P.jaw;
   r.FL.hip.rotation.x = P.flh; r.FL.kn.rotation.x = P.flk; r.FR.hip.rotation.x = P.frh; r.FR.kn.rotation.x = P.frk;
   r.HL.hip.rotation.x = P.hlh; r.HL.kn.rotation.x = P.hlk; r.HR.hip.rotation.x = P.hrh; r.HR.kn.rotation.x = P.hrk;
+  r.FL.hip.rotation.z = r.HL.hip.rotation.z = P.splay; r.FR.hip.rotation.z = r.HR.hip.rotation.z = -P.splay;
   for (let i = 0; i < 4; i++) {
     r.tail[i].rotation.x = i === 0 ? P.tailX : P.tailC;
     r.tail[i].rotation.y = Math.sin(e.t * 2.6 - i * 0.8) * P.sway * (i === 0 ? 0.5 : 1);
@@ -514,7 +522,8 @@ function animShark(e, dt) {
   let sway = 0.26, swayF = 5 + e.speedNow * 0.8, paddle = 0, rate = 5.5;
   if (e.tamed) depthT = e.rush ? 0.7 : 0.4;
   if (a && a.anim === 'rush') depthT = 0.8;
-  if (!e.alive) { roll = 1.2 * smooth(e.deadT / 0.6) * e.dieSide; depthT = 0; jaw = 0.8; sway = 0; }
+  if (!e.alive && e.slain) { roll = 0.06 * e.dieSide; depthT = 0.16; pitch = 0.1; jaw = 0.75; sway = 0.04; swayF = 2; rate = 20; }          // driven into the ground where it lay
+  else if (!e.alive) { roll = 1.2 * smooth(e.deadT / 0.6) * e.dieSide; depthT = 0; jaw = 0.8; sway = 0; }
   else if (m === 'air') { pitch = clamp(-e.vy * 0.085, -1.1, 0.45); jaw = 1.0; sway = 0.5; swayF = 14; rate = 16; }
   else if (e.dazeT > 0) { roll = Math.sin(e.t * 2.2) * 0.14; jaw = 0.5 + Math.sin(e.t * 3) * 0.1; sway = 0.12; swayF = 2.5; depthT = 0; }
   else if (e.stunT > 0) { roll = 0.45 * e.dieSide; jaw = 0.6; sway = 0.5; swayF = 16; depthT = 0; rate = 12; }
@@ -819,7 +828,7 @@ function animSpider(e, dt) {
   const S = e.size, wx = (lx, lz) => e.x + (lx * sf + lz * cf) * S, wz = (lx, lz) => e.z + (lz * sf - lx * cf) * S;
   let by = W_BODY + Math.sin(e.t * 9) * 0.03 * clamp01(e.speedNow / 2), pitch = 0, roll = 0;
   let abd = Math.sin(e.t * 2.3) * 0.06, mand = 0.25 + Math.sin(e.t * 5) * 0.15, mode = 'walk', rate = 12;
-  if (!e.alive) { mode = 'dead'; by = lerp(W_BODY, 0.42, smooth(e.deadT / 0.45)); mand = 0.9; abd = -0.2; }
+  if (!e.alive) { mode = 'dead'; by = e.slain ? 0.36 : lerp(W_BODY, 0.42, smooth(e.deadT / 0.45)); mand = 0.9; abd = -0.2; if (e.slain) rate = 26; }
   else if (!e.grounded && !e.tamed) mode = 'air';
   else if (e.gift) by = W_BODY - 0.12 + Math.sin(e.t * 1.6) * 0.05;
   else if (e.dazeT > 0) { by = 0.55 + Math.sin(e.t * 3) * 0.04; roll = Math.sin(e.t * 2.1) * 0.1; pitch = 0.12; mand = 0.6; }
@@ -846,7 +855,13 @@ function animSpider(e, dt) {
   for (const L of r.legs) {
     _H.set(L.hip[0], r.by + L.hip[1] * cp - L.hip[2] * sp, L.hip[1] * sp + L.hip[2] * cp);
     if (mode === 'dead') {                       // curled over the body
-      const k = smooth(e.deadT / 0.5);
+      if (e.slain && e.deadT < 1) {              // or, crushed: flung flat all round it first, for as long as someone stands there
+        const q = lerp(1, 1.24, smooth(e.deadT / 0.12));
+        _F.set(L.home[0] * q, 0.03, L.home[1] * q);
+        solveLeg(L, _H, _F); L.seeded = false;
+        continue;
+      }
+      const k = smooth((e.deadT - (e.slain ? 1 : 0)) / 0.5);
       _F.set(lerp(L.home[0], L.ux * 0.55, k), lerp(0, r.by + 0.85, k), lerp(L.home[1], L.uz * 0.55, k));
       solveLeg(L, _H, _F); L.seeded = false;
       continue;

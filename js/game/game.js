@@ -20,6 +20,7 @@ import './bosses.js';
 import { separate } from './combat.js';
 import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups } from './items.js';
 import { AimLine } from './aim.js';
+import { Plate } from './execute.js';
 import { Hazards } from './hazards.js';
 import { planRun, makeRound, beginRound, updateRound, endRound } from './rounds.js';
 import { TRACKS, rollBoons, rollSupplies } from './upgrades.js';
@@ -37,7 +38,7 @@ export const Game = {
     G.game = this;
     G.arena = buildArena();
     G.space = buildSpace();
-    FX.init();
+    FX.init(); Plate.init();
     Crowd.init(G.arena);
     Terrain.init(); AimLine.init();
     G.player = new Player();
@@ -112,7 +113,7 @@ export const Game = {
       seed: s, rng: makeRng(s ^ 0x9e3779b9), rounds: planRun(s), round: 0, boons: [], boonNames: [], boonChoices: 3, reinforced: 0,
       credits: 0, earned: 0, levels: { health: 0, stamina: 0, weapon: 0, armor: 0, durability: 0 }, lastPay: null,
       laurels: 0, claims: [],
-      stats: { kills: 0, dealt: 0, taken: 0, time: 0, mounts: 0 },
+      stats: { kills: 0, executions: 0, dealt: 0, taken: 0, time: 0, mounts: 0 },
     };
     Profile.d.runs++; Profile.seen(); Profile.save();
     UI.setWrath(false);                  // a Wrath still burning on the victory screen must not light the new run
@@ -133,7 +134,7 @@ export const Game = {
     clearEnemies(); clearProjectiles(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
     Terrain.clear();
     if (Terrain.mode === 'void' || G.arena.floorTarget !== 0) Terrain.dropFloor(false);
-    FX.reset();
+    FX.reset(); Plate.clear(); G.player.exec = null;
     G.hitstop = 0; G.slowmo = 0;
   },
 
@@ -228,7 +229,8 @@ export const Game = {
     const perf = rd.perf;
     perf.kills++;
     let mul = 1 + Math.min(1, perf.streak * 0.1) + Crowd.j * 0.25, tag = '';
-    if (o.src === 'hazard' || o.fell) { mul += 0.5; tag = 'CUNNING'; perf.flair++; }
+    if (o.src === 'execute') { mul += 0.6; tag = 'EXECUTED'; perf.flair++; }
+    else if (o.src === 'hazard' || o.fell) { mul += 0.5; tag = 'CUNNING'; perf.flair++; }
     else if (p.mount) { mul += 0.25; tag = 'TRAMPLED'; perf.flair++; }
     else if (o.src === 'plunge') { mul += 0.3; tag = 'FROM ABOVE'; perf.flair++; }
     else if (o.src === 'spear' || o.src === 'thrown') { mul += 0.3; tag = 'SKEWERED'; perf.flair++; }
@@ -236,7 +238,7 @@ export const Game = {
     if (!tag && perf.streak >= 2) tag = 'STREAK ×' + (perf.streak + 1);
     perf.streak++;
     const worth = ((e.def.credits || 10) * (e.worth || 1) + (e.bounty || 0)) * (e.boss ? 1 : 1 + 0.04 * (rd.i - 1));
-    this.addCredits(worth * mul, e.x, e.y + (e.height || 2) + 0.9, e.z, tag);
+    this.addCredits(worth * mul, e.x, e.y + (e.height || 2) + (o.src === 'execute' ? 2.4 : 0.9), e.z, tag);      // clear of a gladiator standing on it
   },
   // Round payout: graded on harm taken, speed against par, and flair.
   payout(rd) {
@@ -329,7 +331,7 @@ export const Game = {
       Terrain.update(dt);
       AimLine.update(dt);
     }
-    FX.update(dt, realDt);
+    FX.update(dt, realDt); Plate.update(realDt);
     G.arena.update(dt || (G.paused ? 0 : realDt), realDt);
     Crowd.update(G.paused ? 0 : realDt);
     this.camera(realDt);
@@ -371,12 +373,13 @@ export const Game = {
       ox = UP.x * 15 * k; oz = UP.z * 15 * k; zoom *= 1 - 0.5 * k;
     } else if (s === 'dead') zoom *= 1.25;
     else if (s === 'armory') zoom *= 0.8;
+    else if (p.exec) zoom *= p.exec.kind === 'beast' ? 1.28 : 1.34;           // leans in for the kill
     else if (p.wrath) zoom *= 1.06;
     const rate = s === 'intro' ? 30 : 6.5;
     cam.tx = damp(cam.tx, f.x + ox, rate, realDt);
     cam.tz = damp(cam.tz, f.z + oz, rate, realDt);
     cam.ty = damp(cam.ty, Math.max(-3, Math.min(3, f.y)) * 0.75, 3, realDt);
-    cam.zoom = damp(cam.zoom, zoom, s === 'intro' ? 30 : 2.6, realDt);
+    cam.zoom = damp(cam.zoom, zoom, s === 'intro' ? 30 : p.exec ? 4.5 : 2.6, realDt);
     // pause: free look around the player
     if (G.paused) {
       if (Input.panX || Input.panY) {

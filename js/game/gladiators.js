@@ -27,7 +27,8 @@ export function buildHumanoid(e, look, scale = 1, held = null, shield = false) {
 
 export function animHumanoid(e, dt) {
   const A = e.rig.anim;
-  if (!e.alive) { A.action = 'dead'; A.u = e.deadT / 0.9; A.moving = 0; }
+  if (!e.alive) { A.action = e.slain ? 'slain' : 'dead'; A.u = e.slain ? e.deadT : e.deadT / 0.9; A.variant = e.slain || A.variant; A.moving = 0; }
+  else if (e.downT > 0) A.action = 'kneel';
   else if (e.dazeT > 0 || e.stunT > 0) { A.action = 'stun'; }
   else if (e.atk) {
     const a = e.atk, W = WINDUP[a.anim] ?? 0.3;
@@ -37,7 +38,9 @@ export function animHumanoid(e, dt) {
   } else if (e.pose) A.action = e.pose;
   else if (e.hitT > 0.05) A.action = 'hit';
   else A.action = e.blocking ? 'block' : 'idle';
-  A.moving = damp(A.moving, e.alive && !e.atk && e.stunT <= 0 ? clamp01(e.speedNow / 3.2) : 0, 12, dt);
+  A.moving = damp(A.moving, e.alive && !e.atk && e.stunT <= 0 && e.downT <= 0 ? clamp01(e.speedNow / 3.2) : 0, 12, dt);
+  e.seatBob = damp(e.seatBob || 0, e.alive && e.downT > 0 ? -0.72 * e.rig.scale : 0, 12, dt);      // whatever hangs over the head sinks with it
+  if (!(e.downT > 0)) A.look = 0;
   e.rig.update(dt, e.speedNow);
 }
 

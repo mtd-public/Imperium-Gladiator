@@ -35,7 +35,7 @@ const FL = {
   s: new Float32Array(MAXF), t: new Float32Array(MAXF), life: new Float32Array(MAXF), ph: new Float32Array(MAXF),
 };
 
-const slashes = [], rings = [], teles = [], floaters = [], flares = [], scorches = [];
+const slashes = [], rings = [], teles = [], floaters = [], flares = [], scorches = [], splats = [];
 const pick = (c) => (Array.isArray(c) ? c[(Math.random() * c.length) | 0] : c);
 const slashGeos = new Map();
 let teleGroup, floatLayer, flashEl;
@@ -157,6 +157,7 @@ export const FX = {
       if (flares.length >= 40) return null;
       const mesh = glowSprite(1, 0, 0xffffff, additive);
       mesh.renderOrder = 6;
+      if (FX.layer) mesh.layers.enable(FX.layer);
       mesh.material.depthTest = false;     // light blooms over everything; a quad this low would be cut by the floor
       gfx.scene.add(mesh);
       f = { mesh, t: 0, additive };
@@ -204,6 +205,27 @@ export const FX = {
     s.mesh.position.set(x, y + 0.04, z);
     s.mesh.scale.set(r * 2, 1, r * 2);
     s.mesh.material.color.copy(s.hot); s.mesh.material.opacity = 0.85;
+    s.mesh.visible = true;
+    return s;
+  },
+
+  // ---- splat: spilt ink where something was put to death. It spreads, soaks in and fades ----
+  // o: { dur, ang (the way it was flung), ground (fn giving the ground height, for moving floors) }
+  splat(x, y, z, r, o = {}) {
+    let s = splats.find((q) => q.t <= 0);
+    if (!s) {
+      if (splats.length >= 10) s = splats.reduce((a, b) => (a.t < b.t ? a : b));       // the oldest makes room
+      else {
+        const mesh = new THREE.Mesh(blot(splats.length % BLOTS), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
+        mesh.renderOrder = 1.1;
+        gfx.scene.add(mesh);
+        splats.push(s = { mesh, t: 0 });
+      }
+    }
+    s.t = s.dur = o.dur ?? 9; s.r = r; s.ground = o.ground || null;
+    s.mesh.position.set(x, y + 0.035, z);
+    s.mesh.rotation.y = -(o.ang ?? rand(0, TAU));
+    s.mesh.scale.set(0.01, 1, 0.01); s.mesh.material.opacity = 0.86;
     s.mesh.visible = true;
     return s;
   },
@@ -367,6 +389,16 @@ export const FX = {
       s.mesh.material.color.copy(s.hot).multiplyScalar(glow * glow);
       s.mesh.material.opacity = 0.85 * clamp01(s.t / (s.dur * 0.5));
     }
+    for (const s of splats) {
+      if (s.t <= 0) continue;
+      s.t -= dt;
+      const gy = s.ground ? s.ground() : 0;
+      if (s.t <= 0 || gy < -3) { s.t = 0; s.mesh.visible = false; continue; }
+      if (s.ground) s.mesh.position.y = gy + 0.035;
+      const age = s.dur - s.t, k = 1 - Math.exp(-age * 16), sc = s.r * (0.35 + 0.6 * k + 0.05 * Math.min(1, age / 2));      // flung out at once, then creeps
+      s.mesh.scale.set(sc, 1, sc);
+      s.mesh.material.opacity = 0.86 * clamp01(s.t / (s.dur * 0.35));
+    }
     for (const t of teles) if (!t.done) updateTele(t, dt);
     for (const f of floaters) {
       if (f.t <= 0) continue;
@@ -379,6 +411,9 @@ export const FX = {
     }
   },
 
+  // sparks, blood and light are also drawn on this layer (execute.js cuts the picture down to it)
+  onPlate(layer) { P.mesh.layers.enable(layer); FX.layer = layer; },
+
   reset() {
     P.n = 0; P.mesh.count = 0;
     FL.n = 0; FL.mesh.count = 0;
@@ -386,6 +421,7 @@ export const FX = {
     for (const r of rings) { r.t = 0; r.mesh.visible = false; }
     for (const f of flares) { f.t = 0; f.mesh.visible = false; }
     for (const s of scorches) { s.t = 0; s.mesh.visible = false; }
+    for (const s of splats) { s.t = 0; s.mesh.visible = false; }
     for (const t of teles) t.cancel();
     for (const f of floaters) { f.t = 0; f.el.style.display = 'none'; }
   },
@@ -394,6 +430,27 @@ export const FX = {
 const RING_GEO = (() => { const g = new THREE.RingGeometry(0.9, 1, 48); g.rotateX(-Math.PI / 2); return g; })();
 // unit quad lying flat, for soft ground decals drawn with the glow texture
 const GLOW_FLAT = (() => { const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); return g; })();
+// Ink blots: a ragged pool with runs flung mostly one way (+X), and drops beyond them. Flat, radius about 1.
+const BLOTS = 4, blots = [];
+function blot(i) {
+  if (blots[i]) return blots[i];
+  const pos = [];
+  const tri = (a, b, c) => { for (const p of [a, c, b]) pos.push(p[0], 0, p[1]); };             // wound to face up
+  const lobe = (cx, cz, r, n, rough) => {
+    const w = [rand(0, TAU), rand(0, TAU)], R = (a) => r * (1 + rough * (Math.sin(a * 3 + w[0]) * 0.5 + Math.sin(a * 7 + w[1]) * 0.35));
+    for (let k = 0; k < n; k++) { const a = (k / n) * TAU, b = ((k + 1) / n) * TAU; tri([cx, cz], [cx + Math.cos(a) * R(a), cz + Math.sin(a) * R(a)], [cx + Math.cos(b) * R(b), cz + Math.sin(b) * R(b)]); }
+  };
+  lobe(0, 0, 0.42, 26, 0.3);
+  for (let k = 0; k < 13; k++) {                 // runs: long, thin, ending in a bead
+    const a = (k < 8 ? rand(-0.75, 0.75) : rand(0, TAU)), l = (k < 8 ? rand(0.6, 1.05) : rand(0.45, 0.62)), w = rand(0.03, 0.075), c = Math.cos(a), s = Math.sin(a);
+    tri([c * 0.3 - s * w * 1.6, s * 0.3 + c * w * 1.6], [c * 0.3 + s * w * 1.6, s * 0.3 - c * w * 1.6], [c * l, s * l]);
+    lobe(c * l, s * l, w * rand(0.7, 1.2), 7, 0.1);
+    if (k % 2) lobe(c * (l + rand(0.1, 0.35)), s * (l + rand(0.1, 0.35)), w * rand(0.4, 0.8), 6, 0.1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  return (blots[i] = g);
+}
 const CIRCLE_GEO = (() => { const g = new THREE.CircleGeometry(1, 40); g.rotateX(-Math.PI / 2); return g; })();
 const CIRCLE_EDGE = (() => { const g = new THREE.RingGeometry(0.95, 1, 48); g.rotateX(-Math.PI / 2); return g; })();
 // unit rectangle from z=0..1 (length), x=-0.5..0.5 (width), lying flat

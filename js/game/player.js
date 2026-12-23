@@ -16,6 +16,7 @@ import { Crowd } from '../world/crowd.js';
 import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle } from './combat.js';
 import { spawnProjectile, throwGrenade, Pickups, shotLook, muzzleFlash, traceShot, traceGrenade } from './items.js';
 import { AimLine } from './aim.js';
+import { victimNear, beginExecution, tickExecution } from './execute.js';
 import { Profile, CLAIM_LAURELS } from './progress.js';
 
 // what burns: being hurt by one of these flashes the screen warm instead of white
@@ -66,6 +67,7 @@ export class Player {
     this.kx = 0; this.kz = 0; this.iT = 1.2; this.hurtT = 0; this.slowT = 0; this.gasT = 0; this.lavaT = 0; this.inGas = false;
     this.rolling = null; this.stamina = this.maxStamina; this.stamT = 0; this.stamFlash = 0;
     this.atk = null; this.queued = false; this.combo = 0; this.plunge = false; this.fireT = 0;
+    this.exec = null;                 // an execution under way (execute.js)
     this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z;
     this.bagAim = 0;                  // seconds a grenade has been held ready
     this.tip = null;
@@ -125,11 +127,12 @@ export class Player {
     this.stamT -= dt; this.stamFlash -= dt; this.raiseT -= dt;
     if (this.stamT <= 0 && this.stamina < this.maxStamina) this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER.staminaRegen * this.mods.staminaRegen * dt);
     this.updateWrath(dt);
-    if (Input.ult) this.activateUlt();
+    if (Input.ult && !this.exec) this.activateUlt();
     if (Input.dropped) {              // a pause or a menu took the controls: lower whatever was being aimed
       Input.dropped = false; this.bagAim = 0;
       if (this.atk && this.atk.held > 0) this.atk = null;
     }
+    if (this.exec) { tickExecution(this, dt); return; }
     if (this.mount) { this.updateMounted(dt); return; }
 
     const mv = screenToWorldDir(Input.move.x, Input.move.y), ml = Math.hypot(mv.x, mv.z);
@@ -162,6 +165,12 @@ export class Player {
 
     // ---- attack ----
     if (Input.attack && this.atk && this.atk.t > this.atk.dur * 0.45) this.queued = true;
+    // beside someone beaten, a blow is an execution: at once, or as soon as the swing in progress has landed
+    const press = Input.attack || this.queued;
+    if ((press || (Input.attackHeld && (!this.weapon || this.weapon.def.kind === 'melee'))) && (!this.atk || this.atk.hit)) {
+      const v = victimNear(this, press, ml > 0.3 ? Math.atan2(mv.z, mv.x) : null);
+      if (v && beginExecution(this, v)) { tickExecution(this, 0); return; }
+    }
     if (!this.atk && !this.rolling && (Input.attack || this.queued || (Input.attackHeld && this.fireT <= 0))) this.startAttack(mv, ml, Input.attack || this.queued);
     if (this.atk) this.tickAttack(dt, mv, ml);
     const readied = this.bagAim > TAP || !!(this.atk && this.atk.held > 0);      // walking slowly behind an aimed throw
@@ -293,7 +302,10 @@ export class Player {
     }
     if (this.tip && ((this.tip.t -= dt) <= 0 || (this.tip.of !== this.bag && this.tip.of !== w))) this.tip = null;
     if (this.bagAim > TAP) this.prompt = { key: glyph('grenade'), text: 'Let go to throw · ' + glyph('roll') + ' to keep it', tip: true };
-    else if (!this.prompt && this.tip) this.prompt = this.tip;
+    else if (victimNear(this)) {       // offered beside whatever else can be done here
+      const x = { act: 'attack', key: glyph('attack'), text: 'Execute' };
+      this.prompt = this.prompt ? { ...this.prompt, text: this.prompt.short || this.prompt.text, also: x } : { ...x, tip: true };
+    } else if (!this.prompt && this.tip) this.prompt = this.tip;
   }
 
   // The aiming line (aim.js), asked for every frame there is something in hand to aim.
@@ -476,7 +488,7 @@ export class Player {
       if (d < bd && Math.abs(e.y - this.y) < 1.6) { bd = d; beast = e; }
     }
     if (beast) {
-      this.prompt = { key: glyph('pickup'), text: 'Mount the ' + beast.def.name, short: 'Mount' };
+      this.prompt = { act: 'pickup', key: glyph('pickup'), text: 'Mount the ' + beast.def.name, short: 'Mount' };
       if (Input.pickup) { this.mountBeast(beast); return; }
       return;
     }
@@ -484,9 +496,9 @@ export class Player {
     if (!p) return;
     if (p.kind === 'weapon') {
       const w = p.data.weapon;
-      if (p.data.trophy) this.prompt = { key: glyph('pickup'), text: 'Claim the ' + w.def.name, short: 'Claim' };
-      else this.prompt = { key: glyph('pickup'), text: (this.weapon ? 'Swap for ' : 'Take ') + w.def.name + (w.maxDur ? ` ${w.dur}/${w.maxDur}` : w.maxAmmo ? ` ${w.ammo}/${w.maxAmmo}` : '') };
-    } else this.prompt = { key: glyph('pickup'), text: 'Swap for ' + bagLabel(p.data) };
+      if (p.data.trophy) this.prompt = { act: 'pickup', key: glyph('pickup'), text: 'Claim the ' + w.def.name, short: 'Claim' };
+      else this.prompt = { act: 'pickup', key: glyph('pickup'), text: (this.weapon ? 'Swap for ' : 'Take ') + w.def.name + (w.maxDur ? ` ${w.dur}/${w.maxDur}` : w.maxAmmo ? ` ${w.ammo}/${w.maxAmmo}` : '') };
+    } else this.prompt = { act: 'pickup', key: glyph('pickup'), text: 'Swap for ' + bagLabel(p.data) };
     if (Input.pickup) { this.take(p); p.dead = true; }
   }
 
@@ -588,7 +600,7 @@ export class Player {
     const c = Math.cos(e.facing), s = Math.sin(e.facing);
     this.x = e.x + c * e.seat.z; this.z = e.z + s * e.seat.z; this.y = e.y + e.seat.y + (e.seatBob || 0) * e.size;
     this.grounded = false; this.vy = 0;
-    this.prompt = { key: glyph('pickup'), text: 'Dismount · ' + glyph('roll') + ' ' + e.def.dash, short: 'Off' };
+    this.prompt = { act: 'pickup', key: glyph('pickup'), text: 'Dismount · ' + glyph('roll') + ' ' + e.def.dash, short: 'Off' };
     A.action = 'ride'; A.moving = 0;
     this.sync(dt);
     this.tips(dt);
@@ -636,7 +648,7 @@ export class Player {
 
   // o: { fromX, fromZ, kb, src, pierce (ignores roll/i-frames), quiet, noIFrames }
   hurt(dmg, o = {}) {
-    if (!this.alive || G.state !== 'play') return false;
+    if (!this.alive || this.exec || G.state !== 'play') return false;
     if (G.debug && G.debug.god) return false;
     if (this.mount && !o.pierce) { this.mount.hurtMounted(dmg, o); return true; }
     if (!o.pierce && this.iT > 0) {

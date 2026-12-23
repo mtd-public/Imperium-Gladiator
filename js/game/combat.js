@@ -8,6 +8,25 @@ import { angDiff } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 
+// The edge of the pit: the round wall, and the flat fronts of the four gatehouses, which stand out from it.
+// beyond() says how far a body of radius r at (x, z) is over the edge (0: inside); `edge` then points back in.
+export const edge = { x: 0, z: 0 };
+const GATE_FRONT = R - 0.8, GATE_HALF = 4.2;                 // see buildWall in arena.js (a tusk stands on either side)
+export function beyond(x, z, r) {
+  const d = Math.hypot(x, z);
+  let over = 0;
+  if (d > R - r) { over = d - R + r; edge.x = -x / d; edge.z = -z / d; }
+  if (d > GATE_FRONT - r) for (const g of G.arena.gates) {
+    const f = x * g.c + z * g.s - GATE_FRONT + r;
+    if (f > over && Math.abs(z * g.c - x * g.s) < GATE_HALF + r) { over = f; edge.x = -g.c; edge.z = -g.s; }
+  }
+  return over;
+}
+// put a body that was pushed over the edge back inside
+export function keepIn(e) {
+  for (let k = 0; k < 2; k++) { const over = beyond(e.x, e.z, e.r + 0.15); if (over <= 0) return; e.x += edge.x * over; e.z += edge.z * over; }
+}
+
 // Move an entity by (dx,dz), resolving raised ground, the pit wall and pyres.
 // Returns true when something stopped it. climb=true lets it mount ledges.
 export function moveEntity(e, dx, dz, climb = false) {
@@ -24,8 +43,7 @@ export function moveEntity(e, dx, dz, climb = false) {
       blocked = true;
     }
   }
-  const lim = R - e.r - 0.15, d = Math.hypot(nx, nz);
-  if (d > lim) { nx *= lim / d; nz *= lim / d; blocked = true; e.hitWall = true; }
+  for (let k = 0; k < 2; k++) { const over = beyond(nx, nz, e.r + 0.15); if (over <= 0) break; nx += edge.x * over; nz += edge.z * over; blocked = true; e.hitWall = true; }
   const A = G.arena;
   if (A && A.pyresOn && A.pyreY > -1) {
     for (const p of A.pyres) {
@@ -55,6 +73,7 @@ export function separate() {
         const wa = b.mass / (a.mass + b.mass), wb = 1 - wa;
         a.x -= ux * push * wa * 2; a.z -= uz * push * wa * 2;
         b.x += ux * push * wb * 2; b.z += uz * push * wb * 2;
+        keepIn(a); keepIn(b);
       }
     }
     if (p && p.alive && !p.rolling && Math.abs(p.y - a.y) < 1.2) {
@@ -64,6 +83,7 @@ export function separate() {
         const wp = a.mass >= 6 ? 1 : 0.35;
         p.x += ux * push * wp; p.z += uz * push * wp;
         a.x -= ux * push * (1 - wp); a.z -= uz * push * (1 - wp);
+        keepIn(a); keepIn(p);
       }
     }
   }

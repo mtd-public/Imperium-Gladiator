@@ -4,13 +4,12 @@
 
 import { THREE, gfx, Geo, MAT, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ARENA_R as R } from '../config.js';
 import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
-import { moveEntity } from './combat.js';
+import { moveEntity, beyond } from './combat.js';
 import { dropLoot } from './items.js';
 
 export const TYPES = {};
@@ -414,5 +413,5 @@ export function stalk(e, dt, o = {}) {
   return P;
 }
 // keep clear of the pit wall when backing off
-export const nearWall = (e) => Math.hypot(e.x, e.z) > R - 2.2;
+export const nearWall = (e) => beyond(e.x, e.z, 2.2) > 0;
 void angDiff; void clamp01;

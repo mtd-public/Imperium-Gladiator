@@ -172,7 +172,7 @@ function buildWall(A) {
     A.group.add(pm);
     const [sx, sz] = pol(th, R - 3.2);
     const [ix, iz] = pol(th, R + 0.7);
-    A.gates.push({ ang: th, x: sx, z: sz, ix, iz, mesh: pm, open: 0, target: 0 });
+    A.gates.push({ ang: th, c: Math.cos(th), s: Math.sin(th), x: sx, z: sz, ix, iz, mesh: pm, open: 0, target: 0 });
   }
 
   A.wallMesh = g.mesh();

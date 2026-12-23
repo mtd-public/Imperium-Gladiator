@@ -3,7 +3,7 @@
 
 import { THREE, gfx, MAT, Geo, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ARENA_R as R, ACCENT, RAMP } from '../config.js';
+import { ACCENT, RAMP } from '../config.js';
 import { rand, TAU, clamp01, perFrame } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Marks, BED, POOL } from '../core/sprites.js';
@@ -11,7 +11,7 @@ import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { weaponModel } from '../items/models.js';
 import { WEAPONS, GRENADES, makeWeapon } from '../items/weapons.js';
-import { explode, hitEnemiesInCircle, nearestEnemy } from './combat.js';
+import { beyond, edge, explode, hitEnemiesInCircle, nearestEnemy } from './combat.js';
 
 // ------------------------------------------------------------------ projectiles
 const slugGeo = new THREE.BoxGeometry(0.2, 0.2, 0.6);
@@ -178,7 +178,7 @@ export function traceShot(o) {
     if (o.grav) vy -= o.grav * step;
     x += vx * step; y += vy * step; z += vz * step;
     pts.push(x, y, z);
-    if (Math.hypot(x, z) > R - 0.2) return { pts, end: 'wall', foe: null };
+    if (beyond(x, z, 0.2) > 0) return { pts, end: 'wall', foe: null };
     const gy = Terrain.heightAt(x, z);
     if (y <= gy + 0.08) { pts[pts.length - 2] = gy + 0.08; return { pts, end: 'ground', foe: null }; }
     for (const e of G.enemies) if (e.alive && !e.untargetable && touches(e, x, y, z, r)) return { pts, end: 'foe', foe: e };
@@ -207,7 +207,7 @@ export function updateProjectiles(dt) {
     }
     const gy = Terrain.heightAt(p.x, p.z);
     if (p.life <= 0) { killProjectile(p, false); continue; }
-    if (Math.hypot(p.x, p.z) > R - 0.2) {
+    if (beyond(p.x, p.z, 0.2) > 0) {
       // steel strikes sparks from the wall; a web is only a soft grey puff
       if (p.kind === 'web') for (let i = 0; i < 3; i++) FX.smoke(p.x, p.y, p.z, 0.26, 0.4, { pal: 'white', vx: rand(-2, 2), vz: rand(-2, 2), h: 1 });
       else if (!L) FX.sparks(p.x, p.y, p.z, 4);
@@ -274,8 +274,8 @@ function launch(type, x, y, z, tx, tz, owner, mods = {}, rest = false) {
 function fly(gr, dt, dry) {
   gr.vy -= gr.g * dt;
   gr.x += gr.vx * dt; gr.y += gr.vy * dt; gr.z += gr.vz * dt;
-  const d = Math.hypot(gr.x, gr.z);
-  if (d > R - 0.4) { const nx = gr.x / d, nz = gr.z / d, dot = gr.vx * nx + gr.vz * nz; gr.vx -= 1.6 * dot * nx; gr.vz -= 1.6 * dot * nz; gr.x = nx * (R - 0.4); gr.z = nz * (R - 0.4); }
+  const over = beyond(gr.x, gr.z, 0.4);
+  if (over > 0) { const dot = gr.vx * edge.x + gr.vz * edge.z; if (dot < 0) { gr.vx -= 1.6 * dot * edge.x; gr.vz -= 1.6 * dot * edge.z; } gr.x += edge.x * over; gr.z += edge.z * over; }
   if (gr.owner === 'player') for (const e of G.enemies) {
     if (!e.alive || e.untargetable) continue;
     if (Math.hypot(e.x - gr.x, e.z - gr.z) < e.r + 0.3 && gr.y > e.y - 0.2 && gr.y < e.y + (e.height || 2)) {
@@ -444,8 +444,9 @@ export const Pickups = {
       grp.add(halo, shaft); ring.scale.set(2.1, 1, 2.1);
     }
     gfx.scene.add(grp);
-    const d = Math.min(R - 1.2, Math.hypot(x, z)) / (Math.hypot(x, z) || 1);
-    const p = { kind, x: x * (d || 1), z: z * (d || 1), y: 0, data, grp, inner, ring, t: rand(0, 6), age: 0, dead: false, life: o.life ?? (kind === 'credit' ? 14 : kind === 'vial' ? 30 : 1e9), from: o.from || null, hop: o.from ? 0 : 1, block: o.block || null };
+    const over = beyond(x, z, 1.2);                          // within reach, not under the wall
+    if (over > 0) { x += edge.x * over; z += edge.z * over; }
+    const p = { kind, x, z, y: 0, data, grp, inner, ring, t: rand(0, 6), age: 0, dead: false, life: o.life ?? (kind === 'credit' ? 14 : kind === 'vial' ? 30 : 1e9), from: o.from || null, hop: o.from ? 0 : 1, block: o.block || null };
     if (o.from) { p.fx = o.from.x; p.fy = o.from.y; p.fz = o.from.z; }
     G.pickups.push(p);
     return p;

@@ -7,7 +7,7 @@
 
 import { THREE, gfx } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ARENA_R as R, FAR_ANG, RAMP } from '../config.js';
+import { FAR_ANG, RAMP } from '../config.js';
 import { angDamp, angDiff, clamp, clamp01, damp, lerp, rand, smooth, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
@@ -15,6 +15,7 @@ import { rumble } from '../core/input.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { shotLook, muzzleFlash } from './items.js';
+import { beyond } from './combat.js';
 
 // How each weapon finishes a kneeling rival. reach: how far off the gladiator stands; fall: how the body
 // goes (1 run through, 2 cut down on the spot, 3 thrown back).
@@ -58,7 +59,7 @@ export const isBeastKill = (e) => kindOf(e) === 'beast';
 
 // Somewhere the gladiator can stand: level, dry, inside the pit and clear of the pyres.
 function clear(x, z, y) {
-  if (Math.hypot(x, z) > R - 0.8 || Math.abs(Terrain.heightAt(x, z) - y) > 0.4 || Terrain.dangerAt(x, z, y)) return false;
+  if (beyond(x, z, 0.65) > 0 || Math.abs(Terrain.heightAt(x, z) - y) > 0.4 || Terrain.dangerAt(x, z, y)) return false;
   const A = G.arena;
   return !(A.pyresOn && A.pyreY > -1 && A.pyres.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.5));
 }

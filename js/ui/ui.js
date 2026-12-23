@@ -109,7 +109,7 @@ export const UI = {
     const b = p.bag;
     set('bag', b ? b.type + b.count : '', () => {
       D.bagCard.hidden = !b;
-      if (b) { D.bagCount.textContent = b.count; D.bagName.textContent = bagLabel(b).replace(/^Bag of \d+ /, 'Bag of ') + ' · ' + glyph('grenade'); D.bagCard.title = bagLabel(b); D.bagCard.dataset.type = b.type; }
+      if (b) { D.bagCount.textContent = b.count; D.bagName.textContent = `Bag of ${GRENADES[b.type].name} · ${glyph('grenade')}`; D.bagCard.title = bagLabel(b); D.bagCard.dataset.type = b.type; }
       D.tbGrenade.classList.toggle('off', !b);
       D.tbGrenade.textContent = b ? GRENADES[b.type].one.split(' ')[0] + ' ' + b.count : 'Bomb';
     });

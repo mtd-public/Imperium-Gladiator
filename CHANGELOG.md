@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1, 23 December 2026
+
+- Fighters, shots, grenades and loot now stop at the front of the four gatehouses. A rival driven back
+  against a gate used to sink half into it.
+- The grenade bag keeps its plural name when a single one is left in it.
+
 ## 1.0.0 "First Blood", 23 December 2026
 
 The first full release.

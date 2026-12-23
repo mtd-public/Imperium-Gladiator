@@ -391,19 +391,19 @@ TYPES.worm = {
         if (B.t < B.wind) break;
         // erupts under its prey and arcs across the pit
         const cx = rand(-6, 6), cz = rand(-6, 6), a = Math.atan2(cz - B.spot.z, cx - B.spot.x);
-        e.yaw = a; e.vx = Math.cos(a) * 7; e.vz = Math.sin(a) * 7; e.vy = 21.5;
+        e.yaw = a; e.leapX = Math.cos(a) * 7; e.leapZ = Math.sin(a) * 7; e.vy = 21.5;      // its own velocity: vx/vz are measured afterwards, and include any shove
         e.mode = 'arc'; e.landed = false;
         hurtPlayerCircle(B.spot.x, B.spot.z, 3.2, 32 * e.dmgMul, { kb: 16, y: 0, height: 3, attacker: e, src: 'melee' });
         erupt(B.spot.x, B.spot.z, true); FX.hitstop(0.06); Audio.play('bossRoar');
         const air = (e.vy + Math.sqrt(e.vy * e.vy + 2 * W_GRAV * e.py)) / W_GRAV;       // time until the head is back at ground level
-        e.land = { x: e.px + e.vx * air, z: e.pz + e.vz * air };
+        e.land = { x: e.px + e.leapX * air, z: e.pz + e.leapZ * air };
         FX.teleCircle(e.land.x, e.land.z, 2.9, air, { y: 0 });
         e.breach = null;
         break;
       }
       case 'arc':
         e.vy -= W_GRAV * dt;
-        wormStep(e, e.vx, e.vy, e.vz, dt);
+        wormStep(e, e.leapX, e.vy, e.leapZ, dt);
         if (!e.landed && e.vy < 0 && e.py < 1.2) {
           e.landed = true;
           hurtPlayerCircle(e.px, e.pz, 2.9, 24 * e.dmgMul, { kb: 13, y: 0, height: 2.6, attacker: e, src: 'melee' });

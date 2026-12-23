@@ -28,6 +28,8 @@ export const LOOKS = {
   breacher: { skin: 0.34, armor: 0.24, trim: 0.7, leather: 0.1, cloth: 0.11, dark: 0.05, helm: 'visor', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.3, glowC: ACCENT.foe.core, pack: true },
   // a cowled arsonist: eyes like coals
   firebrand: { skin: 0.42, armor: 0.2, trim: 0.62, leather: 0.15, cloth: 0.15, dark: 0.05, helm: 'hood', pauldron: 'none', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'wraps', bulk: 0.94, glowC: ACCENT.fire.core, scarf: true, satchel: true },
+  // fists and nothing else: a sack over the head, studded wraps on the knuckles
+  brawler: { skin: 0.46, armor: 0.2, trim: 0.66, leather: 0.15, cloth: 0.24, dark: 0.05, helm: 'sack', pauldron: 'none', chest: 'bare', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 1.26, glow: 2.6, cestus: true },
   rider: { skin: 0.43, armor: 0.2, trim: 0.62, leather: 0.12, cloth: 0.09, dark: 0.05, helm: 'skull', pauldron: 'none', chest: 'bones', skirt: 'loin', greaves: 'none', legs: 'bare', bulk: 0.9 },
   champion: { skin: 0.3, armor: 0.12, trim: 0.8, leather: 0.08, cloth: 0.07, dark: 0.03, helm: 'tyrant', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.42, cape: 'tatters', glow: 3.0, spikes: true },
 };
@@ -184,6 +186,12 @@ function buildModel(L) {
       g.sph(0.056 * hs, 8, 6, { p: [0, -0.06, 0.01], s: [0.8, 1.0, 1.0], v: gv });
       g.box(0.03 * hs, 0.072 * hs, 0.088 * hs, { p: [s * 0.034 * hs, -0.064, 0.012], v: gv === SK ? SK * 0.92 : AR, sm: false });      // knuckles
       g.seg([-s * 0.022, -0.028, 0.042], [-s * 0.012, -0.076, 0.062], 0.02 * hs, 0.016 * hs, 5, { v: gv });                              // thumb
+      if (L.cestus) {        // hide wound round the fist, iron studs across the knuckles
+        g.sph(0.074 * hs, 8, 6, { p: [s * 0.004, -0.062, 0.012], s: [0.86, 0.94, 1.02], v: LE * 1.5 });
+        g.torus(0.056 * hs, 0.012, 4, 10, { p: [0, -0.018, 0.01], r: [PI / 2, 0, 0], v: TR * 0.8, ink: 0.5 });
+        for (let k = -1; k <= 1; k++) g.cone(0.02 * hs, 0.05 * hs, 4, { p: [s * 0.012, -0.128 * hs, 0.012 + k * 0.036 * hs], r: [PI, 0, 0], v: 0.95, sm: false, ink: 0.6 });
+        for (let k = -1; k <= 1; k++) g.cone(0.018 * hs, 0.044 * hs, 4, { p: [s * 0.074 * hs, -0.074, 0.012 + k * 0.036 * hs], r: [0, 0, -s * PI / 2], v: 0.95, sm: false, ink: 0.6 });
+      }
     });
     rigid.push([h0, g.P.length / 3, wr]);
     // forearm guards
@@ -481,6 +489,21 @@ function buildModel(L) {
         for (const s of [-1, 1]) g.sph(0.017, 6, 4, eye({ p: [s * 0.042, 0.135, 0.128], s: [1.5, 0.7, 0.5] }));
         g.box(0.13, 0.07, 0.03, { p: [0, 0.065, 0.1], v: CL * 2.2, sm: false, ink: 0.5 });                    // a rag over the mouth
         g.sweep([[0, 0.27, -0.06], [0, 0.33, -0.15], [0, 0.31, -0.25], [0, 0.24, -0.29], [0, 0.2, -0.24], [0, 0.225, -0.2]], (t) => 0.07 * (1 - t) + 0.008, { sides: 6, v: [CL * 1.5, CL * 1.1] });
+        break;
+      }
+      case 'sack': {            // sackcloth tied at the throat: a stitched mouth and two eyeholes that do not match
+        const SC = 0.64;
+        g.sph(0.137, 9, 7, { p: [0, 0.152, -0.004], s: [1.0, 1.06, 1.1], v: SC });
+        g.cyl(0.12, 0.092, 0.13, 9, { p: [0, 0.064, 0.004], s: [1, 1, 1.1], v: SC * 0.94 });
+        g.cyl(0.092, 0.14, 0.05, 9, { p: [0, -0.012, 0.004], s: [1, 1, 1.05], v: SC * 0.85, sm: false, ink: 0.7 });                 // its hem, below the cord
+        g.sweep([[0.0, 0.245, -0.01], [0.045, 0.3, -0.02], [0.11, 0.315, -0.03], [0.165, 0.275, -0.035], [0.18, 0.215, -0.03]], (t) => 0.082 * (1 - t) + 0.012, { sides: 6, v: SC * 0.94 });    // the slack of the sack, flopped to one side
+        g.torus(0.098, 0.018, 5, 11, { p: [0, 0.016, 0.0], r: [PI / 2, 0, 0], s: [1, 1.08, 1], v: LE * 0.9, ink: 0.7 });
+        g.sweep([[0.05, 0.02, 0.095], [0.068, -0.03, 0.118], [0.06, -0.085, 0.122]], 0.011, { sides: 4, v: LE * 0.9, ink: 0.6 });
+        g.sph(0.044, 7, 5, { p: [-0.05, 0.152, 0.116], s: [1, 1.05, 0.5], v: 0.02, ink: 0 }); g.sph(0.021, 6, 4, eye({ p: [-0.05, 0.152, 0.138], s: [1, 1, 0.6] }));
+        g.sph(0.031, 7, 5, { p: [0.05, 0.163, 0.12], s: [1, 1.05, 0.5], v: 0.02, ink: 0 }); g.sph(0.012, 6, 4, eye({ p: [0.05, 0.163, 0.137], s: [1, 1, 0.6] }));
+        g.box(0.125, 0.009, 0.02, { p: [0, 0.074, 0.121], r: [0, 0, 0.09], v: 0.02, sm: false, ink: 0 });
+        for (let k = -2; k <= 2; k++) g.box(0.008, 0.036, 0.022, { p: [k * 0.026, 0.074 + k * 0.0024, 0.123], r: [0, 0, k % 2 ? 0.2 : -0.15], v: 0.02, sm: false, ink: 0 });
+        for (let k = 0; k < 4; k++) g.box(0.034, 0.007, 0.02, { p: [0.004, 0.2 + k * 0.026, 0.128 - k * k * 0.0072], r: [-0.35 * k, 0, k % 2 ? 0.3 : -0.3], v: 0.05, sm: false, ink: 0 });               // a seam over the crown
         break;
       }
       case 'visor': {           // a sealed helmet: one glowing band, a rebreather

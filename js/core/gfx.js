@@ -79,14 +79,31 @@ export function setLook(mode) {
   gfx.look = mode;
   if (mode === 'wrath' && gfx.sun) {
     const h = gfx.pigment === 'blood' ? 252 : 356;      // under the red pigment: a cold violet, clear of every accent hue
-    gfx.sun.color.copy(hsl(h, 0.96, 0.56)); gfx.sun.intensity = 3.3;
+    gfx.sun.color.copy(hsl(h, 0.96, 0.56));
     gfx.hemi.color.copy(hsl(h, 0.92, 0.42)); gfx.hemi.groundColor.copy(hsl(h, 1, 0.07));
     gfx.fill.color.copy(hsl(h, 0.9, 0.45));
     gfx.scene.background = hsl(h, 0.9, 0.03);
-  } else if (gfx.sun) {
-    gfx.sun.intensity = 2.5;
-    applyPigment(gfx.pigment);
-  }
+  } else if (gfx.sun) applyPigment(gfx.pigment);
+  if (gfx.sun) setLights();
+}
+
+// How bright the pit is. 1 is full light. A round fought in the dark sinks the key and sky lights and hangs
+// a lamp over the gladiator; whatever glows of itself (eyes, shots, fire, telegraphs, the Eye) is untouched.
+function setLights() {
+  const wrath = gfx.look === 'wrath', k = gfx.dim;
+  gfx.sun.intensity = (wrath ? 3.3 : 2.5) * k; gfx.hemi.intensity = 0.95 * k; gfx.fill.intensity = 0.5 * k;
+  gfx.lamp.color.copy(gfx.sun.color); gfx.lamp.intensity = 34 * (1 - k);
+}
+export function setDim(k) { gfx.dimTo = k; if (k < 1) gfx.lamp.visible = true; else if (gfx.dim === 1) gfx.lamp.visible = false; }
+// switched on ahead of time so that the shaders for one more light are built behind the round banner, not in play
+export function readyLamp() { gfx.lamp.visible = true; }
+export function updateLights(dt, x, y, z) {
+  gfx.lamp.position.set(x, y + 4.2, z);
+  const to = gfx.look === 'wrath' ? Math.max(gfx.dimTo, 0.4) : gfx.dimTo;
+  if (gfx.dim === to) return;
+  gfx.dim = Math.abs(gfx.dim - to) < 0.004 ? to : damp(gfx.dim, to, to < gfx.dim ? 1.7 : 3.2, dt);
+  if (gfx.dim === 1) gfx.lamp.visible = false;
+  setLights();
 }
 
 // ---------- materials ----------
@@ -590,6 +607,11 @@ export function initGfx(canvas, quality = 'high') {
   fill.position.set(30, 18, 40);
   scene.add(fill);
   gfx.fill = fill;
+
+  const lamp = new THREE.PointLight(0xffffff, 0, 17, 1.15);
+  lamp.visible = false;
+  scene.add(lamp);
+  gfx.lamp = lamp; gfx.dim = gfx.dimTo = 1;
 
   initMaterials();
   setQuality(quality);

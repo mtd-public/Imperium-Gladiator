@@ -2,7 +2,7 @@
 // "dazed -> mountable" state for large beasts. Types live in gladiators.js,
 // beasts.js and bosses.js and register themselves in TYPES.
 
-import { THREE, gfx, MAT, disposeTree } from '../core/gfx.js';
+import { THREE, gfx, Geo, MAT, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
 import { ARENA_R as R, RAMP } from '../config.js';
 import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
@@ -20,7 +20,8 @@ export class Enemy {
   constructor(def, x, z, o = {}) {
     this.def = def; this.type = def.id;
     this.x = x; this.z = z; this.y = o.y ?? Terrain.heightAt(x, z); this.vy = 0; this.grounded = o.y === undefined;
-    this.r = def.r; this.mass = def.mass ?? 2; this.height = def.height ?? 2; this.tall = def.tall || 0;
+    const size = this.size = o.size || 1;
+    this.r = def.r * size; this.mass = (def.mass ?? 2) * size * size; this.height = def.height ?? 2; this.tall = def.tall || 0;
     this.maxHp = Math.round(def.hp * (o.hpMul || 1)); this.hp = this.maxHp;
     this.dmgMul = o.dmgMul || 1; this.speed = def.speed * (o.speedMul || 1);
     this.facing = Math.atan2(-z, -x);
@@ -34,6 +35,10 @@ export class Enemy {
     gfx.scene.add(this.root);
     this.meshes = [];
     def.build(this, o);
+    if (size !== 1) {
+      this.root.scale.setScalar(size); this.height *= size;
+      if (this.seat) { this.seat.y *= size; this.seat.z *= size; }
+    }
     for (const m of this.meshes) m.userData.mat = m.material;
     if (o.gate) { this.entering = o.gate; this.x = o.gate.ix; this.z = o.gate.iz; this.facing = Math.atan2(o.gate.z - o.gate.iz, o.gate.x - o.gate.ix); this.noCollide = true; }
     if (def.init) def.init(this, o);
@@ -77,6 +82,7 @@ export class Enemy {
     if (!this.alive || (this.untargetable && !o.part)) return false;
     if (this.def.guard && this.def.guard(this, dmg, o)) return false;
     if (this.def.hurtMul) dmg *= this.def.hurtMul(this, o);
+    if (o.src === 'hazard' && G.round) dmg *= G.round.hazardMul ?? 1;
     dmg = Math.max(1, dmg);
     this.hp -= dmg;
     this.flashT = 0.08; this.hitT = 0.2;
@@ -89,7 +95,7 @@ export class Enemy {
     }
     if (o.stun && !this.boss) this.stunT = Math.max(this.stunT, o.stun * (this.def.stunMul ?? 1));
     // light enemies are knocked out of their wind-up by a solid blow
-    if (this.atk && !this.atk.struck && !this.def.poise && (o.heavy || o.stun || this.mass < 2.5)) this.endAttack(0.7);
+    if (this.atk && !this.atk.struck && !this.def.poise && (o.heavy || o.stun || (this.mass < 2.5 && !this.elite))) this.endAttack(0.7);
     if (!o.quiet) {
       const at = o.part || this;
       FX.blood(at.x, at.y + at.height * 0.55, at.z, dx, dz, o.heavy ? 12 : 7);
@@ -122,6 +128,7 @@ export class Enemy {
     this.alive = false; this.deadT = 0; this.mountable = false;
     if (this.atk && this.atk.tele) this.atk.tele.cancel();
     this.atk = null; this.noCollide = true;
+    if (this.crown) { this.root.remove(this.crown); this.crown = null; FX.burst(this.x, this.y + this.height + 0.6, this.z, { n: 14, speed: 5, up: 5, size: 0.13, life: 0.6, grey: 1, grav: 12 }); }
     if (this.def.onDeath) this.def.onDeath(this, o);
     Audio.play(this.boss ? 'bossRoar' : 'death');
     FX.blood(this.x, this.y + this.height * 0.5, this.z, 0, 0, 14);
@@ -136,7 +143,8 @@ export class Enemy {
 
   // ---- taming (see beasts.js for ride()) ----
   tame(rider) {
-    this.tamed = true; this.mountable = false; this.dazeT = 0; this.stunT = 0; this.rider = rider;
+    if (this.bounty) G.game.addCredits(this.bounty, this.x, this.y + this.height + 0.9, this.z, 'BROKEN IN');   // a great beast is worth as much under the saddle
+    this.tamed = true; this.mountable = false; this.gift = false; this.dazeT = 0; this.stunT = 0; this.rider = rider;
     const m = rider.mods.beast;
     this.hp = Math.max(this.hp, Math.round(this.maxHp * 0.6 * m)); this.maxHp = Math.max(this.maxHp, this.hp);
     this.rideCd = 0; this.dashCd = 0; this.untargetable = false; this.noCollide = false; this.kx = this.kz = 0; this.air = null;
@@ -228,7 +236,7 @@ export class Enemy {
       if (this.dazeT > 0) {
         this.dazeT -= dt;
         this.dazeRing = (this.dazeRing || 0) - dt;
-        if (this.dazeRing <= 0) { this.dazeRing = 0.55; FX.ring(this.x, this.z, this.r + 1.6, this.r + 0.5, 0.5, { y: this.y, opacity: 0.6 }); }
+        if (this.dazeRing <= 0) { this.dazeRing = this.gift ? 1.3 : 0.55; FX.ring(this.x, this.z, this.r + 1.6, this.r + 0.5, 0.5, { y: this.y, opacity: 0.6 }); }
         if (this.dazeT <= 0) { // shakes it off, angrier
           this.mountable = false; this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.15);
           this.speed *= 1.12; this.dmgMul *= 1.15;
@@ -265,6 +273,7 @@ export class Enemy {
   sync() {
     this.root.position.set(this.x, this.y - (this.sink || 0), this.z);
     this.root.rotation.y = Math.PI / 2 - this.facing;
+    if (this.crown) { this.crown.position.y = this.height / this.size + 0.42 + (this.seatBob || 0) + Math.sin(this.t * 2.2) * 0.05; this.crown.rotation.y = this.t * 0.9; }
   }
 
   dispose() { disposeTree(this.root); if (this.def.dispose) this.def.dispose(this); }
@@ -298,7 +307,24 @@ export function clearEnemies() {
   for (const e of G.dying) e.dispose();
   G.enemies.length = 0; G.dying.length = 0;
 }
-export const livingEnemies = () => { let n = 0; for (const e of G.enemies) if (e.alive) n++; return n; };
+// how many are left to beat (a saddled beast that waits to be ridden is not a foe)
+export const livingEnemies = () => { let n = 0; for (const e of G.enemies) if (e.alive && !e.gift) n++; return n; };
+
+// An elite wears a ring of white thorns above the head, and is not put off its stroke by light blows.
+let CROWN = null;
+export function crown(e) {
+  if (!CROWN) {
+    const g = new Geo();
+    g.torus(0.3, 0.028, 4, 18, { r: [Math.PI / 2, 0, 0], v: 1.5 });
+    for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2, tall = k % 2 ? 0.2 : 0.32; g.cone(0.055, tall, 4, { p: [Math.cos(a) * 0.3, tall / 2, Math.sin(a) * 0.3], r: [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25], v: [1.3, 2.4] }); }
+    CROWN = g.build();
+  }
+  const m = new THREE.Mesh(CROWN, MAT.toon);
+  m.userData.sharedGeo = true;
+  m.scale.setScalar(1 + e.def.r * 0.35);
+  e.root.add(m);
+  e.crown = m; e.elite = true;
+}
 
 // Common "circle the player and close in" movement for melee fighters.
 // Returns the distance to the player.

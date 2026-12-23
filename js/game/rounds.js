@@ -1,81 +1,61 @@
-// The run: ten rounds, planned from a seed. Every run gets at least one trap
-// gauntlet, one platforming round over the void, one gas flood, one lava
-// floor and one shifting-ground siege, mixed in with open fights, and ends
-// on a boss. Each round is run by a small director object (G.round).
+// The director: one small object per round (G.round) that brings on foes, runs traps, moves the ground
+// and decides when the round is won. What each round *is* lives in roundlist.js; how it works is here.
 
 import { G } from '../state.js';
-import { ARENA_R as R, FAR_ANG, RUN_LENGTH } from '../config.js';
-import { makeRng, TAU, rand, pick, chance } from '../core/util.js';
+import { ARENA_R as R, FAR_ANG } from '../config.js';
+import { THREE, gfx, MAT, setDim, readyLamp } from '../core/gfx.js';
+import { makeRng, TAU, rand, pick, chance, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
-import { spawnEnemy, livingEnemies } from './enemy.js';
+import { spawnEnemy, crown, livingEnemies } from './enemy.js';
 import { Pickups, spawnProjectile, FirePools, shotLook, muzzleFlash } from './items.js';
 import { makeWeapon, WEAPON_POOL, GRENADES } from '../items/weapons.js';
 import { Hazards, spikes, flameBars, saw, bombard, shockwave, turret } from './hazards.js';
 
-const NAMES = {
-  beasts: ['Feeding Time', 'Beasts of the void'],
-  gladiators: ['Blood Rivals', 'The condemned fight for the Eye'],
-  mixed: ['The Melee', 'All against all'],
-  gauntlet: ['The Gauntlet', 'No foe but the floor — survive'],
-  void: ['The Long Drop', 'Claim the relics. Do not look down'],
-  gas: ['The Miasma', 'Climb when the gas rises'],
-  lava: ['The Crucible', 'The floor is fire'],
-  siege: ['The Shifting Floor', 'The ground itself betrays'],
-  worm: ['The Devourer', 'Final round'],
-  champion: ["The Imperator's Hand", 'Final round'],
-};
-const SAND = new Set(['beasts', 'gladiators', 'mixed', 'worm', 'champion']);
-const COST = { duelist: 1.5, swordsman: 2, spearman: 2, gunner: 2.2, axeman: 3, tiger: 2.5, spider: 2.5, spiderRider: 3.6, shark: 3.2 };
+export { planRun, roundDef, ROUND_IDS } from './roundlist.js';
+
+// what each foe is worth when a wave is being filled
+const COST = { brawler: 1.4, duelist: 1.5, swordsman: 2, spearman: 2, gunner: 2.2, firebrand: 2.5, tiger: 2.5, spider: 2.5, axeman: 3, shark: 3.2, breacher: 3.6, spiderRider: 3.6 };
+// mixed company, by how far into the run it is
 const POOLS = {
-  beasts: ['tiger', 'tiger', 'spider', 'shark', 'spiderRider'],
-  gladiators: ['swordsman', 'swordsman', 'duelist', 'spearman', 'axeman', 'gunner'],
-  mixed: ['tiger', 'spider', 'spiderRider', 'shark', 'swordsman', 'duelist', 'spearman', 'axeman', 'gunner'],
-  terrain: ['swordsman', 'duelist', 'spearman', 'gunner', 'tiger', 'spider', 'axeman'],
+  beasts: (rd) => (rd.i === 1 ? ['tiger', 'spider'] : ['tiger', 'tiger', 'spider', 'shark', 'spiderRider']),
+  rivals: (rd) => (rd.i === 1 ? ['swordsman', 'duelist', 'spearman'] : ['swordsman', 'swordsman', 'duelist', 'spearman', 'axeman', 'gunner', ...(rd.tier > 1 ? ['firebrand'] : []), ...(rd.tier > 2 ? ['breacher'] : [])]),
+  mixed: (rd) => ['tiger', 'spider', 'spiderRider', 'shark', 'swordsman', 'duelist', 'spearman', 'axeman', 'gunner', ...(rd.tier > 1 ? ['firebrand'] : []), ...(rd.tier > 2 ? ['breacher'] : [])],
+  terrain: () => ['swordsman', 'duelist', 'spearman', 'gunner', 'tiger', 'spider', 'axeman'],
 };
+const CHAMPIONS = ['Varro Half-Face', 'Sister Ash', 'Brother Mourn', 'Kest the Unburied', 'Nine-Finger Orso', 'The Widow Corvane', 'Old Thessaly', 'Lady Gallows', 'Dravik Bonelight', 'The Quiet Twin'];
 const DOWN = FAR_ANG + Math.PI;          // toward the camera
 const pol = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
-
-export function planRun(seed) {
-  const rng = makeRng(seed);
-  const special = ['gauntlet', 'void', 'gas', 'lava', 'siege'];
-  let order = [];
-  for (let tries = 0; tries < 60; tries++) {
-    order = rng.shuffle([...special, 'beasts', 'gladiators', 'mixed']);
-    const a = order.indexOf('gauntlet'), b = order.indexOf('void');
-    if (Math.abs(a - b) > 1 && !special.includes(order[0])) break;   // open on a fight; never two foe-less rounds in a row
-  }
-  const first = order[0] === 'beasts' ? 'gladiators' : order[0] === 'gladiators' ? 'beasts' : rng.pick(['gladiators', 'beasts']);
-  const types = [first, ...order, rng.pick(['worm', 'champion'])];
-  return types.slice(0, RUN_LENGTH - 1).concat(types[types.length - 1]).map((type, k) => roundDef(type, k + 1, Math.floor(rng() * 1e9)));
-}
-export function roundDef(type, i, seed) {
-  return { type, i, name: NAMES[type][0], sub: NAMES[type][1], seed, floor: SAND.has(type) ? 'sand' : 'stone', boss: type === 'worm' || type === 'champion' };
-}
-export const ROUND_TYPES = Object.keys(NAMES);
+const clock = (t) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.ceil(Math.max(0, t)) % 60).padStart(2, '0')}`;
+const shout = (text) => { const p = G.player; FX.text(p.x, p.y + 3, p.z, text, 'word'); };
 
 // ---------------------------------------------------------------- director
 export function makeRound(def) {
   const i = def.i, tier = i <= 3 ? 1 : i <= 6 ? 2 : 3;
   const rd = {
-    i, def, tier, trapMul: [0.75, 1, 1.15][tier - 1], rng: makeRng(def.seed), t: 0, objective: '', boss: null, tokens: tier >= 3 ? 3 : 2, done: false,
-    hpMul: 1 + 0.06 * (i - 1), dmgMul: 1 + 0.045 * (i - 1),
+    i, def, tier, trapMul: [0.75, 1, 1.15][tier - 1], rng: makeRng(def.seed), t: 0, objective: '', boss: null, bar: null, tokens: tier >= 3 ? 3 : 2, done: false,
+    hpMul: 1 + 0.06 * (i - 1), dmgMul: 1 + 0.045 * (i - 1), hazardMul: 1,
     zoom: 0.9, start: pol(DOWN, 5.5), entry: null, pending: [], spawnT: 0, gateT: [0, 0, 0, 0], idleT: 0,
-    waves: [], waveIdx: -1, waveGap: 0, parts: [],
+    waves: [], waveIdx: -1, waveGap: 0, parts: [], begins: [], ends: [],
     // performance this round: decides the credit payout
     perf: { taken: 0, dodges: 0, flair: 0, kills: 0, streak: 0, earned: 0 }, par: 0,
     onKill() { rd.idleT = 0; }, onDamage() { rd.idleT = 0; }, onTame() { rd.perf.flair += 2; if (G.run) G.run.stats.mounts++; },
     update(dt) { for (const p of rd.parts) p(dt); },
     finish() { rd.done = true; },
   };
-  SETUP[def.type](rd);
+  if (def.mob) rd.tokens++;                  // weaker foes, but more of them at once
+  if (def.dark) readyLamp();
+  SETUP[def.kind](rd, def);
   return rd;
 }
 
 // Called by the game once the intro is over and the round is live.
-export function beginRound(rd) { if (rd.begin) rd.begin(); }
+export function beginRound(rd) {
+  if (rd.def.dark) setDim(rd.def.dark);
+  for (const f of rd.begins) f();
+}
 
 // Called every frame of play.
 export function updateRound(rd, dt) {
@@ -95,32 +75,46 @@ export function updateRound(rd, dt) {
   }
 }
 
+// The round is over: put the pit back as it was. Runs once, whether it was won, lost or abandoned.
 export function endRound(rd) {
+  if (rd.ended) return;
+  rd.ended = true;
   Hazards.clear();
   FX.clearTeles();
-  if (rd.cleanup) rd.cleanup();
+  setDim(1);
+  for (const f of rd.ends) f();
   for (const g of G.arena.gates) g.target = 0;
 }
 
 // ---------------------------------------------------------------- spawning
-function spawnOne(rd, type) {
-  const o = { hpMul: rd.hpMul, dmgMul: rd.dmgMul };
-  let t = type;
-  if (type === 'spiderRider') { t = 'spider'; o.rider = true; }
+// s: a type name, or { t, hp, dmg, speed, size (multipliers), elite, title, bounty, young }
+function spawnOne(rd, s) {
+  if (typeof s === 'string') s = { t: s };
+  const o = { hpMul: rd.hpMul * (s.hp || 1), dmgMul: rd.dmgMul * (s.dmg || 1), speedMul: s.speed || 1, size: s.size || 1 };
+  let t = s.t;
+  if (t === 'spiderRider') { t = 'spider'; o.rider = true; }
   const style = rd.entry || (t === 'shark' ? 'burrow' : t === 'spider' ? 'drop' : 'gate');
+  let e;
   if (style === 'gate') {
     const A = G.arena, gi = Math.floor(Math.random() * A.gates.length), gate = A.gates[gi];
     if (gate.target === 0) Audio.play('gate');
     gate.target = 1; rd.gateT[gi] = 2.6;
-    return spawnEnemy(t, gate.ix, gate.iz, { ...o, gate });
-  }
-  if (style === 'burrow') {
+    e = spawnEnemy(t, gate.ix, gate.iz, { ...o, gate });
+  } else if (style === 'burrow') {
     const [x, z] = pol(rand(0, TAU), R - 3.5);
-    return spawnEnemy(t, x, z, o);
+    e = spawnEnemy(t, x, z, o);
+  } else {
+    const [x, z] = rd.dropSpot ? rd.dropSpot(t) : openSpot(6, 14, 6);
+    FX.teleCircle(x, z, 1.5 * o.size, 0.9, { y: Terrain.heightAt(x, z) });
+    e = spawnEnemy(t, x, z, { ...o, y: 15, drop: true, silent: true });
   }
-  const [x, z] = rd.dropSpot ? rd.dropSpot(t) : openSpot(6, 14, 6);
-  FX.teleCircle(x, z, 1.5, 0.9, { y: Terrain.heightAt(x, z) });
-  return spawnEnemy(t, x, z, { ...o, y: 15, drop: true, silent: true });
+  if (s.elite) {
+    crown(e); e.bounty = s.bounty ?? 8 + 2 * rd.i;
+    if (s.title) { e.title = s.title; rd.bar = e; shout(s.title.toUpperCase()); Audio.play('horn'); Crowd.cheer(0.4); }
+  }
+  if (s.young) e.wasDazed = true;           // too small to carry anyone
+  if (s.hp < 1) e.worth = 0.35 + 0.65 * s.hp;
+  return e;
 }
 // a random point in the pit, at least `clear` from the player
 function openSpot(r0, r1, clear = 5) {
@@ -132,54 +126,66 @@ function openSpot(r0, r1, clear = 5) {
   return pol(rand(0, TAU), r1);
 }
 
-function buildWaves(rd, pool, n, points) {
+function fillWaves(rd, pool, n, points, mob) {
   const waves = [];
   for (let w = 0; w < n; w++) {
     let left = points + w * 1.2, wave = [], guard = 0;
-    while (left >= 1.5 && wave.length < 7 && guard++ < 40) {
+    while (left >= 1.4 && wave.length < 8 && guard++ < 60) {
       const t = rd.rng.pick(pool);
       if (COST[t] > left + 0.4) continue;
-      if (t === 'shark' && wave.filter((x) => x === 'shark').length >= 2) continue;
-      wave.push(t); left -= COST[t];
+      if (t === 'shark' && pool.length > 1 && wave.filter((x) => x.t === 'shark').length >= 2) continue;
+      wave.push({ t, ...mob }); left -= COST[t];
     }
-    if (!wave.length) wave.push(pool[0]);
+    if (!wave.length) wave.push({ t: pool[0], ...mob });
     waves.push(wave);
   }
   return waves;
 }
 
-// the standard fight loop: waves arrive when the last one is nearly spent
-function fight(rd, pool, waves, points) {
-  rd.waves = buildWaves(rd, pool, waves, points);
-  rd.par = 14 + rd.waves.reduce((s, w) => s + w.reduce((q, t) => q + COST[t], 0), 0) * 6.5;
+// The standard fight: waves arrive when the last one is nearly spent.
+// o: { pool, waves, load (how much of everything), mob (multipliers for every foe), list (ready-made waves), alone (each wave waits for the last to die) }
+function fight(rd, o) {
+  const pool = typeof o.pool === 'string' ? POOLS[o.pool](rd) : o.pool;
+  const n = o.waves || (rd.tier === 1 ? 2 : 3);
+  rd.waves = o.list || fillWaves(rd, pool, n, (3.2 + rd.i * 0.75) * (o.load || 1), o.mob);
+  // a gang brings its captain with the last wave
+  if (!o.list && pool.length === 1 && rd.i >= 3) {
+    const last = rd.waves[rd.waves.length - 1];
+    Object.assign(last[0], { elite: true, hp: 1.9 * (last[0].hp || 1), dmg: 1.12 * (last[0].dmg || 1), size: 1.17 });
+  }
+  rd.par = 14 + rd.waves.reduce((s, w) => s + w.reduce((q, u) => q + COST[u.t] * (0.35 + 0.65 * (u.hp || 1)), 0), 0) * 6.5;
   rd.parts.push((dt) => {
     const alive = livingEnemies(), last = rd.waveIdx >= rd.waves.length - 1;
-    if (!rd.pending.length && alive <= (last ? 0 : 1)) {
-      if (last) { if (rd.waveIdx >= 0 && !rd.holdOpen) rd.finish(); }
+    if (!rd.pending.length && alive <= (last || o.alone ? 0 : 1)) {
+      if (last) { if (rd.waveIdx >= 0) rd.finish(); }
       else {
         rd.waveGap -= dt;
         if (rd.waveGap <= 0) {
           rd.waveIdx++; rd.waveGap = 1.6;
           rd.pending.push(...rd.waves[rd.waveIdx]); rd.spawnT = 0.2;
-          if (rd.waveIdx > 0) { FX.text(G.player.x, G.player.y + 3, G.player.z, 'WAVE ' + (rd.waveIdx + 1), 'word'); Audio.play('horn'); }
+          if (rd.waveIdx > 0 && !o.alone) { shout('WAVE ' + (rd.waveIdx + 1)); Audio.play('horn'); }
+          if (rd.onWave) rd.onWave(rd.waveIdx);
         }
       }
     }
-    if (!rd.objLock) rd.objective = `Wave ${Math.max(1, rd.waveIdx + 1)} of ${rd.waves.length} · ${alive + rd.pending.length} ${alive + rd.pending.length === 1 ? 'foe' : 'foes'}`;
+    const foes = alive + rd.pending.length;
+    rd.tally = `${rd.waves.length > 1 ? `${o.alone ? 'Trial' : 'Wave'} ${Math.max(1, rd.waveIdx + 1)} of ${rd.waves.length} · ` : ''}${foes} ${foes === 1 ? 'foe' : 'foes'}`;
+    if (!rd.objLock) rd.objective = rd.tally;
   });
 }
 
-// weapons rise from the floor hatches (or sit on given spots)
+// weapons rise from the floor hatches (or sit on given spots). A gladiator who came unarmed is always offered a blade first.
 function dispense(rd, n = 2, spots = null) {
-  const A = G.arena;
-  const pool = rd.i === 1 ? ['sword', 'spear', 'dagger'] : WEAPON_POOL;
+  const A = G.arena, first = rd.i === 1, armed = !!G.player.weapon;
+  const pool = first ? ['sword', 'spear', 'dagger'] : WEAPON_POOL;
+  if (first && armed) n = 1;
   for (let k = 0; k < n; k++) {
     const s = spots ? spots[k] : A.hatches[k % A.hatches.length];
     if (!s) break;
     const from = { x: s.x, y: Terrain.heightAt(s.x, s.z) - 1.2, z: s.z };
-    if (k > 0 && rd.i > 1 && rd.rng.chance(0.4)) {
+    if (k > 0 && !first && rd.rng.chance(0.4)) {
       Pickups.spawn('bag', s.x, s.z, { type: rd.rng.pick(Object.keys(GRENADES)), count: 3 }, { from });
-    } else Pickups.spawn('weapon', s.x, s.z, { weapon: makeWeapon(k === 0 && rd.i === 1 ? 'sword' : rd.rng.pick(pool)) }, { from });
+    } else Pickups.spawn('weapon', s.x, s.z, { weapon: makeWeapon(k === 0 && first && !armed ? 'sword' : rd.rng.pick(pool)) }, { from });
   }
   Audio.play('thunk');
 }
@@ -197,49 +203,180 @@ function standardBlocks(o = {}) {
   return { c, mid, outer, all: [c, ...mid, ...outer] };
 }
 const playerBlock = () => Terrain.blockAt(G.player.x, G.player.z);
+const holdRing = (() => { const g = new THREE.RingGeometry(2.42, 2.7, 48); g.rotateX(-Math.PI / 2); return g; })();
+const holdFill = (() => { const g = new THREE.CircleGeometry(2.42, 40); g.rotateX(-Math.PI / 2); return g; })();
 
-// ---------------------------------------------------------------- round types
+// distance from the middle of a block to a point
+const dist = (b, c) => { const q = Terrain.centreOf(b); return Math.hypot(q.x - c.x, q.z - c.z); };
+// raise n sections of floor above the gas, always including one the player can reach
+function refuge(rd, B, n) {
+  const p = G.player, near = B.all.slice().sort((a, b) => dist(a, p) - dist(b, p));
+  const up = [near[0]];
+  if (n > 1) up.push(near[rd.rng.int(1, 2)]);
+  for (const b of rd.rng.shuffle(near.slice(3))) { if (up.length >= n) break; up.push(b); }
+  for (const b of up) { Terrain.raise(b, 1.4, 0.75); const c = Terrain.centreOf(b); FX.dust(c.x, c.z, 10, 0.1, 5); }
+  Audio.play('rumble'); FX.shake(0.5);
+  return up;
+}
+// stone islands with lava welling up between them
+function lavaField(rd) {
+  G.arena.setPyres(false);
+  rd.zoom = 0.76; rd.start = [0, 0]; rd.entry = 'drop';
+  const B = standardBlocks({ cr: 4.2, m0: 6.0, m1: 10.4, o0: 12.2, o1: 17.6, gap: 0.2 });
+  for (const b of B.all) Terrain.raise(b, b === B.c ? 0.8 : rd.rng.range(0.55, 1.15), 0.5);
+  rd.dropSpot = () => { const b = pick(B.outer.filter((q) => q.state === 'idle' && q !== playerBlock())) || B.outer[0]; const c = Terrain.centreOf(b); return [c.x, c.z]; };
+  let flooded = false;
+  rd.parts.push(() => { if (!flooded && rd.t > 1.2) { flooded = true; Terrain.setFlood('lava', 1); Audio.play('fire'); Audio.play('rumble'); } });
+  rd.ends.push(() => Terrain.setFlood('lava', 0));
+  return B;
+}
+// every few seconds an island or two gives way, then returns; `keep` names one to spare
+function sinking(rd, B, keep, slack = 0) {
+  let t = 7 + slack;
+  rd.parts.push((dt) => {
+    if (rd.done) return;
+    t -= dt;
+    if (t > 0) return;
+    t = 6.2 - rd.tier * 0.8 + slack;
+    const c = rd.rng.shuffle(B.all.filter((b) => b.state === 'idle' && b !== keep()));
+    for (let k = 0; k < Math.min(c.length - 4, rd.tier >= 3 ? 2 : 1); k++) Terrain.crumbleBlock(c[k], 2.0, 4.5);
+  });
+}
+
+// ---------------------------------------------------------------- twists: what else is going on during a fight
+const TWIST = {
+  // a ring of spike plates that fire at random
+  plates(rd) {
+    if (rd.tier < 2) return;
+    const plates = [];
+    for (let k = 0; k < 8; k++) { const [x, z] = pol(k * (TAU / 8) + 0.2, 8.5); plates.push(spikes(x, z, 1.5)); }
+    let t = 3;
+    rd.parts.push((dt) => { t -= dt; if (t <= 0 && !rd.done) { t = rand(1.4, 2.6); pick(plates).trigger(0.9, 0.7); } });
+  },
+  saws(rd) { rd.hazardMul = 0.6; layTracks(rd, 3, 6.2 + rd.tier * 0.5); },
+  bars(rd) {
+    rd.hazardMul = 0.3;                     // it would do all the killing otherwise
+    G.arena.setPyres(false);
+    flameBars(0, 0, 11.5, (rd.rng.chance(0.5) ? 1 : -1) * (0.5 + rd.tier * 0.05), 2);
+  },
+  shocks(rd) {
+    let t = 5;
+    rd.parts.push((dt) => {
+      t -= dt;
+      if (t > 0 || rd.done) return;
+      t = 5.4 - rd.tier * 0.5;
+      FX.teleCircle(0, 0, 1.6, 0.7, { y: 0 });
+      setTimeoutIn(rd, 0.7, () => { shockwave(0, 0, R - 0.5, 8.2, 12); Audio.play('rumble'); FX.shake(0.4); });
+    });
+  },
+};
+// run fn after t seconds of round time (so pausing, slow motion and leaving the round all behave)
+function setTimeoutIn(rd, t, fn) { const p = (dt) => { t -= dt; if (t <= 0) { rd.parts = rd.parts.filter((q) => q !== p); if (!rd.done) fn(); } }; rd.parts.push(p); }
+
+// parallel saw tracks across the whole pit
+function layTracks(rd, cnt, speed) {
+  const a = rd.rng.range(0, Math.PI), c = Math.cos(a), s = Math.sin(a);
+  for (let k = 0; k < cnt; k++) {
+    const off = (k - (cnt - 1) / 2) * (30 / cnt), half = Math.sqrt(Math.max(1, (R - 1.5) ** 2 - off * off)), flip = k % 2 ? -1 : 1;
+    saw(-s * off - c * half * flip, c * off - s * half * flip, -s * off + c * half * flip, c * off + s * half * flip, speed);
+  }
+}
+// the Eye punishes loitering with a bolt from above
+function eyeStrikes(rd, every) {
+  let t = every;
+  rd.parts.push((dt) => {
+    t -= dt;
+    if (t > 0 || rd.done || !livingEnemies()) return;
+    t = every * rand(0.8, 1.3);
+    const p = G.player;
+    bombard(p.x + rand(-1, 1), p.z + rand(-1, 1), 2.3, 1.2, 18);
+    if (every < 5) { const [x, z] = openSpot(2, 15, 3); bombard(x, z, 2.6, 1.35, 18); }       // a judged fight: two at a time
+  });
+}
+// a wave of foes made of one strong rival
+function rivalFor(rd, k, n) {
+  const first = ['duelist', 'swordsman', 'spearman'], second = ['swordsman', 'axeman', 'spearman', 'gunner'], third = rd.tier > 1 ? ['axeman', 'breacher', 'breacher'] : ['axeman', 'swordsman'];
+  return rd.rng.pick(n === 1 ? (rd.tier > 1 ? ['duelist', 'axeman', 'swordsman', 'breacher', 'spearman'] : ['duelist', 'axeman', 'swordsman']) : [first, second, third][k]);
+}
+
+// ---------------------------------------------------------------- round builders
 const SETUP = {
-  beasts(rd) {
-    fight(rd, rd.i === 1 ? ['tiger', 'spider'] : POOLS.beasts, rd.tier === 1 ? 2 : 3, 3.2 + rd.i * 0.75);
-    rd.begin = () => dispense(rd);
+  fight(rd, d) {
+    fight(rd, d);
+    rd.begins.push(() => { dispense(rd); if (d.twist) TWIST[d.twist](rd); });
+    if (d.strikes && (rd.tier >= 2 || d.strikes < 5)) eyeStrikes(rd, d.strikes);
   },
-  gladiators(rd) {
-    fight(rd, rd.i === 1 ? ['swordsman', 'duelist', 'spearman'] : POOLS.gladiators, rd.tier === 1 ? 2 : 3, 3.2 + rd.i * 0.75);
-    rd.begin = () => dispense(rd);
-    if (rd.tier >= 2) eyeStrikes(rd, 7);
+
+  // ---- one great rival, or three in a row ----
+  elite(rd, d) {
+    const n = d.trials || 1, names = rd.rng.shuffle([...CHAMPIONS]), list = [];
+    for (let k = 0; k < n; k++) {
+      const t = rivalFor(rd, k, n), light = COST[t] < 1.8;
+      list.push([{ t, elite: true, title: names[k], hp: (n > 1 ? 1.7 + k * 0.35 : 2.9) * (light ? 1.5 : COST[t] > 3.2 ? 0.8 : 1), dmg: 1.18, speed: 1.12, size: 1.2, bounty: (n > 1 ? 8 : 26) + 3 * rd.i }]);
+    }
+    fight(rd, { pool: [], list, alone: true });
+    rd.begins.push(() => { dispense(rd); Crowd.cheer(0.6); });
   },
-  mixed(rd) {
-    fight(rd, POOLS.mixed, 3, 3.6 + rd.i * 0.8);
-    rd.begin = () => {
-      dispense(rd);
-      if (rd.tier >= 2) { // a ring of spike plates that fire at random
-        const plates = [];
-        for (let k = 0; k < 8; k++) { const [x, z] = pol(k * (TAU / 8) + 0.2, 8.5); plates.push(spikes(x, z, 1.5)); }
-        let t = 3;
-        rd.parts.push((dt) => { t -= dt; if (t <= 0) { t = rand(1.4, 2.6); pick(plates).trigger(0.9, 0.7); } });
-      }
-    };
+
+  // ---- an ancient beast and its young; wear the old one down and it can be ridden ----
+  elder(rd, d) {
+    const pup = { t: d.beast, young: true, ...d.young }, more = rd.tier - 1;
+    const old = { t: d.beast, elite: true, title: d.title, size: d.size, hp: d.hp, dmg: 1.2, speed: 1.05, bounty: 30 + 3 * rd.i };
+    fight(rd, { pool: [], list: [[old, { ...pup }, { ...pup }], Array.from({ length: 2 + more }, () => ({ ...pup })), Array.from({ length: 3 + more }, () => ({ ...pup }))] });
+    rd.zoom = 0.84;
+    rd.begins.push(() => dispense(rd));
+  },
+
+  // ---- a tame beast stands saddled in the pit, and a crowd of foes is coming ----
+  saddle(rd, d) {
+    fight(rd, d);
+    rd.zoom = 0.84;
+    rd.begins.push(() => {
+      const [x, z] = pol(FAR_ANG + 0.5, 3.5), t = rd.rng.pick(['tiger', 'tiger', 'spider']);
+      const e = spawnEnemy(t, x, z, { hpMul: 1.5, dmgMul: rd.dmgMul, saddled: true });
+      Object.assign(e, { gift: true, untargetable: true, wasDazed: true, mountable: true, dazeT: 1e9 });
+      FX.ring(x, z, 0.5, 4, 0.5, { y: e.y });
+      dispense(rd, 1);
+    });
+  },
+
+  // ---- fists only: whatever was carried in is handed back at the end ----
+  knuckles(rd, d) {
+    fight(rd, d);
+    rd.noArms = true;
+    let kept = null, bag = null;
+    rd.begins.push(() => { const p = G.player; kept = p.weapon; bag = p.bag; p.weapon = null; p.bag = null; p.setHeld(); if (kept) shout('UNARMED'); });
+    const back = () => { const p = G.player; if (kept) { p.weapon = kept; p.setHeld(); } if (bag) p.bag = bag; kept = bag = null; };
+    rd.onClear = back; rd.ends.push(back);
+  },
+
+  // ---- more grenades than sense ----
+  powder(rd, d) {
+    fight(rd, d);
+    const kinds = rd.rng.shuffle(Object.keys(GRENADES));
+    const bag = (k, n) => { const A = G.arena, s = A.hatches[k % A.hatches.length]; Pickups.spawn('bag', s.x, s.z, { type: kinds[k % kinds.length], count: n }, { from: { x: s.x, y: -1.2, z: s.z } }); Audio.play('thunk'); };
+    rd.begins.push(() => { bag(0, 5); bag(1, 5); if (!G.player.weapon) dispense(rd, 1, [G.arena.hatches[2]]); });
+    rd.onWave = (w) => { if (w) bag(w + 1, 4); };
   },
 
   // ---- hazards only ----
-  gauntlet(rd) {
-    const total = 38 + rd.tier * 6;
+  gauntlet(rd, d) {
+    const total = (d.patterns ? 34 : 38) + rd.tier * 6;
     let left = total, phase = -1, phaseT = 0, run = null, chitT = 3;
-    const order = rd.rng.shuffle(['spikes', 'bars', 'saws', 'rain', 'rings']).slice(0, 3 + (rd.tier >= 2 ? 1 : 0));
+    const order = d.patterns || rd.rng.shuffle(['spikes', 'bars', 'saws', 'rain', 'rings']).slice(0, 3 + (rd.tier >= 2 ? 1 : 0));
     const per = total / order.length;
     G.arena.setPyres(false);
     rd.zoom = 0.78; rd.start = [0, 0];
-    rd.begin = () => { Audio.play('horn'); };
+    rd.begins.push(() => Audio.play('horn'));
     rd.parts.push((dt) => {
       left -= dt; phaseT -= dt;
-      rd.objective = `Survive  ${Math.floor(Math.max(0, left) / 60)}:${String(Math.ceil(Math.max(0, left)) % 60).padStart(2, '0')}`;
+      rd.objective = 'Survive  ' + clock(left);
       if (left <= 0) { Hazards.retire(); if (!rd.done) rd.finish(); return; }
       if (phaseT <= 0 && phase < order.length - 1) {
         phase++; phaseT = per;
         Hazards.retire();
         run = PATTERNS[order[phase]](rd, phase);
-        if (phase > 0) { Crowd.cheer(0.35); FX.text(G.player.x, G.player.y + 3, G.player.z, PATTERN_NAMES[order[phase]], 'word'); Audio.play('bell'); }
+        if (phase > 0) { Crowd.cheer(0.35); shout(PATTERN_NAMES[order[phase]]); Audio.play('bell'); }
       }
       if (run) run(dt);
       chitT -= dt;   // credit chits lure the gladiator across the traps
@@ -247,42 +384,70 @@ const SETUP = {
     });
   },
 
+  // ---- relics scattered among working traps; the traps change as they are gathered ----
+  offering(rd) {
+    const need = 7 + rd.tier, order = rd.rng.shuffle(['spikes', 'bars', 'saws', 'rings']).slice(0, 3);
+    let got = 0, phase = -1, run = null;
+    G.arena.setPyres(false);
+    rd.zoom = 0.76; rd.start = [0, 0]; rd.par = need * 6.5;
+    const next = () => { const [x, z] = openSpot(5, 16.5, 11); Pickups.spawn('relic', x, z); };
+    rd.begins.push(() => { Audio.play('horn'); next(); });
+    rd.onRelic = () => {
+      got++; shout(`RELIC ${got}/${need}`);
+      if (got >= need) { Hazards.retire(); rd.finish(); } else next();
+    };
+    rd.parts.push((dt) => {
+      rd.objective = `Relics  ${got} of ${need}`;
+      const want = Math.min(order.length - 1, Math.floor((got / need) * order.length));
+      if (want !== phase) { phase = want; Hazards.retire(); run = PATTERNS[order[phase]](rd, phase); if (phase) { shout(PATTERN_NAMES[order[phase]]); Audio.play('bell'); } }
+      if (run && !rd.done) run(dt);
+    });
+  },
+
   // ---- platforming over the void ----
-  void(rd) {
+  leap(rd, d) {
     const need = 5;
     let got = 0, strikeT = 5;
     G.arena.setPyres(false);
     rd.zoom = 0.74; rd.par = 75;
     const discs = [];
-    const add = (x, z, r, o = {}) => { const b = Terrain.addDisc(x, z, r, { h: 0, depth: 1.4, ...o }); discs.push({ b, x, z, r, depth: o.d ?? 0 }); return b; };
+    const add = (x, z, r, o = {}) => { const b = Terrain.addDisc(x, z, r, { h: 0, depth: 1.4, ...o }); discs.push({ b, x, z, r, depth: o.d ?? 0, link: o.link ?? 0 }); return b; };
     const [sx, sz] = pol(DOWN, 9);
     rd.start = [sx, sz];
     add(sx, sz, 3.0);
+    const roomy = d.drift === 1;             // drifting stones need berths to drift between
     let guard = 0;
-    while (discs.length < 17 && guard++ < 600) {
+    while (discs.length < (roomy ? 14 : 17) && guard++ < 900) {
       const from = discs[Math.floor(rd.rng() * discs.length)];
-      const r = rd.rng.range(1.5, 2.5), gap = rd.rng.range(1.3, 2.9), a = rd.rng.range(0, TAU);
+      const r = rd.rng.range(1.5, 2.5), gap = roomy ? rd.rng.range(1.1, 2.1) : rd.rng.range(1.3, 2.9), a = rd.rng.range(0, TAU);
       const x = from.x + Math.cos(a) * (from.r + gap + r), z = from.z + Math.sin(a) * (from.r + gap + r);
       if (Math.hypot(x, z) > R - r - 1.6) continue;
-      if (discs.some((d) => Math.hypot(d.x - x, d.z - z) < d.r + r + 1.1)) continue;
-      add(x, z, r, { d: from.depth + 1 });
+      if (discs.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + r + (roomy ? 1.0 : 1.1))) continue;
+      add(x, z, r, { d: from.depth + 1, link: a });
     }
-    // the deepest platforms hold the relics; a third of the rest crumble underfoot
+    // the deepest platforms hold the relics
     const ranked = discs.slice(1).sort((a, b) => b.depth - a.depth || Math.hypot(b.x - sx, b.z - sz) - Math.hypot(a.x - sx, a.z - sz));
     const relicOn = [];
-    for (const d of ranked) { if (relicOn.length >= need) break; if (relicOn.every((q) => Math.hypot(q.x - d.x, q.z - d.z) > 6)) relicOn.push(d); }
-    for (const d of ranked) { if (relicOn.length >= need) break; if (!relicOn.includes(d)) relicOn.push(d); }
-    for (const d of discs.slice(1)) {
-      if (relicOn.includes(d)) continue;
-      if (rd.rng.chance(0.4)) { d.b.crumble = true; d.b.crumbleDelay = 0.9; d.b.crumbleBack = 3.5; }
-      else if (rd.rng.chance(0.3)) { // drifts between two berths if there is room
-        const a = rd.rng.range(0, TAU), tx = d.x + Math.cos(a) * 2.6, tz = d.z + Math.sin(a) * 2.6;
-        if (Math.hypot(tx, tz) < R - d.r - 1.6 && discs.every((q) => q === d || Math.hypot(q.x - tx, q.z - tz) > q.r + d.r + 0.9)) { d.b.moveA = [d.x, d.z]; d.b.moveB = [tx, tz]; d.b.moveSpeed = 0.7; }
+    for (const q of ranked) { if (relicOn.length >= need) break; if (relicOn.every((w) => Math.hypot(w.x - q.x, w.z - q.z) > 6)) relicOn.push(q); }
+    for (const q of ranked) { if (relicOn.length >= need) break; if (!relicOn.includes(q)) relicOn.push(q); }
+    for (const q of discs.slice(1)) {
+      const relic = relicOn.includes(q);
+      if (rd.rng.chance(d.crumble) && (!relic || d.crumble === 1)) { q.b.crumble = true; q.b.crumbleDelay = relic ? 1.3 : 0.95; q.b.crumbleBack = 3.2; continue; }
+      if (!rd.rng.chance(d.drift) || (relic && d.drift < 1)) continue;
+      // drifts to and fro across the way it is reached, if there is room for it
+      for (let k = 0; k < 8; k++) {
+        const a = roomy ? q.link + (rd.rng.chance(0.5) ? 1 : -1) * (Math.PI / 2 + rd.rng.range(-0.5, 0.5)) : rd.rng.range(0, TAU), far = roomy ? 2.3 : 2.6;
+        const tx = q.x + Math.cos(a) * far, tz = q.z + Math.sin(a) * far;
+        if (Math.hypot(tx, tz) > R - q.r - 1.6) continue;
+        if (!discs.every((w) => w === q || Math.hypot(w.x - tx, w.z - tz) > w.r + q.r + (w.b.moveA ? 1.4 : 0.8))) continue;
+        q.b.moveA = [q.x, q.z]; q.b.moveB = [tx, tz]; q.b.moveSpeed = roomy ? rd.rng.range(0.6, 1.0) : 0.7;
+        if (roomy) q.b.moveT = 0;
+        break;
       }
     }
-    rd.begin = () => {
+    rd.begins.push(() => {
       Terrain.dropFloor(true); Audio.play('rumble'); FX.shake(0.8);
-      for (const d of relicOn) Pickups.spawn('relic', d.x, d.z, {}, { block: d.b });
+      for (const q of relicOn) Pickups.spawn('relic', q.x, q.z, {}, { block: q.b });
       if (rd.tier >= 2) { // dart turrets on the rim
         for (let k = 0; k < rd.tier - 1; k++) {
           const [x, z] = pol(FAR_ANG + (k ? 0.9 : -0.9), R - 2.2);
@@ -293,61 +458,73 @@ const SETUP = {
           });
         }
       }
-    };
-    rd.onRelic = () => { got++; FX.text(G.player.x, G.player.y + 2.8, G.player.z, `RELIC ${got}/${need}`, 'word'); if (got >= need) rd.finish(); };
+    });
+    rd.onRelic = () => { got++; shout(`RELIC ${got}/${need}`); if (got >= need) rd.finish(); };
     rd.parts.push((dt) => {
       rd.objective = `Relics  ${got} of ${need}`;
       strikeT -= dt;
-      if (strikeT <= 0 && !rd.done) { // the Eye hurries you along
+      if (strikeT <= 0 && !rd.done && d.crumble < 1) { // the Eye hurries you along; crumbling stones do that by themselves
         strikeT = 5.2 - rd.tier * 0.6;
         const b = playerBlock();
         if (b) { const c = Terrain.centreOf(b); bombard(c.x, c.z, Math.min(b.r1, 2.3), 1.4, 16); }
       }
     });
-    rd.cleanup = () => { Terrain.dropFloor(false); };
+    rd.ends.push(() => Terrain.dropFloor(false));
   },
 
   // ---- gas flood: the low ground becomes death, sections of floor rise as refuge ----
-  gas(rd) {
+  miasma(rd) {
     G.arena.setPyres(false);
     const B = standardBlocks();
-    fight(rd, POOLS.terrain, 3, 3 + rd.i * 0.7);
+    fight(rd, { pool: 'terrain', waves: 3, load: 0.94 });
     rd.objLock = true;
     let phase = 'calm', t = 6.5, up = [];
-    rd.begin = () => dispense(rd);
+    rd.begins.push(() => dispense(rd));
     rd.parts.push((dt) => {
       t -= dt;
-      const foes = livingEnemies() + rd.pending.length;
-      const base = `Wave ${Math.max(1, rd.waveIdx + 1)} of ${rd.waves.length} · ${foes} ${foes === 1 ? 'foe' : 'foes'}`;
-      if (phase === 'calm') { rd.objective = base; if (t <= 0 && !rd.done) { phase = 'rise'; t = 2.6; raise(); } }
+      if (phase === 'calm') { rd.objective = rd.tally; if (t <= 0 && !rd.done) { phase = 'rise'; t = 2.6; up = refuge(rd, B, 5); shout('CLIMB'); } }
       else if (phase === 'rise') { rd.objective = 'The miasma rises — climb!'; if (t <= 0) { phase = 'gas'; t = 7.5 + rd.tier; Terrain.setFlood('gas', 1); Audio.play('gas'); } }
-      else if (phase === 'gas') { rd.objective = base + ' · gas ' + Math.ceil(t); if (t <= 0 || rd.done) { phase = 'drain'; t = 2.4; Terrain.setFlood('gas', 0); } }
-      else if (phase === 'drain') { rd.objective = base; if (t <= 0) { phase = 'calm'; t = 7 - rd.tier * 0.6; for (const b of up) Terrain.raise(b, 0, 1.6); up = []; } }
+      else if (phase === 'gas') { rd.objective = rd.tally + ' · gas ' + Math.ceil(t); if (t <= 0 || rd.done) { phase = 'drain'; t = 2.4; Terrain.setFlood('gas', 0); } }
+      else if (phase === 'drain') { rd.objective = rd.tally; if (t <= 0) { phase = 'calm'; t = 7 - rd.tier * 0.6; for (const b of up) Terrain.raise(b, 0, 1.6); up = []; } }
     });
-    function raise() {
-      const p = G.player;
-      const sorted = B.all.slice().sort((a, b) => dc(a) - dc(b));
-      up = [sorted[0], sorted[rd.rng.int(1, 2)]];
-      for (const b of rd.rng.shuffle(sorted.slice(3))) { if (up.length >= 5) break; up.push(b); }
-      for (const b of up) { Terrain.raise(b, 1.4, 0.75); const c = Terrain.centreOf(b); FX.dust(c.x, c.z, 10, 0.1, 5); }
-      Audio.play('rumble'); FX.shake(0.5);
-      FX.text(p.x, p.y + 3, p.z, 'CLIMB', 'word');
-      function dc(b) { const c = Terrain.centreOf(b); return Math.hypot(c.x - p.x, c.z - p.z); }
-    }
-    rd.cleanup = () => Terrain.setFlood('gas', 0);
+    rd.ends.push(() => Terrain.setFlood('gas', 0));
+  },
+
+  // ---- gas with nobody else in the pit: fewer ledges each time, and none of them last ----
+  breath(rd) {
+    G.arena.setPyres(false);
+    const B = standardBlocks();
+    let left = 44 + rd.tier * 4, phase = 'calm', t = 2.2, n = 0, up = [], hop = 0, chitT = 1.5;
+    rd.zoom = 0.8; rd.start = [0, 0];
+    rd.begins.push(() => Audio.play('horn'));
+    rd.parts.push((dt) => {
+      left -= dt; t -= dt; chitT -= dt;
+      rd.objective = (phase === 'rise' ? 'Climb!  ' : 'Survive  ') + clock(left);
+      if (left <= 0) { if (!rd.done) { Terrain.setFlood('gas', 0); rd.finish(); } return; }
+      if (phase === 'calm') {
+        if (chitT <= 0) { chitT = 1.2; const [x, z] = openSpot(4, 15, 4); Pickups.spawn('credit', x, z, { n: 5 + rd.tier * 2 }, { life: 5 }); }
+        if (t <= 0) { phase = 'rise'; t = Math.max(1.8, 2.7 - n * 0.2); up = refuge(rd, B, Math.max(2, 5 - n)); shout('CLIMB'); }
+      } else if (phase === 'rise') { if (t <= 0) { phase = 'gas'; t = 7 + rd.tier; hop = 3; Terrain.setFlood('gas', 1); Audio.play('gas'); } }
+      else if (phase === 'gas') {
+        hop -= dt;
+        const here = playerBlock();
+        if (hop <= 0 && here && here.state === 'idle' && t > 2.6) {      // the ledge underfoot gives way: its neighbours come up first
+          hop = 4.2;
+          const c = Terrain.centreOf(here), near = B.all.filter((b) => b !== here && b.state === 'idle').sort((a, b) => dist(a, c) - dist(b, c)).slice(0, 2);
+          for (const b of near) { Terrain.raise(b, 1.4, 2.6); if (!up.includes(b)) up.push(b); }
+          Terrain.crumbleBlock(here, 1.9, 5); shout('MOVE'); Audio.play('rumble'); FX.shake(0.35);
+        }
+        if (t <= 0) { phase = 'drain'; t = 1.9; Terrain.setFlood('gas', 0); }
+      } else if (t <= 0) { phase = 'calm'; t = 3.4; n++; chitT = 0.2; for (const b of B.all) Terrain.raise(b, 0, 1.8); up = []; }
+    });
+    rd.ends.push(() => Terrain.setFlood('gas', 0));
   },
 
   // ---- lava: the floor is fire, islands sink and return, relics appear on far stones ----
-  lava(rd) {
-    G.arena.setPyres(false);
-    rd.zoom = 0.76; rd.start = [0, 0]; rd.entry = 'drop';
-    const B = standardBlocks({ cr: 4.2, m0: 6.0, m1: 10.4, o0: 12.2, o1: 17.6, gap: 0.2 });
-    const heights = new Map();
-    for (const b of B.all) { const h = b === B.c ? 0.8 : rd.rng.range(0.55, 1.15); heights.set(b, h); Terrain.raise(b, h, 0.5); }
-    const need = 4 + rd.tier;
+  crucible(rd) {
+    const B = lavaField(rd), need = 4 + rd.tier;
     rd.par = need * 15;
-    let got = 0, relicBlock = null, sinkT = 7, foeT = 4, flooded = false;
-    rd.dropSpot = () => { const b = pick(B.outer.filter((q) => q.state === 'idle' && q !== playerBlock())) || B.outer[0]; const c = Terrain.centreOf(b); return [c.x, c.z]; };
+    let got = 0, relicBlock = null, foeT = 4;
     const nextRelic = () => {
       const pb = playerBlock();
       const c = B.all.filter((b) => b !== pb && b !== relicBlock && b.state === 'idle');
@@ -355,33 +532,34 @@ const SETUP = {
       const q = Terrain.centreOf(relicBlock);
       Pickups.spawn('relic', q.x, q.z, {}, { block: relicBlock });
     };
-    rd.begin = () => { nextRelic(); dispense(rd, 2, [Terrain.centreOf(B.mid[1]), Terrain.centreOf(B.mid[4])]); };
-    rd.onRelic = () => { got++; FX.text(G.player.x, G.player.y + 2.8, G.player.z, `RELIC ${got}/${need}`, 'word'); if (got >= need) rd.finish(); else nextRelic(); };
+    rd.begins.push(() => { nextRelic(); dispense(rd, 2, [Terrain.centreOf(B.mid[1]), Terrain.centreOf(B.mid[4])]); });
+    rd.onRelic = () => { got++; shout(`RELIC ${got}/${need}`); if (got >= need) rd.finish(); else nextRelic(); };
+    sinking(rd, B, () => relicBlock);
     rd.parts.push((dt) => {
       rd.objective = `Relics  ${got} of ${need}`;
-      if (!flooded && rd.t > 1.2) { flooded = true; Terrain.setFlood('lava', 1); Audio.play('fire'); Audio.play('rumble'); }
       if (rd.done) return;
-      sinkT -= dt;
-      if (sinkT <= 0) { // an island or two gives way, then returns
-        sinkT = 6.2 - rd.tier * 0.8;
-        const c = rd.rng.shuffle(B.all.filter((b) => b.state === 'idle' && b !== relicBlock));
-        for (let k = 0; k < Math.min(c.length - 4, rd.tier >= 3 ? 2 : 1); k++) Terrain.crumbleBlock(c[k], 2.0, 4.5);
-      }
       foeT -= dt;
       if (foeT <= 0) {
         foeT = 9 - rd.tier;
         if (livingEnemies() + rd.pending.length < 1 + rd.tier) rd.pending.push(rd.rng.pick(['gunner', 'spearman', 'spearman']));
       }
     });
-    rd.cleanup = () => Terrain.setFlood('lava', 0);
   },
 
-  // ---- siege: a fight while sections of the floor rise into ledges and walls ----
-  siege(rd) {
+  // ---- lava, and every island is held by someone ----
+  islands(rd) {
+    const B = lavaField(rd);
+    fight(rd, { pool: ['spearman', 'gunner', 'swordsman', 'duelist', ...(rd.tier > 1 ? ['firebrand', 'axeman'] : [])], waves: 3, load: 0.85 });
+    rd.begins.push(() => dispense(rd, 2, [Terrain.centreOf(B.mid[1]), Terrain.centreOf(B.mid[4])]));
+    sinking(rd, B, () => null, 2);
+  },
+
+  // ---- a fight while sections of the floor rise into ledges and walls ----
+  shifting(rd) {
     G.arena.setPyres(false);
     const B = standardBlocks();
-    fight(rd, POOLS.terrain, 3, 3.4 + rd.i * 0.75);
-    rd.begin = () => dispense(rd);
+    fight(rd, { pool: 'terrain', waves: 3 });
+    rd.begins.push(() => dispense(rd));
     let t = 3.5, warn = null;
     rd.parts.push((dt) => {
       t -= dt;
@@ -399,15 +577,57 @@ const SETUP = {
     });
   },
 
+  // ---- three stones to stand on until they rise; the foes never stop coming until all three are held ----
+  hold(rd) {
+    G.arena.setPyres(false);
+    const off = rd.rng.range(0, TAU), spots = [], need = 4.2 + rd.tier * 0.5;
+    for (let k = 0; k < 3; k++) {
+      const [x, z] = pol(off + (k * TAU) / 3, 10.5), b = Terrain.addDisc(x, z, 2.7, { h: 0, depth: 1.6 });
+      const grp = new THREE.Group(), ring = new THREE.Mesh(holdRing, MAT.tele(0.75)), fill = new THREE.Mesh(holdFill, MAT.tele(0.5));
+      for (const m of [ring, fill]) { m.userData.sharedGeo = true; m.renderOrder = 2; grp.add(m); }
+      fill.position.y = 0.02; fill.scale.setScalar(0.001); grp.position.set(x, 0.05, z); grp.visible = false;
+      gfx.scene.add(grp);
+      spots.push({ x, z, b, grp, ring, fill, k: 0, held: false });
+    }
+    rd.zoom = 0.8; rd.start = [0, 0]; rd.par = 58;
+    rd.goal = (p) => spots.filter((s) => !s.held).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    let foeT = 1.2, held = 0, tick = 0;
+    const pool = ['swordsman', 'duelist', 'spearman', ...(rd.tier > 1 ? ['tiger', 'gunner', 'axeman'] : [])];
+    rd.begins.push(() => { dispense(rd); for (const s of spots) s.grp.visible = true; });
+    rd.parts.push((dt) => {
+      const p = G.player, me = p.mount || p;
+      let best = 0;
+      for (const s of spots) {
+        const on = !s.held && Math.hypot(me.x - s.x, me.z - s.z) < 2.7;
+        if (!s.held) s.k = clamp01(s.k + (on ? dt / need : -dt / 14));
+        if (on) { tick -= dt; if (tick <= 0) { tick = 0.45; Audio.play('ui'); } best = s.k; }
+        s.fill.scale.setScalar(Math.max(0.001, s.held ? 1 : s.k));
+        s.ring.material.opacity = s.held ? 1 : 0.5 + 0.3 * Math.sin(rd.t * 4);
+        s.grp.position.y = 0.05 + s.b.h;
+        if (s.k >= 1 && !s.held) {
+          s.held = true; held++;
+          Terrain.raise(s.b, 1.2, 1.5); s.fill.material.opacity = 0.85;
+          shout(held < 3 ? `${held} OF 3 HELD` : 'ALL HELD'); Audio.play('bell'); Audio.play('rumble'); FX.shake(0.5); Crowd.cheer(0.6); rd.perf.flair++;
+          FX.ring(s.x, s.z, 0.5, 6, 0.5, { y: 0 });
+          if (held === 3) rd.finish();
+        }
+      }
+      rd.objective = `Stones held  ${held} of 3` + (best > 0.02 && best < 1 ? `  ·  ${Math.round(best * 100)}%` : '');
+      foeT -= dt;
+      if (foeT <= 0 && !rd.done) { foeT = 4.6 - rd.tier * 0.5; if (livingEnemies() + rd.pending.length < 2 + rd.tier) rd.pending.push({ t: rd.rng.pick(pool), hp: 0.85 }); }
+    });
+    rd.ends.push(() => { for (const s of spots) { gfx.scene.remove(s.grp); s.ring.material.dispose(); s.fill.material.dispose(); } });
+  },
+
   // ---- bosses ----
   worm(rd) {
     rd.zoom = 0.7; rd.tokens = 3; rd.par = 120;
     G.arena.setPyres(false);
-    rd.begin = () => {
+    rd.begins.push(() => {
       dispense(rd, 2);
       rd.boss = spawnEnemy('worm', 0, -4, { hpMul: 1, dmgMul: 1 });
       Audio.play('bossRoar'); FX.shake(1); Crowd.gasp(1);
-    };
+    });
     rd.parts.push(() => {
       rd.objective = 'Slay the Devourer';
       // the round ends once its death throes have played out
@@ -416,14 +636,14 @@ const SETUP = {
   },
   champion(rd) {
     rd.zoom = 0.76; rd.tokens = 3; rd.par = 120;
-    rd.begin = () => {
+    rd.begins.push(() => {
       dispense(rd, 2);
       const A = G.arena, far = A.gates.reduce((a, b) => (Math.abs(Math.atan2(Math.sin(a.ang - FAR_ANG), Math.cos(a.ang - FAR_ANG))) < Math.abs(Math.atan2(Math.sin(b.ang - FAR_ANG), Math.cos(b.ang - FAR_ANG))) ? a : b));
       const gi = A.gates.indexOf(far);
       far.target = 1; rd.gateT[gi] = 4; Audio.play('gate');
       rd.boss = spawnEnemy('champion', far.ix, far.iz, { gate: far });
       Audio.play('horn'); Crowd.cheer(0.8);
-    };
+    });
     rd.parts.push(() => {
       rd.objective = "Fell the Imperator's Hand";
       if (rd.boss && !rd.boss.alive && !rd.done) {
@@ -434,15 +654,6 @@ const SETUP = {
     });
   },
 };
-
-// the Eye punishes loitering with a bolt from above (used to season later fights)
-function eyeStrikes(rd, every) {
-  let t = every;
-  rd.parts.push((dt) => {
-    t -= dt;
-    if (t <= 0 && !rd.done && livingEnemies() > 0) { t = every * rand(0.8, 1.3); const p = G.player; bombard(p.x + rand(-1, 1), p.z + rand(-1, 1), 2.3, 1.2, 18); }
-  });
-}
 
 // ---------------------------------------------------------------- gauntlet patterns
 const PATTERN_NAMES = { spikes: 'THE TEETH', bars: 'THE WHEEL', saws: 'THE BLADES', rain: 'JUDGEMENT', rings: 'THE TREMOR' };
@@ -476,12 +687,7 @@ const PATTERNS = {
     };
   },
   saws(rd, n) {
-    const a = rd.rng.range(0, Math.PI), c = Math.cos(a), s = Math.sin(a), cnt = 4 + (rd.tier >= 2 ? 1 : 0);
-    for (let k = 0; k < cnt; k++) {
-      const off = (k - (cnt - 1) / 2) * (30 / cnt), half = Math.sqrt(Math.max(1, (R - 1.5) ** 2 - off * off));
-      const flip = k % 2 ? -1 : 1;
-      saw(-s * off - c * half * flip, c * off - s * half * flip, -s * off + c * half * flip, c * off + s * half * flip, 7.5 + rd.tier + n * 0.5);
-    }
+    layTracks(rd, 4 + (rd.tier >= 2 ? 1 : 0), 7.5 + rd.tier + n * 0.5);
     let t = 3;
     return (dt) => { t -= dt; if (t <= 0) { t = 3.2; const [x, z] = openSpot(2, 14, 0); shockwave(x, z, 9, 7, 12); Audio.play('rumble'); } };
   },

@@ -186,9 +186,30 @@ function tigerModel() {
   return TG;
 }
 
+// tack for a beast the pit has broken in: blanket, girth, seat with a high pommel and cantle (body-bone space)
+let TSADDLE = null;
+function tigerSaddle() {
+  if (TSADDLE) return TSADDLE;
+  const g = new Geo({ ink: 0.026, smooth: true });
+  for (const [z, w] of [[0.36, 0.05], [-0.16, 0.05]]) g.torus(1, w, 4, 16, { p: [0, 0.0, z], s: [z > 0 ? 0.36 : 0.27, z > 0 ? 0.46 : 0.38, 1], v: 0.12, ink: 0.6 });                 // girths
+  g.loft([[0, 0.05, 0.52, 0.42, 1.06, 1], [0, 0.03, 0.28, 0.36, 1.12, 1], [0, 0.0, 0.04, 0.27, 1.3, 1], [0, 0.03, -0.24, 0.34, 1.12, 1]], { n: 9, sides: 12, v: 0.2, capA: false, capB: false, up: [0, 1, 0] });     // blanket
+  g.sph(0.24, 10, 6, { p: [0, 0.36, 0.1], s: [0.95, 0.42, 1.35], v: 0.42 });
+  g.torus(0.17, 0.045, 5, 12, { p: [0, 0.4, 0.4], r: [0.25, 0, 0], s: [1, 1.05, 1], v: 0.7 }, PI);
+  g.torus(0.2, 0.05, 5, 12, { p: [0, 0.38, -0.2], r: [-0.3, 0, 0], s: [1, 1.15, 1], v: 0.7 }, PI);
+  g.sph(0.05, 6, 5, { p: [0, 0.6, 0.45], v: 1.4, ink: 0.6 });
+  for (const s of [-1, 1]) {
+    g.sweep([[s * 0.3, 0.1, 0.14], [s * 0.37, -0.12, 0.16], [s * 0.38, -0.34, 0.16]], 0.022, { sides: 4, v: 0.1, ink: 0.5 });
+    g.torus(0.075, 0.016, 4, 9, { p: [s * 0.385, -0.42, 0.16], r: [0, PI / 2, 0], v: 0.8, ink: 0.5 });      // stirrups
+    for (let k = 0; k < 3; k++) g.cone(0.03, 0.1, 4, { p: [s * (0.33 + k * 0.015), 0.0 - k * 0.1, 0.44 - k * 0.24], r: [0, 0, -s * 1.7], v: 0.9, sm: false, ink: 0.5 });       // bone fringe
+  }
+  TSADDLE = g.build();
+  return TSADDLE;
+}
+
 const T_KEYS = ['by', 'fx', 'hx', 'roll', 'headX', 'headY', 'jaw', 'flh', 'flk', 'frh', 'frk', 'hlh', 'hlk', 'hrh', 'hrk', 'tailX', 'tailC', 'sway'];
-function buildTiger(e) {
+function buildTiger(e, o) {
   const J = skinned(e, tigerModel());
+  if (o.saddled) part(e, tigerSaddle(), J.body);
   const P = {}, T = {};
   for (const k of T_KEYS) P[k] = T[k] = 0;
   P.by = T_BODY; P.flh = P.frh = 0.26; P.flk = P.frk = -0.5; P.hlh = P.hrh = -0.5; P.hlk = P.hrk = 0.5;
@@ -227,6 +248,8 @@ function animTiger(e, dt) {
     T.roll = 1.45 * k * e.dieSide; T.by = lerp(T_BODY, 0.42, k); T.fx = T.hx = 0;
     T.flh = T.frh = 0.5; T.hlh = T.hrh = 0.3; T.flk = T.frk = -0.2; T.hlk = T.hrk = 0.3;
     T.jaw = 0.6; T.headX = 0.5; T.headY = 0; T.tailX = -0.1; T.tailC = -0.05; T.sway = 0;
+  } else if (e.gift) {                 // saddled and waiting: it looks about, and paws the sand
+    T.headY = Math.sin(e.t * 0.7) * 0.5; T.headX = 0.1 + Math.sin(e.t * 1.3) * 0.08; T.frh = 0.26 - Math.max(0, Math.sin(e.t * 0.9) - 0.8) * 3;
   } else if (e.dazeT > 0) {            // reeling: sunk on its haunches, head hanging
     T.by = 1.02 + Math.sin(e.t * 3) * 0.03; T.roll = Math.sin(e.t * 2.4) * 0.12; T.fx = 0.16; T.hx = 0;
     T.headX = 0.75; T.headY = Math.sin(e.t * 1.9) * 0.35; T.jaw = 0.45;
@@ -735,6 +758,7 @@ function buildSpider(e, o) {
     });
   }
   e.rigW = { body: J.body, abd: J.abd, mL: J.mL, mR: J.mR, legs, by: W_BODY, pitch: 0, roll: 0, abdA: 0, mand: 0.2 };
+  if (o.saddled) part(e, WSADDLE, J.body);
   if (o.rider) {
     part(e, WSADDLE, J.body);
     const rr = makeHumanoid('rider', 1);
@@ -772,11 +796,12 @@ const footY = (x, z, e) => clamp(Terrain.heightAt(x, z), e.y - 1, e.y + 1);
 
 function animSpider(e, dt) {
   const r = e.rigW, f = e.facing, cf = Math.cos(f), sf = Math.sin(f), a = e.atk;
-  const wx = (lx, lz) => e.x + lx * sf + lz * cf, wz = (lx, lz) => e.z - lx * cf + lz * sf;
+  const S = e.size, wx = (lx, lz) => e.x + (lx * sf + lz * cf) * S, wz = (lx, lz) => e.z + (lz * sf - lx * cf) * S;
   let by = W_BODY + Math.sin(e.t * 9) * 0.03 * clamp01(e.speedNow / 2), pitch = 0, roll = 0;
   let abd = Math.sin(e.t * 2.3) * 0.06, mand = 0.25 + Math.sin(e.t * 5) * 0.15, mode = 'walk', rate = 12;
   if (!e.alive) { mode = 'dead'; by = lerp(W_BODY, 0.42, smooth(e.deadT / 0.45)); mand = 0.9; abd = -0.2; }
   else if (!e.grounded && !e.tamed) mode = 'air';
+  else if (e.gift) by = W_BODY - 0.12 + Math.sin(e.t * 1.6) * 0.05;
   else if (e.dazeT > 0) { by = 0.55 + Math.sin(e.t * 3) * 0.04; roll = Math.sin(e.t * 2.1) * 0.1; pitch = 0.12; mand = 0.6; }
   else if (e.stunT > 0) { by = 0.8; roll = Math.sin(e.t * 14) * 0.05; }
   else if (a && a.anim === 'stab') {
@@ -818,19 +843,19 @@ function animSpider(e, dt) {
       let ox, oy, oz;
       if (!a.struck) { ox = L.s * (0.95 - 0.25 * k); oy = 0.3 + 2.6 * k; oz = 2.3 - 0.7 * k; } else { ox = L.s * 0.4; oy = 0.02; oz = 3.4; }
       const q = a.struck ? 60 : 20;
-      L.fx = damp(L.fx, wx(ox, oz), q, dt); L.fz = damp(L.fz, wz(ox, oz), q, dt); L.fy = damp(L.fy, e.y + oy, q, dt);
+      L.fx = damp(L.fx, wx(ox, oz), q, dt); L.fz = damp(L.fz, wz(ox, oz), q, dt); L.fy = damp(L.fy, e.y + oy * S, q, dt);
       L.step = null;
     } else if (L.step) {
-      const S = L.step;
-      S.u += dt / stepDur;
-      const u = Math.min(1, S.u), gy = footY(hx, hz, e);
-      L.fx = lerp(S.x, hx, u); L.fz = lerp(S.z, hz, u); L.fy = lerp(S.y, gy, u) + Math.sin(u * PI) * 0.55;
-      if (S.u >= 1) { L.step = null; L.fy = gy; stepping[L.group]--; if (chance(0.2)) FX.dust(L.fx, L.fz, 1, gy + 0.05, 1); }
-    } else if (Math.hypot(L.fx - hx, L.fz - hz) > 0.8 && stepping[1 - L.group] === 0) {
+      const st = L.step;
+      st.u += dt / stepDur;
+      const u = Math.min(1, st.u), gy = footY(hx, hz, e);
+      L.fx = lerp(st.x, hx, u); L.fz = lerp(st.z, hz, u); L.fy = lerp(st.y, gy, u) + Math.sin(u * PI) * 0.55 * S;
+      if (st.u >= 1) { L.step = null; L.fy = gy; stepping[L.group]--; if (chance(0.2)) FX.dust(L.fx, L.fz, 1, gy + 0.05, 1); }
+    } else if (Math.hypot(L.fx - hx, L.fz - hz) > 0.8 * S && stepping[1 - L.group] === 0) {
       L.step = { u: 0, x: L.fx, y: L.fy, z: L.fz }; stepping[L.group]++;
     }
-    const dx = L.fx - e.x, dz = L.fz - e.z;
-    _F.set(dx * sf - dz * cf, L.fy - e.y, dx * cf + dz * sf);
+    const dx = (L.fx - e.x) / S, dz = (L.fz - e.z) / S;
+    _F.set(dx * sf - dz * cf, (L.fy - e.y) / S, dx * cf + dz * sf);
     solveLeg(L, _H, _F);
   }
   if (e.speedNow > 2 && e.alive) { e.skitT = (e.skitT || 0) - dt; if (e.skitT <= 0) { e.skitT = 0.34; Audio.play('skitter'); } }

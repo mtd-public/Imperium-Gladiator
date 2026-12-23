@@ -509,7 +509,7 @@ export class Player {
     if (Input.grenade) { this.facing = e.facing; this.throwBag(); }
     this.facing = e.facing;
     const c = Math.cos(e.facing), s = Math.sin(e.facing);
-    this.x = e.x + c * e.seat.z; this.z = e.z + s * e.seat.z; this.y = e.y + e.seat.y + (e.seatBob || 0);
+    this.x = e.x + c * e.seat.z; this.z = e.z + s * e.seat.z; this.y = e.y + e.seat.y + (e.seatBob || 0) * e.size;
     this.grounded = false; this.vy = 0;
     this.prompt = { key: glyph('pickup'), text: 'Dismount · ' + glyph('roll') + ' ' + e.def.dash, short: 'Off' };
     A.action = 'ride'; A.moving = 0;

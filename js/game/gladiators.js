@@ -186,6 +186,43 @@ TYPES.duelist = {
   loot: () => lootWeapon('dagger', 0.4),
 };
 
+// ---------------------------------------------------------------- brawler: two quick fists, a boot, and a shoulder charge
+function brawlerCharge(e, P) {
+  const len = Math.min(8.5, P.d + 2);
+  const tele = FX.teleLine(e.x, e.z, e.facing, len, 1.3, 0.62, { follow: e, followAng: true, y: e.y });
+  e.startAttack({
+    anim: 'charge', windup: 0.62, recover: 0.75, tele, track: 4, cd: 2.2,
+    during(en, dt, k) { en.atk.track = k > 0.7 ? 0 : 4; },
+    strike(en) { en.rush = len / 15; Audio.play('whoosh'); FX.dust(en.x, en.z, 6, en.y + 0.1, 4); },
+    after(en, dt) {
+      if (!(en.rush > 0)) return;
+      en.rush -= dt;
+      const wall = en.advance(15, dt), c = Math.cos(en.facing), s = Math.sin(en.facing);
+      if (hurtPlayerCircle(en.x + c * 0.5, en.z + s * 0.5, en.r + 0.45, 13 * en.dmgMul, { kb: 15, y: en.y, attacker: en, src: 'melee' })) { en.rush = 0; Audio.play('heavyHit'); }
+      else if (wall && en.hitWall) { en.rush = 0; en.endAttack(1); en.stunT = 1.5; FX.dust(en.x, en.z, 8, en.y + 0.6, 5); FX.shake(0.3); Audio.play('thunk'); }     // runs himself into the wall
+    },
+  });
+}
+TYPES.brawler = {
+  id: 'brawler', name: 'Pit Brawler', r: 0.56, mass: 2.7, hp: 46, speed: 4.2, credits: 9,
+  build(e) { buildHumanoid(e, 'brawler', 1.05); e.combo = 0; },
+  ai(e, dt) {
+    e.cd -= dt;
+    const P = stalk(e, dt, { range: 1.7, weave: 0.5 });
+    if (e.cd > 0 || !facingPlayer(e, P) || !e.canAttack()) return;
+    if (P.d < 2.5) {
+      if (e.combo > 0) { e.combo--; meleeAttack(e, { anim: 'punch', windup: 0.2, recover: 0.3, range: 1.5, arc: 1.4, dmg: 8, kb: 4, lunge: 4, cd: e.combo ? 0.05 : 1.3 }); }
+      else if (chance(0.3)) meleeAttack(e, { anim: 'kick', windup: 0.5, recover: 0.5, range: 1.8, arc: 1.2, dmg: 12, kb: 16, cd: 1.6, sound: 'heavySwing' });
+      else { e.combo = chance(0.4) ? 2 : 1; meleeAttack(e, { anim: 'punch', windup: 0.36, recover: 0.14, range: 1.5, arc: 1.4, dmg: 8, kb: 2, lunge: 4, cd: 0.05 }); }
+    } else {
+      e.combo = 0;
+      if (P.d > 4 && P.d < 9 && facingPlayer(e, P, 0.3)) { if (chance(0.5)) brawlerCharge(e, P); else e.cd = 0.8; }
+    }
+  },
+  animate: animHumanoid,
+  loot: () => (chance(0.12 * G.player.mods.loot) ? { vial: true } : {}),
+};
+
 // ---------------------------------------------------------------- spearman (and dismounted riders)
 function spearAI(e, dt) {
   e.cd -= dt;

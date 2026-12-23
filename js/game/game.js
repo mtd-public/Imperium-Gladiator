@@ -3,7 +3,7 @@
 
 import { G, saveBest, loadBest } from '../state.js';
 import { RUN_LENGTH, FAR_ANG, CAM } from '../config.js';
-import { gfx, cam, screenToWorldDir, updateCamera, clampPan } from '../core/gfx.js';
+import { gfx, cam, screenToWorldDir, updateCamera, clampPan, updateLights } from '../core/gfx.js';
 import { Input, resetGameplayInput } from '../core/input.js';
 import { damp, makeRng, rand, pick, roman, clamp01, smooth } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -161,7 +161,8 @@ export const Game = {
     const run = G.run, rd = G.round, p = G.player;
     this.setState('clear');
     Hazards.retire(); FX.clearTeles();
-    for (const e of G.enemies) if (e.alive) e.die({ noLoot: true, noReward: true });
+    for (const e of G.enemies) if (e.alive && !e.gift) e.die({ noLoot: true, noReward: true });
+    if (rd.onClear) rd.onClear();
     Terrain.setFlood('none', 0);
     const pay = this.payout(rd);
     run.lastPay = pay;
@@ -184,7 +185,7 @@ export const Game = {
     const next = run.rounds[run.round];
     UI.armory({
       boons: rollBoons(run.rng, run.boons, run.boonChoices), supplies: rollSupplies(run.rng, run), pay: run.lastPay,
-      nextLabel: next.boss ? 'Face the final round' : `Enter round ${roman(run.round + 1)}`,
+      nextLabel: next.boss ? 'Face the final round' : `Enter round ${roman(run.round + 1)}`, next,
     });
   },
 
@@ -233,7 +234,7 @@ export const Game = {
     else if (p.wrath) { mul += 0.2; tag = 'WRATH'; }
     if (!tag && perf.streak >= 2) tag = 'STREAK ×' + (perf.streak + 1);
     perf.streak++;
-    const worth = ((e.def.credits || 10) + (e.bounty || 0)) * (e.boss ? 1 : 1 + 0.04 * (rd.i - 1));
+    const worth = ((e.def.credits || 10) * (e.worth || 1) + (e.bounty || 0)) * (e.boss ? 1 : 1 + 0.04 * (rd.i - 1));
     this.addCredits(worth * mul, e.x, e.y + (e.height || 2) + 0.9, e.z, tag);
   },
   // Round payout: graded on harm taken, speed against par, and flair.
@@ -338,6 +339,7 @@ export const Game = {
 
   camera(realDt) {
     const p = G.player, A = G.arena, s = G.state;
+    if (s === 'title' || s === 'arms') updateLights(realDt, p.x, 0, p.z);
     if (s === 'title') {
       // a slow drift across the set, from the pit up to the Eye and back
       const t = this.titleT * 0.11, k = 0.5 - 0.5 * Math.cos(t);
@@ -360,6 +362,7 @@ export const Game = {
       return;
     }
     const f = p.mount || p;
+    updateLights(realDt, f.x, Math.max(-1, f.y), f.z);
     let zoom = (G.round ? G.round.zoom : 0.9) * (p.mount ? 0.9 : 1), ox = 0, oz = 0;
     if (s === 'intro') { // sweep down from the far wall to the gladiator
       const k = 1 - smooth(clamp01(this.stateT / (this.introDur * 0.85)));
@@ -406,6 +409,7 @@ export const Game = {
     const src = { from: { x: from.x, y: from.y + 1, z: from.z } };
     const w = p.weapon;
     if (p.hp < p.maxHp * 0.55) Pickups.spawn('vial', x, z, {}, src);
+    else if (G.round.noArms) Pickups.spawn('credit', x, z, { n: 12 }, src);          // no weapons may be thrown into a fist fight
     else if (w && w.maxAmmo && w.ammo < w.maxAmmo * 0.5) Pickups.spawn('clip', x, z, {}, src);
     else if (!p.bag || Math.random() < 0.5) Pickups.spawn('bag', x, z, { type: p.bag ? p.bag.type : pick(Object.keys(GRENADES)), count: 2 }, src);
     else Pickups.spawn('weapon', x, z, { weapon: makeWeapon(pick(['sword', 'axe', 'spear', 'laser', 'boltgun']), 0.8) }, src);

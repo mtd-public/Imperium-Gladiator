@@ -1,7 +1,7 @@
 // Developer harness, loaded only with ?debug in the address (after the gate).
 //   ?debug&god=1          the gladiator cannot be harmed
 //   ?debug&bot=1          an autopilot plays (soak testing)
-//   ?debug&type=lava&round=4   start straight in a given round
+//   ?debug&type=crucible&round=4   start straight in a given round (ids: js/game/roundlist.js)
 // window.__ig exposes the pieces for tests: step(), startRound(), bot(), give()...
 
 import { G } from './state.js';
@@ -13,7 +13,7 @@ import { Crowd } from './world/crowd.js';
 import { UI } from './ui/ui.js';
 import { spawnEnemy, TYPES } from './game/enemy.js';
 import { Pickups } from './game/items.js';
-import { roundDef, ROUND_TYPES } from './game/rounds.js';
+import { roundDef, planRun, ROUND_IDS } from './game/rounds.js';
 import { makeWeapon } from './items/weapons.js';
 import { TRACKS, trackCost } from './game/upgrades.js';
 import { Profile } from './game/progress.js';
@@ -21,7 +21,7 @@ import { Profile } from './game/progress.js';
 export function initDebug(Game, q) {
   G.debug = { god: q.get('god') === '1', pre: null, frozen: false, log: [] };
   const api = {
-    G, Game, Input, UI, Terrain, Crowd, FX, gfx, cam, TYPES, ROUND_TYPES, Profile,
+    G, Game, Input, UI, Terrain, Crowd, FX, gfx, cam, TYPES, ROUND_IDS, planRun, Profile,
     // advance the simulation by hand (no rendering): fast and deterministic for tests
     step(n = 1, dt = 1 / 60) {
       for (let i = 0; i < n; i++) { pollInput(dt); if (G.debug.pre) G.debug.pre(dt); Game.update(dt); endFrame(); }
@@ -44,7 +44,7 @@ export function initDebug(Game, q) {
       return G.state;
     },
     // a round with nothing in it: the gladiator alone on the sand
-    arena(type = 'beasts', i = 3) {
+    arena(type = 'feeding', i = 3) {
       api.startRound(type, i); api.skipIntro();
       const rd = G.round;
       rd.pending.length = 0; rd.waves = []; rd.parts = []; rd.update = () => {}; rd.objective = 'Test';
@@ -145,9 +145,14 @@ export function initDebug(Game, q) {
     const w = p.weapon, gun = w && (w.def.kind === 'gun' || w.def.kind === 'thrown');
     const reach = p.mount ? p.mount.r + 2 : gun ? 9 : (w ? w.def.range : 1.4);
     let mx = 0, mz = 0;
+    const stone = G.round.goal && G.round.goal(me);        // rounds won by standing somewhere say where
+    const blade = !p.weapon && !p.mount && G.pickups.find((k) => k.kind === 'weapon' && Math.abs(k.y - me.y) < 2);
     if (relic) goal = relic;
+    else if (blade) goal = blade;
+    else if (stone) goal = stone;
     else if (foe && fd < (gun ? 40 : 60)) goal = foe;
     else if (loot) goal = loot;
+    if (goal && goal === stone && Math.hypot(goal.x - me.x, goal.z - me.z) < 1.2) goal = null;
     if (goal) {
       const dx = goal.x - me.x, dz = goal.z - me.z, d = Math.hypot(dx, dz) || 1;
       if (goal === foe && d - foe.r < reach * 0.8) { mx = -dz / d * B.strafe * 0.6; mz = dx / d * B.strafe * 0.6; if (gun && fd < 5) { mx -= dx / d; mz -= dz / d; } }
@@ -161,7 +166,7 @@ export function initDebug(Game, q) {
     }
     // danger: step off flooded ground / climb when gas rises
     const danger = Terrain.dangerAt(me.x, me.z, me.y) || (Terrain.flood.type === 'gas' && Terrain.heightAt(me.x, me.z) < 0.4);
-    if (danger || (G.round.objective || '').includes('climb')) {
+    if (danger || /climb/i.test(G.round.objective || '')) {
       const b = Terrain.nearestSafe(me.x, me.z);
       if (b) { const c = Terrain.centreOf(b), dx = c.x - me.x, dz = c.z - me.z, d = Math.hypot(dx, dz) || 1; if (d > 0.8 || danger) { mx = dx / d; mz = dz / d; } }
     }

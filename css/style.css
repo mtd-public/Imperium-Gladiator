@@ -211,6 +211,10 @@ body.paused #touch-buttons, body.paused #stick { display: none !important; }
 .panel.armory { width: min(100%, 1120px); padding-top: 16px; }
 .arm-grid { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 0 26px; align-items: start; }
 .arm-col > h3:first-child { margin-top: 10px; }
+.ahead { margin: 18px 0 8px; font-size: 12px; letter-spacing: 0.08em; color: var(--mid); }
+.ahead b { color: var(--bone); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.ahead span { display: block; margin-top: 3px; }
+.ahead + .menu { margin-top: 8px; }
 .armory .cards { grid-template-columns: 1fr; gap: 6px; margin-top: 0; }
 .armory .card { min-height: 0; text-align: left; padding: 8px 12px; gap: 1px 12px; grid-template-columns: 1fr auto; align-items: baseline; }
 .armory .card b { font-size: 21px; grid-column: 1; grid-row: 1; }
@@ -302,7 +306,7 @@ body.paused #touch-buttons, body.paused #stick { display: none !important; }
   .card { min-height: 0; }
   .panel { padding: 16px 14px 14px; }
   #hud-tl { width: 44vw; }
-  .track { grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .track, .armory .track { grid-template-columns: 1fr auto; gap: 4px 10px; }
   .track .t-desc { grid-column: 1 / -1; order: 3; }
   .track .t-pips { order: 2; grid-column: 1 / -1; }
   #credits small { display: none; }

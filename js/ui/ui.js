@@ -107,8 +107,8 @@ export const UI = {
       D.tbGrenade.textContent = b ? GRENADES[b.type].one.split(' ')[0] + ' ' + b.count : 'Bomb';
     });
     // boss bar
-    const boss = rd && rd.boss && rd.boss.alive ? rd.boss : null;
-    set('boss', boss ? boss.def.name : '', (v) => { D.boss.hidden = !v; D.bossName.textContent = v; });
+    const foe = rd && (rd.boss || rd.bar), boss = foe && foe.alive && !foe.tamed ? foe : null;
+    set('boss', boss ? boss.title || boss.def.name : '', (v) => { D.boss.hidden = !v; D.bossName.textContent = v; });
     if (boss) {
       const k = clamp(boss.hp / boss.maxHp, 0, 1);
       set('bossHp', k.toFixed(3), () => { D.bossFill.style.transform = `scaleX(${k})`; D.bossLag.style.transform = `scaleX(${k})`; });
@@ -401,7 +401,7 @@ export const UI = {
   },
 
   // ---- armory (between rounds): performance report, credit upgrades, supplies, one free boon ----
-  armory({ boons, supplies, pay, nextLabel }) {
+  armory({ boons, supplies, pay, nextLabel, next: ahead }) {
     const run = G.run, p = G.player;
     const n = el('div', 'veil');
     const mm = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -421,6 +421,7 @@ export const UI = {
         <div class="arm-col">
           <h3>The Eye grants one boon</h3><div class="cards"></div>
           <h3>Supplies</h3><div class="shop"></div>
+          <p class="ahead">Next · <b>${esc(ahead.name)}</b><span>${esc(ahead.boss ? 'Nobody has walked away from this one' : ahead.sub)}</span></p>
           <div class="menu"><button type="button" class="btn primary" data-a="next">${esc(nextLabel)}</button></div>
         </div>
       </div></div>`;

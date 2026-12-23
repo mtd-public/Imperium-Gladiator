@@ -287,11 +287,14 @@ export const FX = {
   clearTeles() { for (const t of teles) t.cancel(); },
 
   // ---- floating text (damage numbers, pickups) ----
+  // Words that would land on one another are stacked. `hush` (a banner is up): the big words keep quiet.
+  hush: false,
   text(x, y, z, str, cls = '') {
-    if (!floatLayer) return;
+    const word = cls.includes('word');
+    if (!floatLayer || (word && FX.hush)) return null;
     let f = floaters.find((q) => q.t <= 0);
     if (!f) {
-      if (floaters.length > 26) return;
+      if (floaters.length > 26) return null;
       const el = document.createElement('div');
       el.className = 'floater';
       floatLayer.appendChild(el);
@@ -302,8 +305,33 @@ export const FX = {
     f.el.className = 'floater ' + cls;
     f.x = x + rand(-0.25, 0.25); f.y = y; f.z = z + rand(-0.25, 0.25);
     f.t = f.dur = cls.includes('big') ? 1.2 : 0.75;
+    f.word = word; f.who = null; f.up = 0;
+    const [cw, h] = word ? [17, 31] : /crit|big/.test(cls) ? [17, 28] : cls.includes('hurt') ? [13, 22] : cls.includes('credit') ? [12, 18] : cls.includes('dim') ? [10, 16] : [11, 19];
+    f.w = str.length * cw; f.h = h;
+    const at = worldToScreen(f.x, f.y, f.z);
+    for (let k = 0; k < 7; k++) {
+      const y0 = at.y - f.up, q = floaters.find((q) => q !== f && q.t > 0 && Math.abs(q.sx - at.x) < (q.w + f.w) / 2 && Math.abs(q.sy - y0) < (q.h + f.h) / 2);
+      if (!q) break;
+      f.up += y0 - q.sy + (q.h + f.h) / 2 + 1;
+    }
+    f.sx = at.x; f.sy = at.y - f.up;
     f.el.style.display = 'block';
+    return f;
   },
+  // Harm done to one foe in quick succession is one number, adding up.
+  tally(who, x, y, z, n, cls) {
+    const f = who.tallied;
+    if (f && f.who === who && f.t > f.dur - 0.3) {
+      f.sum += n; f.t = f.dur;
+      f.el.textContent = String(Math.round(f.sum));
+      if (cls.includes('crit') || f.sum >= 100) f.el.className = 'floater crit';
+      return;
+    }
+    const g = who.tallied = FX.text(x, y, z, String(Math.round(n)), cls);
+    if (g) { g.who = who; g.sum = n; }
+  },
+  // the big words leave at once (a banner is about to say something bigger)
+  quiet() { for (const f of floaters) if (f.word && f.t > 0) f.t = Math.min(f.t, 0.1); },
 
   // color: a CSS colour for this flash only (explosions flash warm); white otherwise
   flash(a = 0.5, color = '#fff') {
@@ -368,7 +396,8 @@ export const FX = {
       if (f.t <= 0) { f.el.style.display = 'none'; continue; }
       const k = 1 - f.t / f.dur;
       const sp = worldToScreen(f.x, f.y + k * 1.3, f.z);
-      f.el.style.transform = `translate(${sp.x.toFixed(1)}px, ${sp.y.toFixed(1)}px) translate(-50%, -50%) scale(${(1 + (1 - k) * 0.35).toFixed(2)})`;
+      f.sx = sp.x; f.sy = sp.y - f.up;
+      f.el.style.transform = `translate(${f.sx.toFixed(1)}px, ${f.sy.toFixed(1)}px) translate(-50%, -50%) scale(${(1 + (1 - k) * 0.35).toFixed(2)})`;
       f.el.style.opacity = String(clamp01(f.t / (f.dur * 0.4)));
     }
   },

@@ -33,10 +33,13 @@ export function bonePos(table) { const pos = {}; for (const r of table) pos[r[0]
 
 // One skinned mesh for a whole creature. The geometry is shared between every
 // instance of the creature; each instance owns its bones (and their texture).
-export function skinMesh(geo, rig, mat = MAT.toon) {
+// `reach`: every pose stays within this of a point a little above the root, so it need not be drawn while that is out of
+// sight. 0: its bones roam the world on their own (the Devourer), always draw it.
+export function skinMesh(geo, rig, mat = MAT.toon, reach = 5) {
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.castShadow = true; mesh.userData.sharedGeo = true;
-  mesh.frustumCulled = false;                 // poses wander far from the bind pose; there are only a handful of these
+  mesh.frustumCulled = reach > 0;
+  if (reach) mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), reach);
   mesh.bind(new THREE.Skeleton(rig.bones, rig.inverses), IDENTITY);
   return mesh;
 }
@@ -50,11 +53,11 @@ export function bakeModel(table, ink, fn) {
 }
 // A new instance of a baked model under `parent`: { J: bones by name, mesh }. The bones are posed
 // like any other Object3D, so animation code reads as a puppet of joints.
-export function instance(M, parent) {
+export function instance(M, parent, reach) {
   const R = makeBones(M.table, M.inverses);
   M.inverses = R.inverses;
   for (const b of R.roots) parent.add(b);
-  const mesh = skinMesh(M.geo, R);
+  const mesh = skinMesh(M.geo, R, MAT.toon, reach);
   parent.add(mesh);
   return { J: R.by, mesh };
 }

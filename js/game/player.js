@@ -14,7 +14,7 @@ import { WEAPONS, GRENADES, makeWeapon, bagLabel } from '../items/weapons.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle } from './combat.js';
-import { spawnProjectile, throwGrenade, Pickups, shotLook, muzzleFlash, traceShot, traceGrenade } from './items.js';
+import { spawnProjectile, returnShot, throwGrenade, Pickups, shotLook, muzzleFlash, traceShot, traceGrenade } from './items.js';
 import { AimLine } from './aim.js';
 import { victimNear, beginExecution, tickExecution } from './execute.js';
 import { Profile, CLAIM_LAURELS } from './progress.js';
@@ -36,6 +36,7 @@ const ULT_TIME = 9;
 const TOSS = { ...WEAPONS.spear, name: 'Empty gun', kind: 'toss', time: 0.32, pierce: 0 };
 const COCKED = 0.45;                  // how far into the throwing motion the arm is fully drawn back
 const TAP = 0.12;                     // a grenade button held longer than this is being aimed
+const REST = 0.32;                    // how long a blade must have been still before a blow can turn a bolt back
 
 export class Player {
   constructor() {
@@ -67,11 +68,12 @@ export class Player {
     this.kx = 0; this.kz = 0; this.iT = 1.2; this.hurtT = 0; this.slowT = 0; this.gasT = 0; this.lavaT = 0; this.inGas = false;
     this.rolling = null; this.stamina = this.maxStamina; this.stamT = 0; this.stamFlash = 0;
     this.atk = null; this.queued = false; this.combo = 0; this.plunge = false; this.fireT = 0;
+    this.parryT = 0; this.restT = 9; this.earlyT = 0; this.saidT = 0;        // turning bolts back (parries, deflect)
     this.exec = null;                 // an execution under way (execute.js)
     this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z;
     this.bagAim = 0;                  // seconds a grenade has been held ready
     this.tip = null;
-    this.secondWindUsed = false; this.prompt = null; this.raiseT = 0; this.moveX = 0; this.moveZ = 0; this.dodgeT = 0; this.airT = 0; this.jumpBuf = 0;
+    this.secondWindUsed = false; this.prompt = null; this.raiseT = 0; this.moveX = 0; this.moveZ = 0; this.dodgeT = 0; this.dodgedT = 0; this.airT = 0; this.jumpBuf = 0;
     this.root.visible = true;
     this.rig.anim.action = 'idle'; this.rig.anim.snap = true;
     this.sync(0);
@@ -123,10 +125,11 @@ export class Player {
       this.sync(dt);
       return;
     }
-    this.iT -= dt; this.hurtT -= dt; this.slowT -= dt; this.dodgeT -= dt; this.fireT -= dt; this.jumpBuf -= dt;
+    this.iT -= dt; this.hurtT -= dt; this.slowT -= dt; this.dodgeT -= dt; this.dodgedT -= dt; this.fireT -= dt; this.jumpBuf -= dt;
     this.stamT -= dt; this.stamFlash -= dt; this.raiseT -= dt;
     if (this.stamT <= 0 && this.stamina < this.maxStamina) this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER.staminaRegen * this.mods.staminaRegen * dt);
     this.updateWrath(dt);
+    this.poise(dt);
     if (Input.ult && !this.exec) this.activateUlt();
     if (Input.dropped) {              // a pause or a menu took the controls: lower whatever was being aimed
       Input.dropped = false; this.bagAim = 0;
@@ -296,6 +299,7 @@ export class Player {
     if (this.bag) this.teach('bag', 'grenade', 'Hold to aim, let go to throw', this.bag);
     if (w && w.def.kind === 'thrown') this.teach('thrown', 'attack', 'Hold to aim, let go to throw', w);
     if (w && w.def.kind === 'gun' && w.ammo <= 0) this.teach('gun', 'attack', 'Empty: throw it', w);
+    if (w && w.def.parry && G.projectiles.some((p) => p.look && p.look.id === 'foe')) this.teach('parry', 'attack', 'As a bolt lands, to send it back', w);
     if (this.tip && ((this.tip.t -= dt) <= 0 || (this.tip.of !== this.bag && this.tip.of !== w))) this.tip = null;
     if (this.bagAim > TAP) this.prompt = { key: glyph('grenade'), text: 'Let go to throw · ' + glyph('roll') + ' to keep it', tip: true };
     else if (victimNear(this)) {       // offered beside whatever else can be done here
@@ -380,6 +384,50 @@ export class Player {
       this.wear(1);
     }
     return hits;
+  }
+
+  // ---- turning bolts back ----
+  // A dagger or sword swung just as a bolt arrives sends it back at whoever fired it. The blow has to be timed: the
+  // chance lasts a fraction of a second from the press, and only a blade that was at rest gets one, so neither
+  // hammering the button nor leaning on it will do.
+  poise(dt) {
+    this.restT += dt; this.earlyT -= dt; this.saidT -= dt;
+    if (this.parryT > 0 && (this.parryT -= dt) <= 0) this.earlyT = 0.25;
+    if (!Input.press) return;
+    const w = this.weapon;
+    if (w && w.def.parry && this.restT > REST) { this.parryT = w.def.parry; this.earlyT = 0; }
+    this.restT = 0;
+  }
+  // is this hostile shot met by the blade?
+  parries(p) {
+    const w = this.weapon;
+    if (this.parryT <= 0 || !w || !w.def.parry || !p.look || p.look.id !== 'foe' || this.mount || this.rolling || this.plunge || this.exec) return false;
+    const dx = p.x - this.x, dz = p.z - this.z;
+    if (Math.hypot(dx, dz) > w.def.range * 0.75 + 0.35 || dx * p.vx + dz * p.vz > 0 || p.y < this.y - 0.2 || p.y > this.y + 2.3) return false;       // out of reach, or past already
+    return G.settings.aimAssist || Math.abs(angDiff(this.facing, Math.atan2(dz, dx))) < 1.4;
+  }
+  deflect(p) {
+    const def = this.weapon.def, f = this.facing = Math.atan2(p.z - this.z, p.x - this.x), c = Math.cos(f), s = Math.sin(f), pal = shotLook(p.kind, 'player');
+    const x = this.x + c, y = p.y, z = this.z + s;
+    returnShot(p, p.dmg * 2.2 * this.dmgMul('melee'));
+    this.parryT = Math.max(this.parryT, 0.24); this.earlyT = 0; this.restT = 9;       // the rest of a volley goes the same way, and the next blow may be timed afresh
+    // the blade is there to meet it: the swing under way leaps to its mark, or one is made for show
+    if (!this.atk || this.atk.hit) this.atk = { def, t: 0, dur: def.time, hit: true, variant: this.combo++ % 2 ? -1 : 1, lunge: 0, target: null, held: 0, waits: 0 };
+    this.atk.t = Math.max(this.atk.t, this.atk.dur * def.hitAt * 0.95);
+    const back = Math.atan2(p.vz, p.vx);
+    FX.slash(this.x + c * 0.2, this.y + 1.15, this.z + s * 0.2, f, Math.min(1.9, def.range), 2.0, { dir: this.atk.variant });
+    FX.star(x, y, z, 1.25, 'white', { dur: 0.1, points: 11 }); FX.star(x, y, z, 0.8, pal.id, { dur: 0.16, points: 7 });
+    FX.sparks(x, y, z, 12, Math.cos(back), Math.sin(back), pal.ramp);
+    FX.flare(x, y, z, { size: 2.6, grow: 1.8, dur: 0.2, color: pal.acc.core, opacity: 0.6 });
+    FX.light(x, y + 0.3, z, { color: pal.acc.core, r: 6, power: 2.2, dur: 0.22 });
+    FX.ring(x, z, 0.3, 1.9, 0.26, { y: this.y });
+    if (this.saidT <= 0) FX.text(this.x, this.y + 3, this.z, 'DEFLECTED', 'word');       // once for a volley
+    this.saidT = 0.5;
+    FX.hitstop(0.07); FX.shake(0.3); G.slowmo = Math.max(G.slowmo, 0.16); rumble(0.5, 1, 90);
+    Audio.play('deflect'); Crowd.cheer(0.22); this.addUlt(7);
+    if (G.round) G.round.perf.deflects++;
+    if (G.run) G.run.stats.deflects++;
+    this.wear(1);
   }
 
   landPlunge() {
@@ -651,8 +699,8 @@ export class Player {
     if (G.debug && G.debug.god) return false;
     if (this.mount && !o.pierce) { this.mount.hurtMounted(dmg, o); return true; }
     if (!o.pierce && this.iT > 0) {
-      if (this.dodgeT > 0 && !this.dodged) { // rolled clean through an attack
-        this.dodged = true; setTimeout(() => { this.dodged = false; }, 400);
+      if (this.dodgeT > 0 && this.dodgedT <= 0) { // rolled clean through an attack; one roll counts once
+        this.dodgedT = 0.4;
         FX.text(this.x, this.y + 2.4, this.z, 'DODGE', 'word'); this.addUlt(6); Crowd.cheer(0.18);
         if (G.round) G.round.perf.dodges++;
         G.slowmo = Math.max(G.slowmo, 0.18);

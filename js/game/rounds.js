@@ -40,7 +40,7 @@ export function makeRound(def) {
     zoom: 0.9, start: pol(DOWN, 5.5), entry: null, pending: [], spawnT: 0, gateT: [0, 0, 0, 0], idleT: 0,
     waves: [], waveIdx: -1, waveGap: 0, parts: [], begins: [], ends: [],
     // performance this round: decides the credit payout
-    perf: { taken: 0, dodges: 0, flair: 0, kills: 0, streak: 0, earned: 0 }, par: 0,
+    perf: { taken: 0, dodges: 0, deflects: 0, flair: 0, kills: 0, streak: 0, earned: 0 }, par: 0,
     onKill() { rd.idleT = 0; }, onDamage() { rd.idleT = 0; }, onTame() { rd.perf.flair += 2; if (G.run) G.run.stats.mounts++; },
     update(dt) { for (const p of rd.parts) p(dt); },
     finish() { rd.done = true; },
@@ -452,9 +452,9 @@ const SETUP = {
         for (let k = 0; k < rd.tier - 1; k++) {
           const [x, z] = pol(FAR_ANG + (k ? 0.9 : -0.9), R - 2.2);
           Terrain.addDisc(x, z, 1.2, { h: 0, depth: 1.4 });
-          turret(x, z, 3.4 - rd.tier * 0.3, (px, py, pz, ang) => {
+          turret(x, z, 3.4 - rd.tier * 0.3, (px, py, pz, ang, from) => {
             muzzleFlash(px, py, pz, ang, shotLook('bolt', 'enemy'), 6);
-            spawnProjectile({ kind: 'bolt', x: px, y: py, z: pz, ang, speed: 15, dmg: 12 * rd.dmgMul, kb: 9, life: 3.2, owner: 'enemy' });
+            spawnProjectile({ kind: 'bolt', x: px, y: py, z: pz, ang, speed: 15, dmg: 12 * rd.dmgMul, kb: 9, life: 3.2, owner: 'enemy', from });
           });
         }
       }

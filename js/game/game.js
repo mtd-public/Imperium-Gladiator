@@ -113,7 +113,7 @@ export const Game = {
       seed: s, rng: makeRng(s ^ 0x9e3779b9), rounds: planRun(s), round: 0, boons: [], boonNames: [], boonChoices: 3, reinforced: 0,
       credits: 0, earned: 0, levels: { health: 0, stamina: 0, weapon: 0, armor: 0, durability: 0 }, lastPay: null,
       laurels: 0, claims: [],
-      stats: { kills: 0, executions: 0, dealt: 0, taken: 0, time: 0, mounts: 0 },
+      stats: { kills: 0, executions: 0, dealt: 0, taken: 0, time: 0, mounts: 0, deflects: 0 },
     };
     Profile.d.runs++; Profile.seen(); Profile.save();
     UI.setWrath(false);                  // a Wrath still burning on the victory screen must not light the new run
@@ -234,6 +234,7 @@ export const Game = {
     else if (p.mount) { mul += 0.25; tag = 'TRAMPLED'; perf.flair++; }
     else if (o.src === 'plunge') { mul += 0.3; tag = 'FROM ABOVE'; perf.flair++; }
     else if (o.src === 'spear' || o.src === 'thrown') { mul += 0.3; tag = 'SKEWERED'; perf.flair++; }
+    else if (o.src === 'deflect') { mul += 0.5; tag = 'RETURNED'; perf.flair++; }
     else if (p.wrath) { mul += 0.2; tag = 'WRATH'; }
     if (!tag && perf.streak >= 2) tag = 'STREAK ×' + (perf.streak + 1);
     perf.streak++;
@@ -245,13 +246,13 @@ export const Game = {
     const p = G.player, perf = rd.perf;
     const vit = 1 - clamp01(perf.taken / (p.maxHp * 0.8));
     const speed = rd.par > 0 ? clamp01(1.5 - rd.t / rd.par) : 1;
-    const flair = Math.min(25, perf.flair * 5 + perf.dodges * 2.5);
+    const flair = Math.min(25, perf.flair * 5 + perf.dodges * 2.5 + perf.deflects * 2.5);
     const score = Math.round(45 * vit + 30 * speed + flair);
     const grade = score >= 85 ? 'S' : score >= 68 ? 'A' : score >= 50 ? 'B' : score >= 32 ? 'C' : 'D';
     const base = 18 + 5 * rd.i + (rd.def.boss ? 120 : 0);
     const fromKills = perf.earned;
     const amount = this.addCredits(base * (0.5 + (score / 100) * 1.5));
-    return { grade, score, amount, fromKills, time: rd.t, taken: Math.round(perf.taken), kills: perf.kills, dodges: perf.dodges, flair: perf.flair, untouched: perf.taken === 0 };
+    return { grade, score, amount, fromKills, time: rd.t, taken: Math.round(perf.taken), kills: perf.kills, dodges: perf.dodges, deflects: perf.deflects, flair: perf.flair, untouched: perf.taken === 0 };
   },
   weaponClaimed(w) { UI.toast(w.def.name + ' claimed', 'From now on a run can begin with it'); },
   setWrath(on) { UI.setWrath(on); if (on) Crowd.cheer(1); },
@@ -333,8 +334,8 @@ export const Game = {
     }
     FX.update(dt, realDt); Plate.update(realDt);
     G.arena.update(dt || (G.paused ? 0 : realDt), realDt);
-    Crowd.update(G.paused ? 0 : realDt);
     this.camera(realDt);
+    Crowd.update(G.paused ? 0 : realDt);           // after the camera: only those in the picture are drawn
     G.space.update(cam.tx + cam.panX, cam.tz + cam.panZ, G.time + this.titleT);
     if (G.run) UI.hud(realDt);
     const boss = G.round && G.round.boss && G.round.boss.alive;

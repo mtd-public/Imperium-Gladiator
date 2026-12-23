@@ -108,7 +108,7 @@ body[data-device="touch"] #hud-bl { bottom: auto; top: calc(86px + var(--sat)); 
 #bag-card { display: flex; align-items: baseline; gap: 8px; font-size: 12px; letter-spacing: 0.1em; }
 #bag-count { font-family: var(--display); font-size: 24px; line-height: 0.9; }
 
-#boss { position: absolute; left: 50%; bottom: calc(18px + var(--sab)); transform: translateX(-50%); width: min(62vw, 640px); text-align: center; }
+#boss { position: absolute; left: max(270px, 50vw - 320px); right: max(12px, 50vw - 320px); bottom: calc(18px + var(--sab)); text-align: center; }
 #boss-name { font-family: var(--display); font-size: clamp(18px, 3vw, 28px); text-shadow: 0 2px 0 #000, 0 0 12px #000; margin-bottom: 3px; }
 #boss-bar { height: 13px; }
 #prompt { position: absolute; left: 50%; bottom: calc(22% + var(--sab)); transform: translateX(-50%); background: rgba(0, 0, 0, 0.7); border: 1px solid var(--mid); padding: 6px 14px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
@@ -329,7 +329,7 @@ body.paused #touch-buttons, body.paused #stick { display: none !important; }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-12px); } 40% { transform: translateX(10px); } 60% { transform: translateX(-7px); } 80% { transform: translateX(4px); } }
 
 /* on glass the thumbs own the bottom corners: a boss's name sits between them, and upright, tips sit above the buttons */
-body[data-device="touch"] #boss { width: min(46vw, 640px); }
+body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(-50%); width: min(46vw, 640px); }
 
 /* portrait: the rack sits under the gladiator */
 @media (max-aspect-ratio: 1/1) {

@@ -174,6 +174,18 @@ function initMaterials() {
   MAT.toonDS = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, side: THREE.DoubleSide });
   MAT.toonDS.onBeforeCompile = patch;
   MAT.flash = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  // The toon material with a white burst around one point of the world: a blow on something too big to flash all over.
+  MAT.wound = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });
+  MAT.wound.at = new THREE.Vector4(0, 0, 0, 1.9);          // where, and how far it reaches
+  MAT.wound.onBeforeCompile = (shader) => {
+    patch(shader);
+    shader.uniforms.woundAt = { value: MAT.wound.at };
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 woundAt;').replace('#include <opaque_fragment>', `#include <opaque_fragment>
+  vec3 toWound = (viewMatrix * vec4(woundAt.xyz, 1.0)).xyz + vViewPosition;
+  float wa = atan(toWound.y, toWound.x) * 1.7507 + 0.3, wk = abs(fract(wa) - 0.5) * 2.0;                 // eleven rays, some longer than others
+  float ray = 0.36 + 0.7 * wk * wk * wk * (0.72 + 0.28 * sin(floor(wa + 0.5) * 2.4));
+  if (length(toWound) < woundAt.w * ray) gl_FragColor.rgb = vec3(1.0);`);
+  };
   MAT.white = new THREE.MeshBasicMaterial({ color: 0xffffff });
   MAT.black = new THREE.MeshBasicMaterial({ color: 0x000000 });
   MAT.tele = (opacity = 0.5, color = 0xffffff) => new THREE.MeshBasicMaterial({

@@ -63,6 +63,8 @@ const SOUNDS = {
   hit: () => { noise(0.09, 0.5, { f0: 1700, f1: 500, q: 0.8 }); tone('triangle', 240, 80, 0.12, 0.45); },
   heavyHit: () => { noise(0.16, 0.6, { f0: 900, f1: 200, type: 'lowpass' }); tone('sine', 150, 42, 0.24, 0.7); },
   clang: () => { tone('square', 1900, 1500, 0.16, 0.12); tone('triangle', 2900, 2500, 0.25, 0.12); noise(0.05, 0.3, { f0: 5000, type: 'highpass' }); },
+  // a blade meeting a bolt: a hard edge, a long clear ring, and the bolt going away again
+  deflect: () => { noise(0.05, 0.5, { f0: 6200, type: 'highpass' }); tone('square', 1240, 1900, 0.07, 0.14); tone('triangle', 2637, 2600, 0.75, 0.2); tone('sine', 3951, 3920, 0.6, 0.12); tone('sine', 1318, 1310, 0.5, 0.14); tone('sawtooth', 420, 2100, 0.16, 0.12, { delay: 0.03 }); },
   break: () => { noise(0.3, 0.5, { f0: 3800, f1: 900, q: 0.7 }); tone('square', 900, 180, 0.2, 0.2); tone('triangle', 2400, 700, 0.28, 0.15, { delay: 0.03 }); },
   hurt: () => { tone('sawtooth', 320, 90, 0.22, 0.38); noise(0.14, 0.4, { f0: 700, type: 'lowpass' }); },
   roll: () => noise(0.24, 0.2, { f0: 500, f1: 1400, q: 0.8 }),

@@ -11,7 +11,7 @@ import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { weaponModel } from '../items/models.js';
 import { WEAPONS, GRENADES, makeWeapon } from '../items/weapons.js';
-import { explode, hitEnemiesInCircle } from './combat.js';
+import { explode, hitEnemiesInCircle, nearestEnemy } from './combat.js';
 
 // ------------------------------------------------------------------ projectiles
 const slugGeo = new THREE.BoxGeometry(0.2, 0.2, 0.6);
@@ -65,36 +65,58 @@ export function muzzleFlash(x, y, z, ang, look, n = 4) {
   FX.burst(x, y, z, { n, speed: 6, up: 1.5, size: 0.08, life: 0.16, grav: 4, dirX: Math.cos(ang), dirZ: Math.sin(ang), cone: 0.4, ramp: look.ramp });
 }
 
-// o: { kind, x, y, z, ang, speed, vy, owner, dmg, pierce, grav, life, kb, stun, weapon, r, slow, pool }
+// A coloured shot's body, and the halo and light of its own colour that ride with it (not parented: the mesh turns, a
+// halo must not). Called again when a shot changes sides, since its colour says whose it is.
+function dress(p) {
+  const L = p.look = shotLook(p.kind, p.owner);
+  if (!L) return;
+  if (p.mesh) gfx.scene.remove(p.mesh);
+  dropHalo(p);
+  p.mesh = new THREE.Mesh(shotGeo(p.kind, L), MAT.toon); p.mesh.userData.sharedGeo = true;
+  if (!L.halo0) { L.halo0 = glowSprite(L.halo, 0.6, L.acc.core, false); L.halo0.material.depthTest = false; }
+  p.halo = L.halo0.clone();              // shares the template's geometry and material
+  p.lamp = FX.light(p.x, p.y, p.z, { color: L.acc.core, r: 3.4, power: 0.9 });
+  gfx.scene.add(p.mesh, p.halo);
+}
+// o: { kind, x, y, z, ang, speed, vy, owner, from (who fired it), dmg, pierce, grav, life, kb, stun, weapon, r, slow, pool }
 export function spawnProjectile(o) {
-  let mesh;
+  let mesh = null;
   const k = o.kind, look = shotLook(k, o.owner || 'enemy');
-  if (look) { mesh = new THREE.Mesh(shotGeo(k, look), MAT.toon); if (k === 'spit') mesh.scale.setScalar(o.size ?? 1); }
-  else if (k === 'spear') mesh = weaponModel('spear');
-  else if (k === 'thrown') mesh = weaponModel(o.weapon ? o.weapon.def.model : 'laser') || new THREE.Mesh(slugGeo, MAT.toon);
-  else if (k === 'web') { mesh = new THREE.Mesh(blobGeo, MAT.white); mesh.scale.setScalar(0.8); }
-  else { mesh = new THREE.Mesh(blobGeo, MAT.black); mesh.scale.setScalar(o.size ?? 1); }
-  mesh.userData.sharedGeo = true;
-  mesh.castShadow = k === 'spear' || k === 'thrown';
-  gfx.scene.add(mesh);
-  // a halo of its own colour rides with every coloured shot (not parented: the mesh turns, a halo must not)
-  let halo = null;
-  if (look) {
-    if (!look.halo0) { look.halo0 = glowSprite(look.halo, 0.6, look.acc.core, false); look.halo0.material.depthTest = false; }
-    halo = look.halo0.clone();           // shares the template's geometry and material
-    gfx.scene.add(halo);
+  if (!look) {
+    if (k === 'spear') mesh = weaponModel('spear');
+    else if (k === 'thrown') mesh = weaponModel(o.weapon ? o.weapon.def.model : 'laser') || new THREE.Mesh(slugGeo, MAT.toon);
+    else if (k === 'web') { mesh = new THREE.Mesh(blobGeo, MAT.white); mesh.scale.setScalar(0.8); }
+    else { mesh = new THREE.Mesh(blobGeo, MAT.black); mesh.scale.setScalar(o.size ?? 1); }
+    mesh.userData.sharedGeo = true;
+    mesh.castShadow = k === 'spear' || k === 'thrown';
+    gfx.scene.add(mesh);
   }
   const p = {
     kind: k, x: o.x, y: o.y ?? 1.1, z: o.z, vx: Math.cos(o.ang) * o.speed, vz: Math.sin(o.ang) * o.speed, vy: o.vy ?? 0,
     owner: o.owner || 'enemy', dmg: o.dmg ?? 10, pierce: o.pierce ?? 0, grav: o.grav ?? 0, life: o.life ?? 2.2,
     kb: o.kb ?? 4, stun: o.stun ?? 0, weapon: o.weapon || null, r: o.r ?? 0.35, slow: o.slow || 0, pool: o.pool || 0,
     mesh, hit: new Set(), spin: k === 'thrown' ? rand(14, 20) : 0, t: 0, dead: false, src: o.src || 'shot', onLand: o.onLand || null,
-    look, halo, seed: rand(0, 40), lamp: look ? FX.light(o.x, o.y ?? 1.1, o.z, { color: look.acc.core, r: 3.4, power: 0.9 }) : null,
+    look: null, halo: null, lamp: null, seed: rand(0, 40), from: o.from || null, mark: null,
   };
-  if (k === 'spit') mesh.visible = false;           // drawn as a wobbling glob instead (updateProjectiles)
+  dress(p);
+  if (k === 'spit') { p.mesh.scale.setScalar(o.size ?? 1); p.mesh.visible = false; }          // drawn as a wobbling glob instead (updateProjectiles)
   place(p);
   G.projectiles.push(p);
   return p;
+}
+// A hostile shot turned back by the gladiator's blade (Player.deflect). From here on it is theirs: in their colour, and
+// with more force than it came with. It flies at whatever loosed it, if that still stands, or at whoever is nearest its way back.
+export function returnShot(p, dmg) {
+  const back = Math.atan2(-p.vz, -p.vx), sp = Math.hypot(p.vx, p.vz) * 1.3, src = p.from;
+  const to = src && !src.dead && src.alive !== false && !src.untargetable ? src : nearestEnemy(p.x, p.z, 26, back, 1.2);
+  let ang = back, vy = 0;
+  if (to) {
+    const T = Math.max(0.05, Math.hypot(to.x - p.x, to.z - p.z) / sp), tx = to.x + (to.vx || 0) * T, tz = to.z + (to.vz || 0) * T;
+    ang = Math.atan2(tz - p.z, tx - p.x); vy = (to.y + (to.height ?? 2) * 0.5 - p.y) / T;
+  }
+  Object.assign(p, { vx: Math.cos(ang) * sp, vz: Math.sin(ang) * sp, vy, grav: 0, owner: 'player', src: 'deflect', dmg, kb: 7, stun: 0.5, pierce: 0, life: 1.8, t: 0, mark: to && to.jam ? to : null });
+  p.hit.clear();
+  dress(p); place(p);
 }
 function dropHalo(p) { if (p.halo) { gfx.scene.remove(p.halo); p.halo = null; } if (p.lamp) p.lamp.dead = true; }
 // where a coloured shot ends: a bloom of its colour and a few sparks
@@ -197,7 +219,9 @@ export function updateProjectiles(dt) {
       FX.dust(p.x, p.z, 3, gy + 0.1);
       killProjectile(p, true); continue;
     }
+    if (p.owner !== 'player' && pl && pl.alive && pl.parries(p)) pl.deflect(p);
     if (p.owner === 'player') {
+      if (p.mark && Math.hypot(p.mark.x - p.x, p.mark.z - p.z) < 0.8) { p.mark.jam(); killProjectile(p, true); continue; }      // back into the gun that fired it
       for (const e of G.enemies) {
         if (!e.alive || e.untargetable || p.hit.has(e) || (e.proxy && p.hit.has(e.proxy))) continue;
         if (!touches(e, p.x, p.y, p.z, p.r)) continue;
@@ -210,6 +234,7 @@ export function updateProjectiles(dt) {
       if (Math.hypot(pl.x - p.x, pl.z - p.z) < pl.r + p.r && p.y > pl.y - 0.2 && p.y < pl.y + 2.1) {
         const took = pl.hurt(p.dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, src: p.src });
         if (took && p.slow) pl.slowT = Math.max(pl.slowT, p.slow);
+        if (took && p.look && pl.earlyT > 0 && pl.alive) FX.text(pl.x, pl.y + 3, pl.z, 'TOO SOON', 'dim');
         if (took || !pl.rolling) { killProjectile(p, true); continue; }
       }
     }

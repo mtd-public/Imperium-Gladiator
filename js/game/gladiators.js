@@ -88,7 +88,7 @@ function rangedAttack(e, o) {
     muzzleFlash(en.x + c * 0.9, en.y + 1.3, en.z + s * 0.9, en.facing, shotLook(o.kind, 'enemy'), 3);
     spawnProjectile({
       kind: o.kind, x: en.x + c * 0.8, y: en.y + 1.3, z: en.z + s * 0.8, ang: en.facing + rand(-1, 1) * (o.spread ?? 0),
-      speed: o.speed, owner: 'enemy', dmg: o.dmg * en.dmgMul, kb: o.kb ?? 3, grav: o.grav ?? 0, vy: o.vy ?? 0, life: 2.4, src: 'shot',
+      speed: o.speed, owner: 'enemy', from: en, dmg: o.dmg * en.dmgMul, kb: o.kb ?? 3, grav: o.grav ?? 0, vy: o.vy ?? 0, life: 2.4, src: 'shot',
     });
     Audio.play(o.sound);
   }
@@ -117,7 +117,7 @@ TYPES.swordsman = {
   // the shield turns blows from the front; heavy weapons and three quick hits break the guard
   guard(e, dmg, o) {
     if (!e.blocking || e.atk || e.stunT > 0 || o.fromX === undefined) return false;
-    if (o.src !== 'melee' && o.src !== 'shot' && o.src !== 'thrown') return false;
+    if (o.src !== 'melee' && o.src !== 'shot' && o.src !== 'thrown' && o.src !== 'deflect') return false;
     if (Math.abs(angDiff(e.facing, Math.atan2(o.fromZ - e.z, o.fromX - e.x))) > 1.15) return false;
     Audio.play('clang');
     FX.sparks(e.x + Math.cos(e.facing) * 0.5, e.y + 1.2, e.z + Math.sin(e.facing) * 0.5, 7, Math.cos(e.facing), Math.sin(e.facing));

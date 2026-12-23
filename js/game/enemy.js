@@ -26,7 +26,7 @@ export class Enemy {
     this.dmgMul = o.dmgMul || 1; this.speed = def.speed * (o.speedMul || 1);
     this.facing = Math.atan2(-z, -x);
     this.alive = true; this.t = rand(0, 5); this.deadT = 0;
-    this.kx = 0; this.kz = 0; this.stunT = 0; this.flashT = 0; this.hitT = 0;
+    this.kx = 0; this.kz = 0; this.stunT = 0; this.flashT = -1; this.hitT = 0;
     this.atk = null; this.cd = rand(0.5, 1.6); this.state = 'idle'; this.stateT = 0;
     this.untargetable = false; this.mountable = false; this.tamed = false; this.dazeT = 0; this.wasDazed = false;
     this.downT = 0; this.wasDowned = false; this.openT = 0; this.doomed = false; this.slain = null;      // see fallToKnees() and execute.js
@@ -95,8 +95,7 @@ export class Enemy {
     dmg = Math.max(1, dmg);
     this.hp -= dmg;
     if (this.hp <= 0 && this.def.lastStand && !this.wasDowned) this.hp = 1;          // a boss is not simply killed: it falls to its knees first
-    this.flashT = 0.08; this.hitT = 0.2;
-    for (const m of this.meshes) m.material = MAT.flash;
+    this.hitT = 0.2; this.blink(o.part);
     const fx = o.fromX ?? this.x, fz = o.fromZ ?? this.z;
     const dx = this.x - fx, dz = this.z - fz, l = Math.hypot(dx, dz) || 1;
     if (o.kb && !this.tamed) {
@@ -111,7 +110,7 @@ export class Enemy {
       FX.blood(at.x, at.y + at.height * 0.55, at.z, dx, dz, o.heavy ? 12 : 7);
       if (o.src === 'melee' || o.src === 'plunge' || o.src === 'thrown') FX.star(at.x - (dx / l) * at.r * 0.7, at.y + at.height * 0.55, at.z - (dz / l) * at.r * 0.7, Math.min(1.15, 0.42 + dmg * 0.012), 'white', { dur: o.heavy ? 0.13 : 0.09 });
       const m = o.part ? o.part.mul : 1;
-      if (G.settings.damageNumbers) FX.text(at.x, at.y + at.height + 0.3, at.z, String(Math.round(dmg)), dmg >= 40 || m > 1 ? 'crit' : m < 1 ? 'dim' : '');
+      if (G.settings.damageNumbers) FX.tally(at, at.x, at.y + at.height + 0.3, at.z, dmg, dmg >= 40 || m > 1 ? 'crit' : m < 1 ? 'dim' : '');
     }
     const killed = this.hp <= 0;
     if (o.src !== 'hazard' && G.player) G.player.onDealt(dmg, this, killed, o);
@@ -214,13 +213,20 @@ export class Enemy {
     if (this.def.animate) this.def.animate(this, dt);
     this.sync(dt);
   }
+  // White for a moment when struck. A stream of blows makes it flicker, never a white cut-out; something as big as the
+  // Devourer lights up only around the wound (`def.wound`, see MAT.wound).
+  blink(at) {
+    if (this.flashT > -0.12) return;
+    this.flashT = 0.08;
+    if (this.def.wound) { const b = at || this, k = b.r * 0.55; MAT.wound.at.set(b.x + k, b.y + b.height * 0.5 + k, b.z + k, b.r * 1.25); }      // on the side of it that is seen
+    for (const m of this.meshes) m.material = this.def.wound ? MAT.wound : MAT.flash;
+  }
   tickFlash(dt) {
-    if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) for (const m of this.meshes) m.material = m.userData.mat; }
+    if (this.flashT > -1 && (this.flashT -= dt) <= 0) for (const m of this.meshes) if (m.material !== m.userData.mat) m.material = m.userData.mat;
   }
   hurtMounted(dmg, o) {
     if (!this.alive) return;
-    this.hp -= dmg; this.flashT = 0.08;
-    for (const m of this.meshes) m.material = MAT.flash;
+    this.hp -= dmg; this.blink();
     FX.blood(this.x, this.y + this.height * 0.5, this.z, 0, 0, 6);
     Audio.play('hit'); FX.shake(0.25);
     if (G.settings.damageNumbers) FX.text(this.x, this.y + this.height + 0.3, this.z, '-' + Math.round(dmg), 'dim');

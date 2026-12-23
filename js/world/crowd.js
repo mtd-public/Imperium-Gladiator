@@ -4,8 +4,11 @@
 //   Crowd.cheer(0..1)  Crowd.boo(0..1)  Crowd.gasp()  Crowd.wave()
 //
 // joy / anger / awe decay on their own; whoever runs the round feeds them.
+//
+// Only the part of the crowd that is in the picture is posed and drawn: each frame its members are
+// packed to the front of the instance buffers.
 
-import { THREE, Geo, MAT } from '../core/gfx.js';
+import { THREE, Geo, MAT, gfx, cam } from '../core/gfx.js';
 import { TAU, clamp01, damp } from '../core/util.js';
 import { FAR_ANG } from '../config.js';
 import { FX } from '../core/fx.js';
@@ -53,26 +56,28 @@ function armGeo() {
 export const Crowd = {
   joy: 0, anger: 0, awe: 0,          // targets, set by cheer()/boo()/gasp()
   j: 0, a: 0, w: 0,                  // smoothed values that drive the animation
-  t: 0, waveAt: -1, cursor: 0, spots: [], bodies: [], arms: null, tossT: 0,
+  t: 0, waveAt: -1, frame: 0, spots: [], bodies: [], arms: null, tossT: 0,
+  M: null, tint: null, seen: null, was: null,      // everyone's matrices (body, right arm, left arm), tones, and who was in the picture last time
 
   init(arena) {
     const spots = this.spots = arena.crowdSpots;
     const group = arena.group;
     const byKind = [[], [], []];
-    spots.forEach((s, i) => { s.kind3 = s.style % 3; s.slot = byKind[s.kind3].length; byKind[s.kind3].push(i); });
+    spots.forEach((s, i) => { s.kind3 = s.style % 3; byKind[s.kind3].push(i); });
     this.bodies = byKind.map((list, k) => {
       const m = new THREE.InstancedMesh(bodyGeo(k), MAT.toon, Math.max(1, list.length));
-      m.count = list.length; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false;
-      list.forEach((i, slot) => { _c.setScalar(spots[i].tone); m.setColorAt(slot, _c); });
+      m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, _c);
       group.add(m);
       return m;
     });
     this.arms = new THREE.InstancedMesh(armGeo(), MAT.toon, spots.length * 2);
-    this.arms.castShadow = false; this.arms.frustumCulled = false;
-    spots.forEach((s, i) => { _c.setScalar(0.7 + s.tone * 0.3); this.arms.setColorAt(i * 2, _c); this.arms.setColorAt(i * 2 + 1, _c); });
+    this.arms.castShadow = false; this.arms.frustumCulled = false; this.arms.setColorAt(0, _c);
     group.add(this.arms);
+    this.M = new Float32Array(spots.length * 48);
+    this.tint = spots.map((s) => [_c.setScalar(s.tone).r, _c.setScalar(0.7 + s.tone * 0.3).r]);
+    this.seen = new Uint8Array(spots.length); this.was = new Uint8Array(spots.length);
     for (let i = 0; i < spots.length; i++) this.pose(i);
-    this.flush();
+    this.place(false);
   },
 
   cheer(a = 0.5) { this.joy = Math.min(1, this.joy + a); this.anger *= 1 - Math.min(1, a); },
@@ -83,9 +88,42 @@ export const Crowd = {
   // overall noise level, for the audio bed
   get noise() { return clamp01(this.j * 0.9 + this.a * 0.7 + this.w * 0.3); },
 
-  flush() {
-    for (const b of this.bodies) { b.instanceMatrix.needsUpdate = true; }
-    this.arms.instanceMatrix.needsUpdate = true;
+  // Find who is in the picture, pose them (a quarter of them a frame will do for a crowd that is only murmuring), and pack
+  // them for drawing.
+  place(all) {
+    const S = this.spots, seen = this.seen, was = this.was, c = gfx.camera;
+    c.updateMatrixWorld();
+    const v = c.matrixWorldInverse.elements, w = cam.viewW / 2 + 1, h = cam.viewH / 2 + 2.4, n = [0, 0, 0];
+    let moved = false, a = 0;
+    this.frame = (this.frame + 1) & 3;
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i], x = v[0] * s.x + v[4] * s.y + v[8] * s.z + v[12], y = v[1] * s.x + v[5] * s.y + v[9] * s.z + v[13];
+      const now = x > -w && x < w && y > -h && y < h ? 1 : 0;
+      was[i] = seen[i]; seen[i] = now;
+      if (now !== was[i]) moved = true;
+      if (!now) continue;
+      if (all || !was[i] || (i & 3) === this.frame) this.pose(i);
+      const k = i * 48;
+      this.bodies[s.kind3].instanceMatrix.array.set(this.M.subarray(k, k + 16), 16 * n[s.kind3]++);
+      this.arms.instanceMatrix.array.set(this.M.subarray(k + 16, k + 48), 32 * a++);
+    }
+    if (moved) {                                             // the same people sit in new places in the buffers
+      const t = [0, 0, 0]; let b = 0;
+      for (let i = 0; i < S.length; i++) if (seen[i]) {
+        const q = S[i].kind3, col = this.bodies[q].instanceColor.array, arm = this.arms.instanceColor.array, [x, y] = this.tint[i];
+        col.fill(x, t[q] * 3, t[q] * 3 + 3); t[q]++; arm.fill(y, b * 6, b * 6 + 6); b++;
+      }
+    }
+    const draw = (m, count) => {
+      m.count = count; m.visible = count > 0;
+      if (!count) return;
+      for (const [att, size] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) {
+        if (att === m.instanceColor && !moved) continue;
+        att.clearUpdateRanges(); att.addUpdateRange(0, count * size); att.needsUpdate = true;
+      }
+    };
+    this.bodies.forEach((m, q) => draw(m, n[q]));
+    draw(this.arms, a * 2);
   },
 
   pose(i) {
@@ -100,7 +138,7 @@ export const Crowd = {
     const roll = Math.sin(t * 0.9 + s.ph) * 0.03 + A * Math.sin(t * 7.3 + s.ph) * 0.1 + J * Math.sin(t * 4.6 + s.ph) * 0.08;
     const yaw = s.yaw + Math.sin(t * 0.37 + s.ph * 3) * 0.16 * (1 - J - A > 0 ? 1 - J - A : 0);
     _m.compose(_p.set(s.x, s.y + hop, s.z), _q.setFromEuler(_e.set(lean, yaw, roll, 'YXZ')), _s.setScalar(s.s));
-    this.bodies[s.kind3].setMatrixAt(s.slot, _m);
+    _m.toArray(this.M, i * 48);
 
     // arms: raise (0 hanging .. PI overhead) and spread (outward angle; negative crosses in front)
     let rR = 0.12, rL = 0.12, sR = 0.1, sL = 0.1;
@@ -139,7 +177,7 @@ export const Crowd = {
       _d.set(sx * Math.sin(sp), -Math.cos(raise) * Math.cos(sp), Math.sin(raise) * Math.cos(sp));
       _am.compose(_p.set(sx * sh[0], sh[1], 0.03), _q.setFromUnitVectors(DOWN, _d), _one);
       _am.premultiply(_m);
-      this.arms.setMatrixAt(i * 2 + k, _am);
+      _am.toArray(this.M, i * 48 + 16 + k * 16);
     }
   },
 
@@ -154,11 +192,7 @@ export const Crowd = {
     if (this.waveAt >= 0) { this.waveAt += dt * 1.9; if (this.waveAt > 3.3) this.waveAt = -1; }
     const n = this.spots.length;
     if (!n) return;
-    const active = this.j + this.a + this.w > 0.03 || this.waveAt >= 0;
-    const count = active ? n : Math.ceil(n / 4);
-    for (let k = 0; k < count; k++) this.pose((this.cursor + k) % n);
-    this.cursor = (this.cursor + count) % n;
-    this.flush();
+    this.place(this.j + this.a + this.w > 0.03 || this.waveAt >= 0);
     // things get thrown: pale petals in triumph, dark refuse in disgust
     this.tossT -= dt;
     if (this.tossT <= 0 && FX.ready) {

@@ -30,7 +30,7 @@ export async function warmUp(report = () => {}) {
       render();
       await step();
     }
-    for (const e of G.enemies) for (const m of e.meshes) m.material = MAT.flash;
+    for (const e of G.enemies) for (const m of e.meshes) m.material = e.def.wound ? MAT.wound : MAT.flash;
     render();
     await step();
   } finally {

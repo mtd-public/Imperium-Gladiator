@@ -40,6 +40,7 @@ export function initDebug(Game, q) {
         if (inp.grenadeHeld) Input.grenadeHeld = true;
         if (first && inp.grenade && !inp.grenadeHeld) Input.grenadeUp = true;      // a tap: down and up at once
         if (first) for (const k of ['attack', 'roll', 'jump', 'pickup', 'grenade', 'ult', 'pause']) if (inp[k]) Input[k] = true;
+        if (first && inp.attack) Input.press = true;
         first = false;
       };
       for (let i = 0; i < n; i++) api.step(1, dt);
@@ -75,7 +76,7 @@ export function initDebug(Game, q) {
     },
     look(x, z, zoom = 1, y = 0) {
       cam.tx = x; cam.tz = z; cam.ty = y; cam.panX = cam.panZ = 0; cam.zoom = zoom; cam.zoomUser = 1; cam.zoomFx = 1;
-      updateCamera(0.001, 0.001, 0); render();
+      updateCamera(0.001, 0.001, 0); Crowd.place(false); render();
     },
     draw() { render(); },
     startRound(type, i = 1, seed = 4242) {

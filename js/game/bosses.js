@@ -147,7 +147,7 @@ function buildWorm(e) {
   const body = new THREE.Group();
   gfx.scene.add(body);
   e.bodyGroup = body;
-  const { J, mesh } = instance(wormModel(), body);
+  const { J, mesh } = instance(wormModel(), body, 0);
   e.meshes.push(mesh);
   e.headG = J.head; e.ruff = J.ruff; e.headUp = new THREE.Vector3(0, 1, 0);
   e.pets = [];
@@ -331,7 +331,7 @@ TYPES.wormSeg = {
 };
 
 TYPES.worm = {
-  id: 'worm', name: 'The Devourer', r: 1.45 * W_S, mass: 14, height: 2.7 * W_S, hp: 1600, speed: 6.6, credits: 150, boss: true, poise: true, kbMul: 0,
+  id: 'worm', name: 'The Devourer', r: 1.45 * W_S, mass: 14, height: 2.7 * W_S, hp: 1600, speed: 6.6, credits: 150, boss: true, poise: true, kbMul: 0, wound: true,
   build: buildWorm,
   init(e) {
     e.flying = true; e.multi = true;

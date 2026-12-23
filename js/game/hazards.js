@@ -111,7 +111,7 @@ export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
   gfx.scene.add(grp);
   Audio.play('fire');
   const h = {
-    kind: 'bars', x: cx, z: cz, ang: o.ang ?? rand(0, TAU), len: 0, target: len, speed, dead: false, t: 0, off: false, tick: 0,
+    kind: 'bars', x: cx, z: cz, arms, ang: o.ang ?? rand(0, TAU), len: 0, target: len, speed, dead: false, t: 0, off: false, tick: 0,
     update(dt) {
       h.t += dt;
       h.len = damp(h.len, h.off ? 0 : h.target, 1.6, dt);
@@ -170,7 +170,7 @@ export function saw(x1, z1, x2, z2, speed = 7) {
   grp.add(track, holder);
   gfx.scene.add(grp);
   const h = {
-    kind: 'saw', dead: false, u: 0, dir: 1, t: 0, rise: 0, off: false, cool: 0,
+    kind: 'saw', x: x1, z: z1, dead: false, u: 0, dir: 1, t: 0, rise: 0, off: false, cool: 0,
     update(dt) {
       h.t += dt; h.cool -= dt;
       h.rise = damp(h.rise, h.off ? 0 : 1, 3, dt);
@@ -181,6 +181,7 @@ export function saw(x1, z1, x2, z2, speed = 7) {
       }
       const k = h.u * h.u * (3 - 2 * h.u);
       const bx = x1 + (x2 - x1) * k, bz = z1 + (z2 - z1) * k;
+      h.x = bx; h.z = bz;
       holder.position.set(bx, y - 0.95 + h.rise * 0.75, bz);
       blade.rotation.z -= dt * 16 * h.dir;
       if (Math.random() < dt * 24) FX.spawn(bx, y + 0.08, bz, -Math.cos(ang) * h.dir * rand(2, 6), rand(2, 5), -Math.sin(ang) * h.dir * rand(2, 6), 0.25, 0.07, 1, 26, y, RAMP.spark.from, RAMP.spark.to);
@@ -223,7 +224,7 @@ export function shockwave(x, z, maxR, speed = 9, dmg = 14, o = {}) {
   const y = o.y ?? Terrain.heightAt(x, z);
   const mark = Marks.add(RING, x, y + 0.08, z, 0.5, { w: 0.42 });
   const h = {
-    kind: 'wave', dead: false, r: o.r0 ?? 0.5, hit: false,
+    kind: 'wave', x, z, speed, dead: false, r: o.r0 ?? 0.5, hit: false,
     update(dt) {
       const prev = h.r;
       h.r += speed * dt;
@@ -259,16 +260,28 @@ export function turret(x, z, period = 3.2, fire) {
   m.castShadow = true; m.position.set(x, y, z);
   gfx.scene.add(m);
   const h = {
-    kind: 'turret', dead: false, t: rand(1, period), ang: 0, tele: null,
+    kind: 'turret', dead: false, t: rand(1, period), ang: 0, tele: null, x, y, z, height: 1.5, jamT: 0,
     update(dt) {
       const p = G.player; if (!p) return;
+      if (h.jamT > 0) {                                     // choked on its own bolt: it smokes, and hangs its barrel aside
+        h.jamT -= dt; h.puffT -= dt;
+        m.rotation.y = Math.PI / 2 - h.ang + Math.sin(h.jamT * 23) * 0.05 * Math.min(1, h.jamT);
+        if (h.puffT <= 0) { h.puffT = 0.16; FX.smoke(x + rand(-0.2, 0.2), y + 1.1, z + rand(-0.2, 0.2), 0.26, 0.8, { vy: 1.8, vx: rand(-0.3, 0.3), vz: rand(-0.3, 0.3) }); }
+        return;
+      }
       const want = Math.atan2(p.z - z, p.x - x);
       if (h.t > 0.35) h.ang = want;                         // locks on just before firing
       m.rotation.y = Math.PI / 2 - h.ang;
       h.t -= dt;
       if (h.t < 0.9 && !h.tele) h.tele = FX.teleLine(x, z, h.ang, 30, 0.4, 0.9, { y: y + 0.02 });
       if (h.tele && h.t > 0.35) h.tele.ang = h.ang;
-      if (h.t <= 0) { h.t = period; h.tele = null; fire(x + Math.cos(h.ang) * 1.1, y + 0.8, z + Math.sin(h.ang) * 1.1, h.ang); Audio.play('bolt'); }
+      if (h.t <= 0) { h.t = period; h.tele = null; fire(x + Math.cos(h.ang) * 1.1, y + 0.8, z + Math.sin(h.ang) * 1.1, h.ang, h); Audio.play('bolt'); }
+    },
+    jam() {                                                 // its bolt came back at it (returnShot)
+      h.jamT = 6; h.puffT = 0; h.t = period;
+      if (h.tele) { h.tele.cancel(); h.tele = null; }
+      FX.sparks(x, y + 0.9, z, 12); FX.debris(x, y + 0.9, z, 5, [0.1, 0.4]); FX.shake(0.2); Audio.play('break');
+      FX.text(x, y + 2.2, z, 'JAMMED', 'word');
     },
     dispose() { if (h.tele) h.tele.cancel(); disposeTree(m); },
   };

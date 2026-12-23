@@ -603,7 +603,7 @@ function buildHull(A) {
   for (let i = 0; i < 24; i++) {
     const th = (i + 0.5) * (TAU / 24), [x, z] = pol(th, R + 0.12);
     g.box(1.2, PIT_DEPTH + 1, 0.6, { p: [x, -(PIT_DEPTH + 1) / 2 - 0.5, z], r: [0, yawIn(th), 0], v: [0.05, 0.3] });
-    if (i % 3 === 0) g.box(1.2, 0.5, 0.9, { p: [x, -5.5, z], r: [0, yawIn(th), 0], v: 1.5 });
+    if (i % 3 === 0) g.box(1.2, 0.16, 0.8, { p: [x, -5.5, z], r: [0, yawIn(th), 0], v: 0.62 });
   }
   // a plain drum hull: two bands and a sparse ring of running lights
   g.tube(HR + 0.03, HR + 0.03, PIT_DEPTH + 1.5, 72, { p: [cx, -0.05 - (PIT_DEPTH + 1.5) / 2, cz], v: [0.05, 0.2] });

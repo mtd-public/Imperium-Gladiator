@@ -22,6 +22,8 @@ export const Input = {
   move: { x: 0, y: 0 },          // screen space: x right, y up
   attackHeld: false, grenadeHeld: false,
   attack: false, roll: false, rollDir: null, jump: false, pickup: false, grenade: false, ult: false, pause: false,
+  press: false,                  // the attack button, or a finger on the attack side, went down this very frame. On touch `attack` comes a
+                                 // beat later (a tap has to be told from a swipe), too late to judge a blow's timing by
   grenadeUp: false,              // the grenade button was let go (as against: the hold was lost to a pause)
   dropped: false,                // holds were just thrown away (pause, menu, focus lost): whatever was being aimed is off
   // pause free-look, accumulated per frame
@@ -35,7 +37,7 @@ export const Input = {
 };
 
 const keys = new Set();
-const edge = { attack: false, roll: false, jump: false, pickup: false, grenade: false, grenadeUp: false, ult: false, pause: false, confirm: false, back: false, navX: 0, navY: 0 };
+const edge = { attack: false, press: false, roll: false, jump: false, pickup: false, grenade: false, grenadeUp: false, ult: false, pause: false, confirm: false, back: false, navX: 0, navY: 0 };
 let kbAttack = false, mouseAttack = false, padAttack = false, touchAttack = false;
 let kbBomb = false, padBomb = false, touchBomb = false;
 
@@ -114,7 +116,7 @@ function onPointerDown(e) {
     showStick(true);
   } else if (gesture.id === null) {
     gesture.id = e.pointerId; gesture.sx = gesture.x = gesture.ax = e.clientX; gesture.sy = gesture.y = gesture.ay = e.clientY;
-    gesture.t0 = gesture.at = performance.now(); gesture.decided = null;
+    gesture.t0 = gesture.at = performance.now(); gesture.decided = null; edge.press = true;
   }
 }
 function onPointerMove(e) {
@@ -324,6 +326,7 @@ export function pollInput(dt) {
   Input.move.x = x; Input.move.y = y;
   Input.attackHeld = Input.gameplay && (kbAttack || mouseAttack || padAttack || touchAttack);
   Input.grenadeHeld = Input.gameplay && (kbBomb || padBomb || touchBomb);
+  Input.press = edge.press || (edge.attack && Input.device !== 'touch');
   Input.attack = edge.attack; Input.roll = edge.roll; Input.jump = edge.jump;
   Input.pickup = edge.pickup; Input.grenade = edge.grenade; Input.grenadeUp = edge.grenadeUp; Input.ult = edge.ult; Input.pause = edge.pause;
   Input.confirm = edge.confirm; Input.back = edge.back; Input.navX = edge.navX; Input.navY = edge.navY;

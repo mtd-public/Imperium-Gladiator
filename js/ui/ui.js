@@ -7,6 +7,7 @@ import { Input, glyph, padButton, padGlyph, nextPadButton, pressAction, releaseA
 import { PAD_ACTIONS, padBind, padDefaults } from '../core/padmap.js';
 import { applyPigment, setQuality, setLook, gfx } from '../core/gfx.js';
 import { Audio } from '../core/audio.js';
+import { FX } from '../core/fx.js';
 import { clamp, roman } from '../core/util.js';
 import { GRENADES, bagLabel } from '../items/weapons.js';
 import { TRACKS, trackCost } from '../game/upgrades.js';
@@ -135,16 +136,16 @@ export const UI = {
     set('mood', mood, (v) => { D.vfx.className = v; });
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) D.toast.hidden = true; }
     // banner timing
-    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) { D.banner.classList.add('out'); setTimeout(() => { if (bannerT <= 0) D.banner.hidden = true; }, 520); } }
+    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) { FX.hush = false; D.banner.classList.add('out'); setTimeout(() => { if (bannerT <= 0) D.banner.hidden = true; }, 520); } }
   },
 
   banner(sup, main, sub = '', dur = 2.4) {
     D.bSup.textContent = sup; D.bMain.textContent = main; D.bSub.textContent = sub;
     D.banner.hidden = false; D.banner.classList.remove('out');
     D.banner.style.animation = 'none'; void D.banner.offsetWidth; D.banner.style.animation = '';
-    bannerT = dur;
+    bannerT = dur; FX.quiet(); FX.hush = true;
   },
-  hideBanner() { bannerT = 0; D.banner.hidden = true; toastT = 0; D.toast.hidden = true; },
+  hideBanner() { bannerT = 0; FX.hush = false; D.banner.hidden = true; toastT = 0; D.toast.hidden = true; },
   // a short notice under the round number
   toast(main, sub = '', dur = 4) {
     D.toastMain.textContent = main; D.toastSub.textContent = sub; D.toast.hidden = false;
@@ -420,13 +421,14 @@ export const UI = {
 
   // ---- which gamepad button does what ----
   padButtons() {
-    const S = G.settings, n = el('div', 'veil');
+    const S = G.settings, n = el('div', 'veil'), PICK = 'Pick an action, then press the button you want for it.';
     n.innerHTML = `<div class="panel wide pads"><h2>Gamepad Buttons</h2>
       <p class="lede" id="pads-name"></p>
       <div class="rows two"></div>
-      <p id="pads-note" role="status">Pick an action, then press the button you want for it.</p>
+      <p id="pads-note" role="status">${PICK}</p>
       <div class="menu inline"><button type="button" class="btn small" data-a="usual">Defaults</button><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
     const box = n.querySelector('.rows'), note = n.querySelector('#pads-note'), name = n.querySelector('#pads-name'), rows = {};
+    name.dataset.pad = Input.padConnected + Input.padName;
     const draw = (lit = []) => {
       name.textContent = Input.padConnected ? padTitle() : 'No gamepad yet: press any button on it';
       for (const a of PAD_ACTIONS) {
@@ -448,7 +450,7 @@ export const UI = {
         kept([a.id, other && other.id], other ? `${a.name} is on ${padButton(i)} now, and ${other.name.toLowerCase()} on ${padGlyph(other.id)}.` : `${a.name} is on ${padButton(i)} now.`);
       }));
     }
-    const watch = setInterval(() => { if (!n.isConnected) clearInterval(watch); else if (name.dataset.pad !== Input.padConnected + Input.padName) { name.dataset.pad = Input.padConnected + Input.padName; draw(); } }, 400);       // plugged in, or swapped for another
+    const watch = setInterval(() => { if (!n.isConnected) clearInterval(watch); else if (name.dataset.pad !== Input.padConnected + Input.padName) { name.dataset.pad = Input.padConnected + Input.padName; note.textContent = PICK; draw(); } }, 400);       // plugged in, or swapped for another
     draw();
     wire(n, { back: () => UI.pop('pads'), usual: () => { S.pad = padDefaults(); S.padStick = 'left'; kept([], 'Every button is back where it was.'); } });
     UI.push('pads', n, { onBack: () => UI.pop('pads') });
@@ -476,6 +478,7 @@ export const UI = {
     const rows = [
       ['Move', G.settings.padStick === 'right' ? 'Right stick / D-pad' : 'Left stick / D-pad', 'W A S D', 'Left thumb: virtual stick'],
       ['Attack', `${hit} or ${P('attack2')}`, 'J or mouse', 'Tap the right side'],
+      ['Send a bolt back', `${hit} as it lands, dagger or sword in hand`, 'J or mouse as it lands, dagger or sword in hand', 'Tap as it lands, dagger or sword in hand'],
       ['Execute the beaten', `${hit} beside them`, 'J or mouse beside them', 'Tap the right side beside them'],
       ['Aim a spear, or an empty gun', `Hold ${hit}, let go to throw`, 'Hold J or mouse, let go to throw', 'Hold the right side, let go to throw'],
       ['Dodge roll (stamina)', P('roll'), 'Shift or K', 'Swipe the right side'],
@@ -489,6 +492,7 @@ export const UI = {
     n.innerHTML = `<div class="panel wide"><h2>How to Fight</h2>
       <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${esc(r[col])}</span></div>`).join('')}</div>
       <p>Weapons wear out: blades break, guns run dry and are thrown. Jump and attack to plunge. Roll through blows to dodge them.</p>
+      <p>Swing a dagger or sword just as a magenta bolt reaches you and it flies back at whoever fired it, harder than it came. One blow, well timed: hammering the button will not do it.</p>
       <p>A rival near death falls to one knee; a great beast near death reels. A white blade hangs over them: strike beside them to execute them. It mends you, feeds your Wrath, pays more, and nothing can touch you while it lasts. Left alone, they get up again.</p>
       <p>Or climb onto the reeling beast and ride it against the rest. When the Wrath gauge is full, unleash it.</p>
       <p>Every foe felled and every round survived pays credits — more for clean, fast, stylish fighting. Spend them in the armory on vitality, stamina, weapon, armour and durability.</p>
@@ -512,7 +516,7 @@ export const UI = {
         <div class="arm-col">
           <div class="report">
             <div class="grade">${pay.grade}<small>Grade</small></div>
-            <div class="line">Harm taken <b>${pay.taken}</b>${pay.untouched ? ' · <b>untouched</b>' : ''} · Time <b>${mm(pay.time)}</b> · Kills <b>${pay.kills}</b> · Dodges <b>${pay.dodges}</b> · Flair <b>${pay.flair}</b></div>
+            <div class="line">Harm taken <b>${pay.taken}</b>${pay.untouched ? ' · <b>untouched</b>' : ''} · Time <b>${mm(pay.time)}</b> · Kills <b>${pay.kills}</b> · Dodges <b>${pay.dodges}</b>${pay.deflects ? ` · Bolts returned <b>${pay.deflects}</b>` : ''} · Flair <b>${pay.flair}</b></div>
             <div class="line">Earned <b>+${pay.fromKills}</b> in the fight · <b>+${pay.amount}</b> for the round · <span class="laurel"></span> <b>+${pay.laurels}</b> laurels</div>
           </div>
           <div class="purse"></div>
@@ -600,6 +604,7 @@ export const UI = {
         <dt>Harm dealt</dt><dd>${Math.round(st.dealt)}</dd>
         <dt>Harm taken</dt><dd>${Math.round(st.taken)}</dd>
         <dt>Beasts ridden</dt><dd>${st.mounts}</dd>
+        ${st.deflects ? `<dt>Bolts returned</dt><dd>${st.deflects}</dd>` : ''}
         <dt>Time in the pit</dt><dd>${mm}:${ss}</dd>
         <dt>Credits earned</dt><dd>${run.earned}</dd>
         ${run.claims.length ? `<dt>Weapons claimed</dt><dd>${esc(run.claims.map((c) => WEAPONS[c].name).join(', '))}</dd>` : ''}

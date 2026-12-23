@@ -5,8 +5,9 @@
 // flagstone rings) or a free-standing disc. Its top carries the floor texture,
 // so a raised block reads as a piece of the ground that has lifted.
 
-import { THREE, Geo, MAT, gfx, lin, glowSprite } from '../core/gfx.js';
-import { ARENA_R as R, PIT_DEPTH, ACCENT, RAMP } from '../config.js';
+import { THREE, Geo, MAT, gfx, lin, glowSprite, firelit } from '../core/gfx.js';
+import { lavaMaterial, gasMaterial } from '../core/sprites.js';
+import { ARENA_R as R, PIT_DEPTH, ACCENT } from '../config.js';
 import { G } from '../state.js';
 import { TAU, damp, rand, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -47,57 +48,6 @@ function quad(geo, a, b, depth) {
   for (const p of v) { geo.P.push(p[0], p[1], p[2]); geo.N.push(0, 0, 1); geo.C.push(p[3], p[3], p[3]); }
 }
 
-function noiseTexture(kind) {
-  const S = 512, cv = document.createElement('canvas');
-  cv.width = cv.height = S;
-  const g = cv.getContext('2d');
-  if (kind === 'lava') {
-    // cooling crust: black plates over seams that run from ember red through orange to a
-    // yellow-white heart. Tileable via wrapped distance.
-    const F = ACCENT.fire, LUT = [[0, 0x0a0606], [0.1, 0x1a0806], [0.22, F.ember], [0.42, F.deep], [0.62, F.mid], [0.82, F.core], [1, F.hot]];
-    const heat = (v, sh) => {            // one sRGB channel of the heat colour at v
-      let i = 1; while (i < LUT.length - 1 && v > LUT[i][0]) i++;
-      const a = LUT[i - 1], b = LUT[i], k = clamp01((v - a[0]) / (b[0] - a[0]));
-      const ca = (a[1] >> sh) & 255, cb = (b[1] >> sh) & 255;
-      return Math.round(ca + (cb - ca) * k);
-    };
-    const pts = [];
-    for (let i = 0; i < 34; i++) pts.push([Math.random() * S, Math.random() * S]);
-    const img = g.createImageData(S, S), d = img.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      let d1 = 1e9, d2 = 1e9;
-      for (const p of pts) {
-        let dx = Math.abs(x - p[0]), dy = Math.abs(y - p[1]);
-        if (dx > S / 2) dx = S - dx; if (dy > S / 2) dy = S - dy;
-        const dd = dx * dx + dy * dy;
-        if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd;
-      }
-      const edge = Math.sqrt(d2) - Math.sqrt(d1);          // 0 on a seam
-      const seam = 1 - clamp01(edge / 26);
-      let v = Math.pow(seam, 2.2) * 1.15 + 0.05 + (Math.random() - 0.5) * 0.05;
-      v += clamp01(1 - Math.sqrt(d1) / 60) * 0.06;         // faint warmth in plate centres
-      const c = clamp01(v), i = (y * S + x) * 4;
-      d[i] = heat(c, 16); d[i + 1] = heat(c, 8); d[i + 2] = heat(c, 0); d[i + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
-  } else {
-    // gas: soft overlapping puffs, tileable by drawing each puff 9 times
-    g.clearRect(0, 0, S, S);
-    for (let i = 0; i < 70; i++) {
-      const x = Math.random() * S, y = Math.random() * S, r = 30 + Math.random() * 80, a = 0.1 + Math.random() * 0.16;
-      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
-        const grd = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
-        grd.addColorStop(0, `rgba(255,255,255,${a})`); grd.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = grd; g.beginPath(); g.arc(x + ox, y + oy, r, 0, TAU); g.fill();
-      }
-    }
-  }
-  const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 export const Terrain = {
   blocks: [],
   base: 0,                 // height of the open pit floor: 0, or -PIT_DEPTH once it has dropped
@@ -111,22 +61,20 @@ export const Terrain = {
     gfx.scene.add(this.group);
     // tops share the floor texture but not the floor's material (which dims when the floor drops)
     this.topMat = new THREE.MeshToonMaterial({ map: A.floorMat.map, gradientMap: MAT.gradient });
-    const lt = noiseTexture('lava'); lt.repeat.set(4, 4);
-    const lava = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 64), new THREE.MeshBasicMaterial({ map: lt }));
+    this.topMat.onBeforeCompile = firelit;
+    const lava = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 64), lavaMaterial());
     lava.rotation.x = -Math.PI / 2; lava.position.y = -1; lava.visible = false;
-    this.lava = lava; this.lavaTex = lt;
+    this.lava = lava;
     gfx.scene.add(lava);
     // a faint heat bloom over the whole pit; no depth test, or the raised stones would cut the quad in two
     this.lavaGlow = glowSprite(70, 0, ACCENT.fire.mid); this.lavaGlow.position.set(0, 0.5, 0); this.lavaGlow.visible = false;
     this.lavaGlow.material.depthTest = false;
     gfx.scene.add(this.lavaGlow);
-    for (let i = 0; i < 2; i++) {
-      const gt = noiseTexture('gas'); gt.repeat.set(2.5 + i, 2.5 + i);
-      const m = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 64),
-        new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: 0, depthWrite: false, color: 0xd8d8d8 }));
-      m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 7 + i;
-      this.gas.push({ m, t: gt });
+    for (let i = 0; i < 2; i++) {            // two sheets of vapour, one over the other
+      const m = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 64), gasMaterial(i ? 0.021 : 0.03, i ? [-0.016, 0.01] : [0.013, 0.017]));
+      m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 5 + i;
       gfx.scene.add(m);
+      this.gas.push({ m });
     }
   },
 
@@ -137,7 +85,7 @@ export const Terrain = {
     this.blocks.length = 0;
     this.base = 0; this.mode = 'solid';
     this.flood.type = 'none'; this.flood.level = 0; this.flood.target = 0;
-    if (this.lava) { this.lava.visible = false; this.lavaGlow.visible = false; for (const g of this.gas) g.m.visible = false; }
+    if (this.lava) { this.lava.visible = false; this.lavaGlow.visible = false; gfx.fire.lava.value.y = 0; for (const g of this.gas) g.m.visible = false; }
   },
 
   // o: { h: starting height, target, depth, speed, spin, crumble, tag }
@@ -272,31 +220,23 @@ export const Terrain = {
       if (f.type === 'lava') {
         this.lava.visible = f.level > 0.01;
         this.lava.position.y = 0.267 * (f.level - 0.55);          // surfaces exactly where it starts to burn (dangerAt)
-        this.lavaTex.offset.set(t * 0.012, t * 0.008);
-        const pulse = 0.82 + Math.sin(t * 2.1) * 0.1 + Math.sin(t * 5.3) * 0.05;
-        this.lava.material.color.setScalar(pulse);
         const risen = clamp01(this.lava.position.y / 0.12);      // nothing glows or bubbles before the lava breaks the surface
         this.lavaGlow.visible = true; this.lavaGlow.material.opacity = 0.07 * risen;
+        gfx.fire.lava.value.set(this.lava.position.y, risen * (0.92 + 0.08 * Math.sin(f.t * 2.3)));
         if (risen > 0.1 && Math.random() < dt * 10) { // bubbling
           const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * (R - 1), x = Math.cos(a) * r, z = Math.sin(a) * r;
           if (this.heightAt(x, z) < 0.3) {   // a gout of fire where a bubble bursts
-            FX.burst(x, 0.2, z, { n: 3, speed: 1.2, up: 5, size: 0.14, life: 0.6, grav: 12, ramp: RAMP.fire });
-            FX.flame(x, this.lava.position.y + 0.02, z, rand(0.5, 1.0), rand(0.5, 0.9));
+            FX.gout(x, this.lava.position.y, z, rand(0.2, 0.7));
           }
         }
       } else if (f.type === 'gas') {
         this.gas.forEach((g, i) => {
           g.m.visible = f.level > 0.01;
           g.m.position.y = 0.1 + f.level * (GAS_TOP - 0.1) - i * 0.18;
-          g.m.material.opacity = (i ? 0.5 : 0.62) * clamp01(f.level * 1.2);
-          g.t.offset.set(t * (i ? -0.02 : 0.016), t * (i ? 0.012 : 0.021));
+          g.m.material.uniforms.uK.value = clamp01(f.level * 1.1);
         });
-        if (f.level > 0.3 && Math.random() < dt * 14) { // wisps
-          const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * (R - 1), x = Math.cos(a) * r, z = Math.sin(a) * r;
-          if (this.heightAt(x, z) < 0.3) FX.spawn(x, 0.6, z, rand(-0.4, 0.4), rand(0.5, 1.3), rand(-0.4, 0.4), 1.4, 0.28, 0.8, -0.4);
-        }
       }
-      if (f.target === 0 && f.level < 0.01) { f.type = 'none'; f.level = 0; this.lava.visible = false; this.lavaGlow.visible = false; for (const g of this.gas) g.m.visible = false; }
+      if (f.target === 0 && f.level < 0.01) { f.type = 'none'; f.level = 0; this.lava.visible = false; this.lavaGlow.visible = false; gfx.fire.lava.value.y = 0; for (const g of this.gas) g.m.visible = false; }
     }
   },
 

@@ -42,6 +42,7 @@ export function weaponIcon(model) {
 
   const rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4 });
   const oldTarget = R.getRenderTarget(), oldColor = R.getClearColor(new THREE.Color()), oldAlpha = R.getClearAlpha();
+  gfx.fire.n.value = 0;                 // no firelight from the pit on an icon
   R.setRenderTarget(rt); R.setClearColor(0x000000, 0); R.clear(); R.render(scene, camera);
   const px = new Uint8Array(SIZE * SIZE * 4);
   R.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, px);

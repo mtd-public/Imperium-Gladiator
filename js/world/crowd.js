@@ -168,7 +168,7 @@ export const Crowd = {
         const s = this.spots[Math.floor(Math.random() * n)], d = Math.hypot(s.x, s.z), sp = 4 + Math.random() * 6;
         const joyful = this.j >= this.a;
         FX.spawn(s.x, s.y + 1.5, s.z, (-s.x / d) * sp + (Math.random() - 0.5) * 2, 3 + Math.random() * 4, (-s.z / d) * sp + (Math.random() - 0.5) * 2,
-          joyful ? 2.2 : 1.5, joyful ? 0.1 : 0.15, joyful ? 1.3 : 0.1, joyful ? 7 : 16);
+          joyful ? 2.2 : 1.5, joyful ? 0.16 : 0.2, joyful ? 0.95 : 0.12, joyful ? 7 : 16, 0, undefined, undefined, joyful ? 'petal' : 'chip');
       } else this.tossT = 0.2;
     }
   },

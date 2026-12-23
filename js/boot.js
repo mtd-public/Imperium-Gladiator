@@ -61,7 +61,7 @@ async function open() {
   cancelAnimationFrame(padLoop);
   try {
     const game = await import('./main.js');
-    await game.start();
+    await game.start((k) => { msg.textContent = `The gate rises… ${Math.round(k * 100)}%`; });
     gate.classList.add('open');
     setTimeout(() => { gate.remove(); }, 700);
   } catch (err) {

@@ -5,7 +5,7 @@ import { THREE, gfx, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
 import { ARENA_R as R, ACCENT, RAMP } from '../config.js';
 import { bakeModel, instance } from '../actors/rig.js';
-import { damp, angDiff, rand, clamp, clamp01, chance, lerp, smooth, TAU } from '../core/util.js';
+import { damp, angDiff, rand, clamp, chance, lerp, smooth, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Crowd } from '../world/crowd.js';
@@ -284,9 +284,7 @@ function animWorm(e, dt) {
 function burst(x, y, z, r) {
   FX.blood(x, y, z, 0, 0, 16);
   FX.debris(x, y, z, 6, [0.05, 0.3]);
-  FX.burst(x, y, z, { n: 8, speed: 6 * r, up: 6, size: 0.3 * r, life: 0.6, grey: [0.5, 1], grav: 14 });
-  FX.burst(x, y, z, { n: 12, speed: 7 * r, up: 7, size: 0.2 * r, life: 0.8, grav: 16, ramp: RAMP.acid });
-  FX.flare(x, y, z, { size: 2.6 * r, grow: 1.7, dur: 0.25, color: ACCENT.acid.core, opacity: 0.7 });
+  FX.gore(x, y, z, r);
   FX.shake(0.35); Audio.play('heavyHit');
 }
 
@@ -319,8 +317,10 @@ function wormSpit(e) {
   const T = 1.05, g = 20, c = e.hdir, x0 = e.px + c.x * 2.2, y0 = e.py + c.y * 2.2, z0 = e.pz + c.z * 2.2;
   spawnProjectile({ kind: 'spit', x: x0, y: y0, z: z0, ang: Math.atan2(tz - z0, tx - x0), speed: Math.hypot(tx - x0, tz - z0) / T, vy: (0.1 - y0 + 0.5 * g * T * T) / T, grav: g, owner: 'enemy', dmg: 14 * e.dmgMul, life: T + 0.6, r: 0.6, pool: 2.1, size: 1.7, kb: 4, src: 'shot' });
   FX.teleCircle(tx, tz, 2.1, T, { y: 0 });
-  FX.flare(x0, y0, z0, { size: 3.2, grow: 1.6, dur: 0.22, color: ACCENT.acid.core, opacity: 0.8 });
-  FX.burst(x0, y0, z0, { n: 9, speed: 6, up: 3, size: 0.17, life: 0.5, dirX: c.x, dirZ: c.z, cone: 0.7, ramp: RAMP.acid });
+  FX.flame(x0, y0, z0, 2.6, 0.18, { ang: Math.atan2(c.z, c.x), pal: 'acid', wide: 0.7, pull: 1 });
+  FX.flare(x0, y0, z0, { size: 3.2, grow: 1.6, dur: 0.22, color: ACCENT.acid.core, opacity: 0.6 });
+  FX.light(x0, y0, z0, { color: ACCENT.acid.core, r: 7, power: 2, dur: 0.3 });
+  FX.burst(x0, y0, z0, { n: 14, speed: 7, up: 3, size: 0.18, life: 0.6, dirX: c.x, dirZ: c.z, cone: 0.7, ramp: RAMP.acid });
   Audio.play('hiss');
 }
 

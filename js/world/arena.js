@@ -2,7 +2,8 @@
 // Tall architecture stands only on the far (up-screen) side so the isometric
 // camera always has a clear view of the pit; the near side is a low iron fence.
 
-import { THREE, Geo, MAT, gfx, archShape, archFrameShape, glowSprite } from '../core/gfx.js';
+import { THREE, Geo, MAT, gfx, archShape, archFrameShape, glowSprite, firelit } from '../core/gfx.js';
+import { Lights, standingFire } from '../core/sprites.js';
 import { ARENA_R as R, WALL_T, FAR_ANG, PIT_DEPTH, ACCENT } from '../config.js';
 import { TAU, makeRng, damp, clamp01 } from '../core/util.js';
 import { makeFloorTexture, makeSandTexture, makeBannerTexture, HATCHES } from './floortex.js';
@@ -58,6 +59,7 @@ function buildFloor(A) {
   for (const k in A.floorTex) A.floorTex[k].anisotropy = aniso;
   A.variant = 'stone';
   const mat = new THREE.MeshToonMaterial({ map: A.floorTex.stone, gradientMap: MAT.gradient });
+  mat.onBeforeCompile = firelit;
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 96), mat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -629,32 +631,20 @@ function buildHull(A) {
 
 // ------------------------------------------------------------------ flames + glows (instanced)
 function buildFlames(A) {
-  const fl = A.flames;
-  // Fire is one of the few things here that is not grey: each tongue runs from a yellow root to a
-  // red tip, self-lit (a negative vertex colour, see glowPatch) so no light or pigment can dull it.
-  const F = ACCENT.fire, fg = new Geo();
-  fg.cone(0.3, 0.95, 5, { p: [0, 0.47, 0], c: [F.hot, F.mid] });
-  fg.cone(0.18, 0.6, 4, { p: [0.16, 0.3, 0.05], c: [F.core, F.deep] });
-  fg.cone(0.16, 0.5, 4, { p: [-0.14, 0.25, -0.08], c: [F.core, F.deep] });
-  const mk = (list) => {
-    const mesh = new THREE.InstancedMesh(fg.build(), MAT.toon, list.length);
-    mesh.frustumCulled = false;
-    return mesh;
-  };
-  const wallF = fl.filter((f) => f.parent !== 'floor'), floorF = fl.filter((f) => f.parent === 'floor');
-  A.flameSets = [
-    { list: wallF, mesh: mk(wallF), parent: A.group },
-    { list: floorF, mesh: mk(floorF), parent: A.floorGroup },
-  ];
-  for (const s of A.flameSets) {
-    s.parent.add(s.mesh);
-    for (const f of s.list) {
-      const gl = glowSprite(f.s * 4.2, 0.42, F.mid);
-      gl.position.set(f.x, f.y + 0.4, f.z);
-      s.parent.add(gl);
-      f.glow = gl; f.ph = Math.random() * 100; f.k = 1;
-    }
+  // Fire is one of the few things here that is not grey. The braziers on the wall never change; the pyres in
+  // the pit throw light, and sink with the floor.
+  for (const f of A.flames) f.k = 1;
+  const wall = A.flames.filter((f) => f.parent !== 'floor');
+  A.pyreFlames = A.flames.filter((f) => f.parent === 'floor');
+  gfx.scene.add(standingFire(wall).mesh);
+  A.pyreFire = standingFire(A.pyreFlames);
+  gfx.scene.add(A.pyreFire.mesh);
+  for (const f of A.flames) {
+    f.glow = glowSprite(f.s * 4.2, 0.36, ACCENT.fire.mid);
+    f.glow.position.set(f.x, f.y + 0.4, f.z); f.ph = Math.random() * 100;
+    gfx.scene.add(f.glow);
   }
+  for (const f of A.pyreFlames) f.lamp = Lights.add(f.x, f.y + 0.7, f.z, { r: 7.5, power: 1, flicker: 0.3, keep: true });
   for (const sp of A.glowSpots || []) {
     const gl = glowSprite(sp.s, sp.o);
     gl.position.set(sp.x, sp.y, sp.z);
@@ -663,22 +653,12 @@ function buildFlames(A) {
   }
 }
 
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
 function updateArena(A, dt, realDt) {
   A.t += realDt;
   const t = A.t;
-  // flames flicker
-  for (const set of A.flameSets) {
-    set.list.forEach((f, i) => {
-      const n = Math.sin(t * 13 + f.ph) * 0.14 + Math.sin(t * 23.7 + f.ph * 2) * 0.1;
-      const s = f.s * (1 + n) * f.k;                         // k: a sinking pyre's fire gutters out
-      _m.compose(_p.set(f.x, f.y, f.z), _q.setFromEuler(_e.set(0, t * 2 + f.ph, Math.sin(t * 9 + f.ph) * 0.12)), _s.set(s, s * (1.1 + n), s));
-      set.mesh.setMatrixAt(i, _m);
-      f.glow.material.opacity = (0.36 + n * 0.5) * f.k;
-    });
-    set.mesh.instanceMatrix.needsUpdate = true;
-  }
+  // firelight flickers (the flames themselves are moved by their shader)
+  for (const f of A.flames) f.glow.material.opacity = (0.36 + (Math.sin(t * 13 + f.ph) * 0.14 + Math.sin(t * 23.7 + f.ph * 2) * 0.1) * 0.5) * f.k;
   // banners sway
   for (const b of A.banners) b.m.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.035;
   for (const sp of A.glowSpots) sp.m.material.opacity = sp.o * (0.9 + Math.sin(t * 0.8 + sp.s) * 0.1);
@@ -721,7 +701,6 @@ function updateArena(A, dt, realDt) {
     A.pyreY = damp(A.pyreY, py, 4, dt);
     A.pyreGroup.position.y = A.pyreY;
     // the fire dies as its pyre goes under, so no flame is left poking through the floor
-    for (const f of A.flameSets[1].list) { f.y = 3.35 + A.pyreY; f.glow.position.y = f.y + 0.4; f.k = clamp01(1 + A.pyreY / 3); f.glow.visible = f.k > 0; }
   }
   // floor lift (abyss rounds)
   if (Math.abs(A.floorY - A.floorTarget) > 0.001) {
@@ -731,5 +710,12 @@ function updateArena(A, dt, realDt) {
     A.floorGroup.position.y = A.floorY;
     const d = 1 - Math.min(1, -A.floorY / PIT_DEPTH) * 0.72;
     A.floorMat.color.setScalar(d);
+  }
+  // the pyres' fire goes where they go
+  const fy = 3.35 + A.pyreY + A.floorY, fk = clamp01(1 + A.pyreY / 3);
+  if (fy !== A.pyreFireY) {
+    A.pyreFireY = fy;
+    for (const f of A.pyreFlames) { f.y = fy; f.k = fk; f.glow.position.y = fy + 0.4; f.glow.visible = fk > 0; f.lamp.y = fy + 0.7; f.lamp.power = fk; }
+    A.pyreFire.place();
   }
 }

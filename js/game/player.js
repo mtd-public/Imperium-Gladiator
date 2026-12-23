@@ -2,7 +2,7 @@
 
 import { THREE, gfx, screenToWorldDir, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { PLAYER, FAR_ANG, ACCENT, RAMP } from '../config.js';
+import { PLAYER, FAR_ANG, ACCENT } from '../config.js';
 import { Input, rumble, glyph } from '../core/input.js';
 import { clamp01, damp, angDamp, angDiff, rand, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -245,9 +245,7 @@ export class Player {
       this.lavaT = 0.55;
       this.hurt(15, { src: 'lava', pierce: true, noIFrames: true });
       if (this.alive) { this.vy = 9; this.grounded = false; this.airT = 1; }
-      FX.burst(this.x, 0.3, this.z, { n: 10, speed: 3, up: 7, size: 0.16, life: 0.6, grav: 14, ramp: RAMP.fire });
-      FX.flames(this.x, 0.15, this.z, 0.5, 4, 0.9, 0.45);
-      FX.flare(this.x, 0.6, this.z, { size: 2.4, grow: 1.6, dur: 0.22, color: ACCENT.fire.mid, opacity: 0.6, additive: false });
+      FX.gout(this.x, Terrain.lava.position.y, this.z, 1);
       Audio.play('fire');
     }
     this.inGas = d === 'gas';
@@ -623,7 +621,7 @@ export class Player {
     const c = this.mount || this;
     hitEnemiesInCircle(c.x, c.z, 5.5, 22, { kb: 18, stun: 0.9, src: 'wrath' });
     FX.ring(c.x, c.z, 0.5, 9, 0.5, { y: c.y }); FX.ring(c.x, c.z, 0.3, 5.5, 0.3, { y: c.y });
-    FX.burst(c.x, c.y + 1, c.z, { n: 40, speed: 12, up: 9, size: 0.2, life: 0.7, grey: 1, grav: 10 });
+    FX.outburst(c.x, c.y, c.z);
     FX.shake(1); FX.hitstop(0.14); rumble(1, 1, 400);
     Audio.play('ult'); Audio.play('roar');
     Crowd.cheer(1); Crowd.wave();

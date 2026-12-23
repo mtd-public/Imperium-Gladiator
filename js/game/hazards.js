@@ -9,6 +9,7 @@ import { G } from '../state.js';
 import { ACCENT, RAMP } from '../config.js';
 import { TAU, rand, clamp01, segDist, damp, perFrame } from '../core/util.js';
 import { FX } from '../core/fx.js';
+import { Marks, RING } from '../core/sprites.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { hurtPlayerCircle, hitEnemiesInCircle } from './combat.js';
@@ -104,7 +105,7 @@ export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
     pivot.add(bar); bar.position.y = 0.5;
     const tip = glowSprite(1.9, 0.7, ACCENT.fire.mid); grp.add(tip);       // billboards stay out of the spinning group
     spin.add(pivot);
-    bars.push({ bar, tip });
+    bars.push({ bar, tip, lamp: FX.light(cx, y + 1.2, cz, { r: len * 0.55 + 2.2, power: 0, flicker: 0.3 }) });
   }
   grp.position.set(cx, y, cz);
   gfx.scene.add(grp);
@@ -124,8 +125,10 @@ export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
         const ex = cx + Math.cos(a) * L, ez = cz + Math.sin(a) * L;
         b.tip.position.set(ex - cx, 0.5, ez - cz);
         // flames lick up along the bar and trail in its wake; a few embers climb off it
-        if (L > 0.3) for (let n = perFrame(dt * 46); n > 0; n--) { const k = 0.08 + Math.random() * 0.92; FX.flame(cx + (ex - cx) * k, y + 0.36, cz + (ez - cz) * k, rand(0.5, 0.85), rand(0.24, 0.42)); }
-        if (Math.random() < dt * 12) { const k = Math.random(); FX.spawn(cx + (ex - cx) * k, y + 0.6, cz + (ez - cz) * k, rand(-0.5, 0.5), rand(1.5, 3.5), rand(-0.5, 0.5), 0.5, rand(0.06, 0.12), 1, -2, y, RAMP.ember.from, RAMP.ember.to); }
+        const drag = h.t > 1.1 ? h.speed * 0.74 : 0, wx = -Math.sin(a) * drag, wz = Math.cos(a) * drag;      // the bar drags its flames along, and they fall a little behind
+        if (L > 0.3) for (let n = perFrame(dt * L * 11); n > 0; n--) { const k = 0.06 + Math.random() * 0.94; FX.flame(cx + (ex - cx) * k, y + 0.34, cz + (ez - cz) * k, rand(0.75, 1.15), rand(0.26, 0.44), { vx: wx * k * L, vz: wz * k * L }); }
+        if (Math.random() < dt * 14) { const k = Math.random(); FX.spawn(cx + (ex - cx) * k, y + 0.8, cz + (ez - cz) * k, rand(-0.5, 0.5), rand(1.5, 3.5), rand(-0.5, 0.5), 0.6, rand(0.04, 0.08), 1, -2, y, RAMP.ember.from, RAMP.ember.to); }
+        b.lamp.x = cx + (ex - cx) * 0.6; b.lamp.z = cz + (ez - cz) * 0.6; b.lamp.power = 1.3 * clamp01(L / 2);
         if (p && p.alive && h.t > 0.5 && p.y < y + 0.95 && segDist(p.x, p.z, cx, cz, ex, ez) < 0.42 + p.r * 0.5) {
           const m = p.mount || p;
           p.hurt(12, { fromX: m.x - Math.cos(a + Math.PI / 2 * Math.sign(h.speed)), fromZ: m.z - Math.sin(a + Math.PI / 2 * Math.sign(h.speed)), kb: 7, src: 'fire' });
@@ -144,7 +147,7 @@ export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
       }
     },
     retire() { h.off = true; },
-    dispose() { disposeTree(grp); },
+    dispose() { disposeTree(grp); for (const b of bars) b.lamp.dead = true; },
   };
   return Hazards.add(h);
 }
@@ -191,12 +194,9 @@ export function saw(x1, z1, x2, z2, speed = 7) {
 }
 
 // ------------------------------------------------------------------ bombardment (the Eye's judgement)
-const columnGeo = new THREE.CylinderGeometry(1, 1, 60, 14, 1, true);
-columnGeo.translate(0, 30, 0);
 export function bombard(x, z, r = 2.4, delay = 1.1, dmg = 22) {
   const y = Terrain.heightAt(x, z);
   const tele = FX.teleCircle(x, z, r, delay, { y });
-  let col = null;
   const h = {
     kind: 'bombard', dead: false, t: delay, fired: false,
     update(dt) {
@@ -204,48 +204,35 @@ export function bombard(x, z, r = 2.4, delay = 1.1, dmg = 22) {
       if (!h.fired && h.t <= 0) {
         h.fired = true; h.t = 0.3;
         // a pillar of fire from the Eye, and the blast where it lands
-        col = new THREE.Group();
-        for (const [w, hex, op] of [[1, ACCENT.fire.mid, 0.7], [0.42, ACCENT.fire.hot, 1]]) {     // orange sheath, white-hot heart
-          const m = new THREE.Mesh(columnGeo, MAT.tele(op, hex)); m.userData.sharedGeo = true; m.userData.op = op;
-          m.scale.set(w, 1, w); m.renderOrder = w < 1 ? 6.1 : 6;
-          col.add(m);
-        }
-        col.scale.set(r * 0.8, 1, r * 0.8); col.position.set(x, y, z);
-        gfx.scene.add(col);
+        FX.beam(x, y, z, r * 1.7);
         FX.debris(x, y + 0.2, z, 8); FX.shake(0.45);
         const under = Terrain.blockAt(x, z);
         FX.fireball(x, y, z, r * 1.3, { floorY: y, soot: false, scorch: !(under && under.moveA) && (() => Terrain.heightAt(x, z)) });   // no mark on a drifting stone: it would be left behind
         Audio.play('zap');
         hurtPlayerCircle(x, z, r, dmg, { y, height: 3, kb: 9, src: 'bombard' });
         hitEnemiesInCircle(x, z, r, dmg * 1.4, { src: 'hazard', kb: 8, stun: 0.5 });
-      } else if (h.fired) {
-        for (const m of col.children) m.material.opacity = m.userData.op * clamp01(h.t / 0.3);
-        col.scale.x = col.scale.z = r * 0.8 * clamp01(h.t / 0.3);
-        if (h.t <= 0) h.dead = true;
-      }
+      } else if (h.fired && h.t <= 0) h.dead = true;
     },
-    dispose() { tele.cancel(); if (col) { gfx.scene.remove(col); for (const m of col.children) m.material.dispose(); } },
+    dispose() { tele.cancel(); },
   };
   return Hazards.add(h);
 }
 
 // ------------------------------------------------------------------ shockwave ring (jump it)
-const waveGeo = (() => { const g = new THREE.RingGeometry(0.93, 1, 64); g.rotateX(-Math.PI / 2); return g; })();
 export function shockwave(x, z, maxR, speed = 9, dmg = 14, o = {}) {
   const y = o.y ?? Terrain.heightAt(x, z);
-  const ring = new THREE.Mesh(waveGeo, MAT.tele(0.95)); ring.userData.sharedGeo = true; ring.renderOrder = 4;
-  const ring2 = new THREE.Mesh(waveGeo, MAT.tele(0.4)); ring2.userData.sharedGeo = true; ring2.renderOrder = 4;
-  ring.position.set(x, y + 0.08, z); ring2.position.set(x, y + 0.06, z);
-  gfx.scene.add(ring, ring2);
+  const mark = Marks.add(RING, x, y + 0.08, z, 0.5, { w: 0.42 });
   const h = {
     kind: 'wave', dead: false, r: o.r0 ?? 0.5, hit: false,
     update(dt) {
       const prev = h.r;
       h.r += speed * dt;
-      ring.scale.set(h.r, 1, h.r); ring2.scale.set(h.r * 0.93, 1, h.r * 0.93);
-      const k = clamp01(1 - h.r / maxR);
-      ring.material.opacity = 0.35 + 0.6 * k; ring2.material.opacity = 0.3 * k;
-      if (Math.random() < dt * 40) { const a = Math.random() * TAU; FX.spawn(x + Math.cos(a) * h.r, y + 0.1, z + Math.sin(a) * h.r, 0, rand(1, 3), 0, 0.3, 0.14, 0.7, 8, y); }
+      const k = h.r / maxR;
+      mark.r = h.r * 1.08; mark.k = k * 0.38; mark.op = 1 - 0.45 * k;       // whole for as long as it can hurt
+      for (let n = perFrame(dt * (14 + h.r * 9)); n > 0; n--) {               // and it drives the dust before it
+        const a = Math.random() * TAU, c = Math.cos(a), s = Math.sin(a), px = x + c * h.r, pz = z + s * h.r;
+        if (Terrain.heightAt(px, pz) > y - 0.5) FX.smoke(px, y + 0.12, pz, rand(0.16, 0.26), rand(0.25, 0.42), { pal: 'dust', vx: c * speed * 0.6, vz: s * speed * 0.6, vy: rand(0.4, 1.2), drag: 3, h: 0.12 });
+      }
       const p = G.player;
       if (!h.hit && p && p.alive) {
         const m = p.mount || p, d = Math.hypot(m.x - x, m.z - z);
@@ -255,7 +242,7 @@ export function shockwave(x, z, maxR, speed = 9, dmg = 14, o = {}) {
       }
       if (h.r >= maxR) h.dead = true;
     },
-    dispose() { gfx.scene.remove(ring, ring2); ring.material.dispose(); ring2.material.dispose(); },
+    dispose() { mark.dead = true; },
   };
   return Hazards.add(h);
 }

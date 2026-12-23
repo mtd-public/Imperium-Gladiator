@@ -135,14 +135,44 @@ function glowPatch(shader) {
   );
 }
 
+// Light thrown by fire, shots and blasts. A real light for each would rebuild every shader in the scene, so
+// the toon materials add up to four of them by hand, in hard bands like the rest of their light.
+// sprites.js (Lights) decides which four; render() puts them into the camera's space.
+export const FIRES = 4;
+gfx.fire = {
+  n: { value: 0 }, at: { value: Array.from({ length: FIRES }, () => new THREE.Vector4()) }, col: { value: Array.from({ length: FIRES }, () => new THREE.Vector3()) },
+  world: Array.from({ length: FIRES }, () => new THREE.Vector4()),      // x, y, z, reach
+  lava: { value: new THREE.Vector2(0, 0) },                             // the height of the lava, and how brightly it lights what stands over it
+};
+export function firelit(shader) {
+  const F = gfx.fire, fs = shader.fragmentShader;
+  shader.uniforms.fireN = F.n; shader.uniforms.fireAt = F.at; shader.uniforms.fireCol = F.col; shader.uniforms.lavaLight = F.lava;
+  shader.fragmentShader = fs.replace('#include <common>', `#include <common>
+uniform int fireN; uniform vec4 fireAt[${FIRES}]; uniform vec3 fireCol[${FIRES}]; uniform vec2 lavaLight;`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  for (int i = 0; i < fireN; i++) {
+    vec3 toFire = fireAt[i].xyz + vViewPosition;
+    float fd = length(toFire), fk = max(0.0, 1.0 - fd / fireAt[i].w) * (0.3 + 0.7 * max(0.0, dot(normal, toFire / fd))) * 4.0;
+    float fs = floor(fk) + smoothstep(0.2, 0.8, fract(fk));
+    vec3 hue = fireCol[i] / max(max(fireCol[i].r, fireCol[i].g), max(fireCol[i].b, 0.001)), wash = mix(vec3(1.0), hue, min(0.9, fs * 0.2 * max(max(fireCol[i].r, fireCol[i].g), fireCol[i].b)));
+    reflectedLight.directDiffuse = reflectedLight.directDiffuse * wash + diffuseColor.rgb * fireCol[i] * fs * 0.22;       // it adds its own light, and dyes what was there
+    reflectedLight.indirectDiffuse *= wash;
+  }
+  if (lavaLight.y > 0.0) {
+    float over = cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition) - lavaLight.x, side = 0.6 - 0.4 * dot(viewMatrix[1].xyz, normal);
+    float lk = clamp(1.0 - over / 1.5, 0.0, 1.0) * side * 3.0, lw = max(fwidth(lk), 0.02);
+    reflectedLight.directDiffuse += (diffuseColor.rgb * 1.5 + 0.06) * vec3(1.0, 0.24, 0.015) * lavaLight.y * (floor(lk) + clamp((fract(lk) - 0.5) / lw + 0.5, 0.0, 1.0)) * 0.42;
+  }`);
+}
+
 function initMaterials() {
   const gradientMap = makeGradientMap();
   MAT.gradient = gradientMap;
   MAT.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });
-  MAT.toon.onBeforeCompile = glowPatch;
+  const patch = (shader) => { glowPatch(shader); firelit(shader); };
+  MAT.toon.onBeforeCompile = patch;
   // double sided variant for thin things (cloth, fins)
   MAT.toonDS = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, side: THREE.DoubleSide });
-  MAT.toonDS.onBeforeCompile = glowPatch;
+  MAT.toonDS.onBeforeCompile = patch;
   MAT.flash = new THREE.MeshBasicMaterial({ color: 0xffffff });
   MAT.white = new THREE.MeshBasicMaterial({ color: 0xffffff });
   MAT.black = new THREE.MeshBasicMaterial({ color: 0x000000 });
@@ -728,7 +758,14 @@ export function worldToScreen(x, y, z) {
   return { x: (_proj.x * 0.5 + 0.5) * gfx.w, y: (-_proj.y * 0.5 + 0.5) * gfx.h };
 }
 
-export function render() { gfx.renderer.render(gfx.scene, gfx.camera); }
+export function render() {
+  const F = gfx.fire, c = gfx.camera;
+  if (F.n.value) {
+    c.updateMatrixWorld();
+    for (let i = 0; i < F.n.value; i++) { const w = F.world[i]; _proj.set(w.x, w.y, w.z).applyMatrix4(c.matrixWorldInverse); F.at.value[i].set(_proj.x, _proj.y, _proj.z, w.w); }
+  }
+  gfx.renderer.render(gfx.scene, c);
+}
 
 // Dispose a subtree's geometries (materials are shared and long-lived).
 export function disposeTree(obj) {

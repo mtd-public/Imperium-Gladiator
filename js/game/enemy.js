@@ -4,7 +4,7 @@
 
 import { THREE, gfx, Geo, MAT, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ARENA_R as R, RAMP } from '../config.js';
+import { ARENA_R as R } from '../config.js';
 import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
@@ -109,6 +109,7 @@ export class Enemy {
     if (!o.quiet) {
       const at = o.part || this;
       FX.blood(at.x, at.y + at.height * 0.55, at.z, dx, dz, o.heavy ? 12 : 7);
+      if (o.src === 'melee' || o.src === 'plunge' || o.src === 'thrown') FX.star(at.x - (dx / l) * at.r * 0.7, at.y + at.height * 0.55, at.z - (dz / l) * at.r * 0.7, Math.min(1.15, 0.42 + dmg * 0.012), 'white', { dur: o.heavy ? 0.13 : 0.09 });
       const m = o.part ? o.part.mul : 1;
       if (G.settings.damageNumbers) FX.text(at.x, at.y + at.height + 0.3, at.z, String(Math.round(dmg)), dmg >= 40 || m > 1 ? 'crit' : m < 1 ? 'dim' : '');
     }
@@ -249,8 +250,7 @@ export class Enemy {
         this.lavaT = (this.lavaT || 0) - dt;
         if (this.lavaT <= 0) {
           this.lavaT = 0.5; this.hurt(22, { src: 'hazard' }); this.vy = 7; this.grounded = false;
-          FX.burst(this.x, 0.3, this.z, { n: 8, speed: 3, up: 7, size: 0.16, life: 0.6, grav: 14, ramp: RAMP.fire });
-          FX.flames(this.x, 0.15, this.z, this.r * 0.8, 4, 0.9, 0.45);
+          FX.gout(this.x, Terrain.lava.position.y, this.z, 0.8 + this.r * 0.3);
         }
       }
     }

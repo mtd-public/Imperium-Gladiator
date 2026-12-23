@@ -50,22 +50,23 @@ export const RUN_LENGTH = 10; // rounds per run; the last one is the boss
 // kept for what fires, burns or explodes, and for the eyes of a tiger about to spring. Each family runs from its white-hot heart to a dying edge.
 // The hues sit in the widest gaps left by the pigments below and by the Wrath red.
 export const ACCENT = {
-  fire: { hot: 0xfff1a6, core: 0xffc12e, mid: 0xff7d12, deep: 0xe22c08, ember: 0x8a1404 },  // flame, blast, lava
+  fire: { hot: 0xfff1a6, core: 0xffc12e, mid: 0xff7d12, deep: 0xe22c08, ember: 0x8a1404, light: 0xff9c30 },  // flame, blast, lava; and the light they throw
   las:  { hot: 0xc8f8ff, core: 0x22e0ff, mid: 0x12b4e6, deep: 0x0a6f9c },                   // the gladiator's las bolts
   bolt: { hot: 0xfff0b8, core: 0xffb81f, mid: 0xff8a10, deep: 0xc85a06 },                   // bolt-gun tracer
   foe:  { hot: 0xffc6ea, core: 0xff2fb4, mid: 0xe0148f, deep: 0x8f0a5c },                   // every hostile shot
   acid: { hot: 0xf0ff8a, core: 0xb4f01c, mid: 0x86c80a, deep: 0x4f8a00 },                   // the Devourer's spit
   eye:  { hot: 0xfff3b0, core: 0xffc400, mid: 0xff9a00, deep: 0xd06000 },                   // the Void Tiger's eyes
 };
-// Particle ramps: a particle starts on a random `from` colour and cools to `to` over its life.
+// Particle ramps: a particle starts on a random `from` colour and cools to `to` over its life. `pal` is the
+// palette of the fire and smoke that go with it (sprites.js), `shape` what it flies as if not a spark.
 export const RAMP = {
-  fire:  { from: [ACCENT.fire.hot, ACCENT.fire.core, ACCENT.fire.mid], to: ACCENT.fire.deep },
-  ember: { from: [ACCENT.fire.core, ACCENT.fire.mid], to: ACCENT.fire.ember },
-  spark: { from: [ACCENT.fire.hot, ACCENT.fire.core], to: ACCENT.fire.mid },
-  las:   { from: [ACCENT.las.hot, ACCENT.las.core], to: ACCENT.las.deep },
-  bolt:  { from: [ACCENT.bolt.hot, ACCENT.bolt.core], to: ACCENT.bolt.deep },
-  foe:   { from: [ACCENT.foe.hot, ACCENT.foe.core], to: ACCENT.foe.deep },
-  acid:  { from: [ACCENT.acid.hot, ACCENT.acid.core], to: ACCENT.acid.deep },
+  fire:  { pal: 'fire', from: [ACCENT.fire.hot, ACCENT.fire.core, ACCENT.fire.mid], to: ACCENT.fire.deep },
+  ember: { pal: 'fire', from: [ACCENT.fire.core, ACCENT.fire.mid], to: ACCENT.fire.ember },
+  spark: { pal: 'fire', from: [ACCENT.fire.hot, ACCENT.fire.core], to: ACCENT.fire.mid },
+  las:   { pal: 'las', from: [ACCENT.las.hot, ACCENT.las.core], to: ACCENT.las.deep },
+  bolt:  { pal: 'bolt', from: [ACCENT.bolt.hot, ACCENT.bolt.core], to: ACCENT.bolt.deep },
+  foe:   { pal: 'foe', from: [ACCENT.foe.hot, ACCENT.foe.core], to: ACCENT.foe.deep },
+  acid:  { pal: 'acid', shape: 'drop', from: [ACCENT.acid.hot, ACCENT.acid.core], to: ACCENT.acid.deep },
 };
 
 export const PIGMENTS = {

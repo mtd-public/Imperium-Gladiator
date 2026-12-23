@@ -6,14 +6,17 @@ import { initInput, pollInput, endFrame } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Game } from './game/game.js';
 import { Profile } from './game/progress.js';
+import { warmUp } from './game/warm.js';
 
-export async function start() {
+// report(k): how far along the loading is, 0..1
+export async function start(report) {
   loadSettings();
   Profile.load();
   initGfx(document.getElementById('game'), G.settings.quality);
   applyPigment(G.settings.pigment);
   initInput(document.body);
   Game.init();
+  try { await warmUp(report); } catch (e) { console.warn('warm-up skipped:', e); }      // it only saves stutter: the game runs without it
 
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);

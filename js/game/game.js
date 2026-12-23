@@ -238,7 +238,7 @@ export const Game = {
     if (!tag && perf.streak >= 2) tag = 'STREAK ×' + (perf.streak + 1);
     perf.streak++;
     const worth = ((e.def.credits || 10) * (e.worth || 1) + (e.bounty || 0)) * (e.boss ? 1 : 1 + 0.04 * (rd.i - 1));
-    this.addCredits(worth * mul, e.x, e.y + (e.height || 2) + (o.src === 'execute' ? 2.4 : 0.9), e.z, tag);      // clear of a gladiator standing on it
+    this.addCredits(worth * mul, e.x, e.y + (e.height || 2) + (o.src !== 'execute' ? 0.9 : e.rig ? 1.2 : 2.4), e.z, tag);      // clear of a gladiator standing on it
   },
   // Round payout: graded on harm taken, speed against par, and flair.
   payout(rd) {

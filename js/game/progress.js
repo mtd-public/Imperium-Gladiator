@@ -10,7 +10,7 @@ const KEY = 'imperium-gladiator.profile.v1';
 // carries it, then take it from where they fell.
 export const ARMS = [
   { id: 'fists', note: 'No reach, no wear. Foes go reeling.' },
-  { id: 'dagger', note: 'Very quick. More than double harm from behind.' },
+  { id: 'dagger', note: 'Very quick. More than double damage from behind.' },
   { id: 'sword', holder: 'Shieldbearer', note: 'A wide, even cut. Good at everything.' },
   { id: 'spear', holder: 'Javelineer', note: 'Thrown. Runs through two foes; fetch it back.' },
   { id: 'axe', holder: 'Executioner', note: 'Slow and enormous. Breaks any guard.' },
@@ -21,16 +21,16 @@ const GIVEN = ['fists', 'dagger'];
 
 // The store: bought with laurels, kept for good. apply(p, n, run) is called at the start of every run.
 export const STORE = [
-  { id: 'body', name: 'Hardened Body', unit: '+10 maximum vitae', max: 5, base: 8, step: 6, now: (n) => `+${n * 10} vitae`, apply(p, n) { p.mods.hp += 10 * n; } },
-  { id: 'lungs', name: 'Deep Lungs', unit: '+15 stamina, recovers 5% faster', max: 4, base: 8, step: 6, now: (n) => `+${n * 15} stamina`, apply(p, n) { p.mods.stamina += 15 * n; p.mods.staminaRegen *= 1.05 ** n; } },
-  { id: 'edge', name: 'Honed Edge', unit: '+6% harm with everything', max: 5, base: 10, step: 7, now: (n) => `+${n * 6}% harm`, apply(p, n) { p.mods.power += 0.06 * n; } },
-  { id: 'armour', name: 'Own Armour', unit: 'Begin a run with one more piece of armour on', max: 3, base: 14, step: 12, now: (n) => (n ? `${n} worn` : 'none'), start: 'armor' },
-  { id: 'temper', name: 'Tempered Steel', unit: 'Weapons last 12% longer, clips hold 12% more', max: 4, base: 8, step: 6, now: (n) => `+${n * 12}% wear`, apply(p, n) { p.mods.dura += 0.12 * n; } },
-  { id: 'purse', name: "Patron's Purse", unit: 'Begin a run with 40 more credits', max: 4, base: 8, step: 6, now: (n) => `${n * 40} credits`, apply(p, n, run) { run.credits += 40 * n; } },
-  { id: 'satchel', name: 'Smuggled Satchel', unit: 'Begin a run with a bag of timed grenades', max: 3, base: 12, step: 10, now: (n) => (n ? `${n + 1} grenades` : 'none'), apply(p, n) { p.bag = { type: 'frag', count: n + 1 }; } },
-  { id: 'fury', name: 'Banked Fury', unit: 'Begin a run with 30% more Wrath', max: 2, base: 12, step: 10, now: (n) => `${n * 30}% Wrath`, apply(p, n) { p.ult = 30 * n; } },
-  { id: 'favour', name: 'Favour of the Eye', unit: 'Choose each boon from four, not three', max: 1, base: 40, step: 0, now: (n) => (n ? 'four boons' : 'three boons'), apply(p, n, run) { run.boonChoices = 3 + n; } },
-  { id: 'oath', name: 'Oath of Return', unit: 'Once per run, rise from a killing blow', max: 1, base: 60, step: 0, now: (n) => (n ? 'sworn' : 'unsworn'), apply(p, n) { p.mods.oath = n; } },
+  { id: 'body', name: 'Hardened Body', unit: '+10 maximum vitae', max: 5, base: 8, step: 6, now: (n) => `+${n * 10}`, apply(p, n) { p.mods.hp += 10 * n; } },
+  { id: 'lungs', name: 'Deep Lungs', unit: '+15 stamina, recovers 5% faster', max: 4, base: 8, step: 6, now: (n) => `+${n * 15}`, apply(p, n) { p.mods.stamina += 15 * n; p.mods.staminaRegen *= 1.05 ** n; } },
+  { id: 'edge', name: 'Honed Edge', unit: '+6% damage with everything', max: 5, base: 10, step: 7, now: (n) => `+${n * 6}%`, apply(p, n) { p.mods.power += 0.06 * n; } },
+  { id: 'armour', name: 'Own Armour', unit: 'Begin a run with one more piece of armour on', max: 3, base: 14, step: 12, now: (n) => `${n}`, start: 'armor' },
+  { id: 'temper', name: 'Tempered Steel', unit: 'Weapons last 12% longer, clips hold 12% more', max: 4, base: 8, step: 6, now: (n) => `+${n * 12}%`, apply(p, n) { p.mods.dura += 0.12 * n; } },
+  { id: 'purse', name: "Patron's Purse", unit: 'Begin a run with 40 more credits', max: 4, base: 8, step: 6, now: (n) => `+${n * 40}`, apply(p, n, run) { run.credits += 40 * n; } },
+  { id: 'satchel', name: 'Smuggled Satchel', unit: 'Begin a run with a bag of timed grenades', max: 3, base: 12, step: 10, now: (n) => `${n + 1}`, apply(p, n) { p.bag = { type: 'frag', count: n + 1 }; } },
+  { id: 'fury', name: 'Banked Fury', unit: 'Begin a run with 30% more Wrath', max: 2, base: 12, step: 10, now: (n) => `+${n * 30}%`, apply(p, n) { p.ult = 30 * n; } },
+  { id: 'favour', name: 'Favour of the Eye', unit: 'Choose each boon from four, not three', max: 1, base: 40, step: 0, apply(p, n, run) { run.boonChoices = 3 + n; } },
+  { id: 'oath', name: 'Oath of Return', unit: 'Once per run, rise from a killing blow', max: 1, base: 60, step: 0, apply(p, n) { p.mods.oath = n; } },
 ];
 export const storeCost = (s, level) => s.base + s.step * level;
 

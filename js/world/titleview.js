@@ -62,23 +62,25 @@ export const TitleView = {
   // where the Eye is, as parts of the screen: the lettering is lit from there
   eyeAt() { const F = this.frame(); return { x: F.axis, y: 0.5 - (EYE_UP - F.up) / F.high }; },
 
-  enter(p, A) {
-    this.on = true; t = 0;
+  // what they own by now, and nothing of it throws a shadow at this size
+  dress(p) {
+    if (!this.on) return;
     p.reset(); p.wearKit(Profile.level('armour')); p.arm(Profile.d.weapon);
     p.raiseT = 0; p.root.visible = true; p.rig.anim.snap = true;
-    p.root.scale.setScalar(SIZE);
-    p.root.traverse((o) => { if (o.castShadow) { o.castShadow = false; o.userData.threw = true; } });
+    p.root.traverse((o) => { if (o.castShadow) { o.castShadow = false; o.userData.threw = true; } if (o.material === MAT.own) o.material = dusk; });
+  },
+  enter(p, A) {
+    this.on = true; t = 0;
     if (!beam) {
       beam = makeBeam(); rock = makeRock(); pool = glowSprite(1, 0.5);
       pool.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); pool.scale.setScalar(30);
       gfx.scene.add(beam, rock, pool);
       dusk = MAT.own.clone(); dusk.onBeforeCompile = MAT.own.onBeforeCompile; dusk.color.setScalar(0.25);      // against the light: the same colours, sunk
     }
-    p.root.traverse((o) => { if (o.material === MAT.own) o.material = dusk; });
+    p.root.scale.setScalar(SIZE); this.dress(p);
     beam.visible = rock.visible = pool.visible = true;
-    gfx.big = SIZE; Pixels.both = 1;
+    gfx.big = SIZE; Pixels.both = 0.3;
     setMood('moon'); setDim(0.5); gfx.dim = 0.503;      // at once: the next frame settles it
-    this.cut = true;
   },
   leave(p) {
     if (!this.on) return;
@@ -90,7 +92,7 @@ export const TitleView = {
     setDim(1);
   },
 
-  update(realDt, p, A, look) {
+  update(realDt, p, A) {
     t += realDt;
     const F = this.frame(), feet = F.tall ? FEET.tall : FEET.wide, d = ((HIGH * UP_Y - feet) / UP_G) * S2;
     // the gladiator: breathing, the weapon hanging low, the head raised to the Eye
@@ -98,7 +100,7 @@ export const TitleView = {
     p.x = p.z = 0; p.y = 0; p.facing = FAR_ANG; p.sync(realDt);
     p.root.position.set(d, HIGH, d); rock.position.set(d, HIGH - 0.2, d); pool.position.set(d, HIGH + 0.25, d);
     // the beam, from the pupil to the ground they stand on; it goes out when the Eye blinks
-    const E = A.eye, top = EYE_UP - 0.6, q = gfx.camera.quaternion;
+    const E = A.eye, top = EYE_UP - 2.5, q = gfx.camera.quaternion;
     const right = beam.userData.r || (beam.userData.r = new THREE.Vector3(1, 0, 0).applyQuaternion(q)), up = beam.userData.u || (beam.userData.u = new THREE.Vector3(0, 1, 0).applyQuaternion(q)), fwd = beam.userData.f || (beam.userData.f = new THREE.Vector3(0, 0, -1).applyQuaternion(q));
     const at = beam.geometry.attributes.position, N = 24, M = 8, len = top - feet + 3;
     for (let j = 0, n = 0; j <= N; j++) for (let i = 0; i <= M; i++, n++) { const v = j / N; at.setXY(n, (i / M - 0.5) * (2.2 + 22 * v) + E.px * (1 - v), -v * len); }
@@ -107,12 +109,12 @@ export const TitleView = {
     beam.material.opacity = 0.56 * Math.min(1, A.eyeOpen) * (0.94 + 0.06 * Math.sin(t * 1.3)) * smooth(clamp01(t / 1.4));
     beam.material.color.setHex(hue(0xc4c8ff, 0xd8d8d8)); pool.material.color.setHex(hue(0xaab2ff, 0xc8c8c8)); pool.material.opacity = beam.material.opacity * 0.55;
     // the Eye looks at them, and now and then at whoever is watching
-    A.watch.x = look ? look.x * 26 : Math.sin(t * 0.37) * 16 * Math.max(0, Math.sin(t * 0.13)); A.watch.z = A.watch.x * -1; A.watch.y = -60;
+    A.watch.x = Math.sin(t * 0.37) * 16 * Math.max(0, Math.sin(t * 0.13)); A.watch.z = A.watch.x * -1; A.watch.y = -60;
     // the camera: a slow push in, then only the breath of a sway
     const k = 1 - smooth(clamp01(t / 7)), high = F.high * (1 + 0.1 * k), base = Math.max(CAM.viewH, (CAM.minViewW * gfx.h) / gfx.w), z = base / high;
     const r = F.right * (high / F.high) + Math.sin(t * 0.23) * 0.35, u = F.up - (F.high * 0.02) * k + Math.sin(t * 0.31) * 0.25, y = 40, g = (y * UP_Y - u) / UP_G;
     cam.tx = r * S2 + g * S2; cam.tz = -r * S2 + g * S2; cam.ty = y; cam.zoom = z;
-    updateLights(realDt, 0, -60, 0); Pixels.edge = 2.2;
+    updateLights(realDt, 0, -60, 0); Pixels.edge = 1.5;
     updateCamera(realDt, realDt, 0);
   },
 };

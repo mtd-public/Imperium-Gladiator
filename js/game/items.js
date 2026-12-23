@@ -203,7 +203,8 @@ export function updateProjectiles(dt) {
     }
     if (L && dt > 0) {
       const far = Math.min(1, (p.t * Math.hypot(p.vx, p.vz)) / L.tail[0]) * (p.kind === 'spit' ? p.mesh.scale.x : 1);      // it draws out as the shot leaves the barrel
-      FX.tail(p.x, p.y, p.z, p.vx, p.vy, p.vz, L.tail[0] * far, L.tail[1] * (p.kind === 'spit' ? p.mesh.scale.x : 1), L.id, p.seed);
+      const back = L.id === 'foe' ? Math.min(0.42, p.t * 9) / Math.hypot(p.vx, p.vy, p.vz) : 0;                            // a hostile shot's white heart must lie bare: its streak hangs on behind
+      FX.tail(p.x - p.vx * back, p.y - p.vy * back, p.z - p.vz * back, p.vx, p.vy, p.vz, L.tail[0] * far, L.tail[1] * (p.kind === 'spit' ? p.mesh.scale.x : 1), L.id, p.seed);
       if (p.kind === 'spit') FX.glob(p.x, p.y, p.z, 0.42 * p.mesh.scale.x, 'acid', p.seed + p.t * 0.4);
       p.lamp.x = p.x; p.lamp.y = p.y + 0.3; p.lamp.z = p.z;
     }
@@ -448,11 +449,12 @@ export const Pickups = {
     const s = kind === 'relic' ? 1.7 : kind === 'credit' ? 0.7 : 1.15;
     ring.scale.set(s, 1, s);
     grp.add(ring);
-    if (kind === 'relic' || kind === 'vial') { const gl = lit(glowSprite(kind === 'relic' ? 3.4 : 1.8, 0.5, 0xffffff, !gfx.colour.value), kind === 'vial' ? ACCENT.vita.mid : A.mid); gl.position.y = 0.9; grp.add(gl); }
+    const halo = (size, hex) => { const m = lit(glowSprite(size, 0.5, 0xffffff, false), hex); m.material.userData.halo = true; m.position.y = 0.9; return m; };
+    if (kind === 'relic' || kind === 'vial') grp.add(halo(kind === 'relic' ? 3.4 : 1.8, kind === 'vial' ? ACCENT.vita.mid : A.mid));
     if (data.trophy) {
-      const halo = lit(glowSprite(3.6, 0.5, 0xffffff, !gfx.colour.value), A.mid), shaft = lit(glowSprite(1, 0.55), A.hot);
-      halo.position.y = 0.9; shaft.scale.set(1.5, 9, 1); shaft.position.y = 3.2;
-      grp.add(halo, shaft); ring.scale.set(2.1, 1, 2.1);
+      const shaft = lit(glowSprite(1, 0.55), A.hot);
+      shaft.scale.set(1.5, 9, 1); shaft.position.y = 3.2;
+      grp.add(halo(3.6, A.mid), shaft); ring.scale.set(2.1, 1, 2.1);
     }
     gfx.scene.add(grp);
     const over = beyond(x, z, 1.2);                          // within reach, not under the wall
@@ -466,7 +468,11 @@ export const Pickups = {
     const pl = G.player;
     for (const p of G.pickups) {
       p.t += dt; p.age += dt;
-      for (let i = 0; i < p.shine.length; i += 2) p.shine[i].color.set(hue(p.shine[i + 1]));
+      for (let i = 0; i < p.shine.length; i += 2) {
+        const m = p.shine[i];
+        m.color.set(hue(p.shine[i + 1]));
+        if (m.userData.halo) m.blendDst = gfx.colour.value ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor;      // in colour it is laid over the sand: added to it, it would bleach
+      }
       if (p.block) { const c = Terrain.centreOf(p.block); p.x = c.x; p.z = c.z; if (!p.block.active) p.grp.visible = false; else p.grp.visible = true; }
       const gy = Terrain.heightAt(p.x, p.z);
       let x = p.x, z = p.z, y = gy;

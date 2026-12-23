@@ -137,7 +137,7 @@ TYPES.swordsman = {
 // ---------------------------------------------------------------- axeman
 TYPES.axeman = {
   id: 'axeman', name: 'Executioner', r: 0.62, mass: 3.4, hp: 85, speed: 2.9, credits: 16, poise: true,
-  build(e) { buildHumanoid(e, 'axeman', 1.12, 'axe'); e.rig.anim.twoHand = true; },
+  build(e) { buildHumanoid(e, 'axeman', 1.17, 'axe'); e.rig.anim.twoHand = true; },
   ai(e, dt) {
     e.cd -= dt;
     const P = stalk(e, dt, { range: 2.3 });
@@ -153,7 +153,7 @@ TYPES.axeman = {
 // ---------------------------------------------------------------- duelist
 TYPES.duelist = {
   id: 'duelist', name: 'Cutthroat', r: 0.48, mass: 1.6, hp: 36, speed: 5.3, credits: 8,
-  build(e) { buildHumanoid(e, 'duelist', 0.96, 'dagger'); e.mode = 'circle'; e.modeT = rand(0.8, 2); },
+  build(e) { buildHumanoid(e, 'duelist', 0.93, 'dagger'); e.mode = 'circle'; e.modeT = rand(0.8, 2); },
   ai(e, dt) {
     e.cd -= dt; e.modeT -= dt;
     const P = e.toPlayer();
@@ -208,7 +208,7 @@ function brawlerCharge(e, P) {
 }
 TYPES.brawler = {
   id: 'brawler', name: 'Pit Brawler', r: 0.56, mass: 2.7, hp: 46, speed: 4.2, credits: 9,
-  build(e) { buildHumanoid(e, 'brawler', 1.05); e.combo = 0; },
+  build(e) { buildHumanoid(e, 'brawler', 1.09); e.combo = 0; },
   ai(e, dt) {
     e.cd -= dt;
     const P = stalk(e, dt, { range: 1.7, weave: 0.5 });
@@ -237,15 +237,15 @@ function spearAI(e, dt) {
   }
   const near = 6, far = 11;
   if (P.d < near && !nearWall(e)) e.advance(e.speed, dt, P.ang + Math.PI);
-  else if (P.d > far) e.advance(e.speed, dt, P.ang);
+  else if (P.d > far || !e.seen) e.advance(e.speed, dt, P.ang);
   else { e.advance(e.speed * 0.5, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
-  if (e.cd <= 0 && P.d > 3.5 && P.d < 16 && facingPlayer(e, P, 0.3) && e.canAttack()) {
+  if (e.cd <= 0 && e.seen && P.d > 3.5 && P.d < 16 && facingPlayer(e, P, 0.3) && e.canAttack()) {
     rangedAttack(e, { anim: 'throw', kind: 'spear', windup: 0.8, recover: 0.6, speed: 21, dmg: 16, kb: 8, grav: 2.5, vy: 0.9, sound: 'throw', cd: 2.6, width: 0.7 });
   }
 }
 TYPES.spearman = {
   id: 'spearman', name: 'Javelineer', r: 0.52, mass: 2, hp: 44, speed: 3.5, credits: 10,
-  build(e) { buildHumanoid(e, 'spearman', 1, 'spear'); },
+  build(e) { buildHumanoid(e, 'spearman', 1.05, 'spear'); },
   ai: spearAI, animate: animHumanoid,
   loot: () => lootWeapon('spear', 0.55),
 };
@@ -259,16 +259,16 @@ TYPES.rider = {
 // ---------------------------------------------------------------- gunner
 TYPES.gunner = {
   id: 'gunner', name: 'Gunner', r: 0.52, mass: 2, hp: 40, speed: 3.3, credits: 12,
-  build(e) { buildHumanoid(e, 'gunner', 1, 'laserFoe'); },   // the same pistol, charged in the hostile colour
+  build(e) { buildHumanoid(e, 'gunner', 0.98, 'laserFoe'); },   // the same pistol, charged in the hostile colour
   ai(e, dt) {
     e.cd -= dt;
     const P = e.toPlayer();
     e.face(P.ang, 8, dt);
     e.pose = P.d < 16 ? 'aim' : null;
     if (P.d < 6.5 && !nearWall(e)) e.advance(e.speed, dt, P.ang + Math.PI);
-    else if (P.d > 13) e.advance(e.speed, dt, P.ang);
+    else if (P.d > 13 || !e.seen) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.45, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
-    if (e.cd <= 0 && P.d < 17 && facingPlayer(e, P, 0.25) && e.canAttack()) {
+    if (e.cd <= 0 && e.seen && P.d < 17 && facingPlayer(e, P, 0.25) && e.canAttack()) {
       rangedAttack(e, { anim: 'shoot', kind: 'laser', windup: 0.75, recover: 0.7, speed: 25, dmg: 7, kb: 2, count: 3, gap: 0.16, spread: 0.035, sound: 'laser', cd: 2.8, width: 0.45, len: 20 });
     }
   },
@@ -279,7 +279,7 @@ TYPES.gunner = {
 // ---------------------------------------------------------------- breacher: plate armour and a bolt gun
 TYPES.breacher = {
   id: 'breacher', name: 'Breacher', r: 0.66, mass: 3.8, hp: 88, speed: 2.3, credits: 18, poise: true,
-  build(e) { buildHumanoid(e, 'breacher', 1.14, 'boltgunFoe'); },
+  build(e) { buildHumanoid(e, 'breacher', 1.2, 'boltgunFoe'); },
   ai(e, dt) {
     e.cd -= dt;
     const P = e.toPlayer();
@@ -291,7 +291,7 @@ TYPES.breacher = {
     }
     if (P.d > 9.5) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.4, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
-    if (e.cd <= 0 && P.d < 18 && facingPlayer(e, P, 0.2) && e.canAttack()) {
+    if (e.cd <= 0 && e.seen && P.d < 18 && facingPlayer(e, P, 0.2) && e.canAttack()) {
       rangedAttack(e, { anim: 'shoot', kind: 'bolt', windup: 0.95, recover: 0.8, speed: 27, dmg: 19, kb: 12, count: e.dmgMul > 1.2 ? 2 : 1, gap: 0.3, spread: 0.02, sound: 'bolt', cd: 2.9, width: 0.8, len: 21 });
     }
   },
@@ -302,15 +302,15 @@ TYPES.breacher = {
 // ---------------------------------------------------------------- firebrand: lobs pots of fire, then keeps its distance
 TYPES.firebrand = {
   id: 'firebrand', name: 'Firebrand', r: 0.5, mass: 1.9, hp: 42, speed: 3.8, credits: 13,
-  build(e) { buildHumanoid(e, 'firebrand', 1, 'flame'); },
+  build(e) { buildHumanoid(e, 'firebrand', 0.96, 'flame'); },
   ai(e, dt) {
     e.cd -= dt;
     const P = e.toPlayer();
     e.face(P.ang, 9, dt);
     if (P.d < 6.5 && !nearWall(e)) e.advance(e.speed, dt, P.ang + Math.PI);
-    else if (P.d > 11.5) e.advance(e.speed, dt, P.ang);
+    else if (P.d > 11.5 || !e.seen) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.5, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
-    if (e.cd > 0 || P.d < 3 || P.d > 14 || !e.canAttack()) return;
+    if (e.cd > 0 || !e.seen || P.d < 3 || P.d > 14 || !e.canAttack()) return;
     // the pot lands where the gladiator is heading
     const p = P.p, lead = 0.55, r = 2.5, tx = p.x + (p.moveX || 0) * lead + rand(-0.5, 0.5), tz = p.z + (p.moveZ || 0) * lead + rand(-0.5, 0.5);
     const tele = FX.teleCircle(tx, tz, r, 1.35, { y: Math.max(-2, Terrain.heightAt(tx, tz)) });

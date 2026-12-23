@@ -25,8 +25,9 @@ export const HATCHES = [
   { ang: FAR_ANG + Math.PI - 0.62, r: 11.5 },
   { ang: FAR_ANG + Math.PI + 0.62, r: 11.5 },
 ];
-// Places on the paving with nothing drawn on them: free-standing stones take their tops from here (terrain.js).
-export const PLAIN = [0.95, 1.5, 2.05, -0.95, -1.5, -2.05].map((a) => [Math.cos(FAR_ANG + a) * 13.1, Math.sin(FAR_ANG + a) * 13.1]);
+// Places on the paving with nothing drawn on them and no shadow across them, nearly three metres clear all round:
+// free-standing stones take their tops from here (terrain.js).
+export const PLAIN = [[-2.75, 12.5], [12.4, -2.9], [1.75, -13.25], [13, -4.9], [11.5, -7]];
 
 // ------------------------------------------------------------------ pens
 // A crescent pointed at both ends, from (a, b) to (e, f), bowed through (c, d). w: how thick.
@@ -162,9 +163,10 @@ function carveEye(g, seed) {
 
 // The spires stand far outside the picture, but their shadows lie across the pit: long, crooked, all one way (the way
 // the sun falls, gfx.js), each wound up at its tip.
-function spireShadows(g, k) {
+function spireShadows(g, k, sand) {
   g.save(); g.rotate(Math.atan2(12, 38));
-  const S = [[-14.2, 1.5, 13.5, -1, 1.5], [-8.6, 2.5, 25.5, 1, 2.3], [-2.4, 1.7, 15.5, -1, 1.7], [4.3, 2.8, 29.0, -1, 2.6], [11.4, 1.8, 17.5, 1, 1.8]];
+  const S = sand ? [[-14.2, 1.5, 13.5, -1, 1.5], [-9.4, 2.5, 21.5, 1, 2.2], [11.6, 2.0, 18.5, 1, 1.9]]      // the sand is left clear where the fighting is
+    : [[-14.2, 1.5, 13.5, -1, 1.5], [-8.6, 2.5, 25.5, 1, 2.3], [-2.4, 1.7, 15.5, -1, 1.7], [4.3, 2.8, 29.0, -1, 2.6], [11.4, 1.8, 17.5, 1, 1.8]];
   for (const [y, w, len, dir, r] of S) for (const [grow, a] of [[0.22, 0.1], [0, 0.26]]) {
     g.fillStyle = g8(0, a * k);
     curl(g, -22, y, 0.02 * dir, { len, w0: w + grow, w1: 0.1 + grow, bend: -dir * 0.12, kink: 0.05, ph: y, r, turns: 1.25, dir });
@@ -224,7 +226,7 @@ export function makeFloorTexture(size = 2048, seed = 7) {
       for (let k = 0; k <= m; k++) { const a = a0 - s0 + (a1 - s1 - a0 + s0) * (k / m), r = rad(b, a); g[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
       for (let k = m; k >= 0; k--) { const a = a0 + s0 + (a1 + s1 - a0 - s0) * (k / m), r = rad(b + 1, a); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
       g.closePath();
-      g.fillStyle = g8(0.345 + rng() * 0.075 - (rng.chance(0.12) ? 0.06 : 0)); g.fill();
+      g.fillStyle = g8(0.375 + rng() * 0.075 - (rng.chance(0.12) ? 0.06 : 0)); g.fill();
       g.lineWidth = 0.13; g.strokeStyle = g8(0.17); g.stroke();
       g.beginPath();                                 // the edge the light catches
       for (let k = 1; k < m; k++) { const a = a0 - s0 + (a1 - s1 - a0 + s0) * (k / m), r = rad(b, a) + 0.13; g[k > 1 ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
@@ -261,8 +263,8 @@ export function makeFloorTexture(size = 2048, seed = 7) {
   }
   for (let i = 0; i < 7000; i++) { const [x, y] = spot(rng, 19.5), s = rng.range(0.02, 0.06); g.fillStyle = rng() < 0.6 ? g8(0.05, 0.16) : g8(0.8, 0.08); g.fillRect(x, y, s, s); }
   gutter(g, 0.26);
-  spireShadows(g, 0.9); wallShadow(g, 0.34);
-  bowl(g, 0.76);
+  spireShadows(g, 0.72); wallShadow(g, 0.32);
+  bowl(g, 0.64);
   return finish(cv);
 }
 
@@ -276,7 +278,7 @@ export function makeSandTexture(size = 2048, seed = 23) {
     soft(g, x, y, rng.range(1.5, 6), hued(v, h, rng.range(0.1, 0.2), 0.7), hued(v, h, 0, 0.7));
   }
   // the Eye, mostly buried
-  g.save(); g.globalAlpha = 0.27; carveEye(g, 5); g.restore();
+  g.save(); g.globalAlpha = 0.19; carveEye(g, 5); g.restore();
   for (let i = 0; i < 46; i++) { const [x, y] = spot(rng, 9); soft(g, x, y, rng.range(0.7, 2.6), g8(0.5, 0.42), g8(0.5, 0)); }
 
   // The sand is raked round and round, and the rake was drunk: here and there the lines run into an eddy.
@@ -329,8 +331,8 @@ export function makeSandTexture(size = 2048, seed = 23) {
   gratings(g, 0.24, 0.2);
   gutter(g, 0.24);
   for (let i = 0; i < 60; i++) { const a = rng() * TAU; soft(g, Math.cos(a) * 18.5, Math.sin(a) * 18.5, rng.range(0.4, 1.3), g8(0.47, 0.85), g8(0.47, 0)); }   // sand over the lip
-  spireShadows(g, 1); wallShadow(g, 0.34);
-  bowl(g, 0.7);
+  spireShadows(g, 0.62, true); wallShadow(g, 0.32);
+  bowl(g, 0.58);
   return finish(cv);
 }
 

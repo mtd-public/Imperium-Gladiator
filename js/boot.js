@@ -66,8 +66,9 @@ document.documentElement.classList.toggle('mono', mono);
 function paint() {
   if (!gate.isConnected) return;
   const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3), smooth = chosen.picture === 'smooth';
+  if (!w || !h) return;                                                      // not on show yet: it is painted when it is given a size
   const cell = Math.max(2, Math.round((h * dpr) / Math.max(15, (13 * h) / w) / (chosen.picture === 'big pixel' ? 18 : 30) - 0.1));       // as in core/pixels.js
-  const wide = Math.max(150, Math.min(w - 40, 460, h * (keysEl.hidden ? 0.56 : 0.34)));
+  const beside = !keysEl.hidden && h <= 460 && w > h, wide = Math.max(120, Math.min((beside ? w / 2 : w) - 40, 460, h * (keysEl.hidden ? 0.56 : beside ? 0.5 : 0.34) - Math.max(0, 330 - h) * 0.6));
   look = paintWordmark(mark, { width: wide, cell: smooth ? 1 : cell, dpr, mono, light: [0.5, 0.12], eye });
   const r = mark.getBoundingClientRect();
   paintNight(sky, { w, h, dpr, cell, mono, high: Math.min(0.5, Math.max(0.2, (r.top + r.height * 0.4) / h)) });

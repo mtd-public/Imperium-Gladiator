@@ -139,7 +139,7 @@ function beast(p, X, dt, A) {
   if (t < DRIVE) { A.action = 'xDrive'; A.u = hit ? 0.2 : Math.max(0.2, t / DRIVE); } else {
     // on their feet, over the thing they killed, for everyone to see
     p.facing = angDamp(p.facing, FAR_ANG + Math.PI - 0.5, 7, dt);
-    A.action = 'raise'; A.u = 0.12 + ((t - DRIVE) / STAND) * 0.72;
+    A.action = p.weapon ? 'raise' : 'cheer'; A.u = 0.12 + ((t - DRIVE) / STAND) * 0.72;
   }
   if (t >= DRIVE + STAND) {
     // down again on the side they came from

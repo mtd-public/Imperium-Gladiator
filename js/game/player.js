@@ -556,7 +556,7 @@ export class Player {
     switch (p.kind) {
       case 'vial':
         if (this.hp >= this.maxHp) return false;
-        this.heal(30); FX.text(this.x, this.y + 2.2, this.z, '+30', 'big'); Audio.play('heal'); return true;
+        this.heal(30); FX.text(this.x, this.y + 2.2, this.z, '+30', 'heal'); Audio.play('heal'); return true;
       case 'credit':
         G.game.addCredits(p.data.n || 5, p.x, p.y + 1.2, p.z); Audio.play('coin'); return true;
       case 'relic':
@@ -647,10 +647,10 @@ export class Player {
     this.facing = e.facing;
     this.grenades(dt, mv, 0);
     const c = Math.cos(e.facing), s = Math.sin(e.facing);
-    this.x = e.x + c * e.seat.z; this.z = e.z + s * e.seat.z; this.y = e.y + e.seat.y + ((e.def.perch || 0) + (e.seatBob || 0)) * e.size;
+    this.x = e.x + c * e.seat.z; this.z = e.z + s * e.seat.z; this.y = e.y + e.seat.y + ((e.def.crouch || 0) + (e.seatBob || 0)) * e.size;
     this.grounded = false; this.vy = 0;
     this.prompt = { act: 'pickup', key: glyph('pickup'), text: 'Dismount · ' + glyph('roll') + ' ' + e.def.dash, short: 'Off' };
-    A.action = e.def.perch ? 'perch' : 'ride'; A.moving = 0;
+    A.action = e.def.crouch ? 'perch' : 'ride'; A.moving = 0;
     this.sync(dt);
     this.tips(dt);
     this.showAim(mv, 0);
@@ -688,8 +688,6 @@ export class Player {
       if (Math.random() < dt * 26) FX.spawn(this.x + rand(-0.4, 0.4), this.y + rand(0.2, 1.8), this.z + rand(-0.4, 0.4), 0, rand(1, 3), 0, 0.35, rand(0.1, 0.22), 1, -1, this.y, hue(ACCENT.gold.hot), hue(ACCENT.gold.mid));
       if (this.ultT <= 0) { this.ult = 0; G.game.setWrath(false); Audio.play('ultEnd'); FX.ring(this.x, this.z, 3, 0.4, 0.4, { y: this.y, color: hue(ACCENT.gold.core) }); }
     }
-    const want = this.ultT > 0 ? 0.46 + Math.sin(G.time * 12) * 0.08 : 0;
-    this.aura.material.opacity = damp(this.aura.material.opacity, want, 8, dt); this.aura.material.color.set(hue(ACCENT.gold.mid));
   }
 
   // ---------------------------------------------------------------- damage
@@ -768,6 +766,8 @@ export class Player {
     this.rig.update(dt, this.speedNow);
     const gy = Terrain.heightAt(this.x, this.z);
     this.aura.position.set(this.x, (gy > this.y - 6 ? gy : this.y) + 0.07, this.z);
+    // the light of Wrath on the ground: goes out with it, whatever ended it
+    this.aura.material.opacity = damp(this.aura.material.opacity, this.ultT > 0 ? 0.46 + Math.sin(G.time * 12) * 0.08 : 0, 8, dt); this.aura.material.color.set(hue(ACCENT.gold.mid));
     this.shownHp = damp(this.shownHp, this.hp, 10, dt || 0.016);
   }
 }

@@ -296,7 +296,7 @@ export const FX = {
     FX.light(x, y + 1.6, z, { color: hue(ACCENT.gold.core), r: 13, power: 3, dur: 0.6 });
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU + rand(-0.15, 0.15), s = rand(0.35, 0.6);
-      Blobs.add(PUFF, full ? 'dust' : 'white', x + Math.cos(a), y + s * 0.5, z + Math.sin(a), s, rand(0.4, 0.7), { vx: Math.cos(a) * rand(9, 15), vz: Math.sin(a) * rand(9, 15), vy: 0.6, drag: 3.6, grow: 1.9, pull: 1 });
+      Blobs.add(PUFF, 'white', x + Math.cos(a), y + s * 0.5, z + Math.sin(a), s, rand(0.4, 0.7), { vx: Math.cos(a) * rand(9, 15), vz: Math.sin(a) * rand(9, 15), vy: 0.6, drag: 3.6, grow: 1.9, pull: 1 });
     }
     FX.burst(x, y + 1, z, { n: 40, speed: 14, up: 9, size: 0.12, life: 0.7, grey: 1, grav: 10, floorY: y, ramp: full ? RAMP.gold : undefined });
   },
@@ -360,7 +360,7 @@ export const FX = {
     f.x = x + rand(-0.25, 0.25); f.y = y; f.z = z + rand(-0.25, 0.25);
     f.t = f.dur = cls.includes('big') ? 1.2 : 0.75;
     f.word = word; f.who = null;
-    const [cw, h] = word ? [17, 31] : /crit|big/.test(cls) ? [17, 28] : cls.includes('hurt') ? [13, 22] : cls.includes('credit') ? [12, 18] : cls.includes('dim') ? [10, 16] : [11, 19];
+    const [cw, h] = word ? [20, 33] : /crit|big/.test(cls) ? [17, 28] : cls.includes('hurt') ? [13, 22] : cls.includes('credit') ? [12, 18] : cls.includes('dim') ? [10, 16] : [11, 19];
     f.w = str.length * cw; f.h = h;
     const at = worldToScreen(f.x, f.y, f.z);
     f.sx = whole(at.x, f.w * 0.65);

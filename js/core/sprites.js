@@ -56,7 +56,7 @@ Object.keys(PALS).forEach((k, i) => { PAL[k] = i; });
 const U = {       // uniforms, shared by reference
   uNoise: { value: null }, uTime: { value: 0 }, uDim: { value: 1 }, uInvDepth: { value: 1 }, uSoft: { value: 1 }, uGrain: { value: 0 },
   uPal: { value: [] },
-  uOwn: { value: 1 }, uInk: { value: new THREE.Color(0, 0, 0) }, uWarn: { value: new THREE.Color(1, 1, 1) }, uHatch: { value: new THREE.Color(1, 1, 1) }, uCrust: { value: [new THREE.Color(), new THREE.Color()] }, uFog: { value: [new THREE.Color(0.3, 0.3, 0.3), new THREE.Color(0.62, 0.62, 0.62)] },
+  uOwn: { value: 1 }, uInk: { value: new THREE.Color(0, 0, 0) }, uSoot: { value: new THREE.Color(0, 0, 0) }, uWarn: { value: new THREE.Color(1, 1, 1) }, uHatch: { value: new THREE.Color(1, 1, 1) }, uCrust: { value: [new THREE.Color(), new THREE.Color()] }, uFog: { value: [new THREE.Color(0.3, 0.3, 0.3), new THREE.Color(0.62, 0.62, 0.62)] },
 };
 function mixPalettes() {
   Object.entries(PALS).forEach(([name, hexes], i) => hexes.forEach((hex, k) => {
@@ -66,11 +66,11 @@ function mixPalettes() {
   const on = gfx.colour.value;
   U.uHatch.value.set(on ? 0xd8485a : 0xffffff);
   if (on) { dyeAt('basalt', 0.05, U.uCrust.value[0]); dyeAt('basalt', 0.15, U.uCrust.value[1]); } else { U.uCrust.value[0].setRGB(0.004, 0.003, 0.004); U.uCrust.value[1].setRGB(0.03, 0.02, 0.022); }
-  if (on) { dyeAt('smoke', 0.03, U.uInk.value); dyeAt('bone', 1, U.uWarn.value); dyeAt('haunt', 0.34, U.uFog.value[0]); dyeAt('haunt', 0.7, U.uFog.value[1]); }
-  else { U.uInk.value.setRGB(0, 0, 0); U.uWarn.value.setRGB(1, 1, 1); U.uFog.value[0].setRGB(0.3, 0.3, 0.3); U.uFog.value[1].setRGB(0.62, 0.62, 0.62); }
+  if (on) { dyeAt('smoke', 0.03, U.uInk.value); U.uSoot.value.set(0x190e30); dyeAt('bone', 1, U.uWarn.value); dyeAt('haunt', 0.34, U.uFog.value[0]); dyeAt('haunt', 0.7, U.uFog.value[1]); }
+  else { U.uInk.value.setRGB(0, 0, 0); U.uSoot.value.setRGB(0, 0, 0); U.uWarn.value.setRGB(1, 1, 1); U.uFog.value[0].setRGB(0.3, 0.3, 0.3); U.uFog.value[1].setRGB(0.62, 0.62, 0.62); }
 }
 const HEAD = /* glsl */`
-uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth, uSoft, uGrain, uOwn; uniform vec3 uInk, uWarn, uHatch, uCrust[2], uFog[2], uPal[${Object.keys(PALS).length * 4}];
+uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth, uSoft, uGrain, uOwn; uniform vec3 uInk, uSoot, uWarn, uHatch, uCrust[2], uFog[2], uPal[${Object.keys(PALS).length * 4}];
 float ramp(float edge, float v) { return clamp((v - edge) / max(fwidth(v) * uSoft, 1e-4) + 0.5, 0.0, 1.0); }      // a hard edge, one pixel soft (or not at all: see pixels.js)
 float bayer(vec2 p) {             // 0..1 in sixteen steps
   vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0);
@@ -420,7 +420,7 @@ void main() {
     float gone = ramp(k * 1.25 - 0.45, m);
     float ink = max(ramp(in1 - 0.03 / vR, r) * (1.0 - ramp(edge + 0.035 / vR, r)) - body, 0.0);
     a = max(max(body, line * 0.7), ink * 0.75) * gone * op;
-    col = ink > max(body, line * 0.7) ? vec3(0.0) : vCol.rgb;
+    col = ink > max(body, line * 0.7) ? uSoot : vCol.rgb;
   } else if (kind < 1.5) {        // ---- scorched ground: flung outward, its cracks still glowing at first
     float n = texture2D(uNoise, d * 0.42 + seed).r;
     vec4 q = texture2D(uNoise, vP * 0.34 + seed), s = texture2D(uNoise, vP * 0.9 + seed * 3.1);
@@ -429,8 +429,8 @@ void main() {
     float crack = 1.0 - abs(q.r - 0.5) * 2.0;
     float heat = vCol.w * 1.75 - r * 1.1 + (crack - 0.86) * 3.2;
     float hot = ramp(0.0, heat) * step(0.02, vCol.w) * step(r, edge);
-    col = mix(vec3(0.0), bands(int(vCol.r + 0.5), heat, 0.22, 0.6, 1.1), hot);
-    a = max(max(ramp(0.13, soot) * 0.74, ramp(0.0, soot) * 0.42), max(hot, fleck * 0.6 * (1.0 - r))) * op;
+    col = mix(uSoot, bands(int(vCol.r + 0.5), heat, 0.22, 0.6, 1.1), hot);
+    a = max(max(ramp(0.13, soot) * 0.52, ramp(0.0, soot) * 0.3), max(hot, fleck * 0.6 * (1.0 - r))) * op;
   } else if (kind < 2.5) {        // ---- burning pitch: black crust adrift on fire
     float n = texture2D(uNoise, d * 0.3 + vec2(seed, uTime * 0.05)).r;
     vec2 u = vP * vR * 0.085 + seed;
@@ -439,7 +439,9 @@ void main() {
     float edge = (0.8 + 0.2 * n) * (1.0 - 0.4 * smoothstep(0.75, 1.0, k)), crack = 1.0 - abs(q.g - 0.5) * 2.0;
     float heat = (crack - 0.8) * 3.4 + (1.0 - r / edge) * 0.4 - smoothstep(0.6, 1.0, k) * 1.1;
     float rim = ramp(edge - 0.1 / vR, r);
-    col = mix(vec3(0.012), bands(int(vCol.r + 0.5), heat, 0.3, 0.7, 1.1), ramp(0.0, heat) * (1.0 - rim));
+    col = mix(uSoot * 0.55 + 0.004, bands(int(vCol.r + 0.5), heat, 0.3, 0.7, 1.1), ramp(0.0, heat) * (1.0 - rim));
+    float lip = ramp(edge - 0.19 / vR, r) * (1.0 - ramp(edge - 0.07 / vR, r));                                       // it is deadly up to here
+    col = mix(col, bands(int(vCol.r + 0.5), 0.35 + 0.3 * n - k * 0.2, 0.3, 0.7, 1.1), lip * (1.0 - smoothstep(0.8, 1.0, k)));
     a = (1.0 - ramp(edge, r)) * op;
   } else {                        // ---- acid: a film with a bright lip, and bubbles that swell and burst
     float n = texture2D(uNoise, d * 0.26 + seed + uTime * 0.012).r;
@@ -521,11 +523,12 @@ void main() {
   float line = ramp(0.0, in1) * (1.0 - ramp(0.1, in1)), ink = ramp(-0.04, in1) * (1.0 - ramp(0.14, in1));
   float done = ramp(0.0, front) * ramp(0.0, in1), edge = done * (1.0 - ramp(0.09, front));
   float bars = ramp(0.0, 0.25 - abs(hatch - 0.5));
-  float fill = ramp(0.0, in1) * 0.13 + done * (0.12 + 0.3 * bars) + done * k * k * 0.18;
+  float inside = ramp(0.0, in1), fill = inside * mix(0.1, 0.12 + 0.54 * bars, done) + done * k * k * 0.14;
   float a = max(max(fill, edge * 0.85), line * 0.95) * (1.0 - far), dark = ink * (1.0 - line) * 0.55 * (1.0 - far);
-  a = max(a, dark) * vExt.y;
-  if (a < 0.01) discard;
-  gl_FragColor = vec4(dark > max(fill, line) ? uInk : mix(uHatch, uWarn, max(line, edge)), a);          // the edge is ivory; what fills it is red, but not the magenta of a shot that may be on its way through
+  a = max(a, dark);
+  float under = inside * mix(0.18, 0.42 - 0.24 * bars, done) * (1.0 - far) * (1.0 - a), sum = a + under;        // ink beneath the red, most of it between the bars: they can be told apart without a hue
+  if (sum * vExt.y < 0.01) discard;
+  gl_FragColor = vec4(((dark > max(fill, line) ? uInk : mix(uHatch, uWarn, max(line, edge))) * a + uInk * under) / sum, sum * vExt.y);          // the edge is ivory; what fills it is red, but not the magenta of a shot that may be on its way through
   #include <colorspace_fragment>
 }`;
 export const Warnings = {

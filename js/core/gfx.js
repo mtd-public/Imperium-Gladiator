@@ -62,7 +62,7 @@ export const hue = (hex, was = 0xffffff) => (gfx.colour.value ? hex : was);
 const RAMP_W = 64, DYE_NAMES = Object.keys(DYES), DYE_N = DYE_NAMES.length, DYE_ID = new Map(DYE_NAMES.map((n, i) => [n, i]));
 gfx.colour = Pixels.colour;                                      // 1 in colour, 0 in black and white
 gfx.dyes = { value: null };
-export function dyeId(name) { const i = DYE_ID.get(name); if (i === undefined) throw new Error('no such dye: ' + name); return i; }
+export function dyeId(name) { const i = typeof name === 'number' ? name : DYE_ID.get(name); if (i === undefined) throw new Error('no such dye: ' + name); return i; }
 const WINE = dyeId('wine'), BANE = dyeId('bane');
 
 const toLab = (hex) => {                                         // OKLab: even steps for the eye, so that a mixture is never muddy
@@ -86,7 +86,7 @@ function moodRamps(name) {
   for (let d = 0; d < DYE_N; d++) for (let i = 0, own = OWN.includes(DYE_NAMES[d]) ? 0.4 : d === WINE || d === BANE ? 0 : 1; i < RAMP_W; i++) {
     const y = i / (RAMP_W - 1), c = rampAt(RAMPS[d], y);
     const t = mix3(shade, light, smooth(clamp01((y - 0.12) / 0.6)));
-    const k = own * M.k * (0.55 + 0.9 * Math.abs(y - 0.42));      // a mood shows most at both ends; the middle keeps the colour of the thing itself
+    const k = Math.min(1, own * M.k * (0.55 + 0.9 * Math.abs(y - 0.42)));      // a mood shows most at both ends; the middle keeps the colour of the thing itself
     fromLab(c[0], c[1] + (t[1] - c[1]) * k, c[2] + (t[2] - c[2]) * k, R, (d * RAMP_W + i) * 4);
     R[(d * RAMP_W + i) * 4 + 3] = 255;
   }
@@ -199,13 +199,11 @@ export function applyPigment(name) {
     gfx.hemi.groundColor.copy(hsl(p.h, p.s, 0.16));
     gfx.fill.color.copy(hsl(p.h, p.s * 0.8, 0.6));
     gfx.scene.background = full ? mood.sky : hsl(p.h, p.s * 0.8, 0.012);
+    if (gfx.lamp) setLights();
   }
   // HUD follows the pigment through CSS variables.
   const root = document.documentElement.style;
   const c = (l, a = 1, sm = 1) => `hsla(${p.h}, ${Math.round(p.s * sm * 100)}%, ${l}%, ${a})`;
-  root.setProperty('--ink', full ? INK.ink : c(4));
-  root.setProperty('--ink-2', full ? INK.ink2 : c(9));
-  root.setProperty('--ink-3', full ? INK.ink3 : c(16));
   root.setProperty('--line', full ? INK.line : c(40, 1, 0.8));
   root.setProperty('--mid', full ? INK.mid : c(60, 1, 0.8));
   root.setProperty('--pale', full ? INK.pale : c(72, 1, 0.7));
@@ -251,8 +249,8 @@ export function setLook(mode) {
 // a lamp over the gladiator; whatever glows of itself (eyes, shots, fire, telegraphs, the Eye) is untouched.
 function setLights() {
   const wrath = gfx.look === 'wrath' && !gfx.colour.value, k = gfx.dim;
-  gfx.sun.intensity = (wrath ? 3.3 : 2.5) * k; gfx.hemi.intensity = 0.95 * k; gfx.fill.intensity = 0.5 * k;
-  gfx.lamp.color.copy(gfx.sun.color); gfx.lamp.intensity = (gfx.colour.value ? 19 : 34) * (1 - k);      // always hung, if only at nothing: another light would mean other shaders, built in the middle of a fight
+  gfx.sun.intensity = (wrath ? 3.3 : 2.9) * k; gfx.hemi.intensity = 1.15 * k; gfx.fill.intensity = 0.55 * k;
+  gfx.lamp.color.copy(gfx.sun.color); gfx.lamp.intensity = (gfx.colour.value ? 27 : 36) * (1 - k);      // always hung, if only at nothing: another light would mean other shaders, built in the middle of a fight
 }
 export function setDim(k) { gfx.dimTo = k; }
 export function updateLights(dt, x, y, z) {
@@ -262,7 +260,7 @@ export function updateLights(dt, x, y, z) {
   turn.x = x; turn.y = y; turn.z = z;
   if (turn.k !== want) turn.k = gfx.colour.value ? clamp01(turn.k + (want ? dt / 0.45 : -dt / 0.6)) : 0;
   Pixels.edge = 1 + turn.k * 0.9;                                // the thin bright edge of a figure, broader in Wrath
-  const to = !wrath ? gfx.dimTo : gfx.colour.value ? Math.min(gfx.dimTo, 0.62) : Math.max(gfx.dimTo, 0.4);
+  const to = !wrath ? gfx.dimTo : gfx.colour.value ? Math.min(gfx.dimTo, 0.76) : Math.max(gfx.dimTo, 0.4);
   if (gfx.dim === to) return;
   gfx.dim = Math.abs(gfx.dim - to) < 0.004 ? to : damp(gfx.dim, to, to < gfx.dim ? 1.7 : 3.2, dt);
   setLights();
@@ -869,7 +867,7 @@ export function archFrameShape(w, h, t, k = 1) {
 
 // ---------- init / resize / camera ----------
 export function initGfx(canvas, quality = 'high', picture = 'pixel') {
-  gfx.quality = quality; Pixels.set(picture);
+  gfx.quality = quality; Pixels.set(picture); document.documentElement.classList.toggle('smooth', !Pixels.on);
   // Big square pixels have no use for smoothed edges, and on a phone's fine screen those take a great deal of memory.
   gfx.edges = !Pixels.on;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: gfx.edges, powerPreference: 'high-performance' });
@@ -887,7 +885,7 @@ export function initGfx(canvas, quality = 'high', picture = 'pixel') {
   gfx.camera = camera;
 
   // Key light from up-screen-left so shadows fall toward the viewer's right.
-  const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+  const sun = new THREE.DirectionalLight(0xffffff, 2.9);
   sun.position.set(-38, 62, -12);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
@@ -898,12 +896,12 @@ export function initGfx(canvas, quality = 'high', picture = 'pixel') {
   scene.add(sun, sun.target);
   gfx.sun = sun;
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 0.95);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 1.15);
   scene.add(hemi);
   gfx.hemi = hemi;
 
   // weak counter light from the viewer's side to keep near faces readable
-  const fill = new THREE.DirectionalLight(0xffffff, 0.5);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.55);
   fill.position.set(30, 18, 40);
   scene.add(fill);
   gfx.fill = fill;
@@ -944,7 +942,7 @@ export function resize() {
 
 // 'pixel' or 'big pixel': drawn small and shown in big square pixels (pixels.js). 'smooth': as fine as the screen allows.
 export function setPicture(mode) {
-  Pixels.set(mode);
+  Pixels.set(mode); document.documentElement.classList.toggle('smooth', !Pixels.on);
   if (!Pixels.on) gfx.ink.value = 0;
   setQuality(gfx.quality);
 }
@@ -989,6 +987,9 @@ export function worldToScreen(x, y, z) {
   return { x: (_proj.x * 0.5 + 0.5) * gfx.w, y: (-_proj.y * 0.5 + 0.5) * gfx.h };
 }
 
+// Whether somebody who stands there is in the picture. Nobody shoots at the gladiator from beyond its edge.
+export function inPicture(x, y, z) { const p = worldToScreen(x, y + 1, z); return p.x > 0 && p.x < gfx.w && p.y > 0 && p.y < gfx.h; }
+
 export function render() {
   const F = gfx.fire, c = gfx.camera;
   if (F.n.value) {
@@ -1002,7 +1003,7 @@ export function render() {
   }
   const D = gfx.renderer.domElement;
   c.updateMatrixWorld(); placeTurn(D.width, D.height, D.height / cam.viewH);
-  if (gfx.edges) gfx.renderer.render(gfx.scene, c);
+  if (gfx.edges && Pixels.bright.value === 1) gfx.renderer.render(gfx.scene, c);
   else Pixels.smooth(gfx.renderer, gfx.scene, c);      // the canvas was made for pixels, and smooths nothing itself
 }
 

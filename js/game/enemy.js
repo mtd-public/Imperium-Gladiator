@@ -2,7 +2,7 @@
 // short of death: large beasts are dazed (and can be mounted), rivals go down on one knee. Either can be
 // executed (execute.js). Types live in gladiators.js, beasts.js and bosses.js and register themselves in TYPES.
 
-import { THREE, gfx, Geo, MAT, disposeTree } from '../core/gfx.js';
+import { THREE, gfx, Geo, MAT, disposeTree, inPicture } from '../core/gfx.js';
 import { G } from '../state.js';
 import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -62,6 +62,7 @@ export class Enemy {
     return blocked;
   }
   canAttack() {
+    if (G.state === 'dead') return false;            // nobody strikes a body
     if (this.boss) return true;
     if (G.player.exec) return false;                 // nobody steps in on an execution
     let n = 0;
@@ -275,6 +276,7 @@ export class Enemy {
       return;
     }
     const px = this.x, pz = this.z;
+    this.seen = inPicture(px, this.y, pz);
     if (this.entering) {
       const g = this.entering, dx = g.x - this.x, dz = g.z - this.z, d = Math.hypot(dx, dz);
       this.facing = Math.atan2(dz, dx);

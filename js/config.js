@@ -80,7 +80,7 @@ export const RAMP = {
 export const PIGMENTS = {
   ash:       { name: 'Black & white', h: 220, s: 0.06 },
   bone:      { name: 'Bone',      h: 42,  s: 0.20 },
-  blood:     { name: 'Blood',     h: 356, s: 0.62 },
+  blood:     { name: 'Wine',      h: 330, s: 0.42 },
   verdigris: { name: 'Verdigris', h: 162, s: 0.34 },
   void:      { name: 'Void',      h: 262, s: 0.38 },
 };

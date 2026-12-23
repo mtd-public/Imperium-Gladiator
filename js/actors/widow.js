@@ -140,7 +140,7 @@ export function widowModel() {
       const C4 = [GLOW.deep, GLOW.mid, GLOW.core, GLOW.hot].map(tint);
       for (let i = from; i < g.count; i++) {
         const x = (g.P[i * 3] - LANTERN[0]) / LAMP_R, y = (g.P[i * 3 + 1] - LANTERN[1]) / LAMP_R, z = (g.P[i * 3 + 2] - LANTERN[2]) / LAMP_R;
-        const f = ((Math.atan2(y, x) - PI / 2) / TAU) * RIBS, gap = Math.abs(f - Math.round(f)) * 2, b = clamp01((0.12 + 1.0 * Math.pow(gap, 0.8)) * (1 - Math.pow(Math.abs(z), 3.4))) * 2.999, k = Math.floor(b), u = b - k;
+        const f = ((Math.atan2(y, x) - PI / 2) / TAU) * RIBS, gap = Math.abs(f - Math.round(f)) * 2, b = clamp01((0.06 + 0.98 * Math.pow(gap, 1.7)) * (1 - Math.pow(Math.abs(z), 3.4))) * 2.999, k = Math.floor(b), u = b - k;
         for (const [q, ch] of [[0, 'r'], [1, 'g'], [2, 'b']]) g.C[i * 3 + q] = -lerp(C4[k][ch], C4[k + 1][ch], u);
       }
       for (let k = 0; k < RIBS; k++) {

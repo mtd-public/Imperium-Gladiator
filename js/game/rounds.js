@@ -9,7 +9,7 @@ import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
-import { spawnEnemy, crown, livingEnemies } from './enemy.js';
+import { TYPES, spawnEnemy, crown, livingEnemies } from './enemy.js';
 import { Pickups, spawnProjectile, FirePools, shotLook, muzzleFlash } from './items.js';
 import { makeWeapon, WEAPON_POOL, GRENADES } from '../items/weapons.js';
 import { Hazards, spikes, flameBars, saw, bombard, shockwave, turret } from './hazards.js';
@@ -103,7 +103,7 @@ function spawnOne(rd, s) {
     const [x, z] = pol(rand(0, TAU), R - 3.5);
     e = spawnEnemy(t, x, z, o);
   } else {
-    const [x, z] = rd.dropSpot ? rd.dropSpot(t) : openSpot(6, 14, 6);
+    const [x, z] = rd.dropSpot ? rd.dropSpot(t) : openSpot(6, 14, 6, TYPES[t].berth ? 7 : 0);
     FX.teleCircle(x, z, 1.5 * o.size, 0.9, { y: Terrain.heightAt(x, z) });
     e = spawnEnemy(t, x, z, { ...o, y: 15, drop: true, silent: true });
   }
@@ -115,12 +115,12 @@ function spawnOne(rd, s) {
   if (s.hp < 1) e.worth = 0.35 + 0.65 * s.hp;
   return e;
 }
-// a random point in the pit, at least `clear` from the player
-function openSpot(r0, r1, clear = 5) {
+// a random point in the pit, at least `clear` from the player and `apart` from anything that needs room for its legs
+function openSpot(r0, r1, clear = 5, apart = 0) {
   const p = G.player;
   for (let k = 0; k < 30; k++) {
     const [x, z] = pol(rand(0, TAU), rand(r0, r1));
-    if (Math.hypot(x - p.x, z - p.z) >= clear) return [x, z];
+    if (Math.hypot(x - p.x, z - p.z) >= clear && (k > 24 || !apart || G.enemies.every((q) => !q.alive || !q.def.berth || Math.hypot(x - q.x, z - q.z) >= apart))) return [x, z];
   }
   return pol(rand(0, TAU), r1);
 }
@@ -410,7 +410,7 @@ const SETUP = {
     G.arena.setPyres(false);
     rd.zoom = 0.74; rd.par = 75;
     const discs = [];
-    const add = (x, z, r, o = {}) => { const b = Terrain.addDisc(x, z, r, { h: 0, depth: 1.4, ...o }); discs.push({ b, x, z, r, depth: o.d ?? 0, link: o.link ?? 0 }); return b; };
+    const add = (x, z, r, o = {}) => { const b = Terrain.addDisc(x, z, r, { h: 0, depth: 1.4, plain: true, ...o }); discs.push({ b, x, z, r, depth: o.d ?? 0, link: o.link ?? 0 }); return b; };
     const [sx, sz] = pol(DOWN, 9);
     rd.start = [sx, sz];
     add(sx, sz, 3.0);
@@ -447,10 +447,17 @@ const SETUP = {
     rd.begins.push(() => {
       Terrain.dropFloor(true); Audio.play('rumble'); FX.shake(0.8);
       for (const q of relicOn) Pickups.spawn('relic', q.x, q.z, {}, { block: q.b });
-      if (rd.tier >= 2) { // dart turrets on the rim
+      if (rd.tier >= 2) {                  // dart turrets, between the stones and near enough to be seen before they fire
+        const free = (x, z) => discs.every(({ b, r }) => [[b.cx, b.cz], b.moveA, b.moveB].every((c) => !c || Math.hypot(c[0] - x, c[1] - z) > r + 1.7));
         for (let k = 0; k < rd.tier - 1; k++) {
-          const [x, z] = pol(FAR_ANG + (k ? 0.9 : -0.9), R - 2.2);
-          Terrain.addDisc(x, z, 1.2, { h: 0, depth: 1.4 });
+          const side = k ? 1 : -1, want = pol(FAR_ANG + side, 12.5);
+          let best = 1e9, at = pol(FAR_ANG + side * 0.9, R - 2.2);
+          for (let a = 0.4; a < 1.7; a += 0.05) for (let r = 7; r <= R - 2.2; r += 0.5) {
+            const c = pol(FAR_ANG + side * a, r), far = Math.hypot(c[0] - want[0], c[1] - want[1]);
+            if (far < best && free(...c)) { best = far; at = c; }
+          }
+          const [x, z] = at;
+          Terrain.addDisc(x, z, 1.2, { h: 0, depth: 1.4, plain: true });
           turret(x, z, 3.4 - rd.tier * 0.3, (px, py, pz, ang, from) => {
             muzzleFlash(px, py, pz, ang, shotLook('bolt', 'enemy'), 6);
             spawnProjectile({ kind: 'bolt', x: px, y: py, z: pz, ang, speed: 15, dmg: 12 * rd.dmgMul, kb: 9, life: 3.2, owner: 'enemy', from });

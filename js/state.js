@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   master: 0.8, sfx: 1.0, music: 0.6,
   shake: 1.0,
   colour: 'full',                   // 'full', or one of the PIGMENTS of config.js: the picture in black and white
+  bright: 1,                        // 0.8 to 1.6: a curve over the finished picture
   quality: 'high',
   picture: 'pixel',                 // 'pixel', 'big pixel' or 'smooth' (core/pixels.js)
   vibration: true,
@@ -41,6 +42,7 @@ export function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { s = {}; }
   G.settings = { ...DEFAULT_SETTINGS, ...s, pad: padLayout(s.pad) };
+  G.settings.bright = Math.min(1.6, Math.max(0.8, +G.settings.bright || 1));
   return G.settings;
 }
 export function saveSettings() {

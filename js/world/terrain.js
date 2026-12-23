@@ -31,10 +31,16 @@ function sectorGeo(r0, r1, a0, span, depth, ucx = 0, ucz = 0) {
     // side walls as quads (two tris each), built with a tiny helper below
     quad(sideGeo, o0, o1, depth);          // outer face
     if (r0 > 0.01) quad(sideGeo, i1, i0, depth); // inner face
+    lip(sideGeo, o0, o1, pt(r1 - EDGE, aa), pt(r1 - EDGE, ab));
+    if (r0 > 0.01) lip(sideGeo, i0, i1, pt(r0 + EDGE, aa), pt(r0 + EDGE, ab));
   }
   if (span < TAU - 0.01) {
     quad(sideGeo, pt(r0, a0), pt(r1, a0), depth);
     quad(sideGeo, pt(r1, a0 + span), pt(r0, a0 + span), depth);
+    for (const [a, s] of [[a0, 1], [a0 + span, -1]]) {
+      const n = [-Math.sin(a) * s * EDGE, Math.cos(a) * s * EDGE], p = pt(r0, a), q = pt(r1, a);
+      lip(sideGeo, p, q, [p[0] + n[0], p[1] + n[1]], [q[0] + n[0], q[1] + n[1]]);
+    }
   }
   const top = new THREE.BufferGeometry();
   top.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
@@ -51,6 +57,13 @@ function quad(geo, a, b, depth) {
     const v = [[a[0], y0, a[1], ct], [b[0], y0, b[1], ct], [b[0], y1, b[1], cb], [a[0], y0, a[1], ct], [b[0], y1, b[1], cb], [a[0], y1, a[1], cb]];
     for (const p of v) { geo.P.push(p[0], p[1], p[2]); geo.N.push(0, 0, 1); geo.C.push(p[3], p[3], p[3]); geo.D.push(dye); }
   });
+}
+
+// The pale lip goes on round the rim of the top, so that the far side, whose wall nobody sees, has an edge as well.
+const EDGE = 0.055;
+function lip(geo, a, b, c, d) {                 // a, b: on the rim. c, d: the same two, a little further in
+  const v = lin(0.6), dye = G.arena.floorDye.value, up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0;
+  for (const p of up ? [a, b, d, a, d, c] : [a, d, b, a, c, d]) { geo.P.push(p[0], 0.006, p[1]); geo.N.push(0, 1, 0); geo.C.push(v, v, v); geo.D.push(dye); }
 }
 
 export const Terrain = {
@@ -93,7 +106,7 @@ export const Terrain = {
     if (this.lava) { this.lava.visible = false; this.lavaGlow.visible = false; gfx.fire.lava.value.y = 0; for (const g of this.gas) g.m.visible = false; }
   },
 
-  // o: { h: starting height, target, depth, speed, spin, crumble, tag }
+  // o: { h: starting height, target, depth, speed, spin, crumble, tag, plain }
   addSector(r0, r1, a0, span, o = {}) { return this._add({ kind: 'sector', r0, r1, a0, span }, o); },
   addDisc(x, z, r, o = {}) { return this._add({ kind: 'disc', cx: x, cz: z, r, r0: 0, r1: r, a0: 0, span: TAU }, o); },
   _add(b, o) {
@@ -103,8 +116,9 @@ export const Terrain = {
       active: true, shake: 0, moveA: o.moveA || null, moveB: o.moveB || null, moveT: Math.random() * TAU, moveSpeed: o.moveSpeed ?? 0.5,
       home: o.h ?? 0,
     });
-    // a disc's top is cut from plain paving: a chance piece of the great Eye would look like a mistake
-    const cut = b.kind === 'disc' ? PLAIN[this.blocks.length % PLAIN.length] : [0, 0];
+    // a disc shows the piece of floor it is cut from; one that stands free over the void takes its top from plain paving,
+    // where a chance piece of the great Eye would look like a mistake
+    const cut = b.kind !== 'disc' ? [0, 0] : o.plain ? PLAIN[this.blocks.length % PLAIN.length] : [b.cx, b.cz];
     b.geo = sectorGeo(b.r0, b.r1, b.a0, b.span, b.depth, cut[0], cut[1]);
     const grp = new THREE.Group();
     const top = new THREE.Mesh(b.geo.top, this.topMat); top.receiveShadow = true;
@@ -158,6 +172,19 @@ export const Terrain = {
       if (d < bd) { bd = d; best = b; }
     }
     return best;
+  },
+
+  // The fighting is over, over the void: the stone the victor stands on neither drifts nor gives way any more.
+  steady(p) {
+    if (this.mode !== 'void') return;
+    let b = this.blockAt(p.x, p.z);
+    if (!b) {                                // in mid-air, or between two stones: onto the nearest that is still there
+      b = this.nearestSafe(p.x, p.z) || this.blocks[0];
+      if (!b) return;
+      const c = this.centreOf(b); p.x = c.x; p.z = c.z;
+    }
+    b.moveA = b.moveB = null; b.vx = b.vz = b.spin = b.shake = 0;
+    b.crumble = false; b.state = 'idle'; b.active = true; b.target = b.home; b.speed = 14;
   },
 
   // Flood control. type: 'gas' | 'lava' | 'none'

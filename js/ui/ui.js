@@ -8,7 +8,7 @@ import { PAD_ACTIONS, padBind, padDefaults } from '../core/padmap.js';
 import { applyPigment, setQuality, setPicture, setLook, gfx } from '../core/gfx.js';
 import { Pixels } from '../core/pixels.js';
 import { TitleView } from '../world/titleview.js';
-import { paintWordmark } from './wordmark.js';
+import { paintWordmark, MARK_TALL } from './wordmark.js';
 import { Audio } from '../core/audio.js';
 import { FX } from '../core/fx.js';
 import { clamp, roman } from '../core/util.js';
@@ -16,7 +16,7 @@ import { GRENADES, bagLabel } from '../items/weapons.js';
 import { TRACKS, trackCost } from '../game/upgrades.js';
 import { Profile, ARMS, STORE, storeCost } from '../game/progress.js';
 import { WEAPONS } from '../items/weapons.js';
-import { weaponIcon } from './icons.js';
+import { weaponIcon, wareIcon } from './icons.js';
 import { Offline } from '../core/offline.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +26,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const stack = [];          // open screens, top last: { name, node, onBack, focusables(), focus }
 let D = null;              // cached HUD nodes
 let bannerT = 0, toastT = 0, last = {};
+const CALM = 600;
 
 export const UI = {
   actions: {},             // filled by the game: play, resume, abandon, nextRound, pickBoon, buy, title, recentre
@@ -49,7 +50,6 @@ export const UI = {
       if (b) { e.preventDefault(); e.stopPropagation(); pressAction(b.dataset.act); }
     });
     $('pause-btn').addEventListener('click', () => UI.actions.pause && UI.actions.pause());
-    window.addEventListener('resize', () => UI.wordmark());
   },
 
   // ------------------------------------------------------------------ HUD
@@ -72,7 +72,7 @@ export const UI = {
       D.ultBar.classList.toggle('ready', v === 'r'); D.ultBar.classList.toggle('active', v === 'a');
       D.tbUlt.classList.toggle('ready', v === 'r'); D.tbUlt.classList.toggle('off', v === '');
     });
-    set('ultT', p.wrath ? 'WRATH ' + p.ultT.toFixed(1) : ready ? 'READY — ' + glyph('ult') : '', (v) => { D.ultText.textContent = v; });
+    set('ultT', p.wrath ? 'WRATH ' + p.ultT.toFixed(1) : ready ? (Input.device === 'touch' ? 'READY' : 'PRESS ' + glyph('ult')) : '', (v) => { D.ultText.textContent = v; });
     // stamina, notched by the cost of one roll
     const st = clamp(p.stamina / p.maxStamina, 0, 1);
     set('st', st.toFixed(3), () => { D.stFill.style.transform = `scaleX(${st})`; });
@@ -113,9 +113,9 @@ export const UI = {
     const b = p.bag;
     set('bag', b ? b.type + b.count : '', () => {
       D.bagCard.hidden = !b;
-      if (b) { D.bagCount.textContent = b.count; D.bagName.textContent = `Bag of ${GRENADES[b.type].name} · ${glyph('grenade')}`; D.bagCard.title = bagLabel(b); D.bagCard.dataset.type = b.type; }
+      if (b) { D.bagCount.textContent = b.count; D.bagName.innerHTML = `Bag of ${GRENADES[b.type].name}${Input.device === 'touch' ? '' : ' ' + cap(glyph('grenade'))}`; D.bagCard.title = bagLabel(b); D.bagCard.dataset.type = b.type; }
       D.tbGrenade.classList.toggle('off', !b);
-      D.tbGrenade.textContent = b ? GRENADES[b.type].one.split(' ')[0] + ' ' + b.count : 'Bomb';
+      D.tbGrenade.innerHTML = b ? `Bomb<b>${b.count}</b>` : 'Bomb'; D.tbGrenade.dataset.type = b ? b.type : '';      // always the name the prompt and How to Fight use
     });
     // boss bar
     const foe = rd && (rd.boss || rd.bar), boss = foe && foe.alive && !foe.tamed ? foe : null;
@@ -142,16 +142,16 @@ export const UI = {
     set('mood', mood, (v) => { D.vfx.className = v; });
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) { D.toast.hidden = true; FX.makeWay(); } }
     // banner timing
-    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) { FX.hush = false; D.banner.classList.add('out'); setTimeout(() => { if (bannerT <= 0) D.banner.hidden = true; }, 520); } }
+    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) { FX.hush = false; D.banner.classList.add('out'); document.body.classList.remove('bannered'); setTimeout(() => { if (bannerT <= 0) D.banner.hidden = true; }, 520); } }
   },
 
   banner(sup, main, sub = '', dur = 2.4) {
     D.bSup.textContent = sup; D.bMain.textContent = main; D.bSub.textContent = sub;
-    D.banner.hidden = false; D.banner.classList.remove('out');
+    D.banner.hidden = false; D.banner.classList.remove('out'); document.body.classList.add('bannered');      // it says which round it is: the line above it need not
     D.banner.style.animation = 'none'; void D.banner.offsetWidth; D.banner.style.animation = '';
     bannerT = dur; FX.quiet(); FX.hush = true;
   },
-  hideBanner() { bannerT = 0; FX.hush = false; D.banner.hidden = true; toastT = 0; D.toast.hidden = true; },
+  hideBanner() { bannerT = 0; FX.hush = false; D.banner.hidden = true; document.body.classList.remove('bannered'); toastT = 0; D.toast.hidden = true; },
   // a short notice under the round number
   toast(main, sub = '', dur = 4) {
     D.toastMain.textContent = main; D.toastSub.textContent = sub; D.toast.hidden = false; FX.makeWay();
@@ -170,10 +170,12 @@ export const UI = {
   get open() { return stack.length > 0; },
   get top() { return stack.length ? stack[stack.length - 1].name : null; },
 
+  // o.calm: this screen opens by itself in the middle of a fight, so for a moment it takes no presses meant for that
   push(name, node, o = {}) {
     node.classList.add('screen', 'show');
     D.screens.appendChild(node);
-    const s = { name, node, onBack: o.onBack || null, focus: null };
+    const s = { name, node, onBack: o.onBack || null, focus: null, deafT: o.calm ? performance.now() + CALM : 0 };
+    if (o.calm) { node.classList.add('calm'); setTimeout(() => node.classList.remove('calm'), CALM); }
     stack.push(s);
     for (const f of focusables(s)) hover(s, f);
     setFocus(s, o.focus || focusables(s)[0] || null, true);
@@ -191,13 +193,14 @@ export const UI = {
   navigate() {
     const s = stack[stack.length - 1];
     if (!s) return;
+    if (performance.now() < s.deafT) return;
     const list = focusables(s);
     if (!list.length) { if (Input.back && s.onBack) { Audio.play('uiBack'); s.onBack(); } return; }
     if (!s.focus || !s.focus.isConnected || s.focus.disabled) setFocus(s, list[0], true);
     const cur = s.focus;
     if (Input.navX && cur.dataset.adjust) { cur._adjust(Input.navX); Audio.play('ui'); }
     else if (Input.navX || Input.navY) {
-      const next = neighbour(list, cur, Input.navX, Input.navY);
+      const next = (Input.navY && cur.dataset.adjust && reading(cur, Input.navY)) || neighbour(list, cur, Input.navX, Input.navY);
       if (next && next !== cur) { setFocus(s, next); Audio.play('ui'); }
     }
     if (Input.confirm && cur) { cur.click(); }
@@ -211,10 +214,11 @@ export const UI = {
     const n = el('div', 'title');
     n.innerHTML = `<div class="title-col">
       <h1 class="sr">Imperium Gladiator</h1>
+      <div class="title-main">
       <canvas class="wordmark" aria-hidden="true"></canvas>
       <p class="boast">${best ? `${best.won ? 'Champion of the pit' : `Furthest: round ${roman(Math.min(RUN_LENGTH, best.round))}`} · ${best.kills} kills` : 'Ten rounds in the pit · one champion'}</p>
       <div class="menu">
-        <button type="button" class="btn update" data-a="update" hidden>A new version is ready<small>Restart</small></button>
+        <button type="button" class="btn update" data-a="update" hidden><span>A new version is ready</span><small>Restart</small></button>
         <button type="button" class="btn primary" data-a="play">Enter the Pit</button>
         <div class="title-links">
           <button type="button" class="link" data-a="store">Store<small class="tally"><span class="laurel"></span>${Profile.d.laurels}</small></button>
@@ -222,19 +226,21 @@ export const UI = {
           <button type="button" class="link" data-a="controls">How to Fight</button>
         </div>
       </div>
-      <div class="version"><button type="button" class="link small" data-a="install" hidden>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button><span>Version ${VERSION} · ${esc(BUILD_NAME)}</span><span data-offline></span></div>
+      </div>
+      <div class="version"><button type="button" class="link small" data-a="install" hidden><i class="plus"></i>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button><span>Version ${VERSION} · ${esc(BUILD_NAME)}</span><span data-offline></span></div>
     </div>`;
     wire(n, { play: () => UI.actions.play(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
     UI.push('title', n, { focus: n.querySelector('[data-a="play"]') });
     UI.offline();
-    UI.wordmark();
   },
   // The lettering is painted on the picture's own pixels, lit from where the Eye is: again whenever either changes.
   wordmark() {
     const cv = document.querySelector('.title .wordmark');
     if (!cv) return;
-    const col = cv.parentElement, dpr = gfx.renderer.domElement.width / gfx.w, tall = gfx.w / gfx.h < 1.08, cs = getComputedStyle(col), room = col.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    const wide = Math.min(room, tall ? 460 : 560, gfx.h * (tall ? 0.36 : 0.62)), r = col.getBoundingClientRect(), E = TitleView.eyeAt(), left = tall ? (gfx.w - wide) / 2 : r.left;
+    const main = cv.parentElement, col = main.parentElement, dpr = gfx.renderer.domElement.width / gfx.w, tall = gfx.w / gfx.h < 1.08, num = (e, ...k) => { const c = getComputedStyle(e); return k.reduce((s, q) => s + parseFloat(c[q] || 0), 0); };
+    let free = gfx.h - num(col, 'paddingTop', 'paddingBottom') - 10;                     // what the other lines leave
+    for (const e of [...main.children, col.lastElementChild]) if (e !== cv) free -= e.offsetHeight + num(e, 'marginTop', 'marginBottom');
+    const wide = Math.max(120, Math.min(main.clientWidth, tall ? 460 : 560, gfx.h * (tall ? 0.36 : 0.62), free / MARK_TALL)), r = main.getBoundingClientRect(), E = TitleView.eyeAt(), left = tall ? (gfx.w - wide) / 2 : r.left;
     paintWordmark(cv, { width: wide, cell: Pixels.on ? Pixels.k : 1, dpr, mono: !gfx.colour.value, light: [(E.x * gfx.w - left) / wide, (E.y * gfx.h - cv.getBoundingClientRect().top) / wide] });
   },
 
@@ -243,7 +249,7 @@ export const UI = {
     for (const q of document.querySelectorAll('[data-offline]')) q.textContent = Offline.line;
     for (const s of stack) {
       const show = (a, on) => { const b = s.node.querySelector(`[data-a="${a}"]`); if (b && b.hidden === on) { b.hidden = !on; if (on) hover(s, b); } };
-      if (s.name === 'title') { show('install', Offline.possible && !Offline.installed); show('update', Offline.update); }
+      if (s.name === 'title') { show('install', Offline.possible && !Offline.installed); show('update', Offline.update); UI.wordmark(); }
       if (s.name === 'install') show('go', Offline.offered);
     }
   },
@@ -282,7 +288,7 @@ export const UI = {
     const tell = (a) => {
       const w = WEAPONS[a.id], own = Profile.has(a.id);
       note.innerHTML = `<b>${esc(w.name)}</b><span>${esc(own ? a.note : `Carried by the ${a.holder}. Fell one, then claim it where it lies.`)}</span>
-        <div class="arm-stats"><span>Harm ${pips(five(w.dmg / 46))}</span><span>Pace ${pips(five(0.16 / w.time))}</span><span>Lasts ${pips(a.id === 'fists' ? 5 : five(w.dur ? (w.kind === 'thrown' ? 0.4 : w.dur / 52) : w.ammo / 40))}</span></div>`;
+        <div class="arm-stats"><span>Damage ${pips(five(w.dmg / 46))}</span><span>Pace ${pips(five(0.16 / w.time))}</span><span>Lasts ${pips(a.id === 'fists' ? 5 : five(w.dur ? (w.kind === 'thrown' ? 0.4 : w.dur / 52) : w.ammo / 40))}</span></div>`;
     };
     for (const a of ARMS) {
       const w = WEAPONS[a.id], own = Profile.has(a.id), b = el('button', 'card arm' + (own ? '' : ' locked'));
@@ -310,11 +316,11 @@ export const UI = {
     const n = el('div', 'veil');
     n.innerHTML = `<div class="panel store">
       <h2>The Store</h2>
-      <p class="lede">Bought once, carried into every run</p>
+      <p class="lede">Yours for good, in every run</p>
       <div class="purse"></div>
       <div class="wares"></div>
       <p>Laurels are won for every round survived, more for a high grade, most for a champion, and for each weapon claimed. They are yours even when you fall.</p>
-      <div class="menu"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
+      <div class="menu foot"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
     const box = n.querySelector('.wares'), purse = n.querySelector('.purse'), back = n.querySelector('[data-a="back"]');
     const draw = (keep) => {
       const d = Profile.d;
@@ -322,9 +328,10 @@ export const UI = {
       box.innerHTML = '';
       STORE.forEach((w, idx) => {
         const lv = Profile.level(w.id), maxed = lv >= w.max, cost = storeCost(w, lv), poor = d.laurels < cost;
-        const b = ware(w.name, w.unit + (lv ? ' · now ' + w.now(lv) : ''), maxed ? 'Owned' : `<span class="laurel"></span>${cost}`, lv, w.max, maxed ? ' owned' : poor ? ' poor' : '');
+        const b = ware(wareIcon(w.id), w.name, w.unit + (lv && w.max > 1 ? ' · so far ' + w.now(lv) : ''), maxed ? 'Owned' : `<span class="laurel"></span>${cost}`, lv, w.max, maxed ? ' owned' : poor ? ' poor' : '');
         b.addEventListener('click', () => {
           if (!Profile.buy(w.id)) { Audio.play('deny'); return; }
+          UI.actions.dress();
           Audio.play('coin'); Audio.play('bell');
           draw(idx);
         });
@@ -356,15 +363,15 @@ export const UI = {
     </div>`;
     wire(n, {
       resume: () => UI.actions.resume(), recentre: () => UI.actions.recentre(), settings: () => UI.settings(),
-      abandon: () => UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon()),
+      abandon: () => UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon(), 'Keep fighting'),
     });
     UI.push('pause', n, { onBack: () => UI.actions.resume() });
   },
 
-  confirm(title, text, yes, fn) {
+  confirm(title, text, yes, fn, no) {
     const n = el('div', 'veil');
     n.innerHTML = `<div class="panel"><h2>${esc(title)}</h2><p>${esc(text)}</p>
-      <div class="menu inline"><button type="button" class="btn" data-a="no">Stay</button><button type="button" class="btn primary" data-a="yes">${esc(yes)}</button></div></div>`;
+      <div class="menu inline"><button type="button" class="btn" data-a="no">${esc(no)}</button><button type="button" class="btn primary" data-a="yes">${esc(yes)}</button></div></div>`;
     wire(n, { no: () => UI.pop('confirm'), yes: () => { UI.pop('confirm'); fn(); } });
     UI.push('confirm', n, { onBack: () => UI.pop('confirm') });
   },
@@ -380,6 +387,7 @@ export const UI = {
       { k: 'shake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.25 },
       { k: 'colour', label: 'Colour', type: 'pick', opts: ['full', ...Object.keys(PIGMENTS)], names: { full: 'Full colour', ...Object.fromEntries(Object.entries(PIGMENTS).map(([k, p]) => [k, p.name])) } },
       { k: 'picture', label: 'Picture', type: 'pick', opts: ['pixel', 'big pixel', 'smooth'] },
+      { k: 'bright', label: 'Brightness', type: 'range', min: 0.8, max: 1.6, step: 0.1, from: 0 },      // from: where its line begins, if not at the least it can be
       { k: 'quality', label: 'Detail', type: 'pick', opts: ['low', 'medium', 'high'] },
       { k: 'vibration', label: 'Vibration', type: 'bool' },
       { k: 'aimAssist', label: 'Aim assist', type: 'bool' },
@@ -387,16 +395,16 @@ export const UI = {
     ];
     n.innerHTML = `<div class="panel wide settings"><h2>Settings</h2><div class="rows two"></div>
       <dl class="kv"><dt>Version</dt><dd>${VERSION}</dd><dt>Release</dt><dd>${esc(BUILD_NAME)}</dd><dt>Built</dt><dd>${BUILD_DATE}</dd><dt>Controller</dt><dd id="set-pad"></dd>${Offline.possible ? '<dt>Offline</dt><dd data-offline></dd>' : ''}</dl>
-      <div class="menu inline"><button type="button" class="btn small" data-a="controls">Controls</button>${G.run ? '' : '<button type="button" class="btn small" data-a="erase">Erase progress</button>'}<button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
+      <div class="menu foot"><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
     const box = n.querySelector('.rows');
     for (const r of rows) {
-      const row = el('div', 'row');
+      const row = el('div', 'row ' + r.type), from = r.from ?? r.min;
       row.dataset.adjust = '1';
       row.tabIndex = -1;
       const draw = () => {
         const v = S[r.k];
         let val;
-        if (r.type === 'range') val = `<span class="arrow" data-d="-1">‹</span><span class="track-line"><b style="width:${((v - r.min) / (r.max - r.min) * 100).toFixed(0)}%"></b></span><span class="arrow" data-d="1">›</span><span class="num">${Math.round(v * 100)}%</span>`;
+        if (r.type === 'range') val = `<span class="arrow" data-d="-1">‹</span><span class="track-line"><b style="width:${((v - from) / (r.max - from) * 100).toFixed(0)}%"></b></span><span class="arrow" data-d="1">›</span><span class="num">${Math.round(v * 100)}%</span>`;
         else if (r.type === 'pick') val = `<span class="arrow" data-d="-1">‹</span><span>${esc(r.names ? r.names[v] ?? v : v)}</span><span class="arrow" data-d="1">›</span>`;
         else val = `<span>${v ? 'On' : 'Off'}</span>`;
         row.innerHTML = `<span>${r.label}</span><span class="val">${val}</span>`;
@@ -411,21 +419,37 @@ export const UI = {
       };
       row.addEventListener('click', (e) => {
         const a = e.target.closest('.arrow');
-        let d = a ? Number(a.dataset.d) : 1;
-        if (!a && r.type === 'range' && S[r.k] >= r.max) { S[r.k] = r.min - r.step; d = 1; } // tapping the row wraps round
-        row._adjust(d);
+        if (!a && r.type === 'range') return;                      // its line is dragged, or pressed where it should be
+        row._adjust(a ? Number(a.dataset.d) : 1);
         Audio.play('ui');
       });
+      if (r.type === 'range') {
+        let held = null;
+        const to = (e) => {
+          const q = row.querySelector('.track-line').getBoundingClientRect(), k = clamp((e.clientX - q.left) / q.width, 0, 1), was = S[r.k];
+          row._adjust((from + k * (r.max - from) - was) / r.step);
+          if (S[r.k] !== was) Audio.play('ui');
+        };
+        row.addEventListener('pointerdown', (e) => {
+          const q = row.querySelector('.track-line').getBoundingClientRect();
+          if (e.target.closest('.arrow') || e.clientX < q.left - 14 || e.clientX > q.right + 14) return;
+          held = e.pointerId; row.setPointerCapture(held); to(e);
+        });
+        row.addEventListener('pointermove', (e) => { if (e.pointerId === held) to(e); });
+        for (const k of ['pointerup', 'pointercancel']) row.addEventListener(k, (e) => { if (e.pointerId === held) held = null; });
+      }
       draw();
       box.appendChild(row);
     }
-    const pads = el('div', 'row', '<span>Gamepad buttons</span><span class="val"><span>Change</span><span class="arrow">›</span></span>');
-    pads.tabIndex = -1; pads.dataset.a = 'pads';
-    box.appendChild(pads);
+    for (const [a, label, word] of [['pads', 'Gamepad buttons', 'Change'], ['controls', 'Controls', 'Show'], ...(G.run ? [] : [['erase', 'All progress', 'Erase']])]) {      // and what leads elsewhere
+      const row = el('div', 'row', `<span>${label}</span><span class="val"><span>${word}</span><span class="arrow">›</span></span>`);
+      row.tabIndex = -1; row.dataset.a = a;
+      box.appendChild(row);
+    }
     n.querySelector('#set-pad').textContent = Input.padConnected ? padTitle() : 'None detected';
     wire(n, {
       back: () => UI.pop('settings'), controls: () => UI.controls(), pads: () => UI.padButtons(),
-      erase: () => UI.confirm('Erase all progress?', 'Laurels, store upgrades and claimed weapons will be gone for good.', 'Erase', () => { Profile.erase(); clearBest(); UI.title(); }),
+      erase: () => UI.confirm('Erase all progress?', 'Laurels, store upgrades and claimed weapons will be gone for good.', 'Erase', () => { Profile.erase(); clearBest(); UI.actions.dress(); UI.title(); }, 'Keep it'),
     });
     UI.push('settings', n, { onBack: () => UI.pop('settings') });
     UI.offline();
@@ -438,7 +462,7 @@ export const UI = {
       <p class="lede" id="pads-name"></p>
       <div class="rows two"></div>
       <p id="pads-note" role="status">${PICK}</p>
-      <div class="menu inline"><button type="button" class="btn small" data-a="usual">Defaults</button><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
+      <div class="menu inline foot"><button type="button" class="btn small" data-a="usual">Defaults</button><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
     const box = n.querySelector('.rows'), note = n.querySelector('#pads-note'), name = n.querySelector('#pads-name'), rows = {};
     name.dataset.pad = Input.padConnected + Input.padName;
     const draw = (lit = []) => {
@@ -517,7 +541,7 @@ export const UI = {
       <div class="tabs" role="tablist">${DEVICES.map(([id, name]) => `<button type="button" class="btn small" role="tab" data-d="${id}">${name}</button>`).join('')}</div>
       <div class="controls"></div>
       <div class="tips">${tips.map(([a, b]) => `<p><b>${esc(a)}</b> ${esc(b)}</p>`).join('')}</div>
-      <div class="menu"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
+      <div class="menu foot"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
     const list = n.querySelector('.controls'), tabs = [...n.querySelectorAll('[data-d]')];
     const show = (id) => {
       const c = 1 + Math.max(0, DEVICES.findIndex((d) => d[0] === id));
@@ -539,13 +563,13 @@ export const UI = {
     n.innerHTML = `<div class="worth">
         <div class="worth-head"><div class="grade" aria-label="Grade ${pay.grade}">${pay.grade}</div><p>Round ${roman(run.round)} survived<br>${esc(run.rounds[run.round - 1].name)}</p></div>
         <dl class="sums">
-          <dt>Harm taken</dt><dd>${pay.untouched ? 'None' : pay.taken}</dd>
-          <dt>Time</dt><dd>${mm(pay.time)}</dd>
+          <dt>Damage taken</dt><dd>${pay.untouched ? 'None' : pay.taken}</dd>
+          <dt class="fine">Time</dt><dd class="fine">${mm(pay.time)}</dd>
           <dt>Kills</dt><dd>${pay.kills}</dd>
-          <dt>Dodges</dt><dd>${pay.dodges}</dd>
-          ${pay.deflects ? `<dt>Bolts returned</dt><dd>${pay.deflects}</dd>` : ''}
-          <dt>Flair</dt><dd>${pay.flair}</dd>
-          <dt>Kill pay</dt><dd class="pay">+${pay.fromKills}</dd>
+          <dt class="fine">Dodges</dt><dd class="fine">${pay.dodges}</dd>
+          ${pay.deflects ? `<dt class="fine">Bolts returned</dt><dd class="fine">${pay.deflects}</dd>` : ''}
+          <dt class="fine">Flair</dt><dd class="fine">${pay.flair}</dd>
+          <dt class="fine">Kill pay</dt><dd class="pay fine">+${pay.fromKills}</dd>
           <dt>Round pay</dt><dd class="pay">+${pay.amount}</dd>
           <dt>Laurels</dt><dd class="pay">+${pay.laurels}</dd>
         </dl>
@@ -557,8 +581,8 @@ export const UI = {
           <section><h3>Upgrades for this run</h3><div class="wares tracks"></div></section>
           <section><h3>Supplies</h3><div class="wares shop"></div></section>
         </div>
-        <div class="onward"><p>Next<b>${esc(ahead.name)}</b>${esc(ahead.boss ? 'Nobody has walked away from this one' : ahead.sub)}</p>
-          <button type="button" class="btn primary" data-a="next">${esc(nextLabel)}</button></div>
+        <div class="onward"><p>Next<b>${esc(ahead.name)}</b><span>${esc(ahead.boss ? 'Nobody has walked away from this one' : ahead.sub)}</span></p>
+          <button type="button" class="btn primary" data-a="next">Choose a boon</button></div>
       </div>`;
     const cards = n.querySelector('.boons'), shopBox = n.querySelector('.shop'), trackBox = n.querySelector('.tracks'), purse = n.querySelector('.purse'), next = n.querySelector('[data-a="next"]');
     const me = () => stack.find((q) => q.node === n);
@@ -575,7 +599,7 @@ export const UI = {
       TRACKS.forEach((t, idx) => {
         const lv = run.levels[t.id], maxed = lv >= t.max, cost = trackCost(t, lv);
         const poor = run.credits < cost;
-        const b = ware(t.name, `${(t.next && t.next(lv)) || t.unit} · now ${t.now(p)}`, maxed ? 'Finished' : `<span class="credit-mark"></span>${cost}`, lv, t.max, maxed ? ' owned' : poor ? ' poor' : '');
+        const b = ware(wareIcon(t.id), t.name, ((t.next && t.next(lv)) || t.unit) + (lv ? ' · so far ' + t.now(lv) : ''), maxed ? 'Finished' : `<span class="credit-mark"></span>${cost}`, lv, t.max, maxed ? ' owned' : poor ? ' poor' : '');
         b.addEventListener('click', () => {
           if (maxed || run.credits < cost) { Audio.play('deny'); return; }
           run.credits -= cost; run.levels[t.id]++; t.apply(p); Audio.play('coin'); Audio.play('uiOk');
@@ -587,7 +611,7 @@ export const UI = {
       shopBox.innerHTML = '';
       supplies.forEach((it, idx) => {
         const poor = !it.sold && (!it.can() || run.credits < it.cost);
-        const b = ware(it.name, it.note(), it.sold ? 'Yours' : `<span class="credit-mark"></span>${it.cost}`, 0, 0, it.sold ? ' owned' : poor ? ' poor' : '');
+        const b = ware(wareIcon(it.id, it.model), it.name, it.note(), it.sold ? 'Yours' : `<span class="credit-mark"></span>${it.cost}`, 0, 0, it.sold ? ' owned' : poor ? ' poor' : '');
         b.addEventListener('click', () => {
           if (it.sold || !it.can() || run.credits < it.cost) { Audio.play('deny'); return; }
           run.credits -= it.cost; it.buy(); Audio.play('coin');
@@ -607,14 +631,21 @@ export const UI = {
         for (const o of cards.children) if (o !== c) { o.classList.add('taken'); o.disabled = true; }
         c.classList.add('mine'); c.classList.remove('focus'); c.disabled = true;
         c.setAttribute('aria-label', b.name + ', yours');
+        next.textContent = nextLabel;
         Audio.play('bell');
         draw(); refocus(cards, -1);
       });
       cards.appendChild(c);
     });
     draw();
-    wire(n, { next: () => UI.actions.nextRound() });
-    UI.push('armory', n);
+    // a free boon is not left lying: until one is taken, the way on leads to them
+    wire(n, { next: () => {
+      if (picked) { UI.actions.nextRound(); return; }
+      const h = cards.previousElementSibling;
+      h.classList.remove('lit'); void h.offsetWidth; h.classList.add('lit');
+      n.scrollTo({ top: 0, behavior: 'smooth' }); setFocus(me(), cards.children[0], true);
+    } });
+    UI.push('armory', n, { calm: true });
   },
 
   // ---- end of run ----
@@ -630,7 +661,7 @@ export const UI = {
     const purse = () => { n.querySelector('[data-laurels]').textContent = `laurels, ${Profile.d.laurels} to spend`; };
     purse();
     wire(n, { again: () => UI.actions.play(), store: () => UI.store(purse), deeds: () => UI.deeds(won), title: () => UI.actions.title() });
-    UI.push('ending', n);
+    UI.push('ending', n, { calm: true });
   },
   // everything that was counted on the way
   deeds(won) {
@@ -644,8 +675,8 @@ export const UI = {
         <dt>Executions</dt><dd>${st.executions}</dd>
         <dt>Beasts ridden</dt><dd>${st.mounts}</dd>
         ${st.deflects ? `<dt>Bolts returned</dt><dd>${st.deflects}</dd>` : ''}
-        <dt>Harm dealt</dt><dd>${Math.round(st.dealt)}</dd>
-        <dt>Harm taken</dt><dd>${Math.round(st.taken)}</dd>
+        <dt>Damage dealt</dt><dd>${Math.round(st.dealt)}</dd>
+        <dt>Damage taken</dt><dd>${Math.round(st.taken)}</dd>
         <dt>Credits earned</dt><dd>${run.earned}</dd>
         ${run.claims.length ? `<dt>Weapons claimed</dt><dd>${esc(run.claims.map((c) => WEAPONS[c].name).join(', '))}</dd>` : ''}
         <dt>Upgrades bought</dt><dd>${Object.values(run.levels).reduce((a, b) => a + b, 0) - Profile.level('armour')}</dd>
@@ -663,8 +694,8 @@ function set(key, value, fn) { if (last[key] !== value) { last[key] = value; fn(
 export function resetHudCache() { last = {}; }
 
 // something for sale: its name over what it does, its price over how much of it is owned already
-function ware(name, desc, price, level, max, cls) {
-  const b = el('button', 'btn ware' + cls, `<span class="w-name">${esc(name)}</span><span class="w-cost">${price}</span><span class="w-desc">${esc(desc)}</span>`
+function ware(pic, name, desc, price, level, max, cls) {
+  const b = el('button', 'btn ware' + cls, `<img alt="" src="${pic}"><span class="w-name">${esc(name)}</span><span class="w-cost">${price}</span><span class="w-desc">${esc(desc)}</span>`
     + `<span class="w-pips">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`);
   b.type = 'button';
   return b;
@@ -695,6 +726,8 @@ function setFocus(s, node, quiet) {
   s.focus = node;
   if (node) { node.classList.add('focus'); if (node._focus) node._focus(); if (!quiet && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' }); }
 }
+// the line after (or before) this one in a list of settings
+const reading = (row, d) => { const L = [...row.parentElement.children]; return L[L.indexOf(row) + d]; };
 // nearest focusable in a direction, by screen geometry
 function neighbour(list, cur, dx, dy) {
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
@@ -715,4 +748,5 @@ function applySetting(k) {
   if (k === 'colour') { applyPigment(S.colour); if (gfx.look === 'wrath') setLook('wrath'); UI.wordmark(); }
   if (k === 'quality') setQuality(S.quality);
   if (k === 'picture') { setPicture(S.picture); UI.wordmark(); }
+  if (k === 'bright') Pixels.bright.value = S.bright;
 }

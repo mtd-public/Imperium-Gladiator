@@ -57,7 +57,7 @@ export const Game = {
       recentre: () => { cam.panX = cam.panZ = 0; cam.zoomUser = 1; },
       abandon: () => { this.setPaused(false); this.toTitle(); },
       title: () => this.toTitle(),
-      nextRound: () => this.nextRound(),
+      nextRound: () => this.nextRound(), dress: () => TitleView.dress(G.player),
       pickBoon: (b) => { b.apply(G.player); G.run.boons.push(b.id); G.run.boonNames.push(b.name); },
     };
     Input.onDevice = () => { resetHudCache(); };
@@ -138,6 +138,8 @@ export const Game = {
 
   clearWorld() {
     if (G.round) endRound(G.round);
+    const m = G.player.mount;                               // a ridden beast is in no list: it goes with its rider
+    if (m) { G.player.mount = null; m.dispose(); }
     clearEnemies(); clearProjectiles(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
     Terrain.clear();
     if (Terrain.mode === 'void' || G.arena.floorTarget !== 0) Terrain.dropFloor(false);
@@ -185,10 +187,17 @@ export const Game = {
     p.addUlt(10);
   },
 
-  openArmory() {
-    const run = G.run, p = G.player;
+  // the fighting is over: out of the saddle, out of Wrath, and onto ground that stays where it is
+  standDown() {
+    const p = G.player;
     if (p.mount) p.dismount(false);
     if (p.wrath) { p.ultT = 0; p.ult = 0; this.setWrath(false); }
+    Terrain.steady(p);
+  },
+
+  openArmory() {
+    const run = G.run, p = G.player;
+    this.standDown();
     this.setState('armory'); setDim(0.46);                  // the pit sinks away, and the light stays on whoever won
     UI.hideBanner();
     const next = run.rounds[run.round];
@@ -299,7 +308,7 @@ export const Game = {
     else if (s === 'arms') {           // at the arms rack: hold up what was just chosen, then stand ready
       const A = p.rig.anim;
       p.raiseT -= dt; A.moving = 0;
-      if (p.raiseT > 0) { A.action = 'raise'; A.u = 1 - p.raiseT / 1.1; }
+      if (p.raiseT > 0) { A.action = p.weapon ? 'raise' : 'cheer'; A.u = 1 - p.raiseT / 1.1; }           // (one bare fist in the air would say something else)
       else A.action = p.weapon && p.weapon.def.kind === 'gun' ? 'aim' : 'idle';
       p.sync(dt); Terrain.update(dt);
     } else if (dt > 0) {
@@ -322,13 +331,14 @@ export const Game = {
         const trophy = Pickups.trophy();
         if (trophy && this.stateT > 0.8) G.round.objective = 'Claim the ' + trophy.data.weapon.def.name;
         else if (!trophy && G.round.objective.startsWith('Claim')) G.round.objective = 'Round survived';
-        if (this.stateT > (trophy ? 16 : 3) && p.raiseT <= 0) { if (G.run.round >= RUN_LENGTH) { this.setState('victory'); this.finishRun(true); } else this.openArmory(); }
+        if (this.stateT > (trophy ? 16 : 3) && p.raiseT <= 0) { if (G.run.round >= RUN_LENGTH) { this.standDown(); this.setState('victory'); this.finishRun(true); } else this.openArmory(); }
       } else if (s === 'dead') {
         p.update(dt);
         if (this.stateT > 2.4 && !UI.open) this.finishRun(false);
       } else if (s === 'armory' || s === 'victory') {
         p.rig.anim.action = s === 'victory' ? 'cheer' : 'idle'; p.rig.anim.moving = 0;
         p.facing = angDamp(p.facing, TO_US, 3.5, dt);
+        p.y = Math.max(Terrain.heightAt(p.x, p.z), p.y - dt * 6);      // the last jump, or the saddle, may have left them in the air
         p.sync(dt);
       }
       if (s !== 'intro') {
@@ -375,7 +385,7 @@ export const Game = {
     // Not at the gladiator but a little beyond them: that is where trouble comes from, and where the arena is. The nearer
     // they are to the far wall the less, for then it is all behind them.
     const u = f.x * UP.x + f.z * UP.z, r = f.x * ACROSS.x + f.z * ACROSS.z, near = s === 'dead' ? 0 : p.exec ? 0.35 : 1;
-    let zoom = (G.round ? G.round.zoom : CAM.play) * (p.mount ? 0.9 : 1), out = (4.2 - 0.22 * u) * near, over = -0.1 * r * near, lift = 0;
+    let zoom = (G.round ? G.round.zoom : CAM.play) * (p.mount ? 0.9 : 1), out = (2.2 - 0.15 * u) * near, over = -0.1 * r * near, lift = 0;
     if (s === 'intro') {
       const boss = G.round.def.boss, k = 1 - smooth(clamp01((this.stateT - (boss ? 0.55 : 0)) / (this.introDur * (boss ? 0.68 : 0.85))));
       if (boss) { out += (24 - out) * k; lift = 38 * k; zoom += (0.35 - zoom) * k; }        // the last round begins with the Eye itself, then falls into the pit

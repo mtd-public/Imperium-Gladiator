@@ -45,10 +45,11 @@ export function buildArena() {
   A.setFloor = (lowered) => { A.floorTarget = lowered ? -PIT_DEPTH : 0; };
   // the ground and the light it lies in; over lava the stone is burnt black
   A.setVariant = (name, mood = 'sand', secs = 1.2) => {
+    if (A.floorTex[name]) A.floorDye.value = dyeId(mood === 'lava' && name === 'stone' ? 'basalt' : name);      // before the mood: the dust is mixed from it (sprites.js)
     setMood(mood, secs);
     if (A.variant === name || !A.floorTex[name]) return;
     A.variant = name;
-    A.floorMat.map = A.floorTex[name]; A.floorDye.value = dyeId(mood === 'lava' && name === 'stone' ? 'basalt' : name);
+    A.floorMat.map = A.floorTex[name];
     A.floorMat.needsUpdate = true;
   };
   A.setPyres = (on) => { A.pyresOn = on; };
@@ -116,7 +117,7 @@ function buildFloor(A) {
 
 // ------------------------------------------------------------------ pit wall + gates
 // Deliberately plain: one black band of wall with a spine along its top that falls away towards the viewer and curls
-// up at both ends; and on the near side a low black rim, with a chain hung between hooks.
+// up at both ends; and on the near side a low black rim, out of which a few thorns have grown, never in step.
 function wedge(w, h0, h1, d) {                     // a slab whose top runs from h0 (at -x) to h1 (at +x)
   const b = new THREE.BoxGeometry(w, 1, d).translate(0, 0.5, 0), P = b.attributes.position;
   for (let i = 0; i < P.count; i++) if (P.getY(i) > 0.5) P.setY(i, P.getX(i) < 0 ? h0 : h1);
@@ -126,6 +127,7 @@ function buildWall(A) {
   const g = new Geo({ dye: 'wall' }), far = new Geo({ dye: 'spire' });       // far: what throws no shadow on the pit (the floor has the shadows of the spires painted on it)
   const wIn = 2 * R * Math.tan(DTH / 2), wOut = 2 * (R + WALL_T) * Math.tan(DTH / 2) + 0.04;
   const rngF = makeRng(91);
+  let bare = 1;                                     // how many more stretches of the rim stay without a thorn
 
   for (let i = 0; i < SEG; i++) {
     if (GATE_SEGS.has(i)) continue;
@@ -134,12 +136,12 @@ function buildWall(A) {
     g.at([x, 0, z], [0, yawIn(th), 0], (g) => {
       const zf = WALL_T / 2; // inner face
       g.add(wedge(wOut, h0, h1, WALL_T), { v: near ? [0.03, 0.12] : [0.04, 0.2] });
-      if (near) {
-        const lean = rngF.range(-0.3, 0.3), dir = rngF.chance(0.5) ? 1 : -1;
-        const hook = crookPath(rngF, { x0: -wIn / 2, y0: h0, z0: zf - 0.3, th0: lean, len: rngF.range(0.7, 1.15), n: 4, kink: 0.06, dir, turns: 0.75, curlR: 0.34 });
-        g.sweep(hook.pts, (t) => 0.17 * (1 - t) ** 0.8 + 0.03, { sides: 5, v: [0.05, 0.22], dye: 'spire' });
-        const chain = Array.from({ length: 9 }, (_, k) => { const u = k / 8; return [(u - 0.5) * wIn, h0 + 0.72 - 0.42 * (1 - (2 * u - 1) ** 2), zf - 0.3]; });
-        g.sweep(chain, (t, k) => (k % 2 ? 0.075 : 0.045), { sides: 4, v: (t, k) => (k % 2 ? 0.16 : 0.07), dye: 'iron' });
+      if (near) {                                    // (evenly spaced, or with anything strung between them, they would be a fence)
+        if (bare-- > 0) return;
+        bare = rngF.chance(0.35) ? 0 : rngF.chance(0.6) ? 1 : 2;
+        const dir = rngF.chance(0.5) ? 1 : -1, big = rngF.range(0.8, 1.25);
+        const hook = crookPath(rngF, { x0: rngF.range(-0.3, 0.3) * wIn, y0: h0 - 0.2, z0: zf - 0.3, th0: rngF.range(-0.35, 0.35), len: 1.15 * big, n: 5, kink: 0.12, dir, turns: 0.85, curlR: 0.42 * big });
+        g.sweep(hook.pts, (t) => 0.3 * big * (1 - t) ** 0.85 + 0.03, { sides: 6, v: [0.05, 0.22], dye: 'spire' });
       } else if (i % 3 === 0 && i !== FAR_B && h0 >= 2.5) { // a brazier on a hooked corbel
         g.sweep([[-wIn / 2, h0 - 1.1, zf - 0.1], [-wIn / 2, h0 - 0.7, zf + 0.35], [-wIn / 2, h0 - 0.05, zf + 0.42], [-wIn / 2, h0 + 0.5, zf + 0.16]], (t) => 0.1 + 0.16 * t, { sides: 5, v: [0.06, 0.22], dye: 'spire' });
         g.cyl(0.5, 0.24, 0.36, 7, { p: [-wIn / 2, h0 + 0.9, zf + 0.1], v: [0.16, 0.4], dye: 'rust' });
@@ -247,7 +249,7 @@ function buildStands(A) {
         const rr = t.rIn + 0.55 + row * 1.0 + rng.range(-0.12, 0.12);
         const a = th + ((c + 0.5) / n - 0.5) * DTH * 0.96 + rng.range(-0.01, 0.01);
         const [px, pz] = pol(a, rr);
-        spots.push({ x: px, y: t.top + row * 0.12, z: pz, ang: a, yaw: yawIn(a) + rng.range(-0.25, 0.25), s: rng.range(0.9, 1.2), ph: rng() * TAU, tone: [0.62, 0.42, 0.27][j] * rng.range(0.8, 1.25), tier: j, e: rng.range(0.55, 1.25), kind: rng.int(0, 2), style: rng.int(0, 3) });
+        spots.push({ x: px, y: t.top + row * 0.12, z: pz, ang: a, yaw: yawIn(a) + rng.range(-0.25, 0.25), s: rng.range(0.9, 1.2), ph: rng() * TAU, tone: [0.95, 0.7, 0.48][j] * rng.range(0.8, 1.25), tier: j, e: rng.range(0.55, 1.25), kind: rng.int(0, 2), style: rng.int(0, 3) });
       }
     });
     // parapet behind the top tier
@@ -505,9 +507,8 @@ function buildEye(A) {
   eye.position.set(ex, EY, ez); eye.rotation.y = yaw;
   const sg = new Geo({ dye: 'eyeball' });
   sg.extrude(lensShape(W, Hh), 0.06, { v: 2.0 });
-  for (let i = 0; i < 16; i++) { // veins: faint radial hairlines in the white
-    const a = (i / 16) * TAU + 0.2, c = Math.cos(a), s2 = Math.sin(a);
-    sg.beam([c * 3.1, s2 * 2.6, 0.08], [c * 6.6, s2 * 2.7, 0.08], 0.05, 0.02, { v: 0.7, dye: 'gum' });
+  for (const s of [-1, 1]) for (const V of [[[5.5, 0.1], [4.7, 0.42], [4.1, 0.34], [3.3, 0.7]], [[4.7, 0.42], [4.2, 0.86], [3.6, 1.02]], [[5.3, -0.15], [4.6, -0.2], [4.0, -0.62], [3.2, -0.56]], [[4.0, -0.62], [3.4, -1.05]]]) {      // veins: they creep in from the corners, bent and forked
+    sg.sweep(V.map(([a, b]) => [s * a, s * b * (s > 0 ? 1 : 0.8), 0.08]), (t) => 0.055 * (1 - t) + 0.02, { sides: 4, v: 0.66, dye: 'gum' });
   }
   const sclera = sg.mesh(MAT.own, false);
   const ig = new Geo({ dye: 'gaze' });
@@ -644,11 +645,12 @@ function buildHull(A) {
   const eg = new THREE.ExtrudeGeometry(shape, { depth: PIT_DEPTH + 1.5, bevelEnabled: false, curveSegments: 40 });
   eg.rotateX(Math.PI / 2);
   g.add(eg, { p: [0, -0.05, 0], v: 0.05 });
-  // shaft ribs (seen when the floor drops)
+  // shaft ribs (seen when the floor drops), each held by a hoop, no two at one height
+  const rngR = makeRng(37);
   for (let i = 0; i < 24; i++) {
     const th = (i + 0.5) * (TAU / 24), [x, z] = pol(th, R + 0.12);
     g.box(1.2, PIT_DEPTH + 1, 0.6, { p: [x, -(PIT_DEPTH + 1) / 2 - 0.5, z], r: [0, yawIn(th), 0], v: [0.05, 0.3] });
-    if (i % 3 === 0) g.box(1.2, 0.16, 0.8, { p: [x, -5.5, z], r: [0, yawIn(th), 0], v: 0.62, dye: 'brass' });
+    g.box(1.34, rngR.range(0.16, 0.34), 0.82, { p: [x, rngR.range(-8.6, -3), z], r: [0, yawIn(th), 0], v: rngR.range(0.4, 0.62), dye: 'brass' });
   }
   // a plain drum hull: two bands, and a ring of round-headed windows, some of them lit
   g.tube(HR + 0.03, HR + 0.03, PIT_DEPTH + 1.5, 72, { p: [cx, -0.05 - (PIT_DEPTH + 1.5) / 2, cz], v: [0.05, 0.2] });

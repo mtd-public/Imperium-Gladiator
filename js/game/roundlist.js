@@ -40,7 +40,7 @@ export const ROUNDS = [
   { id: 'saddle', name: 'The Saddled Beast', sub: 'A mount waits for you. So does a mob', fam: 'fight', kind: 'saddle', from: 3, pool: ['duelist', 'swordsman', 'spearman', 'gunner'], waves: 3, load: 1.6, mob: { hp: 0.7, dmg: 0.75 } },
   { id: 'knuckles', name: 'Bare Knuckles', sub: 'Weapons stay outside', fam: 'fight', kind: 'knuckles', from: 2, pool: ['brawler'], load: 0.9 },
   { id: 'powder', name: 'Powder Day', sub: 'Grenades on the house', fam: 'fight', kind: 'powder', from: 3, pool: ['swordsman', 'duelist', 'axeman'], waves: 4, load: 1.5, mob: { hp: 0.75, dmg: 0.7 }, floor: 'stone' },
-  { id: 'lightsout', name: 'Lights Out', sub: 'Watch for their eyes', fam: 'fight', kind: 'fight', from: 4, pool: ['duelist', 'spider', 'tiger', 'swordsman'], dark: 0.2, floor: 'stone' },
+  { id: 'lightsout', name: 'Lights Out', sub: 'Watch for their eyes', fam: 'fight', kind: 'fight', from: 4, pool: ['duelist', 'spider', 'tiger', 'swordsman'], dark: 0.3, floor: 'stone' },
 
   // ---- elites ----
   { id: 'duel', name: 'The Duel', sub: 'One rival. The best of them', fam: 'elite', kind: 'elite', from: 3, mood: 'throne' },
@@ -71,8 +71,8 @@ export const ROUNDS = [
   { id: 'hold', name: 'Hold the Ground', sub: 'Stand on the marked stones until they are yours', fam: 'rise', kind: 'hold', from: 3 },
 ];
 export const FINALS = [
-  { id: 'worm', name: 'The Devourer', sub: 'It swims beneath the sand', fam: 'final', kind: 'worm', boss: true, floor: 'sand', mood: 'gore' },
-  { id: 'champion', name: "The Imperator's Hand", sub: 'Twice your height, with a maul to match', fam: 'final', kind: 'champion', boss: true, floor: 'sand', mood: 'throne' },
+  { id: 'worm', name: 'The Devourer', sub: 'It swims beneath the sand', fam: 'final', kind: 'worm', boss: true, floor: 'sand', mood: 'gore', dark: 0.8 },
+  { id: 'champion', name: "The Imperator's Hand", sub: 'Twice your height, with a maul to match', fam: 'final', kind: 'champion', boss: true, floor: 'stone', mood: 'throne', dark: 0.86 },
 ];
 // open fights are on sand unless told otherwise; anything built from the floor itself is on stone
 const SANDY = new Set(['gang', 'fight', 'elite']);

@@ -67,9 +67,9 @@ export function separate() {
     for (let j = i + 1; j < es.length; j++) {
       const b = es[j];
       if (!b.alive || b.noCollide) continue;
-      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = (a.r + b.r) * 0.9;
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), near = (a.r + b.r) * 0.9, min = near + (a.def.berth && b.def.berth ? a.def.berth * Math.min(a.size, b.size) : 0);
       if (d < min && d > 0.001) {
-        const push = (min - d) * 0.5, ux = dx / d, uz = dz / d;
+        const push = d < near ? (near - d) * 0.5 : Math.min((min - d) * 0.5, 0.026), ux = dx / d, uz = dz / d;       // a berth is kept by drifting apart
         const wa = b.mass / (a.mass + b.mass), wb = 1 - wa;
         a.x -= ux * push * wa * 2; a.z -= uz * push * wa * 2;
         b.x += ux * push * wb * 2; b.z += uz * push * wb * 2;

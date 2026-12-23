@@ -2,6 +2,7 @@
 
 import { G, loadSettings } from './state.js';
 import { initGfx, applyPigment, render, resize } from './core/gfx.js';
+import { Pixels } from './core/pixels.js';
 import { initInput, pollInput, endFrame } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Game } from './game/game.js';
@@ -15,15 +16,16 @@ export async function start(report) {
   loadSettings();
   Profile.load();
   initGfx(document.getElementById('game'), G.settings.quality, G.settings.picture);
-  applyPigment(G.settings.colour);
+  applyPigment(G.settings.colour); Pixels.bright.value = G.settings.bright;
+  const fit = () => { resize(); UI.wordmark(); };
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
   initInput(document.body);
   Game.init();
   try { await warmUp(report); } catch (e) { console.warn('warm-up skipped:', e); }      // it only saves stutter: the game runs without it
   Offline.onChange = () => UI.offline();
   Offline.begin();
 
-  window.addEventListener('resize', resize);
-  window.addEventListener('orientationchange', resize);
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') Game.setPaused(true); });
   const unlock = () => Audio.unlock();
   window.addEventListener('pointerdown', unlock);

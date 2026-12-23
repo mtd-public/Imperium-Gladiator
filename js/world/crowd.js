@@ -27,12 +27,12 @@ function bodyGeo(kind) {
     g.cyl(0.13, 0.31, 0.95, 6, { p: [0, 0.475, 0], v: [0.12, 0.3] });
     g.sph(0.2, 6, 4, { p: [0, 1.06, -0.03], v: 0.24 });
     g.cone(0.17, 0.5, 5, { p: [0, 1.36, -0.1], r: [-0.35, 0, 0], v: 0.24 });
-    g.sph(0.13, 5, 4, { p: [0, 1.04, 0.1], v: 0.5, dye: 'pallor' });
+    g.sph(0.13, 5, 4, { p: [0, 1.04, 0.1], v: 0.62, dye: 'pallor' });
     for (const s of [-1, 1]) g.box(0.045, 0.06, 0.03, { p: [s * 0.05, 1.06, 0.215], v: 0, dye: 'ink' });
   } else if (kind === 1) {
     g.cyl(0.09, 0.2, 1.06, 5, { p: [0, 0.53, 0], v: [0.12, 0.28] });
     g.cyl(0.25, 0.1, 0.13, 6, { p: [0, 1.02, 0], v: 0.4, dye: 'bone' });         // ruff
-    g.sph(0.175, 6, 5, { p: [0, 1.24, 0.02], v: 0.56, dye: 'pallor' });
+    g.sph(0.175, 6, 5, { p: [0, 1.24, 0.02], v: 0.68, dye: 'pallor' });
     for (const s of [-1, 1]) g.box(0.075, 0.095, 0.03, { p: [s * 0.068, 1.26, 0.17], v: 0, dye: 'ink' });
     g.box(0.13, 0.018, 0.03, { p: [0, 1.15, 0.165], v: 0.05, dye: 'ink' });       // stitched mouth
     g.cyl(0.26, 0.26, 0.03, 8, { p: [0, 1.4, 0], r: [0.08, 0, 0.12], v: 0.14 });  // brim
@@ -40,7 +40,7 @@ function bodyGeo(kind) {
     g.cyl(0.165, 0.165, 0.07, 6, { p: [0.015, 1.46, -0.005], r: [0.08, 0, 0.2], v: 0.3 });
   } else {
     g.cyl(0.2, 0.37, 0.8, 6, { p: [0, 0.4, 0], v: [0.14, 0.32] });
-    g.sph(0.2, 6, 5, { p: [0, 0.98, 0.03], v: 0.46, dye: 'skin' });
+    g.sph(0.2, 6, 5, { p: [0, 0.98, 0.03], v: 0.58, dye: 'skin' });
     g.cyl(0.075, 0.075, 0.03, 8, { p: [-0.07, 1.01, 0.21], r: [Math.PI / 2, 0, 0], v: 0.8, dye: 'bone' }); // one big staring eye
     g.box(0.03, 0.03, 0.03, { p: [-0.07, 1.01, 0.23], v: 0, dye: 'ink' });
     g.box(0.05, 0.035, 0.03, { p: [0.08, 1.0, 0.215], v: 0, dye: 'ink' });
@@ -60,6 +60,7 @@ function wear(m) { m.geometry.setAttribute('dyeOf', new THREE.InstancedBufferAtt
 
 export const Crowd = {
   joy: 0, anger: 0, awe: 0,          // targets, set by cheer()/boo()/gasp()
+  lit: 0,                            // how much brighter or darker than usual the stands are
   j: 0, a: 0, w: 0,                  // smoothed values that drive the animation
   t: 0, waveAt: -1, frame: 0, spots: [], bodies: [], arms: null, tossT: 0,
   M: null, tint: null, seen: null, was: null,      // everyone's matrices (body, right arm, left arm), tones, and who was in the picture last time
@@ -69,13 +70,15 @@ export const Crowd = {
     const group = arena.group;
     const byKind = [[], [], []];
     spots.forEach((s, i) => { s.kind3 = s.style % 3; byKind[s.kind3].push(i); });
+    // a paint of their own, for the light on them goes with their mood: up when they are glad, down when they are not
+    const folk = this.folk = MAT.toon.clone(); folk.onBeforeCompile = MAT.toon.onBeforeCompile;
     this.bodies = byKind.map((list, k) => {
-      const m = new THREE.InstancedMesh(bodyGeo(k), MAT.toon, Math.max(1, list.length));
+      const m = new THREE.InstancedMesh(bodyGeo(k), folk, Math.max(1, list.length));
       m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, _c); wear(m);
       group.add(m);
       return m;
     });
-    this.arms = new THREE.InstancedMesh(armGeo(), MAT.toon, spots.length * 2);
+    this.arms = new THREE.InstancedMesh(armGeo(), folk, spots.length * 2);
     this.arms.castShadow = false; this.arms.frustumCulled = false; this.arms.setColorAt(0, _c); wear(this.arms);
     group.add(this.arms);
     this.M = new Float32Array(spots.length * 48);
@@ -198,6 +201,9 @@ export const Crowd = {
     if (this.waveAt >= 0) { this.waveAt += dt * 1.9; if (this.waveAt > 3.3) this.waveAt = -1; }
     const n = this.spots.length;
     if (!n) return;
+    this.lit = damp(this.lit, 0.45 * this.j - 0.4 * this.a, 1.4, dt);      // the light over the stands follows their mood, but takes its time
+    const k = 1 + this.lit, warm = gfx.colour.value ? 0.27 * Math.max(0, this.lit) : 0;
+    this.folk.color.setRGB(k * (1 + warm), k, k * (1 - warm));
     this.place(this.j + this.a + this.w > 0.03 || this.waveAt >= 0);
     // things get thrown: pale petals in triumph, dark refuse in disgust
     this.tossT -= dt;

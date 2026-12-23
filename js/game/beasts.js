@@ -310,9 +310,9 @@ function tigerFace(e, dt) {
     _eye.set(EYE.p[0] * s, EYE.p[1], EYE.p[2]).applyMatrix4(m);
     _look.set(EYE.n[0] * s, EYE.n[1], EYE.n[2]).transformDirection(m);
     const seen = smooth(clamp01((_look.dot(ISO_DIR) + 0.05) / 0.5));
-    h.material.opacity = shut ? 0 : seen * Math.min(1, Math.max(0, P.glow)) * (0.72 + Math.sin(e.t * 5.3 + i) * 0.06);
+    h.material.opacity = shut ? 0 : seen * Math.min(1, Math.max(0, P.glow)) * (0.9 + Math.sin(e.t * 5.3 + i) * 0.06);
     h.visible = h.material.opacity > 0.01;
-    h.scale.setScalar((0.8 + 0.5 * P.glow) * S);
+    h.scale.setScalar((0.98 + 0.56 * P.glow) * S);
     h.position.copy(_eye).addScaledVector(ISO_DIR, 0.3 * S);          // clear of the brow and the muzzle
     // the streaks: motes strung between where the eye was and where it is
     const w = r.was[i];
@@ -399,7 +399,7 @@ TYPES.tiger = {
 // An eyeless burrower with a long pale skull-dome. It hunts as a fin through
 // the floor; it can only be hurt while it is out of the ground.
 let SG = null;
-const S_BODY = 0.9, S_SINK = 1.75;
+const S_BODY = 0.9, S_SINK = 1.75, S_FIN = 0.82;
 function sharkModel() {
   if (SG) return SG;
   const table = [
@@ -502,6 +502,25 @@ function buildShark(e) {
   e.rigS = { body: J.body, head: J.head, jaw: J.jaw, fin: J.fin, t1: J.t1, t2: J.t2, cl: J.cl, cr: J.cr, pitch: 0, jawA: 0.12, roll: 0 };
   e.seat = { y: 0.98, z: 0.05 }; e.height = 1.9; e.dieSide = chance(0.5) ? 1 : -1;
   e.depth = 0; e.mode = 'surfaced'; e.wakeT = 0;
+  e.mound = new THREE.Mesh(moundModel(), MAT.toon); e.mound.visible = false; e.mound.receiveShadow = true; e.root.add(e.mound); e.meshes.push(e.mound);
+}
+// The ground it lifts as it goes: a bow wave, two banks of it that run back from the nose and fall shut behind, and the
+// furrow between them. In whatever the floor is made of.
+const mounds = new Map();
+function moundModel() {
+  const dye = G.arena.floorDye.value;
+  if (!mounds.has(dye)) {
+    const g = new Geo({ ink: 0, dye, smooth: false });
+    g.sweep([[0, -0.02, 1.02], [0, -0.02, 0.2], [0, -0.03, -0.9], [0, -0.05, -2.4]], (t) => (0.5 + 0.3 * Math.sin(PI * Math.min(1, t * 1.5))) * (1 - t * 0.75), { sides: 10, flat: [1, 0.1], up: [1, 0, 0], v: 0.24 });          // the furrow
+    for (const s of [-1, 1]) {
+      const K = [[0.03, 1.32], [0.3, 1.06], [0.55, 0.55], [0.72, -0.1], [0.86, -0.85], [0.97, -1.6], [1.04, -2.3]];
+      g.sweep(K.map(([x, z]) => [s * x, 0, z]), (t) => 0.3 * Math.pow(Math.sin(PI * Math.min(1, 0.2 + t * 0.8)), 0.8) * (1 - 0.45 * t) + 0.015, { sides: 6, flat: [1.05, 0.95], up: [0, 1, 0], v: [0.5, 0.4], capA: true, capB: true });
+      for (let k = 0; k < 6; k++) { const t = (k + 0.5) / 6, i = Math.min(5, Math.floor(t * 6)), [x, z] = K[i]; g.ico(0.09 + 0.05 * ((k * 7) % 3), 0, { p: [s * (x + 0.12 + 0.05 * (k % 2)), 0.1 * (1 - t) + 0.02, z - 0.15], r: [k, k * 2, 0], v: 0.44 }); }             // clods
+    }
+    g.warp((x, y, z, i, o) => { const n = Math.sin(x * 9.1 + z * 6.3) * Math.sin(z * 11.7 - x * 4.4); o[0] = x + n * 0.05; o[1] = y * (1 + n * 0.3); o[2] = z + n * 0.06; });
+    mounds.set(dye, g.build());
+  }
+  return mounds.get(dye);
 }
 
 function sharkMode(e, mode, t) {
@@ -519,7 +538,7 @@ function wake(e, dt, n) {
 }
 function animShark(e, dt) {
   const r = e.rigS, m = e.mode, a = e.atk;
-  let depthT = m === 'burrow' ? 1 : m === 'under' ? 1.5 : m === 'dive' ? 1.1 : 0, pitch = 0, jaw = 0.2 + Math.sin(e.t * 2) * 0.05, roll = 0;
+  let depthT = m === 'burrow' ? 1.28 : m === 'under' ? 1.75 : m === 'dive' ? 1.4 : 0, pitch = 0, jaw = 0.2 + Math.sin(e.t * 2) * 0.05, roll = 0;
   let sway = 0.26, swayF = 5 + e.speedNow * 0.8, paddle = 0, rate = 5.5;
   if (e.tamed) depthT = e.rush ? 0.7 : 0.4;
   if (a && a.anim === 'rush') depthT = 0.8;
@@ -542,6 +561,10 @@ function animShark(e, dt) {
   r.head.rotation.y = w * sway * 0.12; r.fin.rotation.z = -w * sway * 0.35;
   r.t1.rotation.y = w * sway; r.t2.rotation.y = Math.sin(e.t * swayF - 0.9) * sway * 1.4;
   r.cl.rotation.x = Math.sin(e.t * 7) * 0.55 * paddle; r.cr.rotation.x = -Math.sin(e.t * 7) * 0.55 * paddle;
+  r.fin.position.y = S_FIN + 0.62 * smooth(clamp01((e.depth - 0.75) / 0.5)) * clamp01((1.75 - e.depth) / 0.4);          // held high while the rest of it is below
+  const lift = e.alive && e.grounded ? smooth(clamp01((e.depth - 0.35) / 0.6)) * clamp01((1.8 - e.depth) / 0.35) : 0;
+  e.mound.visible = lift > 0.02;
+  if (e.mound.visible) { const go = clamp01(e.speedNow / 4); e.mound.scale.set(0.7 + 0.3 * lift, lift * (0.75 + 0.25 * go) * (0.94 + 0.06 * Math.sin(e.t * 13)), 0.7 + 0.3 * go); e.mound.rotation.y = -w * sway * 0.12; }
   e.seatBob = -e.depth * S_SINK;
 }
 
@@ -619,7 +642,7 @@ TYPES.shark = {
   build: buildShark,
   init(e, o) {
     if (o.y !== undefined) sharkMode(e, 'air', 9);          // dropped in from above
-    else { sharkMode(e, 'burrow', rand(1.6, 3)); e.depth = 1; }
+    else { sharkMode(e, 'burrow', rand(1.6, 3)); e.depth = 1.28; }
   },
   ai(e, dt) {
     e.cd -= dt; e.modeT -= dt;
@@ -739,7 +762,7 @@ function animSpider(e, dt) {
   const r = e.rigW, f = e.facing, cf = Math.cos(f), sf = Math.sin(f), a = e.atk;
   const S = e.size, wx = (lx, lz) => e.x + (lx * sf + lz * cf) * S, wz = (lx, lz) => e.z + (lz * sf - lx * cf) * S;
   let by = W_BODY + Math.sin(e.t * 9) * 0.03 * clamp01(e.speedNow / 2), pitch = 0, roll = 0;
-  let abd = 0.05 + Math.sin(e.t * 1.7) * 0.09, mand = 0, nk = Math.sin(e.t * 1.3) * 0.05, glow = 0.55 + Math.sin(e.t * 2.1) * 0.08, mode = 'walk', rate = 12;       // the mask stays shut until it means to use what is behind it
+  let abd = 0.05 + Math.sin(e.t * 1.7) * 0.09, mand = 0, nk = Math.sin(e.t * 1.3) * 0.05, glow = 0.4 + Math.sin(e.t * 2.1) * 0.07, mode = 'walk', rate = 12;       // the mask stays shut until it means to use what is behind it
   if (!e.alive) { mode = 'dead'; by = e.slain ? 0.36 : lerp(W_BODY, 0.42, smooth(e.deadT / 0.45)); mand = 1.25; abd = -0.35; nk = 0.75; glow = 0; if (e.slain) rate = 26; }
   else if (!e.grounded && !e.tamed) { mode = 'air'; mand = 0.8; glow = 0.9; }
   else if (e.gift) by = W_BODY - 0.12 + Math.sin(e.t * 1.6) * 0.05;
@@ -747,10 +770,10 @@ function animSpider(e, dt) {
   else if (e.stunT > 0) { by = 0.8; roll = Math.sin(e.t * 14) * 0.05; mand = 0.4; nk = 0.3; }
   else if (a && a.anim === 'stab') {
     const k = smooth(clamp01(a.t / a.windup));
-    if (!a.struck) { pitch = -0.32 * k; by = W_BODY + 0.25 * k; mand = 0.95 * k; nk = -0.45 * k; glow = 0.55 + 0.45 * k; } else { pitch = 0.3; by = W_BODY - 0.15; mand = 0.15; nk = 0.5; rate = 30; }
+    if (!a.struck) { pitch = -0.32 * k; by = W_BODY + 0.25 * k; mand = 0.95 * k; nk = -0.45 * k; glow = 0.4 + 0.9 * k; } else { pitch = 0.3; by = W_BODY - 0.15; mand = 0.15; nk = 0.5; rate = 30; }
   } else if (a && a.anim === 'spit') {
     const k = smooth(clamp01(a.t / a.windup));
-    pitch = -0.2 * k; abd = a.struck ? -0.2 : 0.7 * k; mand = a.struck ? 1.2 : 0.75 * k; nk = a.struck ? 0.35 : -0.3 * k; glow = a.struck ? 0.35 : 0.55 + 0.7 * k;
+    pitch = -0.2 * k; abd = a.struck ? -0.2 : 0.7 * k; mand = a.struck ? 1.2 : 0.75 * k; nk = a.struck ? 0.35 : -0.3 * k; glow = a.struck ? 0.35 : 0.4 + 0.9 * k;
   }
   r.by = damp(r.by, by, rate, dt); r.pitch = damp(r.pitch, pitch, rate, dt); r.roll = damp(r.roll, roll, 8, dt);
   r.abdA = damp(r.abdA, abd, 10, dt); r.mand = damp(r.mand, mand, 16, dt);
@@ -824,11 +847,11 @@ function widowFace(e, r, dt) {
   r.brood.rotation.set(Math.sin(r.spin * 1.3) * 0.22, Math.sin(r.spin * 0.9) * 0.22, r.spin);
   // the lamp: steady while it lives, guttering when it is dazed, gone with a last few flickers when it dies
   const out = !e.alive ? e.deadT > 0.75 || Math.sin(e.deadT * 41) > 0.2 : e.dazeT > 0 && Math.sin(e.t * 17) * Math.sin(e.t * 5.3) > 0.42;
-  r.lamp.scale.setScalar(out ? 0.95 : 1 + 0.03 * clamp01(r.glow - 0.6) + 0.008 * Math.sin(e.t * 2.1));
+  r.lamp.scale.setScalar(out ? 0.95 : 1 + 0.045 * clamp01((r.glow - 0.45) / 0.8) + 0.008 * Math.sin(e.t * 2.1));
   // the light of the lantern on the air round it
   e.sync(); r.brood.getWorldPosition(_W);
   r.halo.position.copy(_W).addScaledVector(ISO_DIR, 1.1 * S); r.halo.scale.setScalar(4.6 * S * (0.9 + 0.2 * r.glow));
-  r.halo.material.opacity = clamp01(r.glow) * 0.5; r.halo.visible = r.glow > 0.02 && e.root.visible;
+  r.halo.material.opacity = clamp01(r.glow) * 0.55; r.halo.visible = r.glow > 0.02 && e.root.visible;
   // the eyes: a slow orbit; drawn in before the mask when it is about to strike; on the ground when it is dead
   const tx = P ? (G.player.x - e.x) / S : 0, tz = P ? (G.player.z - e.z) / S : 0, sf = Math.sin(e.facing), cf = Math.cos(e.facing), lx = tx * sf - tz * cf, lz = tx * cf + tz * sf;
   _V.set(ISO_DIR.x * sf - ISO_DIR.z * cf, ISO_DIR.y, ISO_DIR.x * cf + ISO_DIR.z * sf);           // towards the viewer, seen from the body
@@ -864,7 +887,10 @@ function riderThrow(e, dt) {
   if (!T || !T.locked) e.aim.facing = angDamp(e.aim.facing, P.ang, 7, dt);
   rr.root.rotation.y = -angDiff(e.facing, e.aim.facing);
   e.riderCd -= dt;
-  if (T) {
+  if (G.state === 'dead' && !(T && T.fired)) {       // the gladiator is down: spears are for the living
+    if (T) { T.tele.cancel(); e.rThrow = null; }
+    A.action = 'perch';
+  } else if (T) {
     T.t += dt;
     A.action = 'throw'; A.u = T.t < T.wind ? (T.t / T.wind) * 0.45 : 0.45 + clamp01((T.t - T.wind) / 0.4) * 0.55;
     if (T.t > T.wind * 0.75) T.locked = true;
@@ -877,7 +903,7 @@ function riderThrow(e, dt) {
     if (T.t >= T.wind + 0.45) { e.rThrow = null; e.riderCd = rand(2.2, 3.4); }
   } else {
     A.action = 'perch';
-    if (e.riderCd <= 0 && P.d > 4 && P.d < 16 && e.grounded && e.stunT <= 0) {
+    if (e.riderCd <= 0 && e.seen && P.d > 4 && P.d < 16 && e.grounded && e.stunT <= 0) {
       e.rThrow = { t: 0, wind: 0.8, fired: false, locked: false, tele: FX.teleLine(e.x, e.z, e.aim.facing, 17, 0.6, 0.8, { follow: e.aim, followAng: true, y: e.y }) };
     }
   }
@@ -925,7 +951,8 @@ function spiderSpit(e) {
 }
 
 TYPES.spider = {
-  id: 'spider', name: 'Widow', shade: [1.7, 1.35], r: 1.1, mass: 5.5, height: 1.9, hp: 84, speed: 4.5, credits: 18, mount: true, dash: 'Web', perch: 0.34, kbMul: 0.7,
+  id: 'spider', name: 'Widow', shade: [1.7, 1.35], berth: 2.1, r: 1.1,           // berth: two of them keep their legs out of each other
+  mass: 5.5, height: 1.9, hp: 84, speed: 4.5, credits: 18, mount: true, dash: 'Web', crouch: 0.34, kbMul: 0.7,
   build: buildSpider,
   init(e, o) { e.modeT = rand(0.6, 1.6); e.scuttle = 1; e.landed = !o.drop; if (o.rider) e.bounty = 8; },
   ai(e, dt) {
@@ -948,7 +975,7 @@ TYPES.spider = {
     }
     if (e.cd > 0 || !e.canAttack()) return;
     if (P.d < 4.4 && facingPlayer(e, P, 0.5)) spiderStab(e);
-    else if (!e.riderRig && P.d > 5.5 && P.d < 14 && facingPlayer(e, P, 0.3) && chance(0.6)) spiderSpit(e);
+    else if (!e.riderRig && e.seen && P.d > 5.5 && P.d < 14 && facingPlayer(e, P, 0.3) && chance(0.6)) spiderSpit(e);
   },
   onDaze: throwRider,
   onDeath: throwRider,

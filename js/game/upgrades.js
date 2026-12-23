@@ -15,15 +15,15 @@ import { KIT } from './kit.js';
 
 export const TRACKS = [
   { id: 'health', name: 'Vitality', unit: '+20 maximum vitae', max: 8, base: 40, step: 25,
-    now: (p) => `${p.maxHp} vitae`, apply(p) { p.mods.hp += 20; p.recalc(); } },
+    now: (n) => `+${20 * n}`, apply(p) { p.mods.hp += 20; p.recalc(); } },
   { id: 'stamina', name: 'Stamina', unit: '+25 stamina, recovers 8% faster', max: 6, base: 40, step: 25,
-    now: (p) => `${p.maxStamina} stamina`, apply(p) { p.mods.stamina += 25; p.mods.staminaRegen *= 1.08; p.stamina = p.maxStamina; } },
-  { id: 'weapon', name: 'Weapon', unit: '+10% harm with every weapon and fist', max: 8, base: 50, step: 35,
-    now: (p) => `${Math.round(p.mods.power * 100)}% harm`, apply(p) { p.mods.power += 0.1; } },
-  { id: 'armor', name: 'Armour', unit: 'Take 8% less harm', max: 6, base: 50, step: 35, next: (lv) => (KIT[lv + 1] ? KIT[lv + 1].name + ': take 8% less harm' : ''),
-    now: (p) => `${Math.round((1 - p.mods.armor) * 100)}% warded`, apply(p) { p.mods.armor *= 0.92; p.wearKit(G.run.levels.armor); } },
+    now: (n) => `+${25 * n}`, apply(p) { p.mods.stamina += 25; p.mods.staminaRegen *= 1.08; p.stamina = p.maxStamina; } },
+  { id: 'weapon', name: 'Weapon', unit: '+10% damage with every weapon and fist', max: 8, base: 50, step: 35,
+    now: (n) => `+${10 * n}%`, apply(p) { p.mods.power += 0.1; } },
+  { id: 'armor', name: 'Armour', unit: 'Take 8% less damage', max: 6, base: 50, step: 35, next: (lv) => (KIT[lv + 1] ? KIT[lv + 1].name + ': take 8% less damage' : ''),
+    now: (n) => `${Math.round((1 - 0.92 ** n) * 100)}% less`, apply(p) { p.mods.armor *= 0.92; p.wearKit(G.run.levels.armor); } },
   { id: 'durability', name: 'Durability', unit: 'Weapons last 20% longer, clips hold 20% more', max: 6, base: 30, step: 20,
-    now: (p) => `${Math.round(p.mods.dura * 100)}% wear`, apply(p) { p.mods.dura += 0.2; if (p.weapon) p.tune(p.weapon); } },
+    now: (n) => `+${20 * n}%`, apply(p) { p.mods.dura += 0.2; if (p.weapon) p.tune(p.weapon); } },
 ];
 export const trackCost = (t, level) => t.base + t.step * level;
 
@@ -40,7 +40,7 @@ export const BOONS = [
   { id: 'wind', name: 'Second Wind', desc: 'Once each round, rise from a killing blow.', once: true, apply(p) { p.mods.secondWind = 1; } },
   { id: 'beast', name: 'Beastmaster', desc: 'Wounded beasts stay dazed longer; your mounts are far tougher.', apply(p) { p.mods.beast *= 1.5; } },
   { id: 'wrathful', name: 'Wrathful', desc: 'Wrath builds 35% faster and burns 3 seconds longer.', apply(p) { p.mods.ultGain *= 1.35; p.mods.ultTime += 3; } },
-  { id: 'thorns', name: 'Barbed Harness', desc: 'Whoever strikes you up close takes 8 harm.', apply(p) { p.mods.thorns += 8; } },
+  { id: 'thorns', name: 'Barbed Harness', desc: 'Whoever strikes you up close takes 8 damage.', apply(p) { p.mods.thorns += 8; } },
   { id: 'reach', name: 'Long Reach', desc: 'Melee blows reach 20% further.', apply(p) { p.mods.reach *= 1.2; } },
   { id: 'scavenger', name: 'Scavenger', desc: 'The fallen drop their weapons far more often.', apply(p) { p.mods.loot *= 1.7; } },
 ];
@@ -87,7 +87,7 @@ export function rollSupplies(rng, run) {
       },
     },
     {
-      id: 'weapon', name: 'Fresh ' + WEAPONS[wType].name, cost: 45,
+      id: 'fresh', name: 'Fresh ' + WEAPONS[wType].name, model: WEAPONS[wType].model, cost: 45,
       note: () => (p.weapon ? 'Replaces your ' + p.weapon.def.name : WEAPONS[wType].kind === 'gun' ? 'Full clip' : 'Unworn'),
       can: () => true, sold: false,
       buy() { p.weapon = makeWeapon(wType, 1); p.tune(p.weapon); p.setHeld(); this.sold = true; },

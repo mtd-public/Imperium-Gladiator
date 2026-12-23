@@ -19,31 +19,34 @@ const PI = Math.PI;
 // self-lit grey (eyes, slits), `glowC` an accent colour for the same. bulk: muscle. The rest pick the kit.
 // The gladiator is warm and light; these are cold and dark, dead-pale skin and black plate with a thin bright edge, so that nobody has to
 // look twice. The free fighters each keep to a cloth of their own; what the Imperium made is husk, bone and aubergine.
+// Every trade has its own cloth, and none of it as dark as the shade it steps out of: blue for the sword, red for the axe,
+// black for the knives, white for the spears, violet for the guns, rust for the fire, brown for the fists.
 export const LOOKS = {
   // the chaser, behind a round shield: black iron edged with old brass
-  swordsman: { skin: 0.46, armor: 0.23, trim: 0.7, leather: 0.13, cloth: 0.24, dark: 0.05, helm: 'fin', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.06, glow: 2.4,
+  swordsman: { skin: 0.46, armor: 0.23, trim: 0.7, leather: 0.13, cloth: 0.4, dark: 0.05, helm: 'fin', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.06, glow: 2.4,
     dye: { sk: 'pallor', cl: 'indigo' } },
-  axeman: { skin: 0.5, armor: 0.18, trim: 0.64, leather: 0.13, cloth: 0.22, dark: 0.05, helm: 'horned', pauldron: 'L', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'cloth', bulk: 1.3, gut: 1, glow: 2.2,
+  axeman: { skin: 0.5, armor: 0.18, trim: 0.64, leather: 0.13, cloth: 0.27, dark: 0.05, helm: 'horned', pauldron: 'L', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'cloth', bulk: 1.3, gut: 1, glow: 2.2,
     dye: { sk: 'pallor', cl: 'crimson', tr: 'chalk' } },
-  duelist: { skin: 0.46, armor: 0.17, trim: 0.72, leather: 0.11, cloth: 0.19, dark: 0.04, helm: 'hood', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.84, glow: 2.6, scarf: true,
-    dye: { sk: 'pallor', cl: 'indigo', tr: 'iron' } },
-  spearman: { skin: 0.5, armor: 0.27, trim: 0.74, leather: 0.13, cloth: 0.27, dark: 0.05, helm: 'crest', plume: 0.66, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 0.97, quiver: true,
-    dye: { sk: 'pallor', tr: 'chalk', cl: 'verdigris', pl: 'chalk' } },
-  gunner: { skin: 0.44, armor: 0.25, trim: 0.66, leather: 0.11, cloth: 0.22, dark: 0.05, helm: 'husk', pauldron: 'R', chest: 'vest', skirt: 'coat', greaves: 'none', legs: 'wraps', bulk: 1, glowC: ACCENT.foe.core, pack: true,   // eyes lit in the colour of their shots
+  duelist: { skin: 0.46, armor: 0.17, trim: 0.72, leather: 0.11, cloth: 0.07, dark: 0.04, helm: 'hood', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.84, glow: 2.6, scarf: [0.78, 0.5],
+    dye: { sk: 'pallor', cl: 'indigo', tr: 'iron', sf: 'chalk' } },
+  spearman: { skin: 0.5, armor: 0.27, trim: 0.74, leather: 0.13, cloth: 0.8, dark: 0.05, helm: 'crest', plume: 0.86, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 0.97, quiver: true,
+    dye: { sk: 'pallor', tr: 'chalk', cl: 'chalk', pl: 'chalk' } },
+  gunner: { skin: 0.44, armor: 0.27, trim: 0.66, leather: 0.11, cloth: 0.38, dark: 0.05, helm: 'husk', pauldron: 'R', chest: 'vest', skirt: 'coat', greaves: 'none', legs: 'wraps', bulk: 1, glowC: ACCENT.foe.core, pack: true,   // eyes lit in the colour of their shots
     dye: { sk: 'pallor', ar: 'husk', tr: 'chalk', cl: 'tyrian', dk: 'husk' } },
   // a walking wall behind a bolt gun
-  breacher: { skin: 0.4, armor: 0.23, trim: 0.7, leather: 0.1, cloth: 0.21, dark: 0.05, helm: 'husk', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.3, glowC: ACCENT.foe.core, pack: true,
+  breacher: { skin: 0.4, armor: 0.27, trim: 0.7, leather: 0.1, cloth: 0.36, dark: 0.05, helm: 'husk', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.3, glowC: ACCENT.foe.core, pack: true,
     dye: { sk: 'pallor', ar: 'husk', tr: 'chalk', cl: 'tyrian', dk: 'husk' } },
   // a cowled arsonist: eyes like coals
-  firebrand: { skin: 0.42, armor: 0.24, trim: 0.62, leather: 0.15, cloth: 0.12, dark: 0.05, helm: 'hood', pauldron: 'none', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'wraps', bulk: 0.94, glowC: ACCENT.fire.core, scarf: true, satchel: true,
-    dye: { sk: 'pallor', cl: 'smoke', ar: 'rust' } },
+  firebrand: { skin: 0.42, armor: 0.24, trim: 0.62, leather: 0.17, cloth: 0.33, dark: 0.05, helm: 'hood', pauldron: 'none', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'wraps', bulk: 0.94, glowC: ACCENT.fire.core, scarf: true, satchel: true,
+    dye: { sk: 'pallor', cl: 'rust', ar: 'rust' } },
   // fists and nothing else: a sack over the head, studded wraps on the knuckles
-  brawler: { skin: 0.52, armor: 0.2, trim: 0.66, leather: 0.15, cloth: 0.22, dark: 0.05, helm: 'sack', pauldron: 'none', chest: 'bare', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 1.26, glow: 2.6, cestus: true,
-    dye: { sk: 'pallor', cl: 'tyrian', tr: 'iron' } },
-  rider: { skin: 0.6, armor: 0.2, trim: 0.86, leather: 0.12, cloth: 0.2, dark: 0.05, helm: 'skull', pauldron: 'none', chest: 'bones', skirt: 'loin', greaves: 'none', legs: 'bare', bulk: 0.9,
-    dye: { sk: 'pallor', cl: 'tyrian', tr: 'chalk' } },
-  champion: { skin: 0.36, armor: 0.17, trim: 0.8, leather: 0.1, cloth: 0.2, dark: 0.05, helm: 'tyrant', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.42, cape: 'tatters', glow: 3.0, spikes: true,
-    dye: { sk: 'pallor', cl: 'tyrian', ey: 'iris' } },
+  brawler: { skin: 0.52, armor: 0.2, trim: 0.66, leather: 0.15, cloth: 0.31, dark: 0.05, helm: 'sack', pauldron: 'none', chest: 'bare', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 1.26, glow: 2.6, cestus: true,
+    dye: { sk: 'pallor', cl: 'husk', tr: 'iron' } },
+  // painted with red earth, a long red cloth at the neck: on the Widow's pale bones they are the one thing that is warm
+  rider: { skin: 0.36, armor: 0.2, trim: 0.86, leather: 0.12, cloth: 0.38, dark: 0.05, helm: 'skull', pauldron: 'none', chest: 'bones', skirt: 'loin', greaves: 'none', legs: 'bare', bulk: 0.9, scarf: [0.44, 0.34],
+    dye: { sk: 'rust', cl: 'crimson', tr: 'chalk' } },
+  champion: { skin: 0.4, armor: 0.26, trim: 0.8, leather: 0.1, cloth: 0.35, dark: 0.05, helm: 'tyrant', headSize: 1.2, glowC: 0xb9c4ff, pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.42, cape: 'tatters', spikes: true,        // the light in his eyes is that of the Eye he serves
+    dye: { sk: 'pallor', cl: 'tyrian' } },
 };
 
 // ================================================================== the model
@@ -67,7 +70,7 @@ function buildModel(L) {
   const HR = L.hair ?? 0.08;
   // what each of those greys is made of (palette.js); a look says otherwise in `dye`
   const W = { sk: 'skin', ar: 'iron', tr: 'brass', le: 'leather', cl: 'rag', dk: 'iron', hr: 'hair', ey: 'window', ...L.dye };
-  W.lg ??= L.legs === 'bare' ? W.sk : W.cl; W.bt ??= W.le; W.pl ??= W.cl; W.ca ??= W.cl;
+  W.lg ??= L.legs === 'bare' ? W.sk : W.cl; W.bt ??= W.le; W.pl ??= W.cl; W.ca ??= W.cl; W.sf ??= W.cl;
   const LV = L.legs === 'bare' ? SK : L.legs === 'wraps' ? CL * 1.7 : CL * 1.5;       // what the legs are dressed in
   const eye = (o) => (L.glowC ? { ...o, c: L.glowC, ink: 0 } : { ...o, v: L.glow ?? 2.2, dye: W.ey, ink: 0 });
 
@@ -154,13 +157,15 @@ function buildModel(L) {
     const line = (pts, r = 0.0075, v = SK * 0.4) => { const P3 = pts.map((q) => surf(q[0], q[1], q[2] ?? 0.004)); g.sweep(P3, (t) => r * Math.sin(PI * (0.14 + 0.72 * t)) + 0.002, { sides: 4, v, dye: W.sk, bones: (t, i) => trunk(P3[i]), ink: 0, sm: false }); };
     for (const s of [-1, 1]) {
       g.box(0.168 * m, 0.112, 0.05, { p: [s * 0.092 * m, 1.402, 0.1 * dm + 0.012], r: [0.16, s * 0.3, -s * 0.1], v: SK, dye: W.sk, bone: I.chest, ink: 0, sm: false });              // the chest: flat slabs, not curves
-      g.sph(0.095, 7, 5, { p: [s * 0.1 * m, 1.395, -0.09 * dm], s: [1.0 * m, 1.04, 0.5], r: [0, 0, s * 0.25], v: SK * 0.97, dye: W.sk, bone: I.chest, ink: 0 });                   // shoulder blade
+      g.box(0.118 * m, 0.15, 0.036, { p: [s * 0.108 * m, 1.41, -0.112 * dm], r: [0.2, s * 0.42, s * 0.3], v: SK, dye: W.sk, bone: I.chest, ink: 0, sm: false });                     // shoulder blade: a flat wedge, leaning out from the spine
+      g.loft([[s * 0.036, 1.49, -0.088 * dm, 0.034], [s * 0.034, 1.36, -0.104 * dm, 0.03], [s * 0.032, 1.22, -0.088 * dm, 0.028], [s * 0.034, 1.08, -0.078 * dm, 0.024]], { n: 7, sides: 6, v: SK, dye: W.sk, bones: trunk, capA: true, capB: true, ink: 0 });          // the long muscle beside the spine
       if (!gut) for (let k = 0; k < 3; k++) { const y = 1.27 - k * 0.068, q = trunkAt(y); g.sph(0.044, 7, 5, { p: [s * 0.041, y, q[0] + q[2] - 0.008], s: [1, 0.74, 0.5], v: SK, dye: W.sk, bw: tw, ink: 0 }); }
       line([[1.352, s * 0.05, 0.012], [1.343, s * 0.4, 0.012], [1.348, s * 0.76, 0.01], [1.378, s * 1.02, 0.006]], 0.009);           // its lower edge, nearly straight
       for (let k = 0; k < 3; k++) line([[1.302 - k * 0.068, s * 0.06, 0.012], [1.298 - k * 0.068, s * 0.3, 0.01], [1.312 - k * 0.068, s * 0.5, 0.005]], 0.007);          // belly
       line([[1.17, s * 0.82], [1.09, s * 0.62], [1.03, s * 0.36, 0.008]], 0.009);                                                                                        // the cut of the hip
       for (let k = 0; k < 3; k++) line([[1.318 - k * 0.046, s * 0.98], [1.3 - k * 0.046, s * 1.2], [1.306 - k * 0.046, s * 1.42]], 0.006);                              // ribs
-      line([[1.46, PI - s * 0.3, 0.008], [1.4, PI - s * 0.62, 0.016], [1.33, PI - s * 0.7, 0.012]], 0.009);                                                          // blade of the shoulder
+      line([[1.485, PI - s * 0.52, 0.014], [1.41, PI - s * 0.42, 0.022], [1.325, PI - s * 0.56, 0.016], [1.355, PI - s * 0.86, 0.014], [1.41, PI - s * 1.12, 0.008]], 0.0095);          // round the blade of the shoulder
+      line([[1.3, PI - s * 1.18, 0.006], [1.2, PI - s * 0.86, 0.006], [1.09, PI - s * 0.5, 0.006]], 0.008);                                                                   // and down the flank to the hollow of the back
       g.sweep([surf(1.497, s * 0.12, 0.006), surf(1.512, s * 0.6, 0.008), surf(1.51, s * 1.05, 0.008)], 0.013, { sides: 5, v: SK, dye: W.sk, bone: I.chest, ink: 0 });          // collarbone
     }
     line([[1.46, 0, 0.012], [1.36, 0, 0.014], [1.26, 0, 0.012], [1.16, 0, 0.012], [1.07, 0, 0.008]], 0.008);
@@ -407,8 +412,9 @@ function buildModel(L) {
     g.at(surf(1.36, PI, 0.05), [0.12, 0, 0], () => {
       g.sph(0.15, 10, 8, { s: [0.98, 1.2, 0.74], v: AR * 0.85, dye: W.ar, gloss: 1, bone: I.chest });
       for (let k = 0; k < 4; k++) g.torus(0.142 - Math.abs(k - 1.5) * 0.014, 0.0155, 5, 11, { p: [0, 0.115 - k * 0.077, -0.012], r: [PI / 2 + 0.1, 0, PI], s: [0.98, 0.84, 1], v: TR * 0.85, dye: W.tr, gloss: 1, bone: I.chest, ink: 0.6 }, PI);
-      for (const [x, y, z, r] of [[-0.052, 0.072, -0.094, 0.024], [0.046, 0.002, -0.106, 0.029], [-0.03, -0.075, -0.096, 0.02]]) g.sph(r, 6, 5, { ...(L.glowC ? { c: L.glowC } : { v: 2 , dye: W.ey}), p: [x, y, z], s: [1.35, 0.8, 0.5], bone: I.chest, ink: 0 });
-      for (let k = 0; k < 3; k++) g.cone(0.021, 0.1 - k * 0.018, 5, { p: [0, 0.15 - k * 0.11, -0.1 - (k === 1 ? 0.024 : 0)], r: [-PI / 2 + 0.5 - k * 0.3, 0, 0], v: [TR * 0.7, TR], dye: W.tr, gloss: 1, bone: I.chest, sm: false, ink: 0.6 });
+      g.sph(0.082, 8, 5, { p: [0.004, 0.0, -0.106], s: [1.2, 0.9, 0.5], v: 0.03, bone: I.chest, ink: 0.5 });
+      for (const [x, y, z, r] of [[0.004, 0.0, -0.128, 0.064], [-0.07, 0.092, -0.07, 0.024], [-0.05, -0.095, -0.078, 0.02]]) g.sph(r, 8, 5, { ...(L.glowC ? { c: L.glowC } : { v: 2 , dye: W.ey}), p: [x, y, z], s: [1.15, 0.9, 0.5], bone: I.chest, ink: 0 });
+      for (let k = 0; k < 3; k += 2) g.cone(0.021, 0.1 - k * 0.018, 5, { p: [0, 0.15 - k * 0.11, -0.1], r: [-PI / 2 + 0.5 - k * 0.3, 0, 0], v: [TR * 0.7, TR], dye: W.tr, gloss: 1, bone: I.chest, sm: false, ink: 0.6 });
     });
     const hose = [surf(1.3, PI - 0.6, 0.09), surf(1.22, -PI / 2 - 0.5, 0.07), surf(1.12, -PI / 2 + 0.1, 0.05)];
     g.sweep(hose, 0.021, { sides: 6, band: (i) => (i % 2 ? DK * 2 : TR * 0.7), dye: W.tr, bones: (t, i) => trunk(hose[i]), ink: 0.6 });
@@ -520,15 +526,14 @@ function buildModel(L) {
         for (let k = 0; k < 4; k++) g.box(0.034, 0.007, 0.02, { p: [0.004, 0.2 + k * 0.026, 0.128 - k * k * 0.0072], r: [-0.35 * k, 0, k % 2 ? 0.3 : -0.3], v: 0.05, sm: false, ink: 0 });               // a seam over the crown
         break;
       }
-      case 'husk': {            // no face at all: a long skull swept back, a cluster of lenses, a jaw that runs on into hoses
-        g.loft([[0, 0.085, 0.118, 0.058, 1, 0.9], [0, 0.128, 0.07, 0.1, 1, 1.08], [0, 0.168, -0.025, 0.118, 0.96, 1.05], [0, 0.198, -0.135, 0.103, 0.94, 1], [0, 0.2, -0.245, 0.077, 0.92, 1], [0, 0.17, -0.345, 0.042, 0.9, 1]], { n: 17, sides: 11, v: AR, dye: W.ar, gloss: 1, capA: true, capB: true });
-        for (let k = 0; k < 5; k++) { const z = 0.0 - k * 0.075, r = 0.121 - k * k * 0.0042; g.torus(r, 0.0105, 4, 11, { p: [0, 0.172 + k * 0.0075 - (k > 3 ? 0.012 : 0), z], r: [0.16 - k * 0.05, 0, 0], s: [0.96, 1.02, 1], v: TR * 0.72, dye: W.tr, gloss: 1, ink: 0.4 }, PI); }                                        // ribs over the crown
+      case 'husk': {            // no face at all: a long skull that sweeps back and up, and lenses wherever they happened to grow
+        g.loft([[0, 0.085, 0.118, 0.058, 1, 0.9], [0, 0.128, 0.07, 0.1, 1, 1.08], [0, 0.168, -0.025, 0.118, 0.96, 1.05], [0, 0.205, -0.135, 0.104, 0.94, 1], [0, 0.262, -0.24, 0.08, 0.92, 1], [0, 0.34, -0.325, 0.046, 0.9, 1]], { n: 17, sides: 11, v: AR, dye: W.ar, gloss: 1, capA: true, capB: true });
+        for (let k = 0; k < 5; k++) { const z = 0.0 - k * 0.072, r = 0.121 - k * k * 0.0038; g.torus(r, 0.0105, 4, 11, { p: [0, [0.172, 0.182, 0.205, 0.25, 0.305][k], z], r: [[0.12, 0.2, 0.36, 0.55, 0.68][k], 0, 0], s: [0.96, 1.02, 1], v: TR * 0.72, dye: W.tr, gloss: 1, ink: 0.4 }, PI); }                                        // ribs over the crown
         g.sph(0.07, 8, 6, { p: [0, 0.045, 0.062], s: [0.94, 0.8, 1.12], v: TR * 0.8, dye: W.tr, gloss: 1 });                                                                                                            // the jaw
         for (let k = -2; k <= 2; k++) g.cone(0.0115, 0.044, 4, { p: [k * 0.02, 0.028 - Math.abs(k) * 0.002, 0.133 - k * k * 0.005], r: [PI - 0.2, 0, 0], v: 0.92, dye: 'bone', sm: false, ink: 0 });
-        for (const [x, y, z, r] of [[-0.046, 0.138, 0.137, 0.026], [0.034, 0.148, 0.139, 0.019], [-0.008, 0.098, 0.158, 0.0145], [0.066, 0.114, 0.112, 0.0135], [-0.084, 0.118, 0.092, 0.012]]) {              // five lenses, no two alike
-          g.sph(r * 1.42, 8, 5, { p: [x, y, z - r * 0.45], v: 0.03, ink: 0 }); g.sph(r, 7, 5, eye({ p: [x, y, z] }));
+        for (const [x, y, z, r] of [[-0.022, 0.142, 0.115, 0.072], [0.076, 0.19, 0.082, 0.028], [-0.11, 0.128, 0.02, 0.037], [0.112, 0.146, 0.012, 0.037]]) {              // one great lens and three lesser: seen from the front and from either side, they show who is about to shoot
+          g.sph(r * 1.3, 8, 5, { p: [x * 0.95, y, z - r * 0.4], v: 0.03, ink: 0 }); g.sph(r, 7, 5, eye({ p: [x, y, z] }));
         }
-        for (const s of [-1, 1]) g.sweep([[s * 0.045, 0.03, 0.1], [s * 0.115, -0.005, 0.085], [s * 0.15, -0.045, 0.0], [s * 0.115, -0.06, -0.1]], 0.02, { sides: 6, band: (i) => (i % 2 ? DK * 2 : TR * 0.7), dye: W.tr, ink: 0.5 });
         break;
       }
       case 'skull': {           // a beast's skull worn as a mask, a crest of quills
@@ -549,8 +554,8 @@ function buildModel(L) {
         g.box(0.12, 0.1, 0.06, { p: [0, 0.045, 0.1], r: [0.1, 0, 0], v: 0.84, dye: 'bone', sm: false });                    // the long jaw
         for (let k = -2; k <= 2; k++) g.box(0.01, 0.07, 0.02, { p: [k * 0.024, 0.04, 0.132], v: 0.04, sm: false, ink: 0 });
         for (const s of [-1, 1]) {
-          g.sph(0.032, 6, 5, { p: [s * 0.046, 0.145, 0.122], s: [1.2, 0.85, 0.5], v: 0.0, ink: 0 });
-          g.sph(0.012, 5, 4, eye({ p: [s * 0.046, 0.143, 0.138] }));
+          g.sph(0.04, 7, 5, { p: [s * 0.05, 0.146, 0.118], s: [1.2, 0.95, 0.5], r: [0, 0, s * 0.3], v: 0.0, ink: 0 });
+          g.sph(0.021, 6, 4, eye({ p: [s * 0.049, 0.143, 0.136], s: [1.3, 0.8, 0.7], r: [0, 0, s * 0.3] }));
           g.sweep([[s * 0.11, 0.2, 0], [s * 0.27, 0.22, 0.02], [s * 0.39, 0.34, 0.05], [s * 0.385, 0.5, 0.03], [s * 0.29, 0.6, -0.04], [s * 0.2, 0.56, -0.08], [s * 0.2, 0.49, -0.07]],
             (t) => 0.052 * (1 - t) + 0.009, { sides: 6, v: [0.42, 0.95] , dye: 'bone'});
           g.cone(0.028, 0.14, 4, { p: [s * 0.07, 0.31, 0.03], r: [0.2, 0, s * -0.25], v: 0.82, dye: 'bone', sm: false });
@@ -586,7 +591,7 @@ function buildModel(L) {
   }
   if (L.scarf) {
     const pts = [hp(-0.07, 0.03, -0.09), hp(-0.1, -0.02, -0.2), hp(-0.12, -0.1, -0.33), hp(-0.12, -0.2, -0.45), hp(-0.1, -0.31, -0.55), hp(-0.08, -0.4, -0.6)];
-    tail('scarf', pts, (t) => 0.05 * (1 - t * 0.6), [CL * 2.4, CL * 1.6], W.cl, { stiff: 26, damp: 4.5, drag: 0.14, lag: 0.16, minX: -0.6, maxX: 1.2, minZ: -0.9, maxZ: 0.9 }, { parent: 'chest', bones: 3, flat: [0.22, 1], up: [0, 1, 0.4], sides: 4 });
+    tail('scarf', pts, (t) => 0.05 * (1 - t * 0.6), L.scarf === true ? [CL * 2.2, CL * 1.5] : L.scarf, W.sf, { stiff: 26, damp: 4.5, drag: 0.14, lag: 0.16, minX: -0.6, maxX: 1.2, minZ: -0.9, maxZ: 0.9 }, { parent: 'chest', bones: 3, flat: [0.22, 1], up: [0, 1, 0.4], sides: 4 });
   }
 
   g.warp((x, y, z, i, o) => { o[0] = x * KX; o[1] = ry(y); o[2] = z * KX; });
@@ -727,7 +732,7 @@ function computePose(a, P, M) {
       case 'gun':        // low ready
         P.rSx = -0.3 - sway; P.rEl = 0.85; P.rWr = 1.25; P.rSy = 0.12; break;
       case 'heavy':      // shouldered: the haft leans back over the right shoulder, the head behind it
-        P.rSx = -0.85 - sway * 0.5; P.rEl = 1.75; P.rWr = 0.5; P.rSy = -0.15; break;
+        P.rSx = -0.85 - sway * 0.5; P.rEl = 1.7; P.rWr = 0.42; P.rSy = -0.42; P.rSz = -0.2; break;
       default:           // a blade: raised at the side, point up, clear of the body
         P.rSx = -0.4 - sway; P.rEl = 1.25; P.rWr = 0.5 + 0.12 * m; P.rSy = -0.45 * still - 0.2 * m; break;
     }
@@ -857,7 +862,7 @@ function computePose(a, P, M) {
       break;
     case 'behold': {       // before the Eye: at their full height, arms hanging clear of the body, the weapon low, the face turned up
       const br = Math.sin(t * 1.5);
-      P.rHip = -0.05; P.lHip = 0.02; P.rKnee = 0.06; P.lKnee = 0.05; P.rHipZ = -0.2; P.lHipZ = 0.17; P.hy = -0.03; P.pelY = -0.06; P.lean = -0.05; P.headX = -0.5 + br * 0.02; P.headY = 0;
+      P.rHip = 0.02; P.lHip = -0.26; P.rKnee = 0.02; P.lKnee = 0.42; P.rHipZ = -0.1; P.lHipZ = 0.26; P.hy = -0.02; P.pelY = 0.12; P.pelZ = -0.07; P.tilt = 0.07; P.twist = -0.1; P.lean = -0.05; P.headX = -0.5 + br * 0.02; P.headY = 0;
       P.rSx = -0.12 + br * 0.015; P.rSz = -0.42; P.rSy = 0; P.rEl = 0.24; P.lSx = 0.02 + br * 0.015; P.lSz = 0.36; P.lSy = 0; P.lEl = 0.3; P.lWr = 0.2;
       if (a.carry === 'pole') { P.rSx = -0.25; P.rEl = 1.25; P.rSz = 0.2; P.rSy = -1.0; point(P, -1.5); } else point(P, a.carry === 'gun' ? 1.3 : 1.12);
       if (!a.armed) P.rWr = 0.15;

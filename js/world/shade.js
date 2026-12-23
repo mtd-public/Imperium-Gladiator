@@ -1,7 +1,7 @@
 // A soft patch of dark on the ground under everyone in the pit. It seats them on the floor where the sun's own shadow is
 // lost among those of the spires, and it shows whoever is in the air where they will come down.
 
-import { THREE, gfx, MAT, overlay } from '../core/gfx.js';
+import { THREE, gfx, MAT, overlay, toned } from '../core/gfx.js';
 import { G } from '../state.js';
 import { clamp01 } from '../core/util.js';
 import { Terrain } from './terrain.js';
@@ -19,10 +19,18 @@ function put(x, y, z, facing, long, wide) {
   mesh.setMatrixAt(n++, _m);
 }
 
+function under(e) {
+  const S = e.def.shade;
+  if (S === 0) return;
+  const k = e.size * (1 - clamp01(e.depth || 0)) * (e.alive ? 1 : clamp01(1.6 - e.deadT));     // none for what swims under the sand, or has sunk into it
+  if (k > 0.1) put(e.x, e.y, e.z, e.facing, (S ? S[0] : e.r * 1.35) * k, (S ? S[1] : e.r * 1.35) * k);
+}
+
 export const Shade = {
   init() {
-    const mat = overlay(new THREE.MeshBasicMaterial({ map: MAT.shadeTex, color: 0x0a0418, opacity: 0.6 }));
+    const mat = overlay(new THREE.MeshBasicMaterial({ map: MAT.shadeTex, opacity: 0.6 }));
     mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mat, MAX);
+    toned(mesh, 0x140a38, 0x000000);
     mesh.renderOrder = 1.05; mesh.frustumCulled = false; mesh.count = 0;
     gfx.scene.add(mesh);
   },
@@ -30,12 +38,9 @@ export const Shade = {
     const p = G.player;
     n = 0;
     if (p.root.visible && !p.mount) put(p.x, p.y, p.z, p.facing, p.alive ? 0.72 : 1.1, p.alive ? 0.72 : 0.7);
-    for (const e of G.enemies) {
-      const S = e.def.shade;
-      if (S === 0) continue;
-      const k = e.size * (1 - clamp01(e.depth || 0)) * (e.alive ? 1 : clamp01(1.6 - e.deadT));     // none for what swims under the sand, or has sunk into it
-      if (k > 0.1) put(e.x, e.y, e.z, e.facing, (S ? S[0] : e.r * 1.35) * k, (S ? S[1] : e.r * 1.35) * k);
-    }
+    if (p.mount) under(p.mount);                 // a ridden beast has left the list of foes
+    for (const e of G.enemies) under(e);
+    for (const e of G.dying) under(e);           // and one that died under its rider is in the list of the dying
     mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
   },
 };

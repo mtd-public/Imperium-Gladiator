@@ -3,7 +3,7 @@
 
 import { THREE, gfx, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ARENA_R as R, ACCENT, RAMP } from '../config.js';
+import { ARENA_R as R, FAR_ANG, ACCENT, RAMP } from '../config.js';
 import { bakeModel, instance } from '../actors/rig.js';
 import { damp, angDiff, rand, clamp, chance, lerp, smooth, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -299,7 +299,13 @@ function wormUnder(e, wait) {
     Crowd.gasp(1); G.arena.eyeWide = 1;
   }
   const t = target();
-  if (e.next === 'breach') e.goal = null;
+  if (G.state === 'dead') {                              // the prey is dead: it rises beside the body, and is seen to have won
+    for (const o of [1.35, -1.35, 1.8, -1.8, 2.3, -2.3]) {
+      e.goal = { x: t.x + Math.cos(FAR_ANG + o) * 5.2, z: t.z + Math.sin(FAR_ANG + o) * 5.2 };
+      if (Math.hypot(e.goal.x, e.goal.z) < R - 3.5) break;
+    }
+    e.next = 'tower'; e.modeT = Math.min(wait, 0.8);
+  } else if (e.next === 'breach') e.goal = null;
   else {
     const a = rand(0, TAU), d = e.next === 'tower' ? 9 : 11;
     let gx = t.x + Math.cos(a) * d, gz = t.z + Math.sin(a) * d;
@@ -389,8 +395,9 @@ TYPES.worm = {
         e.yaw += clamp(angDiff(e.yaw, want), -1.9 * dt, 1.9 * dt);
         const slow = e.bite ? 0.35 : 1;
         wormStep(e, Math.cos(e.yaw) * sp * slow, (W_REST - e.py) * 5, Math.sin(e.yaw) * sp * slow, dt);
-        if (!e.bite && e.biteCd <= 0 && dT < BITE + 1 && Math.abs(angDiff(e.yaw, toT)) < 0.7) wormBite(e);
-        if (e.modeT <= 0 && !e.bite) e.mode = 'dive';
+        const over = G.state === 'dead';
+        if (!over && !e.bite && e.biteCd <= 0 && dT < BITE + 1 && Math.abs(angDiff(e.yaw, toT)) < 0.7) wormBite(e);
+        if ((over || e.modeT <= 0) && !e.bite) e.mode = 'dive';
         break;
       }
       case 'dive':
@@ -432,8 +439,9 @@ TYPES.worm = {
         W.t += dt;
         if (W.stage === 'rise') {
           wormStep(e, 0, 10, 0, dt);
-          if (e.py >= 6.4) { W.stage = 'hold'; W.t = 0; Audio.play('bossRoar'); FX.shake(0.6); Crowd.gasp(0.6); }
+          if (e.py >= (G.state === 'dead' ? 3.1 : 6.4)) { W.stage = 'hold'; W.t = 0; Audio.play('bossRoar'); FX.shake(0.6); Crowd.gasp(0.6); }
         } else if (W.stage === 'hold') {
+          if (G.state === 'dead') break;         // it stands there, and the crowd looks at it
           if (W.t > 0.7 + W.shots * 0.62 && W.shots < 5) { W.shots++; wormSpit(e); }
           if (W.t > 4.3) W.stage = 'retract';
         } else {                           // slides back down the way it came

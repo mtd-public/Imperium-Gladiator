@@ -27,6 +27,48 @@ let floatLayer, flashEl;
 
 // Where a text of this half width goes so that none of it is cut off by the side of the screen, as long as its own spot is on it.
 const whole = (x, half) => { half += 6; return x + clamp(half - x, 0, half) - clamp(x + half - gfx.w, 0, half); };
+// Floating words all rise at one pace. One that comes to the HUD, or to a word above it, stops there; so what was
+// stacked stays stacked, and nothing runs into anything.
+const rising = [], meets = (q, f, y) => Math.abs(q.sx - f.sx) < (q.w + f.w) / 2 && Math.abs(q.sy - y) < (q.h + f.h) / 2;
+function floatWords(dt) {
+  rising.length = 0;
+  for (const f of floaters) {
+    if (f.t <= 0) continue;
+    f.t -= dt;
+    if (f.t <= 0) f.el.style.display = 'none'; else rising.push(f);
+  }
+  if (!rising.length) return;
+  const climb = (worldToScreen(0, 0, 0).y - worldToScreen(0, 1.6, 0).y) * dt;
+  for (const f of rising) {
+    const at = worldToScreen(f.x, f.y, f.z);
+    f.big = 1 + 0.3 * clamp01(1 - (f.dur - f.t) / 0.16);        // it comes in large
+    f.sx = whole(at.x, f.w * f.big / 2); f.at = at.y; f.sy = at.y - f.up - climb;
+  }
+  rising.sort((a, b) => a.sy - b.sy);
+  for (let i = 0; i < rising.length; i++) {
+    const f = rising[i];
+    let y = Math.max(f.sy, roofFor(f));
+    // each word above is passed once at most, so this ends whatever the numbers
+    for (let k = 0, left = i; k < i && left > 0; k++) if (meets(rising[k], f, y)) { y = rising[k].sy + (rising[k].h + f.h) / 2 + 0.5; k = -1; left--; }
+    f.sy = Math.min(y, f.sy + climb + 900 * dt); f.up = f.at - f.sy;        // it makes way fast, but does not jump
+    f.el.style.transform = `translate(${f.sx.toFixed(1)}px, ${f.sy.toFixed(1)}px) translate(-50%, -50%) scale(${f.big.toFixed(2)})`;
+    f.el.style.opacity = String(clamp01(f.t / (f.dur * 0.4)));
+  }
+}
+// How far down the HUD reaches over that spot, along the top of the screen. It is measured once a second at most, and whenever it changes.
+const plaques = [];
+let measured = -1e9;
+function roofOver(x, half) {
+  const now = performance.now();
+  if (Math.abs(now - measured) > 1000) {
+    measured = now; plaques.length = 0;
+    for (const id of ['hud-tl', 'hud-tc', 'hud-tr', 'hud-bl', 'boss']) { const b = document.getElementById(id).getBoundingClientRect(); if (b.width && b.bottom < gfx.h * 0.45) plaques.push(b); }
+  }
+  let y = 0;
+  for (const b of plaques) if (x + half > b.left && x - half < b.right) y = Math.max(y, b.bottom);
+  return y;
+}
+const roofFor = (f) => roofOver(f.sx, f.w * 0.65) + f.h * 0.65 + 3;
 
 export const FX = {
   ready: false,
@@ -290,7 +332,8 @@ export const FX = {
   clearTeles() { for (const t of teles) t.cancel(); },
 
   // ---- floating text (damage numbers, pickups) ----
-  // Words that would land on one another are stacked. `hush` (a banner is up): the big words keep quiet.
+  // Words that would land on one another are stacked up, or down where the HUD is in the way. `hush` (a banner is up):
+  // the big words keep quiet.
   hush: false,
   text(x, y, z, str, cls = '') {
     const word = cls.includes('word');
@@ -308,16 +351,23 @@ export const FX = {
     f.el.className = 'floater ' + cls;
     f.x = x + rand(-0.25, 0.25); f.y = y; f.z = z + rand(-0.25, 0.25);
     f.t = f.dur = cls.includes('big') ? 1.2 : 0.75;
-    f.word = word; f.who = null; f.up = 0;
+    f.word = word; f.who = null;
     const [cw, h] = word ? [17, 31] : /crit|big/.test(cls) ? [17, 28] : cls.includes('hurt') ? [13, 22] : cls.includes('credit') ? [12, 18] : cls.includes('dim') ? [10, 16] : [11, 19];
     f.w = str.length * cw; f.h = h;
-    const at = worldToScreen(f.x, f.y, f.z); at.x = whole(at.x, f.w * 0.675);
-    for (let k = 0; k < 7; k++) {
-      const y0 = at.y - f.up, q = floaters.find((q) => q !== f && q.t > 0 && Math.abs(q.sx - at.x) < (q.w + f.w) / 2 && Math.abs(q.sy - y0) < (q.h + f.h) / 2);
-      if (!q) break;
-      f.up += y0 - q.sy + (q.h + f.h) / 2 + 1;
-    }
-    f.sx = at.x; f.sy = at.y - f.up;
+    const at = worldToScreen(f.x, f.y, f.z);
+    f.sx = whole(at.x, f.w * 0.65);
+    const stack = (y, up) => {
+      for (let k = 0; k < 9; k++) {
+        const q = floaters.find((q) => q !== f && q.t > 0 && meets(q, f, y));
+        if (!q) break;
+        y = q.sy - up * ((q.h + h) / 2 + 2);
+      }
+      return y;
+    };
+    f.sy = stack(at.y, 1);
+    const roof = roofFor(f);
+    if (f.sy < roof) f.sy = stack(Math.max(at.y, roof), -1);
+    f.up = at.y - f.sy;
     f.el.style.display = 'block';
     return f;
   },
@@ -327,12 +377,14 @@ export const FX = {
     if (f && f.who === who && f.t > f.dur - 0.3) {
       f.sum += n; f.t = f.dur;
       f.el.textContent = String(Math.round(f.sum));
-      if (cls.includes('crit') || f.sum >= 100) f.el.className = 'floater crit';
+      if (cls.includes('crit') || f.sum >= 100) { f.el.className = 'floater crit'; f.w = 51; f.h = 28; }
       return;
     }
     const g = who.tallied = FX.text(x, y, z, String(Math.round(n)), cls);
     if (g) { g.who = who; g.sum = n; }
   },
+  // the HUD has just taken another shape: words that are up make way for it
+  makeWay() { measured = -1e9; },
   // the big words leave at once (a banner is about to say something bigger)
   quiet() { for (const f of floaters) if (f.word && f.t > 0) f.t = Math.min(f.t, 0.1); },
 
@@ -393,17 +445,7 @@ export const FX = {
       s.mesh.scale.set(sc, 1, sc);
       s.mesh.material.opacity = 0.86 * clamp01(s.t / (s.dur * 0.35));
     }
-    for (const f of floaters) {
-      if (f.t <= 0) continue;
-      f.t -= realDt;
-      if (f.t <= 0) { f.el.style.display = 'none'; continue; }
-      const k = 1 - f.t / f.dur;
-      const sp = worldToScreen(f.x, f.y + k * 1.3, f.z);
-      const big = 1 + (1 - k) * 0.35;
-      f.sx = whole(sp.x, f.w * big / 2); f.sy = sp.y - f.up;
-      f.el.style.transform = `translate(${f.sx.toFixed(1)}px, ${f.sy.toFixed(1)}px) translate(-50%, -50%) scale(${big.toFixed(2)})`;
-      f.el.style.opacity = String(clamp01(f.t / (f.dur * 0.4)));
-    }
+    floatWords(realDt);
   },
 
   // sparks, blood and light are also drawn on this layer (execute.js cuts the picture down to it)

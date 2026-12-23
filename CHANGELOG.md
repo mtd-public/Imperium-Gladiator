@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3, 23 December 2026
+
+- Words and numbers over the fight never cover the round title, the bars, the credits, a notice or a boss's bar, and
+  no longer run into each other: they rise at one pace, and stop where they meet something.
+
 ## 1.1.2, 23 December 2026
 
 - The pixel look takes about a third less work to draw, and much less memory on a phone: its shadows are no

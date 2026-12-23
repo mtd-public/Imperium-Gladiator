@@ -78,7 +78,7 @@ export const UI = {
     set('round', rd ? rd.i + '|' + rd.def.name : '', () => {
       D.round.innerHTML = rd ? `Round ${roman(rd.i)}<small>of ${roman(RUN_LENGTH)}</small>` : '';
     });
-    set('obj', rd ? rd.objective || '' : '', (v) => { D.objective.textContent = v; });
+    set('obj', rd ? rd.objective || '' : '', (v) => { D.objective.textContent = v; FX.makeWay(); });
     set('credits', Math.floor(run.credits), (v) => {
       D.credits.textContent = v;
       D.creditsBox.classList.remove('bump'); void D.creditsBox.offsetWidth; D.creditsBox.classList.add('bump');
@@ -115,7 +115,7 @@ export const UI = {
     });
     // boss bar
     const foe = rd && (rd.boss || rd.bar), boss = foe && foe.alive && !foe.tamed ? foe : null;
-    set('boss', boss ? boss.title || boss.def.name : '', (v) => { D.boss.hidden = !v; D.bossName.textContent = v; });
+    set('boss', boss ? boss.title || boss.def.name : '', (v) => { D.boss.hidden = !v; D.bossName.textContent = v; FX.makeWay(); });
     if (boss) {
       const k = clamp(boss.hp / boss.maxHp, 0, 1);
       set('bossHp', k.toFixed(3), () => { D.bossFill.style.transform = `scaleX(${k})`; D.bossLag.style.transform = `scaleX(${k})`; });
@@ -134,7 +134,7 @@ export const UI = {
     // screen-edge moods
     const mood = p.exec ? (p.wrath ? 'wrath exec' : 'exec') : p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
     set('mood', mood, (v) => { D.vfx.className = v; });
-    if (toastT > 0) { toastT -= dt; if (toastT <= 0) D.toast.hidden = true; }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) { D.toast.hidden = true; FX.makeWay(); } }
     // banner timing
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) { FX.hush = false; D.banner.classList.add('out'); setTimeout(() => { if (bannerT <= 0) D.banner.hidden = true; }, 520); } }
   },
@@ -148,7 +148,7 @@ export const UI = {
   hideBanner() { bannerT = 0; FX.hush = false; D.banner.hidden = true; toastT = 0; D.toast.hidden = true; },
   // a short notice under the round number
   toast(main, sub = '', dur = 4) {
-    D.toastMain.textContent = main; D.toastSub.textContent = sub; D.toast.hidden = false;
+    D.toastMain.textContent = main; D.toastSub.textContent = sub; D.toast.hidden = false; FX.makeWay();
     D.toast.style.animation = 'none'; void D.toast.offsetWidth; D.toast.style.animation = '';
     toastT = dur;
   },

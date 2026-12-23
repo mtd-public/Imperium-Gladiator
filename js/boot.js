@@ -61,6 +61,7 @@ const remember = () => { try { sessionStorage.setItem(KEY, PASS_HASH); } catch (
 async function open() {
   if (opening) return;
   opening = true;
+  input.blur();                      // a phone's keyboard slides away while the game loads, and the title hears the first key
   msg.textContent = 'The gate rises…';
   cancelAnimationFrame(padLoop);
   try {

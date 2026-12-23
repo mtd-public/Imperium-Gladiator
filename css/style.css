@@ -174,8 +174,8 @@ body.paused #touch-buttons, body.paused #stick { display: none !important; }
 @media (hover: hover) { .btn:hover { background: #fff; color: #000; } }
 .btn:active { transform: scale(0.98); }
 .btn[disabled] { opacity: 0.35; pointer-events: none; }
-.version { margin-top: 14px; font-size: 10px; letter-spacing: 0.26em; color: var(--mid); text-align: center; text-transform: uppercase; }
-.version [data-offline] { display: block; margin-top: 5px; font-size: 9px; letter-spacing: 0.16em; color: var(--mid); }
+.version { margin-top: 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.22em; color: var(--pale); text-align: center; text-transform: uppercase; }
+.version [data-offline] { display: block; margin-top: 5px; font-size: 10px; letter-spacing: 0.14em; color: var(--pale); }
 .version [data-offline]:empty { display: none; }
 .btn.update { border-style: dashed; border-color: #fff; }
 .btn.update small { display: block; margin-top: 2px; font-size: 10px; letter-spacing: 0.2em; opacity: 0.75; }
@@ -276,7 +276,7 @@ body.paused #touch-buttons, body.paused #stick { display: none !important; }
 
 /* laurels: an open wreath, the coin of the store */
 .laurel { --leaf: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cg fill=%27%23000%27%3E%3Cellipse cx=%2710.3%27 cy=%2720.0%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%28-26 10.3 20.0%29%27/%3E%3Cellipse cx=%276.8%27 cy=%2718.4%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%281 6.8 18.4%29%27/%3E%3Cellipse cx=%274.5%27 cy=%2715.3%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%2828 4.5 15.3%29%27/%3E%3Cellipse cx=%273.8%27 cy=%2711.6%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%2855 3.8 11.6%29%27/%3E%3Cellipse cx=%274.9%27 cy=%277.9%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%2882 4.9 7.9%29%27/%3E%3Cellipse cx=%277.5%27 cy=%275.1%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%28109 7.5 5.1%29%27/%3E%3Cellipse cx=%2713.7%27 cy=%2720.0%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%2826 13.7 20.0%29%27/%3E%3Cellipse cx=%2717.2%27 cy=%2718.4%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%28-1 17.2 18.4%29%27/%3E%3Cellipse cx=%2719.5%27 cy=%2715.3%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%28-28 19.5 15.3%29%27/%3E%3Cellipse cx=%2720.2%27 cy=%2711.6%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%28-55 20.2 11.6%29%27/%3E%3Cellipse cx=%2719.1%27 cy=%277.9%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%28-82 19.1 7.9%29%27/%3E%3Cellipse cx=%2716.5%27 cy=%275.1%27 rx=%271.55%27 ry=%273.3%27 transform=%27rotate%28-109 16.5 5.1%29%27/%3E%3C/g%3E%3C/svg%3E"); display: inline-block; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--leaf) center / contain no-repeat; mask: var(--leaf) center / contain no-repeat; vertical-align: -4px; flex: none; }
-.btn .tally { display: inline-flex; align-items: center; gap: 6px; margin-left: 14px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; opacity: 0.85; }
+.btn .tally { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 -4px 14px; vertical-align: middle; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; opacity: 0.85; }
 .purse .laurel { width: 26px; height: 26px; vertical-align: -5px; }
 /* the store */
 .store { width: min(100%, 1060px); background: rgba(6, 6, 8, 0.97); }

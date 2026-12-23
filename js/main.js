@@ -32,6 +32,7 @@ export async function start(report) {
   const q = new URLSearchParams(location.search);
   if (q.has('debug')) (await import('./debug.js')).initDebug(Game, q);
 
+  pollInput(0.001);                 // whatever was pressed while loading was not meant for the title
   let last = performance.now();
   const frame = (now) => {
     requestAnimationFrame(frame);

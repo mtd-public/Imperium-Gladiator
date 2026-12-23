@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3, 23 December 2026
+
+- A mouse resting on the screen no longer takes over a menu that opens beneath it. The first press of a key
+  or a gamepad button now does what the menu shows; the mouse takes the choice when it moves.
+- A phone's keyboard slides away as soon as the password is right, and keys pressed while the game loads no
+  longer skip the title.
+- The version on the title screen is easier to read.
+
 ## 1.0.2, 23 December 2026
 
 - The round number, the wave count, the bar labels and the small lines of the round titles are brighter,

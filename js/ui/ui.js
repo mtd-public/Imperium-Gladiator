@@ -635,10 +635,15 @@ function wire(node, map) {
   }
 }
 function focusables(s) { return [...s.node.querySelectorAll('.btn, .row, .card')].filter((e) => !e.disabled && !e.hidden && !e.classList.contains('taken')); }
+// The mouse takes the focus when it moves. A menu that opens beneath a resting pointer keeps its own choice, so the
+// first press of a key or a pad button does what the menu shows.
+const mouse = { x: NaN, y: NaN, moved: false };
+window.addEventListener('pointermove', (e) => { mouse.moved = e.clientX !== mouse.x || e.clientY !== mouse.y; mouse.x = e.clientX; mouse.y = e.clientY; }, { capture: true, passive: true });
 function hover(s, node) {
   if (node._hov) return;
   node._hov = true;
-  node.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse' || Input.device !== 'touch') setFocus(s, node, true); });      // a tap leaves a mouse behind that nobody holds
+  node.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') setFocus(s, node, true); });
+  node.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && mouse.moved && Input.device !== 'touch' && s.focus !== node) setFocus(s, node, true); });      // a tap leaves a mouse behind that nobody holds
 }
 function setFocus(s, node, quiet) {
   if (s.focus) s.focus.classList.remove('focus');

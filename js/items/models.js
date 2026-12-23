@@ -6,7 +6,7 @@ import { ACCENT } from '../config.js';
 
 const cache = new Map();
 // how each weapon is carried at rest (the rig picks its stance from this)
-const CARRY = { spear: 'pole', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', axe: 'heavy', maul: 'heavy' };
+const CARRY = { spear: 'pole', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', boltgunFoe: 'gun', axe: 'heavy', maul: 'heavy' };
 function build(key, fn) {
   let g = cache.get(key);
   if (!g) { const geo = new Geo({ ink: 0.017 }); fn(geo); g = geo.build(); cache.set(key, g); }
@@ -77,8 +77,9 @@ const BUILDERS = {
     g.box(0.02, 0.06, 0.11, { p: [0, -0.07, 0.13], v: 0.6, ink: 0 });                     // trigger guard
   },
   laserFoe(g) { BUILDERS.laser(g, ACCENT.foe); },
-  boltgun(g) {
-    for (const s of [-1, 1]) g.box(0.012, 0.05, 0.2, { p: [s * 0.072, 0.04, 0.3], c: ACCENT.bolt.core, ink: 0 });   // tracer-amber breech windows
+  boltgunFoe(g) { BUILDERS.boltgun(g, ACCENT.foe); },
+  boltgun(g, A = ACCENT.bolt) {
+    for (const s of [-1, 1]) g.box(0.012, 0.05, 0.2, { p: [s * 0.072, 0.04, 0.3], c: A.core, ink: 0 });   // tracer-amber breech windows
     g.box(0.135, 0.2, 0.58, { p: [0, 0.03, 0.24], v: 0.3 });
     g.cyl(0.058, 0.058, 0.34, 6, { p: [0, 0.06, 0.66], r: X90, v: 0.6 });
     g.cyl(0.085, 0.085, 0.1, 6, { p: [0, 0.06, 0.84], r: X90, v: 0.85 });                 // muzzle brake

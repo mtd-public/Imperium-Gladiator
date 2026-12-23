@@ -45,6 +45,7 @@ export function saveSettings() {
 export function loadBest() {
   try { return JSON.parse(localStorage.getItem(BEST) || 'null'); } catch (e) { return null; }
 }
+export function clearBest() { try { localStorage.removeItem(BEST); } catch (e) { /* storage unavailable */ } }
 export function saveBest(b) {
   try { localStorage.setItem(BEST, JSON.stringify(b)); } catch (e) { /* storage unavailable */ }
 }

@@ -1,0 +1,87 @@
+// What outlives a run: laurels and the permanent upgrades they buy, the weapons claimed from the
+// fallen, and the gladiator's record. Kept in this browser and saved the moment anything changes,
+// so nothing won is lost to a death, a crash or a closed tab.
+
+import { WEAPONS } from '../items/weapons.js';
+
+const KEY = 'imperium-gladiator.profile.v1';
+
+// Every weapon a run can begin with. One with a holder must first be claimed: fell a rival who
+// carries it, then take it from where they fell.
+export const ARMS = [
+  { id: 'fists', note: 'No reach, no wear. Foes go reeling.' },
+  { id: 'dagger', note: 'Very quick. More than double harm from behind.' },
+  { id: 'sword', holder: 'Shieldbearer', note: 'A wide, even cut. Good at everything.' },
+  { id: 'spear', holder: 'Javelineer', note: 'Thrown. Runs through two foes; fetch it back.' },
+  { id: 'axe', holder: 'Executioner', note: 'Slow and enormous. Breaks any guard.' },
+  { id: 'laser', holder: 'Gunner', note: 'Rapid las bolts. Hurl it when the clip runs dry.' },
+  { id: 'boltgun', holder: 'Breacher', note: 'A few heavy bolts that punch straight through.' },
+];
+const GIVEN = ['fists', 'dagger'];
+
+// The store: bought with laurels, kept for good. apply(p, n, run) is called at the start of every run.
+export const STORE = [
+  { id: 'body', name: 'Hardened Body', unit: '+10 maximum vitae', max: 5, base: 8, step: 6, now: (n) => `+${n * 10} vitae`, apply(p, n) { p.mods.hp += 10 * n; } },
+  { id: 'lungs', name: 'Deep Lungs', unit: '+15 stamina, recovers 5% faster', max: 4, base: 8, step: 6, now: (n) => `+${n * 15} stamina`, apply(p, n) { p.mods.stamina += 15 * n; p.mods.staminaRegen *= 1.05 ** n; } },
+  { id: 'edge', name: 'Honed Edge', unit: '+6% harm with everything', max: 5, base: 10, step: 7, now: (n) => `+${n * 6}% harm`, apply(p, n) { p.mods.power += 0.06 * n; } },
+  { id: 'armour', name: 'Own Armour', unit: 'Begin a run with one more piece of armour on', max: 3, base: 14, step: 12, now: (n) => (n ? `${n} worn` : 'none'), start: 'armor' },
+  { id: 'temper', name: 'Tempered Steel', unit: 'Weapons last 12% longer, clips hold 12% more', max: 4, base: 8, step: 6, now: (n) => `+${n * 12}% wear`, apply(p, n) { p.mods.dura += 0.12 * n; } },
+  { id: 'purse', name: "Patron's Purse", unit: 'Begin a run with 40 more credits', max: 4, base: 8, step: 6, now: (n) => `${n * 40} credits`, apply(p, n, run) { run.credits += 40 * n; } },
+  { id: 'satchel', name: 'Smuggled Satchel', unit: 'Begin a run with a bag of timed grenades', max: 3, base: 12, step: 10, now: (n) => (n ? `${n + 1} grenades` : 'none'), apply(p, n) { p.bag = { type: 'frag', count: n + 1 }; } },
+  { id: 'fury', name: 'Banked Fury', unit: 'Begin a run with 30% more Wrath', max: 2, base: 12, step: 10, now: (n) => `${n * 30}% Wrath`, apply(p, n) { p.ult = 30 * n; } },
+  { id: 'favour', name: 'Favour of the Eye', unit: 'Choose each boon from four, not three', max: 1, base: 40, step: 0, now: (n) => (n ? 'four boons' : 'three boons'), apply(p, n, run) { run.boonChoices = 3 + n; } },
+  { id: 'oath', name: 'Oath of Return', unit: 'Once per run, rise from a killing blow', max: 1, base: 60, step: 0, now: (n) => (n ? 'sworn' : 'unsworn'), apply(p, n) { p.mods.oath = n; } },
+];
+export const storeCost = (s, level) => s.base + s.step * level;
+
+const blank = () => ({ laurels: 0, won: 0, weapon: 'fists', claimed: [], fresh: [], store: {}, runs: 0, wins: 0 });
+const num = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+
+export const Profile = {
+  d: blank(),
+  // whatever is in storage is treated as a suggestion: unknown weapons and impossible levels are dropped
+  load() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
+    const d = blank();
+    if (raw && typeof raw === 'object') {
+      for (const k of ['laurels', 'won', 'runs', 'wins']) d[k] = num(raw[k]);
+      const known = (a) => (Array.isArray(a) ? a.filter((id, i) => WEAPONS[id] && ARMS.some((q) => q.id === id) && a.indexOf(id) === i) : []);
+      d.claimed = known(raw.claimed); d.fresh = known(raw.fresh);
+      for (const s of STORE) { const n = Math.min(s.max, num(raw.store && raw.store[s.id])); if (n) d.store[s.id] = n; }
+      this.d = d;
+      if (this.has(raw.weapon)) d.weapon = raw.weapon;
+    }
+    this.d = d;
+    return this;
+  },
+  save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) { /* storage unavailable: progress lasts for this visit */ } },
+  erase() { this.d = blank(); this.save(); },
+
+  // ---- weapons ----
+  has(id) { return GIVEN.includes(id) || this.d.claimed.includes(id); },
+  get armsKnown() { return ARMS.filter((a) => this.has(a.id)).length; },
+  claim(id) {
+    if (this.has(id) || !ARMS.some((a) => a.id === id)) return false;
+    this.d.claimed.push(id); this.d.fresh.push(id); this.save();
+    return true;
+  },
+  choose(id) { if (!this.has(id)) return false; this.d.weapon = id; this.save(); return true; },
+  seen() { if (this.d.fresh.length) { this.d.fresh = []; this.save(); } },
+
+  // ---- laurels and the store ----
+  award(n) { this.d.laurels += n; this.d.won += n; this.save(); },
+  level(id) { return this.d.store[id] || 0; },
+  buy(id) {
+    const s = STORE.find((q) => q.id === id), lv = this.level(id);
+    if (!s || lv >= s.max || this.d.laurels < storeCost(s, lv)) return false;
+    this.d.laurels -= storeCost(s, lv); this.d.store[id] = lv + 1; this.save();
+    return true;
+  },
+  // every permanent upgrade that is a plain bonus; ones that begin a run upgrade (start) are handled by the game
+  apply(p, run) { for (const s of STORE) { const n = this.level(s.id); if (n && s.apply) s.apply(p, n, run); } },
+};
+
+// Laurels for a round survived: a wage, a bonus for the grade, a crown for the boss.
+export const laurelsFor = (grade, boss) => 2 + ({ S: 3, A: 2, B: 1 }[grade] || 0) + (boss ? 15 : 0);
+export const CLAIM_LAURELS = 4;

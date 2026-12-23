@@ -190,7 +190,7 @@ export function throwGrenade(type, x, y, z, tx, tz, owner = 'player', mods = {})
   const gy = Terrain.heightAt(tx, tz);
   grenades.push({
     type, def, x, y, z, vx: (tx - x) / T, vz: (tz - z) / T, vy: (gy - y + 0.5 * g * T * T) / T, g,
-    fuse: def.fuse ?? 99, t: 0, stuck: null, mesh, owner, beep: 0, blast: mods.blast || 1, dmgMul: mods.dmg || 1, dead: false,
+    fuse: def.fuse ?? 99, t: 0, stuck: null, mesh, owner, beep: 0, blast: mods.blast || 1, dmgMul: mods.dmg || 1, burn: mods.burn || def.burn, dead: false,
   });
   Audio.play('throw');
 }
@@ -199,7 +199,7 @@ function burst(gr) {
   gfx.scene.remove(gr.mesh);
   const r = gr.def.radius * gr.blast;
   if (gr.type === 'flame') {   // no blast: it bursts into a sheet of fire
-    FirePools.add(gr.x, gr.z, r, gr.def.burn, gr.owner, 'fire', gr.def.dmg * gr.dmgMul);
+    FirePools.add(gr.x, gr.z, r, gr.burn, gr.owner, 'fire', gr.def.dmg * gr.dmgMul);
     FX.flare(gr.x, gr.y + 0.5, gr.z, { size: r * 1.3, grow: 1.9, dur: 0.3, color: ACCENT.fire.hot, opacity: 0.85 });
     FX.flare(gr.x, gr.y + 0.4, gr.z, { size: r * 1.8, grow: 1.5, dur: 0.5, color: ACCENT.fire.mid, opacity: 0.55, additive: false });
     FX.burst(gr.x, gr.y + 0.3, gr.z, { n: 16, speed: 7, up: 6, size: 0.2, life: 0.6, grav: 8, ramp: RAMP.fire });
@@ -319,7 +319,8 @@ const ringGeo = (() => { const g = new THREE.RingGeometry(0.5, 0.62, 20); g.rota
 const MODEL = { vial: 'vial', clip: 'clip', credit: 'credit', relic: 'relic', bag: 'bag' };
 
 export const Pickups = {
-  // kind: weapon | bag | vial | clip | credit | relic.  data: { weapon } | { type, count } | { n }
+  // kind: weapon | bag | vial | clip | credit | relic.  data: { weapon, trophy } | { type, count } | { n }
+  // A trophy is an unclaimed weapon where its bearer fell: it stands in a shaft of light until it is claimed.
   spawn(kind, x, z, data = {}, o = {}) {
     const grp = new THREE.Group();
     const model = weaponModel(kind === 'weapon' ? data.weapon.def.model : kind === 'bag' ? GRENADES[data.type].model : MODEL[kind]);
@@ -334,6 +335,11 @@ export const Pickups = {
     ring.scale.set(s, 1, s);
     grp.add(ring);
     if (kind === 'relic' || kind === 'vial') { const gl = glowSprite(kind === 'relic' ? 3.4 : 1.8, 0.5); gl.position.y = 0.9; grp.add(gl); }
+    if (data.trophy) {
+      const halo = glowSprite(3.6, 0.5), shaft = glowSprite(1, 0.55);
+      halo.position.y = 0.9; shaft.scale.set(1.5, 9, 1); shaft.position.y = 3.2;
+      grp.add(halo, shaft); ring.scale.set(2.1, 1, 2.1);
+    }
     gfx.scene.add(grp);
     const d = Math.min(R - 1.2, Math.hypot(x, z)) / (Math.hypot(x, z) || 1);
     const p = { kind, x: x * (d || 1), z: z * (d || 1), y: 0, data, grp, inner, ring, t: rand(0, 6), age: 0, dead: false, life: o.life ?? (kind === 'credit' ? 14 : kind === 'vial' ? 30 : 1e9), from: o.from || null, hop: o.from ? 0 : 1, block: o.block || null };
@@ -378,10 +384,14 @@ export const Pickups = {
       if (p.dead || p.hop < 1 || (p.kind !== 'weapon' && p.kind !== 'bag')) continue;
       if (Math.abs(pl.y - p.y) > 1.3) continue;
       const d = Math.hypot(pl.x - p.x, pl.z - p.z);
-      if (d < bd) { bd = d; best = p; }
+      if (d >= range) continue;
+      const k = d - (p.data.trophy ? range : 0);          // an unclaimed weapon comes before anything else in reach
+      if (k < bd) { bd = k; best = p; }
     }
     return best;
   },
+  // an unclaimed weapon still waiting on the ground
+  trophy() { return G.pickups.find((p) => p.data.trophy && !p.dead) || null; },
   clear(keep) {
     for (const p of G.pickups) { if (keep && keep(p)) continue; disposeTree(p.grp); p.dead = true; }
     G.pickups = G.pickups.filter((p) => !p.dead);
@@ -392,7 +402,7 @@ export const Pickups = {
 export function dropLoot(x, z, o = {}) {
   const from = { x, y: (o.y ?? 0) + 1, z };
   const at = () => { const a = Math.random() * TAU, d = rand(0.8, 1.8); return [x + Math.cos(a) * d, z + Math.sin(a) * d]; };
-  if (o.weapon) { const [px, pz] = at(); Pickups.spawn('weapon', px, pz, { weapon: o.weapon }, { from }); }
+  if (o.weapon) { const [px, pz] = at(); Pickups.spawn('weapon', px, pz, { weapon: o.weapon, trophy: !!o.trophy }, { from }); }
   if (o.vial) { const [px, pz] = at(); Pickups.spawn('vial', px, pz, {}, { from }); }
   if (o.bag) { const [px, pz] = at(); Pickups.spawn('bag', px, pz, o.bag, { from }); }
   if (o.clip) { const [px, pz] = at(); Pickups.spawn('clip', px, pz, {}, { from }); }

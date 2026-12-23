@@ -24,6 +24,10 @@ export const LOOKS = {
   duelist: { skin: 0.4, armor: 0.17, trim: 0.72, leather: 0.11, cloth: 0.09, dark: 0.04, helm: 'hood', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.84, glow: 2.6, scarf: true },
   spearman: { skin: 0.45, armor: 0.32, trim: 0.68, leather: 0.15, cloth: 0.17, dark: 0.05, helm: 'crest', plume: 0.1, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 0.97, quiver: true },
   gunner: { skin: 0.33, armor: 0.29, trim: 0.52, leather: 0.11, cloth: 0.12, dark: 0.05, helm: 'visor', pauldron: 'R', chest: 'vest', skirt: 'coat', greaves: 'both', legs: 'cloth', bulk: 1, glowC: ACCENT.foe.core, pack: true },   // visor lit in the colour of their shots
+  // a walking wall behind a bolt gun
+  breacher: { skin: 0.34, armor: 0.24, trim: 0.7, leather: 0.1, cloth: 0.11, dark: 0.05, helm: 'visor', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.3, glowC: ACCENT.foe.core, pack: true },
+  // a cowled arsonist: eyes like coals
+  firebrand: { skin: 0.42, armor: 0.2, trim: 0.62, leather: 0.15, cloth: 0.15, dark: 0.05, helm: 'hood', pauldron: 'none', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'wraps', bulk: 0.94, glowC: ACCENT.fire.core, scarf: true, satchel: true },
   rider: { skin: 0.43, armor: 0.2, trim: 0.62, leather: 0.12, cloth: 0.09, dark: 0.05, helm: 'skull', pauldron: 'none', chest: 'bones', skirt: 'loin', greaves: 'none', legs: 'bare', bulk: 0.9 },
   champion: { skin: 0.3, armor: 0.12, trim: 0.8, leather: 0.08, cloth: 0.07, dark: 0.03, helm: 'tyrant', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.42, cape: 'tatters', glow: 3.0, spikes: true },
 };
@@ -46,6 +50,7 @@ function buildModel(L) {
   const am = 0.62 + 0.38 * b;                // arms
   const hw = 0.105 * (0.9 + 0.1 * b), sw = 0.186 * m + 0.034;
   const SK = L.skin, AR = L.armor, TR = L.trim, LE = L.leather, CL = L.cloth, DK = L.dark;
+  const HR = L.hair ?? 0.08;
   const LV = L.legs === 'bare' ? SK : L.legs === 'wraps' ? CL * 1.7 : CL * 1.5;       // what the legs are dressed in
   const eye = (o) => (L.glowC ? { ...o, c: L.glowC, ink: 0 } : { ...o, v: L.glow ?? 2.2, ink: 0 });
 
@@ -127,7 +132,25 @@ function buildModel(L) {
 
   g.loft(TK.map((k) => [0, k[0], k[1], 1, k[2], k[3]]), { n: 23, sides: 12, v: [SK * 0.9, SK], sq: SQ, capA: true, capB: true, bones: trunk });
   const bare = L.chest === 'harness' || L.chest === 'straps' || L.chest === 'bones' || L.chest === 'wraps';
-  if (bare) {
+  if (L.chest === 'bare' || (L.chest === 'harness' && L.cut !== false)) {
+    // a body drawn in ink: full muscle, with the shadows between them laid on as strokes
+    const line = (pts, r = 0.0075, v = SK * 0.4) => { const P3 = pts.map((q) => surf(q[0], q[1], q[2] ?? 0.004)); g.sweep(P3, (t) => r * Math.sin(PI * (0.14 + 0.72 * t)) + 0.002, { sides: 4, v, bones: (t, i) => trunk(P3[i]), ink: 0, sm: false }); };
+    for (const s of [-1, 1]) {
+      g.box(0.168 * m, 0.112, 0.05, { p: [s * 0.092 * m, 1.402, 0.1 * dm + 0.012], r: [0.16, s * 0.3, -s * 0.1], v: SK, bone: I.chest, ink: 0, sm: false });              // the chest: flat slabs, not curves
+      g.sph(0.095, 7, 5, { p: [s * 0.1 * m, 1.395, -0.09 * dm], s: [1.0 * m, 1.04, 0.5], r: [0, 0, s * 0.25], v: SK * 0.97, bone: I.chest, ink: 0 });                   // shoulder blade
+      if (!gut) for (let k = 0; k < 3; k++) { const y = 1.27 - k * 0.068, q = trunkAt(y); g.sph(0.044, 7, 5, { p: [s * 0.041, y, q[0] + q[2] - 0.008], s: [1, 0.74, 0.5], v: SK, bw: tw, ink: 0 }); }
+      line([[1.352, s * 0.05, 0.012], [1.343, s * 0.4, 0.012], [1.348, s * 0.76, 0.01], [1.378, s * 1.02, 0.006]], 0.009);           // its lower edge, nearly straight
+      for (let k = 0; k < 3; k++) line([[1.302 - k * 0.068, s * 0.06, 0.012], [1.298 - k * 0.068, s * 0.3, 0.01], [1.312 - k * 0.068, s * 0.5, 0.005]], 0.007);          // belly
+      line([[1.17, s * 0.82], [1.09, s * 0.62], [1.03, s * 0.36, 0.008]], 0.009);                                                                                        // the cut of the hip
+      for (let k = 0; k < 3; k++) line([[1.318 - k * 0.046, s * 0.98], [1.3 - k * 0.046, s * 1.2], [1.306 - k * 0.046, s * 1.42]], 0.006);                              // ribs
+      line([[1.46, PI - s * 0.3, 0.008], [1.4, PI - s * 0.62, 0.016], [1.33, PI - s * 0.7, 0.012]], 0.009);                                                          // blade of the shoulder
+      g.sweep([surf(1.497, s * 0.12, 0.006), surf(1.512, s * 0.6, 0.008), surf(1.51, s * 1.05, 0.008)], 0.013, { sides: 5, v: SK, bone: I.chest, ink: 0 });          // collarbone
+    }
+    line([[1.46, 0, 0.012], [1.36, 0, 0.014], [1.26, 0, 0.012], [1.16, 0, 0.012], [1.07, 0, 0.008]], 0.008);
+    line([[1.1, -0.16, 0.008], [1.094, 0, 0.01], [1.1, 0.16, 0.008]], 0.006);
+    for (const s of [-1, 1]) line([[1.44, s * 0.42, 0.02], [1.4, s * 0.62, 0.02]], 0.006, SK * 0.6);          // an old cut across each side of the chest
+    line([[1.47, PI, 0.006], [1.36, PI, 0.006], [1.2, PI, 0.006], [1.07, PI, 0.006]], 0.011);
+  } else if (bare) {
     for (const s of [-1, 1]) {
       g.sph(0.1, 8, 6, { p: [s * 0.088 * m, 1.388, 0.098 * dm + 0.012], s: [1.02 * m, 0.6, 0.34], r: [0.12, s * 0.22, -s * 0.1], v: SK, bone: I.chest, ink: 0 });     // pectorals
       g.sph(0.09, 7, 5, { p: [s * 0.1 * m, 1.39, -0.085 * dm], s: [1.0 * m, 1.0, 0.45], r: [0, 0, s * 0.25], v: SK * 0.94, bone: I.chest, ink: 0 });                   // shoulder blades
@@ -177,7 +200,7 @@ function buildModel(L) {
       }
       brace(AR, TR);
       g.sph(0.05 * am, 6, 5, { p: [s * ex - s * 0.004, el[1], -0.03], s: [1, 1.2, 0.8], v: TR, bone: F });         // elbow cop
-    } else if (L.chest !== 'bones') brace(L.chest === 'wraps' ? CL * 2 : LE, TR);
+    } else if (L.chest !== 'bones' && L.bracers !== 'none') brace(L.chest === 'wraps' ? CL * 2 : LE, TR);
     // ---- shoulder guard ----
     const hasP = L.pauldron === 'both' || L.pauldron === 'spiked' || L.pauldron === S;
     if (hasP) {
@@ -370,8 +393,15 @@ function buildModel(L) {
     const hose = [surf(1.3, PI - 0.6, 0.09), surf(1.22, -PI / 2 - 0.5, 0.07), surf(1.12, -PI / 2 + 0.1, 0.05)];
     g.sweep(hose, 0.02, { sides: 5, band: (i) => (i % 2 ? DK * 2 : TR * 0.7), bones: (t, i) => trunk(hose[i]), ink: 0.6 });
   }
+  if (L.satchel) {          // a bandolier of fire pots slung across the back
+    for (let k = 0; k < 3; k++) {
+      const q = surf(1.36 - k * 0.1, PI - 0.5 + k * 0.5, 0.05);
+      g.sph(0.052, 7, 5, { p: q, v: AR * 1.2, bw: tw }); g.cyl(0.02, 0.026, 0.04, 6, { p: [q[0], q[1] + 0.052, q[2]], v: TR, bw: tw, ink: 0.6 });
+      g.sph(0.014, 5, 4, { p: [q[0], q[1] + 0.08, q[2]], c: L.glowC || 0xffffff, bw: tw, ink: 0 });
+    }
+  }
   if (L.cape === 'tatters') {        // a cloak torn into strips, each on its own chain
-    g.sweep([surf(1.5, 1.2, 0.03), surf(1.515, 2.2, 0.03), surf(1.52, PI, 0.035), surf(1.515, -2.2, 0.03), surf(1.5, -1.2, 0.03)], 0.034, { sides: 5, v: CL * 1.4, bone: I.chest });
+    g.sweep([surf(1.5, 1.2, 0.03), surf(1.515, 2.2, 0.03), surf(1.52, PI, 0.035), surf(1.515, -2.2, 0.03), surf(1.5, -1.2, 0.03)], 0.034, { sides: 5, v: L.capeV ?? CL * 1.4, bone: I.chest });
     const strips = [[-0.21, 0.95, 0.1], [-0.105, 0.7, 0.11], [0, 1.08, 0.12], [0.105, 0.78, 0.11], [0.21, 1.0, 0.1]];
     strips.forEach(([x, len, wdt], k) => {
       const top = [x * m, 1.5, trunkAt(1.5)[0] - trunkAt(1.5)[2] - 0.04 - 0.02 * (1 - Math.abs(x) * 4)], n = 3, pts = [];
@@ -380,7 +410,7 @@ function buildModel(L) {
       const path = [];
       for (let i = 0; i <= n * 2; i++) { const u = i / (n * 2); path.push([top[0] * (1 + u * n * 0.1), top[1] - len * u, top[2] - 0.035 * u * n]); }
       g.sweep(path, 1, {
-        sides: 4, phase: 0.5, up: [0, 0, 1], flat: (t) => [0.012, wdt * (1 - 0.35 * t) * 0.71], v: [CL * 1.6, CL * 0.9], capA: true, capB: true,
+        sides: 4, phase: 0.5, up: [0, 0, 1], flat: (t) => [0.012, wdt * (1 - 0.35 * t) * 0.71], v: L.capeV ? [L.capeV, L.capeV * 0.7] : [CL * 1.6, CL * 0.9], capA: true, capB: true,
         bones: (t) => { const f = t * n, i0 = Math.min(n - 1, Math.floor(f)), u = f - i0; return i0 >= n - 1 ? ids[n - 1] : u < 0.5 ? ids[i0] : [ids[i0], ids[i0 + 1], (u - 0.5) * 2]; },
       });
     });
@@ -398,6 +428,20 @@ function buildModel(L) {
       g.box(0.05, 0.008, 0.01, { p: [0, 0.066, 0.106], v: SK * 0.35, sm: false, ink: 0 });
     }
     switch (L.helm) {
+      case 'hair': {            // bare-headed: hair shaved at the sides and tied up, a band of black paint across the eyes
+        g.sph(0.112, 10, 7, { p: [0, 0.178, -0.014], s: [0.98, 0.94, 1.12], v: HR });
+        g.sph(0.112, 8, 6, { p: [0, 0.12, -0.03], s: [0.95, 0.9, 1.0], v: HR, ink: 0.6 });
+        for (let k = 0; k < 4; k++) g.cone(0.044 - k * 0.003, 0.13, 5, { p: [0, 0.262 - k * 0.012 + (k ? 0.012 : 0), 0.066 - k * 0.055], r: [-0.95 - k * 0.12, 0, 0], v: HR, sm: false, ink: 0.7 });
+        g.box(0.172, 0.034, 0.03, { p: [0, 0.13, 0.102], v: 0.07, sm: false, ink: 0 });
+        for (const s of [-1, 1]) {
+          g.box(0.05, 0.03, 0.09, { p: [s * 0.082, 0.13, 0.062], r: [0, s * 0.35, 0], v: 0.07, sm: false, ink: 0 });
+          g.sph(0.0125, 6, 4, { p: [s * 0.041, 0.13, 0.118], s: [1.35, 0.8, 0.6], v: 1.7, ink: 0 });
+          g.sph(0.026, 6, 5, { p: [s * 0.107, 0.112, -0.006], s: [0.5, 1.15, 0.8], v: SK, ink: 0.6 });
+          g.box(0.052, 0.014, 0.018, { p: [s * 0.04, 0.156, 0.114], r: [0, 0, s * 0.22], v: HR, sm: false, ink: 0 });
+        }
+        g.cyl(0.026, 0.03, 0.04, 7, { p: [0, 0.262, -0.118], r: [-0.9, 0, 0], v: TR, ink: 0.6 });
+        break;
+      }
       case 'crest': {           // open-faced helm, broad neck guard, a tall crest that ends in a curl
         const pl = L.plume ?? TR;
         g.sph(0.13, 10, 8, { p: [0, 0.16, 0.0], s: [0.98, 1.0, 1.12], v: AR });
@@ -496,6 +540,10 @@ function buildModel(L) {
     pts.push(hp(0, 0.2, -0.225), hp(0, 0.12, -0.27), hp(0, 0.03, -0.29));
     for (let i = 1; i <= 9; i++) { const a = (i / 9) * PI * 2.3, r = 0.075 * (1 - (i / 9) * 0.72); pts.push(hp(0, -0.045 - Math.sin(a) * r + 0.0, -0.29 - 0.075 + Math.cos(a) * r)); }
     tail('plume', pts, (t) => 0.036 * (1 - t * 0.75), pl, { stiff: 46, damp: 6, drag: 0.1, lag: 0.12, minX: -0.25, maxX: 1.3, minZ: -0.7, maxZ: 0.7 }, { flat: [1, 0.5], up: [1, 0, 0] });
+  }
+  if (L.helm === 'hair') {   // the knot's tail, on springs
+    const pts = [hp(0, 0.262, -0.118), hp(0, 0.3, -0.165), hp(0, 0.285, -0.225), hp(0, 0.215, -0.262), hp(0, 0.14, -0.262)];
+    tail('hair', pts, (t) => 0.042 * (1 - t * 0.85) * (0.6 + 0.6 * Math.sin(PI * Math.min(1, t + 0.25))) + 0.004, HR, { stiff: 40, damp: 5.5, drag: 0.12, lag: 0.13, minX: -0.3, maxX: 1.3, minZ: -0.8, maxZ: 0.8 }, { bones: 2, up: [1, 0, 0] });
   }
   if (L.scarf) {
     const pts = [hp(-0.07, 0.03, -0.09), hp(-0.1, -0.02, -0.2), hp(-0.12, -0.1, -0.33), hp(-0.12, -0.2, -0.45), hp(-0.1, -0.31, -0.55), hp(-0.08, -0.4, -0.6)];
@@ -752,6 +800,12 @@ function computePose(a, P, M) {
       P.rSx = P.lSx = -2.9 + Math.sin(t * 9) * 0.15; P.rSz = -0.4; P.lSz = 0.4; P.rEl = P.lEl = 0.25; P.rWr = 0.3; P.lSy = 0; P.rSy = 0;
       P.hy = Math.abs(Math.sin(t * 9)) * 0.08; P.lean = -0.1; P.headX = -0.3; P.pelY = 0;
       break;
+    case 'raise': {        // one arm thrust up with what it holds, head back, chest out
+      const k = smooth(clamp01(u * 5)) * (1 - smooth(clamp01((u - 0.82) / 0.18)));
+      P.rSx = lerp(P.rSx, -2.95, k); P.rSy = lerp(P.rSy, 0, k); P.rSz = lerp(P.rSz, -0.12, k); P.rEl = lerp(P.rEl, 0.08, k); P.rWr = lerp(P.rWr, 0.15 + Math.sin(t * 13) * 0.08, k);
+      P.lSx = lerp(P.lSx, -0.35, k); P.lSz = lerp(P.lSz, 0.7, k); P.lEl = lerp(P.lEl, 0.5, k); P.headX = lerp(P.headX, -0.5, k); P.lean = lerp(P.lean, -0.16, k);
+      break;
+    }
     case 'spin':
       P.rSx = -1.5; P.rSy = -0.9; P.rEl = 0.05; P.rWr = 1.4; P.lSx = -1.5; P.lSy = 0.9; P.lEl = 0.05; P.lean = 0.2; P.hy = -0.08;
       P.rKnee = P.lKnee = 0.5; P.rHipZ = -0.3; P.lHipZ = 0.3; P.rHip = P.lHip = -0.2; P.pelY = 0; P.headY = 0;

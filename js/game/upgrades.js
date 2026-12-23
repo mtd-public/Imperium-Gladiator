@@ -11,6 +11,7 @@
 
 import { G } from '../state.js';
 import { GRENADES, WEAPONS, makeWeapon, bagLabel } from '../items/weapons.js';
+import { KIT } from './kit.js';
 
 export const TRACKS = [
   { id: 'health', name: 'Vitality', unit: '+20 maximum vitae', max: 8, base: 40, step: 25,
@@ -19,8 +20,8 @@ export const TRACKS = [
     now: (p) => `${p.maxStamina} stamina`, apply(p) { p.mods.stamina += 25; p.mods.staminaRegen *= 1.08; p.stamina = p.maxStamina; } },
   { id: 'weapon', name: 'Weapon', unit: '+10% harm with every weapon and fist', max: 8, base: 50, step: 35,
     now: (p) => `${Math.round(p.mods.power * 100)}% harm`, apply(p) { p.mods.power += 0.1; } },
-  { id: 'armor', name: 'Armour', unit: 'Take 8% less harm', max: 6, base: 50, step: 35,
-    now: (p) => `${Math.round((1 - p.mods.armor) * 100)}% warded`, apply(p) { p.mods.armor *= 0.92; } },
+  { id: 'armor', name: 'Armour', unit: 'Take 8% less harm', max: 6, base: 50, step: 35, next: (lv) => (KIT[lv + 1] ? KIT[lv + 1].name + ': take 8% less harm' : ''),
+    now: (p) => `${Math.round((1 - p.mods.armor) * 100)}% warded`, apply(p) { p.mods.armor *= 0.92; p.wearKit(G.run.levels.armor); } },
   { id: 'durability', name: 'Durability', unit: 'Weapons last 20% longer, clips hold 20% more', max: 6, base: 30, step: 20,
     now: (p) => `${Math.round(p.mods.dura * 100)}% wear`, apply(p) { p.mods.dura += 0.2; if (p.weapon) p.tune(p.weapon); } },
 ];
@@ -44,12 +45,12 @@ export const BOONS = [
   { id: 'scavenger', name: 'Scavenger', desc: 'The fallen drop their weapons far more often.', apply(p) { p.mods.loot *= 1.7; } },
 ];
 
-export function rollBoons(rng, taken) {
+export function rollBoons(rng, taken, n = 3) {
   const pool = BOONS.filter((b) => !(b.once && taken.includes(b.id)));
   rng.shuffle(pool);
   // prefer boons not taken yet, so choices stay fresh
   pool.sort((a, b) => taken.filter((t) => t === a.id).length - taken.filter((t) => t === b.id).length);
-  return pool.slice(0, 3);
+  return pool.slice(0, n);
 }
 
 // The armourer's supplies for this visit. Each ware: { id, name, note(), cost, can(), buy(), sold }

@@ -4,13 +4,15 @@
 import { G } from '../state.js';
 import { damp, angDiff, rand, clamp01, chance } from '../core/util.js';
 import { FX } from '../core/fx.js';
+import { Terrain } from '../world/terrain.js';
 import { Audio } from '../core/audio.js';
 import { makeHumanoid, WINDUP } from '../actors/humanoid.js';
 import { weaponModel } from '../items/models.js';
 import { makeWeapon } from '../items/weapons.js';
+import { Profile } from './progress.js';
 import { TYPES, stalk, nearWall } from './enemy.js';
 import { hurtPlayerArc, hurtPlayerCircle } from './combat.js';
-import { spawnProjectile, shotLook, muzzleFlash } from './items.js';
+import { spawnProjectile, shotLook, muzzleFlash, throwGrenade } from './items.js';
 
 // ---------------------------------------------------------------- shared rig glue
 export function buildHumanoid(e, look, scale = 1, held = null, shield = false) {
@@ -89,7 +91,12 @@ function rangedAttack(e, o) {
   }
 }
 
-const lootWeapon = (type, p) => (chance(p * G.player.mods.loot) ? { weapon: makeWeapon(type, rand(0.4, 0.75)) } : {});
+// A weapon the gladiator has never claimed always falls with its bearer, as a trophy (see Player.take).
+const lootWeapon = (type, p) => {
+  const lying = G.pickups.some((q) => q.data.trophy && !q.dead && q.data.weapon.type === type);
+  if (!Profile.has(type) && !lying) return { weapon: makeWeapon(type, rand(0.75, 1)), trophy: true };
+  return chance(p * G.player.mods.loot) ? { weapon: makeWeapon(type, rand(0.4, 0.75)) } : {};
+};
 const facingPlayer = (e, P, tol = 0.5) => Math.abs(angDiff(e.facing, P.ang)) < tol;
 
 // ---------------------------------------------------------------- swordsman (shield)
@@ -226,5 +233,52 @@ TYPES.gunner = {
     }
   },
   animate: animHumanoid,
-  loot: () => (chance(0.45) ? { weapon: makeWeapon('laser', rand(0.4, 0.8)) } : chance(0.3) ? { clip: true } : {}),
+  loot() { const w = lootWeapon('laser', 0.45); return w.weapon ? w : chance(0.3) ? { clip: true } : {}; },
+};
+
+// ---------------------------------------------------------------- breacher: plate armour and a bolt gun
+TYPES.breacher = {
+  id: 'breacher', name: 'Breacher', r: 0.66, mass: 3.8, hp: 88, speed: 2.3, credits: 18, poise: true,
+  build(e) { buildHumanoid(e, 'breacher', 1.14, 'boltgunFoe'); },
+  ai(e, dt) {
+    e.cd -= dt;
+    const P = e.toPlayer();
+    e.face(P.ang, 5, dt);
+    e.pose = P.d < 18 ? 'aim' : null;
+    if (P.d < 2.9 && e.cd <= 1.6 && facingPlayer(e, P, 0.6) && e.canAttack()) {      // too close to shoot: a boot in the chest
+      meleeAttack(e, { anim: 'kick', windup: 0.5, recover: 0.5, range: 1.9, arc: 1.3, dmg: 12, kb: 19, cd: 1.6, sound: 'heavySwing' });
+      return;
+    }
+    if (P.d > 9.5) e.advance(e.speed, dt, P.ang);
+    else { e.advance(e.speed * 0.4, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
+    if (e.cd <= 0 && P.d < 18 && facingPlayer(e, P, 0.2) && e.canAttack()) {
+      rangedAttack(e, { anim: 'shoot', kind: 'bolt', windup: 0.95, recover: 0.8, speed: 27, dmg: 19, kb: 12, count: e.dmgMul > 1.2 ? 2 : 1, gap: 0.3, spread: 0.02, sound: 'bolt', cd: 2.9, width: 0.8, len: 21 });
+    }
+  },
+  animate: animHumanoid,
+  loot() { const w = lootWeapon('boltgun', 0.35); return w.weapon ? w : chance(0.35) ? { clip: true } : {}; },
+};
+
+// ---------------------------------------------------------------- firebrand: lobs pots of fire, then keeps its distance
+TYPES.firebrand = {
+  id: 'firebrand', name: 'Firebrand', r: 0.5, mass: 1.9, hp: 42, speed: 3.8, credits: 13,
+  build(e) { buildHumanoid(e, 'firebrand', 1, 'flame'); },
+  ai(e, dt) {
+    e.cd -= dt;
+    const P = e.toPlayer();
+    e.face(P.ang, 9, dt);
+    if (P.d < 6.5 && !nearWall(e)) e.advance(e.speed, dt, P.ang + Math.PI);
+    else if (P.d > 11.5) e.advance(e.speed, dt, P.ang);
+    else { e.advance(e.speed * 0.5, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
+    if (e.cd > 0 || P.d < 3 || P.d > 14 || !e.canAttack()) return;
+    // the pot lands where the gladiator is heading
+    const p = P.p, lead = 0.55, r = 2.5, tx = p.x + (p.moveX || 0) * lead + rand(-0.5, 0.5), tz = p.z + (p.moveZ || 0) * lead + rand(-0.5, 0.5);
+    const tele = FX.teleCircle(tx, tz, r, 1.35, { y: Math.max(-2, Terrain.heightAt(tx, tz)) });
+    e.startAttack({
+      anim: 'throw', windup: 0.75, recover: 0.55, tele: { cancel() { if (!e.alive) tele.cancel(); } }, cd: 3.4, track: 6,
+      strike(en) { throwGrenade('flame', en.x + Math.cos(en.facing) * 0.6, en.y + 1.7, en.z + Math.sin(en.facing) * 0.6, tx, tz, 'enemy', { blast: r / 3.3, dmg: 0.6 * en.dmgMul, burn: 3.6 }); },
+    });
+  },
+  animate: animHumanoid,
+  loot: () => (chance(0.45 * G.player.mods.loot) ? { bag: { type: 'flame', count: 2 } } : {}),
 };

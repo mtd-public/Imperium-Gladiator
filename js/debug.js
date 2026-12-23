@@ -16,11 +16,12 @@ import { Pickups } from './game/items.js';
 import { roundDef, ROUND_TYPES } from './game/rounds.js';
 import { makeWeapon } from './items/weapons.js';
 import { TRACKS, trackCost } from './game/upgrades.js';
+import { Profile } from './game/progress.js';
 
 export function initDebug(Game, q) {
   G.debug = { god: q.get('god') === '1', pre: null, frozen: false, log: [] };
   const api = {
-    G, Game, Input, UI, Terrain, Crowd, FX, gfx, cam, TYPES, ROUND_TYPES,
+    G, Game, Input, UI, Terrain, Crowd, FX, gfx, cam, TYPES, ROUND_TYPES, Profile,
     // advance the simulation by hand (no rendering): fast and deterministic for tests
     step(n = 1, dt = 1 / 60) {
       for (let i = 0; i < n; i++) { pollInput(dt); if (G.debug.pre) G.debug.pre(dt); Game.update(dt); endFrame(); }
@@ -134,7 +135,7 @@ export function initDebug(Game, q) {
       }
       return;
     }
-    if (G.state === 'title' || G.state === 'victory' || (G.state === 'dead' && UI.open)) { if (B.t > 1) { B.t = 0; G.debug.log.push(G.state + ' r' + (G.run ? G.run.round : 0)); UI.actions.play(); } return; }
+    if (G.state === 'title' || G.state === 'victory' || (G.state === 'dead' && UI.open)) { if (B.t > 1) { B.t = 0; G.debug.log.push(G.state + ' r' + (G.run ? G.run.round : 0)); Game.startRun(); } return; }
     if (G.state !== 'play' || !p.alive) return;
     const me = p.mount || p;
     let goal = null, foe = null, fd = 1e9;

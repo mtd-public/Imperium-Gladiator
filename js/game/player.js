@@ -1,6 +1,6 @@
 // The gladiator: movement, roll, jump, weapons, grenades, Wrath and riding.
 
-import { THREE, gfx, screenToWorldDir, glowSprite } from '../core/gfx.js';
+import { THREE, gfx, screenToWorldDir, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
 import { PLAYER, FAR_ANG, ACCENT, RAMP } from '../config.js';
 import { Input, rumble, glyph } from '../core/input.js';
@@ -8,12 +8,14 @@ import { clamp01, damp, angDamp, angDiff, rand, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { makeHumanoid } from '../actors/humanoid.js';
+import { playerLook } from './kit.js';
 import { weaponModel } from '../items/models.js';
-import { WEAPONS, GRENADES, bagLabel } from '../items/weapons.js';
+import { WEAPONS, GRENADES, makeWeapon, bagLabel } from '../items/weapons.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle } from './combat.js';
 import { spawnProjectile, throwGrenade, Pickups, shotLook, muzzleFlash } from './items.js';
+import { Profile, CLAIM_LAURELS } from './progress.js';
 
 // what burns: being hurt by one of these flashes the screen warm instead of white
 const BURNS = new Set(['lava', 'fire', 'blast', 'bombard']);
@@ -24,12 +26,15 @@ export const BASE_MODS = {
   // boons
   melee: 1, ranged: 1, speed: 1, rollCost: 1, lifesteal: 0, durSave: 0, grenadeBonus: 0, blast: 1, credits: 1, loot: 1,
   ultGain: 1, fist: 1, secondWind: 0, beast: 1, ultTime: 0, thorns: 0, reach: 1,
+  // the store
+  oath: 0,
 };
 const ULT_TIME = 9;
 
 export class Player {
   constructor() {
-    this.rig = makeHumanoid('player');
+    this.kit = 0;
+    this.rig = makeHumanoid(playerLook(0));
     this.root = this.rig.root;
     gfx.scene.add(this.root);
     this.aura = glowSprite(5.5, 0); this.aura.renderOrder = 4;
@@ -44,7 +49,8 @@ export class Player {
     this.mods = { ...BASE_MODS };
     this.maxHp = PLAYER.hp; this.hp = this.maxHp; this.shownHp = this.hp;
     this.weapon = null; this.bag = null;
-    this.ult = 0; this.ultT = 0; this.ultDur = ULT_TIME;
+    this.ult = 0; this.ultT = 0; this.ultDur = ULT_TIME; this.oathUsed = false;
+    this.wearKit(0);
     this.setHeld();
     this.place(0, 6);
   }
@@ -56,7 +62,7 @@ export class Player {
     this.rolling = null; this.stamina = this.maxStamina; this.stamT = 0; this.stamFlash = 0;
     this.atk = null; this.queued = false; this.combo = 0; this.plunge = false; this.fireT = 0;
     this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z;
-    this.secondWindUsed = false; this.prompt = null; this.dodgeT = 0; this.airT = 0; this.jumpBuf = 0;
+    this.secondWindUsed = false; this.prompt = null; this.raiseT = 0; this.moveX = 0; this.moveZ = 0; this.dodgeT = 0; this.airT = 0; this.jumpBuf = 0;
     this.root.visible = true;
     this.rig.anim.action = 'idle'; this.rig.anim.snap = true;
     this.sync(0);
@@ -69,6 +75,27 @@ export class Player {
     this.maxHp = PLAYER.hp + this.mods.hp;
     if (this.maxHp > old) this.hp += this.maxHp - old;
     this.hp = Math.min(this.hp, this.maxHp);
+  }
+
+  // dress the gladiator for a level of armour (see kit.js)
+  wearKit(level) {
+    if (level === this.kit) return;
+    this.kit = level;
+    const old = this.rig, rig = makeHumanoid(playerLook(level));
+    old.setHeld(null);
+    Object.assign(rig.anim, old.anim, { snap: true });
+    rig.root.visible = old.root.visible;
+    gfx.scene.remove(old.root); disposeTree(old.root);
+    this.rig = rig; this.root = rig.root; this.height = rig.height;
+    gfx.scene.add(this.root);
+    this.setHeld(); this.sync(0);
+  }
+
+  // begin with this weapon in hand ('fists' for none)
+  arm(type) {
+    this.weapon = type && type !== 'fists' ? makeWeapon(type) : null;
+    if (this.weapon) this.tune(this.weapon);
+    this.setHeld();
   }
 
   setHeld() {
@@ -88,7 +115,7 @@ export class Player {
       return;
     }
     this.iT -= dt; this.hurtT -= dt; this.slowT -= dt; this.dodgeT -= dt; this.fireT -= dt; this.jumpBuf -= dt;
-    this.stamT -= dt; this.stamFlash -= dt;
+    this.stamT -= dt; this.stamFlash -= dt; this.raiseT -= dt;
     if (this.stamT <= 0 && this.stamina < this.maxStamina) this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER.staminaRegen * this.mods.staminaRegen * dt);
     this.updateWrath(dt);
     if (Input.ult) this.activateUlt();
@@ -144,7 +171,8 @@ export class Player {
     this.kx = damp(this.kx, 0, 9, dt); this.kz = damp(this.kz, 0, 9, dt);
     const px = this.x, pz = this.z;
     moveEntity(this, (vx + this.kx) * dt, (vz + this.kz) * dt);
-    this.speedNow = Math.hypot(this.x - px, this.z - pz) / Math.max(dt, 1e-4);
+    this.moveX = (this.x - px) / Math.max(dt, 1e-4); this.moveZ = (this.z - pz) / Math.max(dt, 1e-4);     // where they are heading: throwers lead their aim by it
+    this.speedNow = Math.hypot(this.moveX, this.moveZ);
     this.vertical(dt);
     this.hazards(dt);
 
@@ -154,6 +182,7 @@ export class Player {
     else if (this.atk) { A.action = this.plunge ? 'plunge' : this.atk.def.anim; A.u = this.atk.t / this.atk.dur; A.variant = this.atk.variant; }
     else if (!this.grounded) { A.action = 'jump'; A.u = Math.max(-1, Math.min(1, -this.vy / 8)); }
     else if (this.hurtT > 0.45) A.action = 'hit';
+    else if (this.raiseT > 0 && ml < 0.2) { A.action = 'raise'; A.u = 1 - this.raiseT / 1.1; }          // a claimed weapon held up to the crowd
     else A.action = this.weapon && this.weapon.def.kind === 'gun' && Input.attackHeld ? 'aim' : 'idle';
     if (this.grounded && A.moving > 0.5) { this.stepT -= dt * this.speedNow; if (this.stepT <= 0) { this.stepT = 2.1; Audio.play('step'); } }
     this.sync(dt);
@@ -207,17 +236,20 @@ export class Player {
   // fell off the world: lose blood, wake on the stone the leap was made from
   // (or the nearest one still standing), so a fall is never a shortcut
   fall() {
-    this.hp -= 18;
-    if (G.run) G.run.stats.taken += 18;
-    if (G.round) { G.round.perf.taken += 18; G.round.perf.streak = 0; }
-    FX.flash(0.4); Audio.play('hurt'); Crowd.gasp(1);
-    if (this.hp <= 0) { this.hp = 0; this.die('fell'); return; }
+    const live = G.state === 'play';          // once the round is won a slip costs nothing
+    if (live) {
+      this.hp -= 18;
+      if (G.run) G.run.stats.taken += 18;
+      if (G.round) { G.round.perf.taken += 18; G.round.perf.streak = 0; }
+      FX.flash(0.4); Audio.play('hurt'); Crowd.gasp(1);
+      if (this.hp <= 0) { this.hp = 0; this.die('fell'); return; }
+    }
     const b = Terrain.nearestSafe(this.safeX ?? this.x, this.safeZ ?? this.z);
     const c = b ? Terrain.centreOf(b) : { x: 0, z: 0 };
     this.x = c.x; this.z = c.z; this.y = (b ? b.h : Terrain.heightAt(0, 0)) + 0.2; this.vy = 0; this.grounded = false;
     this.kx = this.kz = 0; this.iT = 1.6; this.rolling = null; this.atk = null;
     FX.ring(this.x, this.z, 0.3, 2.2, 0.4, { y: this.y });
-    FX.text(this.x, this.y + 2.2, this.z, '-18', 'hurt');
+    if (live) FX.text(this.x, this.y + 2.2, this.z, '-18', 'hurt');
   }
 
   // ---------------------------------------------------------------- attacks
@@ -367,7 +399,7 @@ export class Player {
       if (d < bd && Math.abs(e.y - this.y) < 1.6) { bd = d; beast = e; }
     }
     if (beast) {
-      this.prompt = { key: glyph('pickup'), text: 'Mount the ' + beast.def.name };
+      this.prompt = { key: glyph('pickup'), text: 'Mount the ' + beast.def.name, short: 'Mount' };
       if (Input.pickup) { this.mountBeast(beast); return; }
       return;
     }
@@ -375,7 +407,8 @@ export class Player {
     if (!p) return;
     if (p.kind === 'weapon') {
       const w = p.data.weapon;
-      this.prompt = { key: glyph('pickup'), text: (this.weapon ? 'Swap for ' : 'Take ') + w.def.name + (w.maxDur ? ` ${w.dur}/${w.maxDur}` : w.maxAmmo ? ` ${w.ammo}/${w.maxAmmo}` : '') };
+      if (p.data.trophy) this.prompt = { key: glyph('pickup'), text: 'Claim the ' + w.def.name, short: 'Claim' };
+      else this.prompt = { key: glyph('pickup'), text: (this.weapon ? 'Swap for ' : 'Take ') + w.def.name + (w.maxDur ? ` ${w.dur}/${w.maxDur}` : w.maxAmmo ? ` ${w.ammo}/${w.maxAmmo}` : '') };
     } else this.prompt = { key: glyph('pickup'), text: 'Swap for ' + bagLabel(p.data) };
     if (Input.pickup) { this.take(p); p.dead = true; }
   }
@@ -401,7 +434,7 @@ export class Player {
         if (this.bag && this.bag.type !== p.data.type) return false;
         this.take(p); return true;
       case 'weapon':
-        if (this.weapon) return false;
+        if (this.weapon || p.data.trophy) return false;          // a trophy is only ever claimed on purpose
         this.take(p); return true;
       default: return false;
     }
@@ -413,7 +446,8 @@ export class Player {
       this.weapon = p.data.weapon;
       this.tune(this.weapon);
       this.setHeld(); this.atk = null;
-      FX.text(this.x, this.y + 2.3, this.z, this.weapon.def.name.toUpperCase(), 'dim');
+      if (p.data.trophy && Profile.claim(this.weapon.type)) this.claimed(this.weapon);
+      else FX.text(this.x, this.y + 2.3, this.z, this.weapon.def.name.toUpperCase(), 'dim');
     } else if (p.kind === 'bag') {
       const d = p.data, extra = this.mods.grenadeBonus;
       if (this.bag && this.bag.type === d.type) this.bag.count += d.count + extra;
@@ -424,6 +458,18 @@ export class Player {
       FX.text(this.x, this.y + 2.3, this.z, bagLabel(this.bag).toUpperCase(), 'dim');
     }
     Audio.play('pickup');
+  }
+
+  // a weapon taken from a felled rival for the first time: from now on a run can begin with it
+  claimed(w) {
+    Profile.award(CLAIM_LAURELS);
+    if (G.run) { G.run.claims.push(w.type); G.run.laurels += CLAIM_LAURELS; }
+    this.raiseT = 1.1; this.iT = Math.max(this.iT, 1.1);
+    G.game.weaponClaimed(w);
+    FX.ring(this.x, this.z, 0.4, 5, 0.5, { y: this.y }); FX.ring(this.x, this.z, 0.3, 3, 0.35, { y: this.y });
+    FX.burst(this.x, this.y + 2.4, this.z, { n: 18, speed: 4, up: 6, size: 0.12, life: 0.8, grey: 1, grav: 8 });
+    FX.text(this.x, this.y + 3, this.z, 'CLAIMED', 'word big');
+    Audio.play('bell'); Audio.play('applause'); Crowd.cheer(1); Crowd.wave(); rumble(0.6, 0.6, 220);
   }
 
   // The Durability track stretches every weapon the gladiator lays hands on.
@@ -465,7 +511,7 @@ export class Player {
     const c = Math.cos(e.facing), s = Math.sin(e.facing);
     this.x = e.x + c * e.seat.z; this.z = e.z + s * e.seat.z; this.y = e.y + e.seat.y + (e.seatBob || 0);
     this.grounded = false; this.vy = 0;
-    this.prompt = { key: glyph('pickup'), text: 'Dismount · ' + glyph('roll') + ' ' + e.def.dash };
+    this.prompt = { key: glyph('pickup'), text: 'Dismount · ' + glyph('roll') + ' ' + e.def.dash, short: 'Off' };
     A.action = 'ride'; A.moving = 0;
     this.sync(dt);
     if (Input.pickup) this.dismount(false);
@@ -545,9 +591,11 @@ export class Player {
     this.addUlt(dmg * 0.22);
     if (this.mods.thorns && o.attacker && o.attacker.alive && o.src !== 'shot') o.attacker.hurt(this.mods.thorns, { src: 'thorns', quiet: true });
     if (this.hp <= 0) {
-      if (this.mods.secondWind && !this.secondWindUsed) {
-        this.secondWindUsed = true; this.hp = Math.round(this.maxHp * 0.3); this.iT = 2;
-        FX.text(this.x, this.y + 2.8, this.z, 'SECOND WIND', 'word'); FX.ring(this.x, this.z, 0.4, 6, 0.5, { y: this.y });
+      const wind = this.mods.secondWind && !this.secondWindUsed, oath = !wind && this.mods.oath && !this.oathUsed;
+      if (wind || oath) {
+        if (wind) this.secondWindUsed = true; else this.oathUsed = true;
+        this.hp = Math.round(this.maxHp * (wind ? 0.3 : 0.5)); this.iT = 2;
+        FX.text(this.x, this.y + 2.8, this.z, wind ? 'SECOND WIND' : 'OATH OF RETURN', 'word'); FX.ring(this.x, this.z, 0.4, 6, 0.5, { y: this.y });
         hitEnemiesInCircle(this.x, this.z, 5, 10, { kb: 16, stun: 0.8, src: 'wrath' }); Audio.play('bell'); Crowd.cheer(0.8);
       } else { this.hp = 0; this.die(o.src); }
     }

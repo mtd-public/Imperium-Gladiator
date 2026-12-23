@@ -5,9 +5,11 @@ import { initGfx, applyPigment, render, resize } from './core/gfx.js';
 import { initInput, pollInput, endFrame } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Game } from './game/game.js';
+import { Profile } from './game/progress.js';
 
 export async function start() {
   loadSettings();
+  Profile.load();
   initGfx(document.getElementById('game'), G.settings.quality);
   applyPigment(G.settings.pigment);
   initInput(document.body);

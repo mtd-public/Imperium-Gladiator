@@ -1,7 +1,7 @@
 // Interface: HUD, banners, and every menu screen. Menus are plain DOM and can
 // be driven by mouse, touch, keyboard or gamepad (focus navigation).
 
-import { G, saveSettings, loadBest } from '../state.js';
+import { G, saveSettings, loadBest, clearBest } from '../state.js';
 import { VERSION, BUILD_DATE, BUILD_NAME, PIGMENTS, RUN_LENGTH } from '../config.js';
 import { Input, glyph, pressAction } from '../core/input.js';
 import { applyPigment, setQuality, setLook, gfx } from '../core/gfx.js';
@@ -9,6 +9,9 @@ import { Audio } from '../core/audio.js';
 import { clamp, roman } from '../core/util.js';
 import { GRENADES, bagLabel } from '../items/weapons.js';
 import { TRACKS, trackCost } from '../game/upgrades.js';
+import { Profile, ARMS, STORE, storeCost } from '../game/progress.js';
+import { WEAPONS } from '../items/weapons.js';
+import { weaponIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -16,7 +19,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 const stack = [];          // open screens, top last: { name, node, onBack, focusables(), focus }
 let D = null;              // cached HUD nodes
-let bannerT = 0, last = {};
+let bannerT = 0, toastT = 0, last = {};
 
 export const UI = {
   actions: {},             // filled by the game: play, resume, abandon, nextRound, pickBoon, buy, title, recentre
@@ -26,7 +29,7 @@ export const UI = {
       hud: $('hud'), hpFill: $('hp-fill'), hpLag: $('hp-lag'), hpText: $('hp-text'), ultBar: $('ult-bar'), ultFill: $('ult-fill'), ultText: $('ult-text'),
       stBar: $('st-bar'), stFill: $('st-fill'), round: $('round-label'), objective: $('objective'), credits: $('credits-n'), creditsBox: $('credits'), weaponName: $('weapon-name'), weaponMeter: $('weapon-meter'), weaponCard: $('weapon-card'),
       bagCard: $('bag-card'), bagCount: $('bag-count'), bagName: $('bag-name'), boss: $('boss'), bossName: $('boss-name'), bossFill: $('boss-fill'), bossLag: $('boss-lag'),
-      prompt: $('prompt'), banner: $('banner'), bSup: $('banner-sup'), bMain: $('banner-main'), bSub: $('banner-sub'), vfx: $('vfx'), screens: $('screens'),
+      prompt: $('prompt'), banner: $('banner'), bSup: $('banner-sup'), bMain: $('banner-main'), bSub: $('banner-sub'), toast: $('toast'), toastMain: $('toast-main'), toastSub: $('toast-sub'), vfx: $('vfx'), screens: $('screens'),
       touch: $('touch-buttons'), tbUlt: $('tb-ult'), tbPickup: $('tb-pickup'), tbGrenade: $('tb-grenade'),
     };
     D.touch.hidden = false;
@@ -111,16 +114,17 @@ export const UI = {
       set('bossHp', k.toFixed(3), () => { D.bossFill.style.transform = `scaleX(${k})`; D.bossLag.style.transform = `scaleX(${k})`; });
     }
     // context prompt
-    const pr = G.state === 'play' && p.alive ? p.prompt : null;
+    const pr = (G.state === 'play' || G.state === 'clear') && p.alive ? p.prompt : null;
     set('prompt', pr ? pr.key + pr.text : '', () => {
       D.prompt.hidden = !pr;
       if (pr) D.prompt.innerHTML = `<kbd>${esc(pr.key)}</kbd>${esc(pr.text)}`;
       D.tbPickup.classList.toggle('off', !pr);
-      D.tbPickup.textContent = pr ? (pr.text.startsWith('Mount') ? 'Mount' : pr.text.startsWith('Dismount') ? 'Off' : 'Take') : 'Take';
+      D.tbPickup.textContent = pr ? (pr.short || 'Take') : 'Take';
     });
     // screen-edge moods
     const mood = p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
     set('mood', mood, (v) => { D.vfx.className = v; });
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) D.toast.hidden = true; }
     // banner timing
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) { D.banner.classList.add('out'); setTimeout(() => { if (bannerT <= 0) D.banner.hidden = true; }, 520); } }
   },
@@ -131,7 +135,13 @@ export const UI = {
     D.banner.style.animation = 'none'; void D.banner.offsetWidth; D.banner.style.animation = '';
     bannerT = dur;
   },
-  hideBanner() { bannerT = 0; D.banner.hidden = true; },
+  hideBanner() { bannerT = 0; D.banner.hidden = true; toastT = 0; D.toast.hidden = true; },
+  // a short notice under the round number
+  toast(main, sub = '', dur = 4) {
+    D.toastMain.textContent = main; D.toastSub.textContent = sub; D.toast.hidden = false;
+    D.toast.style.animation = 'none'; void D.toast.offsetWidth; D.toast.style.animation = '';
+    toastT = dur;
+  },
 
   // The Wrath look: lights, canvas filter, burning screen edges.
   setWrath(on) {
@@ -149,7 +159,7 @@ export const UI = {
     D.screens.appendChild(node);
     const s = { name, node, onBack: o.onBack || null, focus: null };
     stack.push(s);
-    for (const f of focusables(s)) f.addEventListener('pointerenter', () => setFocus(s, f, true));
+    for (const f of focusables(s)) hover(s, f);
     setFocus(s, o.focus || focusables(s)[0] || null, true);
     return s;
   },
@@ -190,13 +200,90 @@ export const UI = {
       ${best ? `<p>Furthest: round ${roman(Math.min(RUN_LENGTH, best.round))}${best.won ? ' — champion' : ''} · ${best.kills} kills</p>` : ''}
       <div class="menu">
         <button type="button" class="btn primary" data-a="play">Enter the Pit</button>
+        <button type="button" class="btn" data-a="store">Store<small class="tally"><span class="laurel"></span>${Profile.d.laurels}</small></button>
         <button type="button" class="btn" data-a="settings">Settings</button>
         <button type="button" class="btn" data-a="controls">How to Fight</button>
       </div>
       <div class="version">Version ${VERSION} · ${esc(BUILD_NAME)}</div>
     </div>`;
-    wire(n, { play: () => UI.actions.play(), settings: () => UI.settings(), controls: () => UI.controls() });
+    wire(n, { play: () => UI.actions.play(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls() });
     UI.push('title', n);
+  },
+
+  // ---- the arms rack: which weapon a run begins with ----
+  arms() {
+    UI.closeAll();
+    const n = el('div', 'side');
+    n.innerHTML = `<div class="panel rack">
+      <h2>Choose Your Weapon</h2>
+      <p class="lede">${Profile.armsKnown} of ${ARMS.length} yours · claim the rest from fallen rivals</p>
+      <div class="arms"></div>
+      <div class="arm-note"></div>
+      <div class="menu inline"><button type="button" class="btn small" data-a="back">Back</button><button type="button" class="btn small primary" data-a="start">Enter the Pit</button></div></div>`;
+    const grid = n.querySelector('.arms'), note = n.querySelector('.arm-note'), go = n.querySelector('[data-a="start"]');
+    const pips = (k) => `<i class="pips">${[0, 1, 2, 3, 4].map((q) => `<u class="${q < k ? 'on' : ''}"></u>`).join('')}</i>`;
+    const five = (v) => clamp(Math.ceil(v * 5), 1, 5);
+    const tell = (a) => {
+      const w = WEAPONS[a.id], own = Profile.has(a.id);
+      note.innerHTML = `<b>${esc(w.name)}</b><span>${esc(own ? a.note : `Carried by the ${a.holder}. Fell one, then claim it where it lies.`)}</span>
+        <div class="arm-stats"><span>Harm ${pips(five(w.dmg / 46))}</span><span>Pace ${pips(five(0.16 / w.time))}</span><span>Lasts ${pips(a.id === 'fists' ? 5 : five(w.dur ? (w.kind === 'thrown' ? 0.4 : w.dur / 52) : w.ammo / 40))}</span></div>`;
+    };
+    for (const a of ARMS) {
+      const w = WEAPONS[a.id], own = Profile.has(a.id), b = el('button', 'card arm' + (own ? '' : ' locked'));
+      b.type = 'button';
+      b.innerHTML = `${Profile.d.fresh.includes(a.id) ? '<em>New</em>' : ''}<img alt="" src="${weaponIcon(w.model)}"><b>${own ? esc(w.name) : 'Unclaimed'}</b>`;
+      b.setAttribute('aria-label', own ? w.name : `${w.name}, not yet claimed`);
+      b._focus = () => tell(a);
+      b.addEventListener('click', () => {
+        tell(a);
+        if (!UI.actions.arm(a.id)) { Audio.play('deny'); return; }
+        for (const c of grid.children) c.classList.toggle('chosen', c === b);
+        Audio.play(a.id === 'fists' ? 'punch' : 'pickup');
+        setFocus(stack[stack.length - 1], go);
+      });
+      if (a.id === Profile.d.weapon) b.classList.add('chosen');
+      grid.appendChild(b);
+    }
+    wire(n, { start: () => UI.actions.start(), back: () => UI.actions.title() });
+    UI.push('arms', n, { onBack: () => UI.actions.title(), focus: go });
+    tell(ARMS.find((a) => a.id === Profile.d.weapon));
+  },
+
+  // ---- the store: permanent upgrades, bought with laurels ----
+  store(done) {
+    const n = el('div', 'veil');
+    n.innerHTML = `<div class="panel wide store">
+      <h2>The Store</h2>
+      <p class="lede">Bought once, carried into every run</p>
+      <div class="purse"></div>
+      <div class="tracks"></div>
+      <p>Laurels are won for every round survived, more for a high grade, most for a champion, and for each weapon claimed. They are yours even when you fall.</p>
+      <div class="menu"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
+    const box = n.querySelector('.tracks'), purse = n.querySelector('.purse'), back = n.querySelector('[data-a="back"]');
+    const draw = (keep) => {
+      const d = Profile.d;
+      purse.innerHTML = `<span class="laurel"></span><b>${d.laurels}</b>${d.laurels === 1 ? 'laurel' : 'laurels'}`;
+      box.innerHTML = '';
+      STORE.forEach((w, idx) => {
+        const lv = Profile.level(w.id), maxed = lv >= w.max, cost = storeCost(w, lv), poor = d.laurels < cost;
+        const b = el('button', 'btn track' + (maxed ? ' maxed' : poor ? ' poor' : ''));
+        b.type = 'button';
+        b.innerHTML = `<span class="t-name">${esc(w.name)}</span><span class="t-pips">${Array.from({ length: w.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`
+          + `<span class="t-desc">${esc(w.unit)}${lv ? ' · now ' + esc(w.now(lv)) : ''}</span><span class="t-cost">${maxed ? 'Owned' : `<span class="laurel"></span>${cost}`}</span>`;
+        b.addEventListener('click', () => {
+          if (!Profile.buy(w.id)) { Audio.play('deny'); return; }
+          Audio.play('coin'); Audio.play('bell');
+          draw(idx);
+        });
+        box.appendChild(b);
+      });
+      const sc = stack.find((q) => q.node === n);
+      if (sc) { for (const f of focusables(sc)) hover(sc, f); setFocus(sc, box.children[keep] || back, true); }
+    };
+    draw();
+    const leave = () => { UI.pop('store'); if (done) done(); };
+    wire(n, { back: leave });
+    UI.push('store', n, { onBack: leave });
   },
 
   // ---- pause (docked, so the pit stays visible for the free camera) ----
@@ -247,7 +334,7 @@ export const UI = {
     ];
     n.innerHTML = `<div class="panel"><h2>Settings</h2><div class="rows"></div>
       <dl class="kv"><dt>Version</dt><dd>${VERSION}</dd><dt>Release</dt><dd>${esc(BUILD_NAME)}</dd><dt>Built</dt><dd>${BUILD_DATE}</dd><dt>Controller</dt><dd id="set-pad"></dd></dl>
-      <div class="menu inline"><button type="button" class="btn small" data-a="controls">Controls</button><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
+      <div class="menu inline"><button type="button" class="btn small" data-a="controls">Controls</button>${G.run ? '' : '<button type="button" class="btn small" data-a="erase">Erase progress</button>'}<button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
     const box = n.querySelector('.rows');
     for (const r of rows) {
       const row = el('div', 'row');
@@ -280,7 +367,10 @@ export const UI = {
       box.appendChild(row);
     }
     n.querySelector('#set-pad').textContent = Input.padConnected ? (Input.padName || 'Connected').slice(0, 34) : 'None detected';
-    wire(n, { back: () => UI.pop('settings'), controls: () => UI.controls() });
+    wire(n, {
+      back: () => UI.pop('settings'), controls: () => UI.controls(),
+      erase: () => UI.confirm('Erase all progress?', 'Laurels, store upgrades and claimed weapons will be gone for good.', 'Erase', () => { Profile.erase(); clearBest(); UI.title(); }),
+    });
     UI.push('settings', n, { onBack: () => UI.pop('settings') });
   },
 
@@ -291,7 +381,7 @@ export const UI = {
       ['Attack', 'X or RT', 'J or mouse', 'Tap the right side'],
       ['Dodge roll (stamina)', 'B', 'Shift or K', 'Swipe the right side'],
       ['Jump', 'A', 'Space', 'Jump button'],
-      ['Take / swap / mount', 'Y', 'E', 'Take button'],
+      ['Take · claim · mount', 'Y', 'E', 'Take button'],
       ['Throw grenade', 'RB', 'G', 'Bomb button'],
       ['Wrath (ultimate)', 'LB', 'R', 'Wrath button'],
       ['Pause · free camera', 'Start', 'Esc', 'II button'],
@@ -302,6 +392,7 @@ export const UI = {
       <p>Weapons wear out: blades break, guns run dry and are thrown. Jump and attack to plunge. Roll through blows to dodge them.</p>
       <p>Wound a great beast and it reels — climb on and ride it against the rest. When the Wrath gauge is full, unleash it.</p>
       <p>Every foe felled and every round survived pays credits — more for clean, fast, stylish fighting. Spend them in the armory on vitality, stamina, weapon, armour and durability.</p>
+      <p>Fell a rival whose weapon you have never held and it is left standing in the light: claim it, and any later run can begin with it. Laurels outlive you; spend them in the store on the title screen.</p>
       <h3>All devices</h3>
       <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${[1, 2, 3].filter((c) => c !== col).map((c) => r[c]).join(' · ')}</span></div>`).join('')}</div>
       <div class="menu"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
@@ -322,7 +413,7 @@ export const UI = {
           <div class="report">
             <div class="grade">${pay.grade}<small>Grade</small></div>
             <div class="line">Harm taken <b>${pay.taken}</b>${pay.untouched ? ' · <b>untouched</b>' : ''} · Time <b>${mm(pay.time)}</b> · Kills <b>${pay.kills}</b> · Dodges <b>${pay.dodges}</b> · Flair <b>${pay.flair}</b></div>
-            <div class="line">Earned <b>+${pay.fromKills}</b> in the fight · <b>+${pay.amount}</b> for the round</div>
+            <div class="line">Earned <b>+${pay.fromKills}</b> in the fight · <b>+${pay.amount}</b> for the round · <span class="laurel"></span> <b>+${pay.laurels}</b> laurels</div>
           </div>
           <div class="purse"></div>
           <h3>Upgrades — kept for the whole run</h3><div class="tracks"></div>
@@ -339,7 +430,7 @@ export const UI = {
       const sc = me(); if (!sc) return;
       const list = focusables(sc), want = box.children[idx];
       setFocus(sc, want && list.includes(want) ? want : next);
-      for (const f of list) if (!f._hov) { f._hov = true; f.addEventListener('pointerenter', () => setFocus(sc, f, true)); }
+      for (const f of list) hover(sc, f);
     };
     const draw = () => {
       purse.innerHTML = `<span class="credit-mark"></span><b>${Math.floor(run.credits)}</b>credits · ${p.weapon ? esc(p.weapon.def.name) : 'Fists'}${p.bag ? ' · ' + esc(bagLabel(p.bag)) : ''}`;
@@ -350,7 +441,7 @@ export const UI = {
         const b = el('button', 'btn track' + (maxed ? ' maxed' : ''));
         b.type = 'button';
         b.innerHTML = `<span class="t-name">${esc(t.name)}</span><span class="t-pips">${Array.from({ length: t.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`
-          + `<span class="t-desc">${esc(t.unit)} · now ${esc(t.now(p))}</span><span class="t-cost">${maxed ? 'Max' : cost}</span>`;
+          + `<span class="t-desc">${esc((t.next && t.next(lv)) || t.unit)} · now ${esc(t.now(p))}</span><span class="t-cost">${maxed ? 'Max' : cost}</span>`;
         b.disabled = maxed || run.credits < cost;
         b.addEventListener('click', () => {
           if (maxed || run.credits < cost) { Audio.play('deny'); return; }
@@ -409,12 +500,15 @@ export const UI = {
         <dt>Beasts ridden</dt><dd>${st.mounts}</dd>
         <dt>Time in the pit</dt><dd>${mm}:${ss}</dd>
         <dt>Credits earned</dt><dd>${run.earned}</dd>
-        <dt>Upgrades bought</dt><dd>${Object.values(run.levels).reduce((a, b) => a + b, 0)}</dd>
+        ${run.claims.length ? `<dt>Weapons claimed</dt><dd>${esc(run.claims.map((c) => WEAPONS[c].name).join(', '))}</dd>` : ''}
+        <dt>Upgrades bought</dt><dd>${Object.values(run.levels).reduce((a, b) => a + b, 0) - Profile.level('armour')}</dd>
         <dt>Boons</dt><dd>${run.boons.length ? esc(run.boonNames.join(', ')) : 'None'}</dd>
       </dl>
-      <div class="menu"><button type="button" class="btn primary" data-a="again">${won ? 'Fight again' : 'Return to the pit'}</button><button type="button" class="btn" data-a="title">Title</button></div>
+      <div class="purse"><span class="laurel"></span><b>+${run.laurels}</b>laurels · ${Profile.d.laurels} to spend</div>
+      <div class="menu"><button type="button" class="btn primary" data-a="again">${won ? 'Fight again' : 'Return to the pit'}</button>
+      <div class="menu inline"><button type="button" class="btn small" data-a="store">Store</button><button type="button" class="btn small" data-a="title">Title</button></div></div>
       <div class="version">Version ${VERSION}</div></div>`;
-    wire(n, { again: () => UI.actions.play(), title: () => UI.actions.title() });
+    wire(n, { again: () => UI.actions.play(), store: () => UI.store(() => { n.querySelector('.purse').lastChild.textContent = `laurels · ${Profile.d.laurels} to spend`; }), title: () => UI.actions.title() });
     UI.push('ending', n);
   },
 };
@@ -430,10 +524,15 @@ function wire(node, map) {
   }
 }
 function focusables(s) { return [...s.node.querySelectorAll('.btn, .row, .card')].filter((e) => !e.disabled && !e.classList.contains('taken')); }
+function hover(s, node) {
+  if (node._hov) return;
+  node._hov = true;
+  node.addEventListener('pointerenter', () => setFocus(s, node, true));
+}
 function setFocus(s, node, quiet) {
   if (s.focus) s.focus.classList.remove('focus');
   s.focus = node;
-  if (node) { node.classList.add('focus'); if (!quiet && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' }); }
+  if (node) { node.classList.add('focus'); if (node._focus) node._focus(); if (!quiet && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' }); }
 }
 // nearest focusable in a direction, by screen geometry
 function neighbour(list, cur, dx, dy) {

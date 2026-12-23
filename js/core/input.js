@@ -3,11 +3,11 @@
 //
 // Gamepad (standard mapping):
 //   Left stick / D-pad  move            A  jump          B  roll-dodge
-//   X or RT             attack          Y  pick up / mount   RB  throw grenade   LB  Wrath (ultimate)
+//   X or RT             attack          Y  pick up / mount   RB  grenade (hold to aim)   LB  Wrath (ultimate)
 //   Start               pause           (paused) Right stick pan, LT/RT zoom, R3 recentre, D-pad menu
 // Touch:
 //   Left side  virtual stick            Right side  tap = attack, swipe = roll-dodge
-//   On-screen buttons for jump, grenade, take/mount, Wrath, pause. Paused: drag = pan, pinch = zoom.
+//   On-screen buttons for jump, grenade (hold to aim), take/mount, Wrath, pause. Paused: drag = pan, pinch = zoom.
 // Keyboard / mouse:
 //   WASD/arrows move, J or click attack, Space jump, Shift or K roll, E pick up / mount, G grenade,
 //   R Wrath, Esc/P pause. Paused: WASD or drag pans, wheel or +/- zooms, arrows work the menu.
@@ -18,8 +18,10 @@ import { G } from '../state.js';
 export const Input = {
   device: 'kbm',                 // last device used: 'kbm' | 'touch' | 'pad'
   move: { x: 0, y: 0 },          // screen space: x right, y up
-  attackHeld: false,
+  attackHeld: false, grenadeHeld: false,
   attack: false, roll: false, rollDir: null, jump: false, pickup: false, grenade: false, ult: false, pause: false,
+  grenadeUp: false,              // the grenade button was let go (as against: the hold was lost to a pause)
+  dropped: false,                // holds were just thrown away (pause, menu, focus lost): whatever was being aimed is off
   // pause free-look, accumulated per frame
   panX: 0, panY: 0, zoomMul: 1, recenter: false,
   // menu navigation edges
@@ -31,8 +33,9 @@ export const Input = {
 };
 
 const keys = new Set();
-const edge = { attack: false, roll: false, jump: false, pickup: false, grenade: false, ult: false, pause: false, confirm: false, back: false, navX: 0, navY: 0 };
+const edge = { attack: false, roll: false, jump: false, pickup: false, grenade: false, grenadeUp: false, ult: false, pause: false, confirm: false, back: false, navX: 0, navY: 0 };
 let kbAttack = false, mouseAttack = false, padAttack = false, touchAttack = false;
+let kbBomb = false, padBomb = false, touchBomb = false;
 
 function setDevice(d) {
   if (Input.device !== d) {
@@ -69,13 +72,14 @@ function onKeyDown(e) {
   if (KEYMAP.jump.includes(e.code)) edge.jump = true;
   if (KEYMAP.roll.includes(e.code)) edge.roll = true;
   if (KEYMAP.pickup.includes(e.code)) edge.pickup = true;
-  if (KEYMAP.grenade.includes(e.code)) edge.grenade = true;
+  if (KEYMAP.grenade.includes(e.code)) { edge.grenade = true; kbBomb = true; }
   if (KEYMAP.ult.includes(e.code)) edge.ult = true;
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 }
 function onKeyUp(e) {
   keys.delete(e.code);
   if (KEYMAP.attack.includes(e.code)) kbAttack = false;
+  if (KEYMAP.grenade.includes(e.code) && kbBomb) { kbBomb = false; edge.grenadeUp = true; }
 }
 
 // ---------------------------------------------------------------- touch + mouse (pointer events)
@@ -171,8 +175,9 @@ function showStick(on) {
   }
 }
 
-// On-screen action buttons call this.
-export function pressAction(name) { setDevice('touch'); edge[name] = true; }
+// On-screen action buttons call these as a finger lands on one and lifts again.
+export function pressAction(name) { setDevice('touch'); edge[name] = true; if (name === 'grenade') touchBomb = true; }
+export function releaseAction(name, lost = false) { if (name === 'grenade' && touchBomb) { touchBomb = false; edge.grenadeUp = !lost; } }
 
 // ---------------------------------------------------------------- gamepad
 const prevBtn = [];
@@ -193,7 +198,7 @@ function pollPad(dt) {
   padRef = p;
   Input.padConnected = !!p;
   padMove.x = padMove.y = 0; padAttack = false;
-  if (!p) return;
+  if (!p) { padBomb = false; return; }
   Input.padName = p.id;
   const b = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.45));
   const hit = (i) => b(i) && !prevBtn[i];
@@ -220,7 +225,8 @@ function pollPad(dt) {
     if (hit(0)) edge.jump = true;
     if (hit(1)) edge.roll = true;
     if (hit(3)) edge.pickup = true;
-    if (hit(5)) edge.grenade = true;
+    if (hit(5)) { edge.grenade = true; padBomb = true; }
+    else if (padBomb && !b(5)) { padBomb = false; edge.grenadeUp = true; }
     if (hit(4)) edge.ult = true;
   } else {
     // menus: stick / d-pad with key-repeat
@@ -255,7 +261,7 @@ export function initInput(layer) {
   stick.knob = document.getElementById('stick-knob');
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', () => { keys.clear(); kbAttack = mouseAttack = false; });
+  window.addEventListener('blur', () => { keys.clear(); dropHolds(); });
   layer.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerup', onPointerUp);
@@ -299,8 +305,9 @@ export function pollInput(dt) {
   }
   Input.move.x = x; Input.move.y = y;
   Input.attackHeld = Input.gameplay && (kbAttack || mouseAttack || padAttack || touchAttack);
+  Input.grenadeHeld = Input.gameplay && (kbBomb || padBomb || touchBomb);
   Input.attack = edge.attack; Input.roll = edge.roll; Input.jump = edge.jump;
-  Input.pickup = edge.pickup; Input.grenade = edge.grenade; Input.ult = edge.ult; Input.pause = edge.pause;
+  Input.pickup = edge.pickup; Input.grenade = edge.grenade; Input.grenadeUp = edge.grenadeUp; Input.ult = edge.ult; Input.pause = edge.pause;
   Input.confirm = edge.confirm; Input.back = edge.back; Input.navX = edge.navX; Input.navY = edge.navY;
   if (!edge.roll) Input.rollDir = null;
   for (const k in edge) edge[k] = typeof edge[k] === 'number' ? 0 : false;
@@ -310,8 +317,14 @@ export function endFrame() {
   Input.panX = Input.panY = 0; Input.zoomMul = 1; Input.recenter = false;
 }
 
+// Let go of everything held without it counting as a release: an aimed throw is lowered, not loosed.
+function dropHolds() {
+  kbAttack = mouseAttack = padAttack = touchAttack = kbBomb = padBomb = touchBomb = false;
+  edge.grenadeUp = false; Input.dropped = true;
+}
+
 export function resetGameplayInput() {
-  keys.clear(); kbAttack = mouseAttack = padAttack = touchAttack = false;
+  keys.clear(); dropHolds();
   stick.id = null; stick.x = stick.y = 0; showStick(false);
   gesture.id = null; gesture.decided = null;
   pointers.clear();

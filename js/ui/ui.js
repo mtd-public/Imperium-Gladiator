@@ -3,7 +3,7 @@
 
 import { G, saveSettings, loadBest, clearBest } from '../state.js';
 import { VERSION, BUILD_DATE, BUILD_NAME, PIGMENTS, RUN_LENGTH } from '../config.js';
-import { Input, glyph, pressAction } from '../core/input.js';
+import { Input, glyph, pressAction, releaseAction } from '../core/input.js';
 import { applyPigment, setQuality, setLook, gfx } from '../core/gfx.js';
 import { Audio } from '../core/audio.js';
 import { clamp, roman } from '../core/util.js';
@@ -35,7 +35,7 @@ export const UI = {
     D.touch.hidden = false;
     for (const b of D.touch.querySelectorAll('.tbtn')) {
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pressAction(b.dataset.act); b.classList.add('down'); });
-      const up = () => b.classList.remove('down');
+      const up = (e) => { releaseAction(b.dataset.act, e.type === 'pointercancel'); b.classList.remove('down'); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
     }
     $('pause-btn').addEventListener('click', () => UI.actions.pause && UI.actions.pause());
@@ -118,8 +118,9 @@ export const UI = {
     set('prompt', pr ? pr.key + pr.text : '', () => {
       D.prompt.hidden = !pr;
       if (pr) D.prompt.innerHTML = `<kbd>${esc(pr.key)}</kbd>${esc(pr.text)}`;
-      D.tbPickup.classList.toggle('off', !pr);
-      D.tbPickup.textContent = pr ? (pr.short || 'Take') : 'Take';
+      const act = pr && !pr.tip;           // a tip only tells; anything else is something the Take button does
+      D.tbPickup.classList.toggle('off', !act);
+      D.tbPickup.textContent = act ? (pr.short || 'Take') : 'Take';
     });
     // screen-edge moods
     const mood = p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
@@ -379,10 +380,11 @@ export const UI = {
     const rows = [
       ['Move', 'Left stick / D-pad', 'W A S D', 'Left thumb: virtual stick'],
       ['Attack', 'X or RT', 'J or mouse', 'Tap the right side'],
+      ['Aim a spear, or an empty gun', 'Hold X, let go to throw', 'Hold J or mouse, let go to throw', 'Hold the right side, let go to throw'],
       ['Dodge roll (stamina)', 'B', 'Shift or K', 'Swipe the right side'],
       ['Jump', 'A', 'Space', 'Jump button'],
       ['Take · claim · mount', 'Y', 'E', 'Take button'],
-      ['Throw grenade', 'RB', 'G', 'Bomb button'],
+      ['Grenade', 'RB · hold to aim', 'G · hold to aim', 'Bomb button · hold to aim'],
       ['Wrath (ultimate)', 'LB', 'R', 'Wrath button'],
       ['Pause · free camera', 'Start', 'Esc', 'II button'],
     ];

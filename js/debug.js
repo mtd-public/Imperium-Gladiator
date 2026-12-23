@@ -12,7 +12,8 @@ import { Terrain } from './world/terrain.js';
 import { Crowd } from './world/crowd.js';
 import { UI } from './ui/ui.js';
 import { spawnEnemy, TYPES } from './game/enemy.js';
-import { Pickups } from './game/items.js';
+import { Pickups, grenades } from './game/items.js';
+import { AimLine } from './game/aim.js';
 import { roundDef, planRun, ROUND_IDS } from './game/rounds.js';
 import { makeWeapon } from './items/weapons.js';
 import { TRACKS, trackCost } from './game/upgrades.js';
@@ -21,7 +22,7 @@ import { Profile } from './game/progress.js';
 export function initDebug(Game, q) {
   G.debug = { god: q.get('god') === '1', pre: null, frozen: false, log: [] };
   const api = {
-    G, Game, Input, UI, Terrain, Crowd, FX, gfx, cam, TYPES, ROUND_IDS, planRun, Profile,
+    G, Game, Input, UI, Terrain, Crowd, FX, gfx, cam, TYPES, ROUND_IDS, planRun, Profile, AimLine, grenades,
     // advance the simulation by hand (no rendering): fast and deterministic for tests
     step(n = 1, dt = 1 / 60) {
       for (let i = 0; i < n; i++) { pollInput(dt); if (G.debug.pre) G.debug.pre(dt); Game.update(dt); endFrame(); }
@@ -36,6 +37,8 @@ export function initDebug(Game, q) {
       G.debug.pre = () => {
         if (inp.move) { Input.move.x = inp.move[0]; Input.move.y = inp.move[1]; }
         if (inp.attackHeld) Input.attackHeld = true;
+        if (inp.grenadeHeld) Input.grenadeHeld = true;
+        if (first && inp.grenade && !inp.grenadeHeld) Input.grenadeUp = true;      // a tap: down and up at once
         if (first) for (const k of ['attack', 'roll', 'jump', 'pickup', 'grenade', 'ult', 'pause']) if (inp[k]) Input[k] = true;
         first = false;
       };
@@ -179,8 +182,9 @@ export function initDebug(Game, q) {
     const lavaAhead = Terrain.flood.type === 'lava' && ahead < 0.3 && me.y > 0.3;
     if (p.grounded && (mx || mz) && (ahead < me.y - 0.8 || ahead > me.y + 0.35 || lavaAhead)) Input.jump = true;
     // fight
-    if (foe && fd < reach + 0.6) { Input.attack = true; Input.attackHeld = true; }
-    else if (foe && gun) { Input.attack = Math.random() < 0.2; Input.attackHeld = true; }
+    const lob = p.weapon && (p.weapon.def.kind === 'thrown' || (p.weapon.def.ammo && p.weapon.ammo <= 0));      // held, a throw is only aimed: tap it
+    if (foe && fd < reach + 0.6) { Input.attack = true; Input.attackHeld = !lob; }
+    else if (foe && gun) { Input.attack = Math.random() < 0.2; Input.attackHeld = !lob; }
     for (const e of G.enemies) if (e.alive && e.atk && !e.atk.struck && e.atk.t > e.atk.windup - 0.18 && Math.hypot(e.x - me.x, e.z - me.z) < 4.2 && Math.random() < 0.6) Input.roll = true;
     if (p.prompt && Math.random() < 0.3 && !p.mount) Input.pickup = true;
     if (p.ult >= 100 && foe) Input.ult = true;

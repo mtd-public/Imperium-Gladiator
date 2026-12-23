@@ -757,6 +757,10 @@ function computePose(a, P, M) {
       P.twist = lerp(0, -0.6, w) + st * 1.1 - rec * 0.5; P.lean = lerp(0, -0.22, w) + st * 0.55 - rec * 0.3;
       P.pelY = P.twist * 0.3;
       P.lSx = lerp(-0.4, -1.3, w) * (1 - st); P.lEl = 0.4; P.lSy = 0;
+      if (a.carry === 'pole') {        // a spear is drawn back over the shoulder with its point on the mark all the way
+        P.rSx = lerp(lerp(lerp(-0.6, -2.4, w), -1.0, st), -0.3, rec); P.rEl = lerp(lerp(0.8, 1.35, w), 0.1, st);
+        P.rSy = -P.twist; P.rWr = lerp(-0.1, 0.06, st) - P.lean - P.rSx + P.rEl;
+      }
       const step = st * (1 - rec);
       P.lHip -= 0.35 * step; P.lKnee += 0.3 * step; P.rHip += 0.3 * step; P.hy -= 0.05 * step;
       break;

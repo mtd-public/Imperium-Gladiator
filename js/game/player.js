@@ -14,7 +14,8 @@ import { WEAPONS, GRENADES, makeWeapon, bagLabel } from '../items/weapons.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle } from './combat.js';
-import { spawnProjectile, throwGrenade, Pickups, shotLook, muzzleFlash } from './items.js';
+import { spawnProjectile, throwGrenade, Pickups, shotLook, muzzleFlash, traceShot, traceGrenade } from './items.js';
+import { AimLine } from './aim.js';
 import { Profile, CLAIM_LAURELS } from './progress.js';
 
 // what burns: being hurt by one of these flashes the screen warm instead of white
@@ -30,6 +31,10 @@ export const BASE_MODS = {
   oath: 0,
 };
 const ULT_TIME = 9;
+// A gun with an empty clip is a thing to throw.
+const TOSS = { ...WEAPONS.spear, name: 'Empty gun', kind: 'toss', time: 0.32, pierce: 0 };
+const COCKED = 0.45;                  // how far into the throwing motion the arm is fully drawn back
+const TAP = 0.12;                     // a grenade button held longer than this is being aimed
 
 export class Player {
   constructor() {
@@ -62,6 +67,8 @@ export class Player {
     this.rolling = null; this.stamina = this.maxStamina; this.stamT = 0; this.stamFlash = 0;
     this.atk = null; this.queued = false; this.combo = 0; this.plunge = false; this.fireT = 0;
     this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z;
+    this.bagAim = 0;                  // seconds a grenade has been held ready
+    this.tip = null;
     this.secondWindUsed = false; this.prompt = null; this.raiseT = 0; this.moveX = 0; this.moveZ = 0; this.dodgeT = 0; this.airT = 0; this.jumpBuf = 0;
     this.root.visible = true;
     this.rig.anim.action = 'idle'; this.rig.anim.snap = true;
@@ -119,6 +126,10 @@ export class Player {
     if (this.stamT <= 0 && this.stamina < this.maxStamina) this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER.staminaRegen * this.mods.staminaRegen * dt);
     this.updateWrath(dt);
     if (Input.ult) this.activateUlt();
+    if (Input.dropped) {              // a pause or a menu took the controls: lower whatever was being aimed
+      Input.dropped = false; this.bagAim = 0;
+      if (this.atk && this.atk.held > 0) this.atk = null;
+    }
     if (this.mount) { this.updateMounted(dt); return; }
 
     const mv = screenToWorldDir(Input.move.x, Input.move.y), ml = Math.hypot(mv.x, mv.z);
@@ -135,7 +146,7 @@ export class Player {
         this.rolling = { t: 0, dx: dx / l, dz: dz / l };
         if (!this.wrath) { this.stamina -= this.rollCost; this.stamT = PLAYER.staminaDelay; }
         this.iT = Math.max(this.iT, PLAYER.rollIFrames); this.dodgeT = PLAYER.rollIFrames;
-        this.atk = null; this.queued = false; this.plunge = false;
+        this.atk = null; this.queued = false; this.plunge = false; this.bagAim = 0;
         this.facing = Math.atan2(dz, dx);
         Audio.play('roll'); FX.dust(this.x, this.z, 5, this.y + 0.1);
       } else { Audio.play('deny'); this.stamFlash = 0.35; }   // too winded to roll
@@ -145,13 +156,15 @@ export class Player {
       this.vy = PLAYER.jumpVel; this.grounded = false; this.jumpBuf = 0; this.airT = 1;
       Audio.play('jump'); FX.dust(this.x, this.z, 4, this.y + 0.1);
     }
-    if (Input.grenade) this.throwBag();
+    this.grenades(dt, mv, ml);
     this.interact();
+    this.tips(dt);
 
     // ---- attack ----
     if (Input.attack && this.atk && this.atk.t > this.atk.dur * 0.45) this.queued = true;
-    if (!this.atk && !this.rolling && (Input.attack || this.queued || (Input.attackHeld && this.fireT <= 0))) this.startAttack(mv, ml);
-    if (this.atk) this.tickAttack(dt);
+    if (!this.atk && !this.rolling && (Input.attack || this.queued || (Input.attackHeld && this.fireT <= 0))) this.startAttack(mv, ml, Input.attack || this.queued);
+    if (this.atk) this.tickAttack(dt, mv, ml);
+    const readied = this.bagAim > TAP || !!(this.atk && this.atk.held > 0);      // walking slowly behind an aimed throw
 
     // ---- move ----
     const speed = PLAYER.speed * this.mods.speed * (this.wrath ? 1.22 : 1) * (this.slowT > 0 ? 0.55 : 1);
@@ -163,9 +176,9 @@ export class Player {
       vx = ro.dx * PLAYER.rollSpeed * k; vz = ro.dz * PLAYER.rollSpeed * k;
       if (ro.t >= PLAYER.rollTime) this.rolling = null;
     } else {
-      const k = this.atk ? (this.atk.def.kind === 'gun' ? 0.6 : this.atk.def.heavy ? 0.2 : 0.38) : 1;
+      const k = readied ? 0.42 : this.atk ? (this.atk.def.kind === 'gun' ? 0.6 : this.atk.def.heavy ? 0.2 : 0.38) : 1;
       vx = mv.x * speed * k; vz = mv.z * speed * k;
-      if (ml > 0.12 && !this.atk) this.facing = angDamp(this.facing, Math.atan2(mv.z, mv.x), 20, dt);
+      if (ml > 0.12 && !this.atk && !readied) this.facing = angDamp(this.facing, Math.atan2(mv.z, mv.x), 20, dt);
       if (this.atk && this.atk.lunge > 0) { vx += Math.cos(this.facing) * this.atk.lunge; vz += Math.sin(this.facing) * this.atk.lunge; this.atk.lunge = Math.max(0, this.atk.lunge - dt * 22); }
     }
     this.kx = damp(this.kx, 0, 9, dt); this.kz = damp(this.kz, 0, 9, dt);
@@ -182,10 +195,12 @@ export class Player {
     else if (this.atk) { A.action = this.plunge ? 'plunge' : this.atk.def.anim; A.u = this.atk.t / this.atk.dur; A.variant = this.atk.variant; }
     else if (!this.grounded) { A.action = 'jump'; A.u = Math.max(-1, Math.min(1, -this.vy / 8)); }
     else if (this.hurtT > 0.45) A.action = 'hit';
+    else if (this.bagAim > TAP) { A.action = 'throw'; A.u = COCKED; }
     else if (this.raiseT > 0 && ml < 0.2) { A.action = 'raise'; A.u = 1 - this.raiseT / 1.1; }          // a claimed weapon held up to the crowd
     else A.action = this.weapon && this.weapon.def.kind === 'gun' && Input.attackHeld ? 'aim' : 'idle';
     if (this.grounded && A.moving > 0.5) { this.stepT -= dt * this.speedNow; if (this.stepT <= 0) { this.stepT = 2.1; Audio.play('step'); } }
     this.sync(dt);
+    this.showAim(mv, ml);
   }
 
   vertical(dt) {
@@ -253,23 +268,62 @@ export class Player {
   }
 
   // ---------------------------------------------------------------- attacks
-  aim(range, cone, mv, ml) {
-    if (!G.settings.aimAssist) return null;
+  // Whom an attack made this way would go for, and the direction it would take.
+  sight(range, cone, mv, ml) {
     const dir = ml > 0.3 ? Math.atan2(mv.z, mv.x) : this.facing;
-    const e = nearestEnemy(this.x, this.z, range, dir, cone);
-    if (e) this.facing = Math.atan2(e.z - this.z, e.x - this.x);
-    else if (ml > 0.3) this.facing = dir;
-    return e;
+    const e = G.settings.aimAssist ? nearestEnemy(this.x, this.z, range, dir, cone) : null;
+    return { e, ang: e ? Math.atan2(e.z - this.z, e.x - this.x) : dir };
+  }
+  aim(range, cone, mv, ml) { const s = this.sight(range, cone, mv, ml); this.facing = s.ang; return s.e; }
+
+  // One-line lessons for someone's first few runs, shown while there is nothing more pressing to say.
+  teach(id, key, text, of) {
+    const run = G.run;
+    if (!run || Profile.d.runs > 3 || (run.taught && run.taught[id])) return;
+    (run.taught ||= {})[id] = true;
+    this.tip = { key, text, tip: true, t: 6, of };      // `of`: the bag or weapon it speaks of; the tip leaves with it
+  }
+  tips(dt) {
+    const w = this.weapon;
+    if (this.bag) this.teach('bag', glyph('grenade'), 'Hold to aim, let go to throw', this.bag);
+    if (w && (w.def.kind === 'thrown' || (w.def.kind === 'gun' && w.ammo <= 0))) {
+      const what = w.def.kind === 'gun' ? 'Empty: throw it' : 'Hold to aim, let go to throw';
+      if (Input.device === 'touch') this.teach(w.def.kind, w.def.kind === 'gun' ? 'TAP' : 'HOLD', w.def.kind === 'gun' ? what : 'to aim, let go to throw', w);
+      else this.teach(w.def.kind, glyph('attack'), what, w);
+    }
+    if (this.tip && ((this.tip.t -= dt) <= 0 || (this.tip.of !== this.bag && this.tip.of !== w))) this.tip = null;
+    if (this.bagAim > TAP) this.prompt = { key: glyph('grenade'), text: 'Let go to throw · ' + glyph('roll') + ' to keep it', tip: true };
+    else if (!this.prompt && this.tip) this.prompt = this.tip;
   }
 
-  startAttack(mv, ml) {
-    const w = this.weapon, def = w ? w.def : WEAPONS.fists;
-    this.queued = false;
-    if (w && def.kind === 'gun' && w.ammo <= 0) return this.throwWeapon(mv, ml);
+  // The aiming line (aim.js), asked for every frame there is something in hand to aim.
+  showAim(mv, ml) {
+    if (G.state !== 'play') return;
+    if (this.bagAim > TAP) {
+      const t = this.bagMark(mv, ml), src = this.mount || this;
+      const path = traceGrenade(this.bag.type, src.x, this.y + 1.5, src.z, t.x, t.z, { blast: this.mods.blast });
+      AimLine.show({ kind: 'bomb', path, hue: ACCENT.fire.core, hot: ACCENT.fire.hot, strong: true });
+      return;
+    }
+    const w = this.weapon, d = w && w.def;
+    if (!w || d.kind === 'melee' || this.mount || this.rolling || this.plunge) return;
+    if (d.kind === 'gun' && w.ammo > 0) {
+      const s = this.sight(24, 0.5, mv, ml), c = shotLook(d.proj, 'player').acc;
+      AimLine.show({ kind: 'gun', path: traceShot(this.gunShot(d, s.ang)), hue: c.core, hot: c.hot, strong: Input.attackHeld || !!this.atk });
+    } else {
+      const s = this.throwSight(mv, ml);
+      AimLine.show({ kind: 'throw', path: traceShot(this.throwShot(s.ang, s.e)), hue: 0xffffff, hot: 0xffffff, strong: !!(this.atk && this.atk.held > 0) });
+    }
+  }
+
+  startAttack(mv, ml, fresh = true) {
+    const w = this.weapon, spent = w && w.def.kind === 'gun' && w.ammo <= 0, def = !w ? WEAPONS.fists : spent ? TOSS : w.def;
+    this.queued = false; this.bagAim = 0;
     const melee = def.kind === 'melee';
     const target = this.aim(melee ? def.range * this.mods.reach + 2.6 : 24, melee ? 1.35 : 0.5, mv, ml);
     const spd = this.wrath ? 1.3 : 1;
-    this.atk = { def, t: 0, dur: def.time / spd, hit: false, variant: this.combo++ % 2 ? -1 : 1, lunge: 0, target };
+    // `waits`: how long a throw may be held back to aim. A clip that ran dry under a held trigger goes by itself.
+    this.atk = { def, t: 0, dur: def.time / spd, hit: false, variant: this.combo++ % 2 ? -1 : 1, lunge: 0, target, held: 0, waits: def.kind === 'thrown' || (def.kind === 'toss' && fresh) ? Infinity : def.kind === 'toss' ? 0.4 : 0 };
     if (def.kind === 'gun') { this.atk.dur = Math.max(0.12, def.time * 0.8 / spd); this.fireT = def.time / spd; }
     if (melee) {
       Audio.play(def.sound, 0.9 + Math.random() * 0.25);
@@ -278,15 +332,21 @@ export class Player {
     }
   }
 
-  tickAttack(dt) {
+  tickAttack(dt, mv, ml) {
     const a = this.atk, def = a.def;
     a.t += dt;
     if (this.plunge) return; // resolved on landing
+    if (!a.hit && a.waits > a.held && Input.attackHeld && a.t >= a.dur * COCKED) {
+      // a throw is held, arm drawn back, for as long as the button is; the stick turns the aim
+      a.t = a.dur * COCKED; a.held += dt;
+      this.facing = angDamp(this.facing, this.throwSight(mv, ml).ang, 18, dt);
+      return;
+    }
     if (!a.hit && a.t >= a.dur * (def.hitAt ?? 0.15)) {
       a.hit = true;
       if (def.kind === 'melee') this.strike(def);
-      else if (def.kind === 'thrown') this.throwSpear();
-      else this.shoot(def);
+      else if (def.kind === 'gun') this.shoot(def);
+      else if (def.kind !== 'none') this.hurl(mv, ml);
     }
     if (a.t >= a.dur) this.atk = null;
   }
@@ -336,55 +396,72 @@ export class Player {
     }
   }
 
-  handPos() { return { x: this.x + Math.cos(this.facing) * 0.7, y: this.y + 1.25, z: this.z + Math.sin(this.facing) * 0.7 }; }
+  handPos(ang = this.facing) { return { x: this.x + Math.cos(ang) * 0.7, y: this.y + 1.25, z: this.z + Math.sin(ang) * 0.7 }; }
 
+  gunShot(def, ang) {
+    const h = this.handPos(ang);
+    return { kind: def.proj, x: h.x, y: h.y, z: h.z, ang, speed: def.speed, owner: 'player', dmg: def.dmg * this.dmgMul('ranged'), pierce: def.pierce || 0, kb: def.kb ?? 2, src: 'shot' };
+  }
   shoot(def) {
     const w = this.weapon;
     if (!w) return;
     w.ammo--;
-    const h = this.handPos();
-    spawnProjectile({ kind: def.proj, x: h.x, y: h.y, z: h.z, ang: this.facing + rand(-0.015, 0.015), speed: def.speed, owner: 'player', dmg: def.dmg * this.dmgMul('ranged'), pierce: def.pierce || 0, kb: def.kb ?? 2, src: 'shot' });
-    muzzleFlash(h.x, h.y, h.z, this.facing, shotLook(def.proj, 'player'), def.proj === 'bolt' ? 7 : 4);
+    const o = this.gunShot(def, this.facing + rand(-0.015, 0.015));
+    spawnProjectile(o);
+    muzzleFlash(o.x, o.y, o.z, this.facing, shotLook(def.proj, 'player'), def.proj === 'bolt' ? 7 : 4);
     Audio.play(def.sound);
     if (def.proj === 'bolt') { FX.shake(0.18); this.kx -= Math.cos(this.facing) * 2.5; this.kz -= Math.sin(this.facing) * 2.5; rumble(0.5, 0.3, 80); }
     if (w.ammo <= 0) FX.text(this.x, this.y + 2.3, this.z, 'EMPTY', 'dim');
   }
 
-  throwSpear() {
+  // A spear, or a gun with nothing left in it, thrown from the shoulder.
+  throwSight(mv, ml) { return this.weapon && this.weapon.def.kind === 'gun' ? this.sight(20, 0.6, mv, ml) : this.sight(24, 0.5, mv, ml); }
+  throwShot(ang, target) {
+    const w = this.weapon, h = this.handPos(ang), dmg = this.dmgMul('ranged');
+    if (w.def.kind === 'gun') return { kind: 'thrown', x: h.x, y: h.y, z: h.z, ang, speed: 24, vy: 1.5, grav: 9, owner: 'player', dmg: 24 * dmg, kb: 7, stun: 0.7, weapon: w, src: 'thrown', life: 2 };
+    let vy = 0.6;
+    if (target) vy = ((target.y + (target.height || 2) * 0.5) - h.y) / Math.max(0.15, Math.hypot(target.x - h.x, target.z - h.z) / w.def.speed) + 1.2;
+    return { kind: 'spear', x: h.x, y: h.y + 0.3, z: h.z, ang, speed: w.def.speed, vy, grav: 7, owner: 'player', dmg: w.def.dmg * dmg, pierce: w.def.pierce, kb: 8, stun: 0.3, weapon: w, src: 'spear', life: 3 };
+  }
+  hurl(mv, ml) {
     const w = this.weapon;
     if (!w) return;
-    const h = this.handPos(), t = this.atk && this.atk.target;
-    let vy = 0.6;
-    if (t) vy = ((t.y + (t.height || 2) * 0.5) - h.y) / Math.max(0.15, Math.hypot(t.x - h.x, t.z - h.z) / w.def.speed) + 1.2;
-    spawnProjectile({ kind: 'spear', x: h.x, y: h.y + 0.3, z: h.z, ang: this.facing, speed: w.def.speed, vy, grav: 7, owner: 'player', dmg: w.def.dmg * this.dmgMul('ranged'), pierce: w.def.pierce, kb: 8, stun: 0.3, weapon: w, src: 'spear', life: 3 });
+    const s = this.throwSight(mv, ml);
+    this.facing = s.ang;
+    spawnProjectile(this.throwShot(s.ang, s.e));
+    if (w.def.kind === 'gun') FX.text(this.x, this.y + 2.3, this.z, 'THROWN', 'dim');
     Audio.play('throw');
     this.weapon = null; this.setHeld();
   }
 
-  // an empty gun becomes a missile
-  throwWeapon(mv, ml) {
-    const w = this.weapon;
-    this.aim(20, 0.6, mv, ml);
-    this.atk = { def: { ...WEAPONS.spear, kind: 'none', time: 0.36 }, t: 0.16, dur: 0.36, hit: true, variant: 1, lunge: 0 };
-    const h = this.handPos();
-    spawnProjectile({ kind: 'thrown', x: h.x, y: h.y, z: h.z, ang: this.facing, speed: 24, vy: 1.5, grav: 9, owner: 'player', dmg: 24 * this.dmgMul('ranged'), kb: 7, stun: 0.7, weapon: w, src: 'thrown', life: 2 });
-    FX.text(this.x, this.y + 2.3, this.z, 'THROWN', 'dim');
-    Audio.play('throw');
-    this.weapon = null; this.setHeld();
+  // Grenades: press to ready one, let go to throw it. Rolling puts it away again.
+  grenades(dt, mv, ml) {
+    if (Input.grenade) {
+      if (this.bag && this.bag.count > 0) this.bagAim = 1e-3;
+      else Audio.play('deny');
+    }
+    if (!this.bagAim) return;
+    if (Input.grenadeUp) { this.bagAim = 0; this.throwBag(mv, ml); }
+    else if (!Input.grenadeHeld || !this.bag) this.bagAim = 0;
+    else {
+      this.bagAim += dt;
+      if (this.bagAim > TAP && !this.mount && !this.rolling && !this.atk) this.facing = angDamp(this.facing, this.bagMark(mv, ml).ang, 18, dt);
+    }
   }
-
-  throwBag() {
+  // where a grenade would be sent: the foe in view, or a fair throw ahead
+  bagMark(mv, ml) {
+    const s = this.sight(13, 0.9, mv, ml), e = s.e;
+    if (e) return { x: e.x + (e.vx || 0) * 0.35, z: e.z + (e.vz || 0) * 0.35, ang: s.ang };
+    return { x: this.x + Math.cos(s.ang) * 7.5, z: this.z + Math.sin(s.ang) * 7.5, ang: s.ang };
+  }
+  throwBag(mv = { x: 0, z: 0 }, ml = 0) {
     const b = this.bag;
     if (!b || b.count <= 0) { Audio.play('deny'); return; }
-    const f = this.facing;
-    const e = G.settings.aimAssist ? nearestEnemy(this.x, this.z, 13, f, 0.9) : null;
-    let tx, tz;
-    if (e) { tx = e.x + (e.vx || 0) * 0.35; tz = e.z + (e.vz || 0) * 0.35; this.facing = Math.atan2(e.z - this.z, e.x - this.x); }
-    else { tx = this.x + Math.cos(f) * 7.5; tz = this.z + Math.sin(f) * 7.5; }
-    const src = this.mount || this;
-    throwGrenade(b.type, src.x, this.y + 1.5, src.z, tx, tz, 'player', { blast: this.mods.blast, dmg: this.wrath ? 1.5 : 1 });
+    const t = this.bagMark(mv, ml), src = this.mount || this;
+    if (!this.rolling && !this.mount) this.facing = t.ang;
+    throwGrenade(b.type, src.x, this.y + 1.5, src.z, t.x, t.z, 'player', { blast: this.mods.blast, dmg: this.wrath ? 1.5 : 1 });
     b.count--;
-    if (!this.atk && !this.mount) this.atk = { def: { ...WEAPONS.spear, kind: 'none' }, t: 0.18, dur: 0.4, hit: true, variant: 1, lunge: 0 };
+    if (!this.atk && !this.mount) this.atk = { def: { ...WEAPONS.spear, kind: 'none' }, t: 0.18, dur: 0.4, hit: true, variant: 1, lunge: 0, held: 0, waits: 0 };
     if (b.count <= 0) { this.bag = null; FX.text(this.x, this.y + 2.3, this.z, 'BAG EMPTY', 'dim'); }
   }
 
@@ -506,14 +583,16 @@ export class Player {
     const mv = screenToWorldDir(Input.move.x, Input.move.y);
     e.ride(dt, mv, Input, this);
     if (!e.alive) { this.dismount(true); return; }
-    if (Input.grenade) { this.facing = e.facing; this.throwBag(); }
     this.facing = e.facing;
+    this.grenades(dt, mv, 0);
     const c = Math.cos(e.facing), s = Math.sin(e.facing);
     this.x = e.x + c * e.seat.z; this.z = e.z + s * e.seat.z; this.y = e.y + e.seat.y + (e.seatBob || 0) * e.size;
     this.grounded = false; this.vy = 0;
     this.prompt = { key: glyph('pickup'), text: 'Dismount · ' + glyph('roll') + ' ' + e.def.dash, short: 'Off' };
     A.action = 'ride'; A.moving = 0;
     this.sync(dt);
+    this.tips(dt);
+    this.showAim(mv, 0);
     if (Input.pickup) this.dismount(false);
   }
 

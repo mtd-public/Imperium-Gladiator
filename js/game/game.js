@@ -19,6 +19,7 @@ import './beasts.js';
 import './bosses.js';
 import { separate } from './combat.js';
 import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups } from './items.js';
+import { AimLine } from './aim.js';
 import { Hazards } from './hazards.js';
 import { planRun, makeRound, beginRound, updateRound, endRound } from './rounds.js';
 import { TRACKS, rollBoons, rollSupplies } from './upgrades.js';
@@ -38,7 +39,7 @@ export const Game = {
     G.space = buildSpace();
     FX.init();
     Crowd.init(G.arena);
-    Terrain.init();
+    Terrain.init(); AimLine.init();
     G.player = new Player();
     G.player.root.visible = false;
     UI.init();
@@ -129,7 +130,7 @@ export const Game = {
 
   clearWorld() {
     if (G.round) endRound(G.round);
-    clearEnemies(); clearProjectiles(); clearGrenades(); FirePools.clear(); Pickups.clear(); Hazards.clear();
+    clearEnemies(); clearProjectiles(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
     Terrain.clear();
     if (Terrain.mode === 'void' || G.arena.floorTarget !== 0) Terrain.dropFloor(false);
     FX.reset();
@@ -326,6 +327,7 @@ export const Game = {
       }
       Pickups.update(dt);
       Terrain.update(dt);
+      AimLine.update(dt);
     }
     FX.update(dt, realDt);
     G.arena.update(dt || (G.paused ? 0 : realDt), realDt);

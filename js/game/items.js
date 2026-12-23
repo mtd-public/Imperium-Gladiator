@@ -126,6 +126,28 @@ function killProjectile(p, landed) {
   if (p.pool) FirePools.add(p.x, p.z, p.pool, 4, p.owner, 'acid');
 }
 
+// does a player's shot at (x,y,z) with radius r touch this foe?
+const touches = (e, x, y, z, r) => Math.hypot(e.x - x, e.z - z) <= e.r + r && y >= e.y - 0.3 && y <= e.y + (e.height || 2) + 0.4;
+
+// Rehearse a shot the gladiator is about to loose, for the aiming line (see aim.js). `o` is what
+// spawnProjectile would be given, and the rules are those of updateProjectiles below: if one
+// changes, so must the other. Returns { pts: [x,y,z, ...], end: 'foe' | 'wall' | 'ground' | 'far', foe }.
+export function traceShot(o) {
+  const step = 1 / 60, vx = Math.cos(o.ang) * o.speed, vz = Math.sin(o.ang) * o.speed, r = o.r ?? 0.35;
+  let x = o.x, y = o.y ?? 1.1, z = o.z, vy = o.vy ?? 0;
+  const pts = [x, y, z];
+  for (let life = o.life ?? 2.2; life > 0; life -= step) {
+    if (o.grav) vy -= o.grav * step;
+    x += vx * step; y += vy * step; z += vz * step;
+    pts.push(x, y, z);
+    if (Math.hypot(x, z) > R - 0.2) return { pts, end: 'wall', foe: null };
+    const gy = Terrain.heightAt(x, z);
+    if (y <= gy + 0.08) { pts[pts.length - 2] = gy + 0.08; return { pts, end: 'ground', foe: null }; }
+    for (const e of G.enemies) if (e.alive && !e.untargetable && touches(e, x, y, z, r)) return { pts, end: 'foe', foe: e };
+  }
+  return { pts, end: 'far', foe: null };
+}
+
 export function updateProjectiles(dt) {
   const list = G.projectiles, pl = G.player;
   for (const p of list) {
@@ -156,8 +178,7 @@ export function updateProjectiles(dt) {
     if (p.owner === 'player') {
       for (const e of G.enemies) {
         if (!e.alive || e.untargetable || p.hit.has(e) || (e.proxy && p.hit.has(e.proxy))) continue;
-        if (Math.hypot(e.x - p.x, e.z - p.z) > e.r + p.r) continue;
-        if (p.y < e.y - 0.3 || p.y > e.y + (e.height || 2) + 0.4) continue;
+        if (!touches(e, p.x, p.y, p.z, p.r)) continue;
         p.hit.add(e); if (e.proxy) p.hit.add(e.proxy);
         e.hurt(p.dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, stun: p.stun, src: p.src });
         if (p.pierce-- <= 0) { killProjectile(p, true); break; }
@@ -180,19 +201,76 @@ export function clearProjectiles() {
 }
 
 // ------------------------------------------------------------------ grenades
-const grenades = [];
-// Throw from (x,y,z) so it lands near (tx,tz).
+export const grenades = [];
+// A grenade leaving (x,y,z) for (tx,tz). Fire and tar stop where they land. A timed one bounces and
+// rolls on, so the gladiator (`rest`) throws it short: it comes to rest on the mark, not beyond it.
+function launch(type, x, y, z, tx, tz, owner, mods = {}, rest = false) {
+  const def = GRENADES[type], g = 24, gy = Terrain.heightAt(tx, tz), want = Math.hypot(tx - x, tz - z);
+  let k = 1;
+  const flight = (d) => 0.5 + d * 0.035, lift = (T) => (gy - y + 0.5 * g * T * T) / T;
+  if (rest && type === 'frag') {
+    for (let i = 0; i < 4; i++) {        // where would it stop, thrown at k of the distance? then correct
+      const d = want * k, T = flight(d);
+      let roll = 0, v = d / T, up = g * T - lift(T);
+      for (up *= 0.36, v *= 0.55; up >= 1.2; up *= 0.36, v *= 0.55) roll += v * (2 * up / g);
+      k *= want / Math.max(0.1, d + roll);
+    }
+  }
+  const d = want * k, T = flight(d), ax = x + (tx - x) * k, az = z + (tz - z) * k;
+  return {
+    type, def, x, y, z, vx: (ax - x) / T, vz: (az - z) / T, vy: lift(T), g,
+    fuse: def.fuse ?? 99, t: 0, stuck: null, mesh: null, owner, beep: 0, blast: mods.blast || 1, dmgMul: mods.dmg || 1, burn: mods.burn || def.burn, dead: false,
+  };
+}
+// One step through the air. `dry` is a rehearsal for the aiming line: the same motion without the noise.
+// Says what became of it: 'burst', 'lost' (into the void), or nothing yet.
+function fly(gr, dt, dry) {
+  gr.vy -= gr.g * dt;
+  gr.x += gr.vx * dt; gr.y += gr.vy * dt; gr.z += gr.vz * dt;
+  const d = Math.hypot(gr.x, gr.z);
+  if (d > R - 0.4) { const nx = gr.x / d, nz = gr.z / d, dot = gr.vx * nx + gr.vz * nz; gr.vx -= 1.6 * dot * nx; gr.vz -= 1.6 * dot * nz; gr.x = nx * (R - 0.4); gr.z = nz * (R - 0.4); }
+  if (gr.owner === 'player') for (const e of G.enemies) {
+    if (!e.alive || e.untargetable) continue;
+    if (Math.hypot(e.x - gr.x, e.z - gr.z) < e.r + 0.3 && gr.y > e.y - 0.2 && gr.y < e.y + (e.height || 2)) {
+      if (gr.type === 'flame') return 'burst';
+      if (gr.type === 'sticky') {
+        gr.stuck = { e, ox: gr.x - e.x, oz: gr.z - e.z, oy: Math.max(0.5, gr.y - e.y) };
+        if (!dry) { Audio.play('thunk'); FX.text(e.x, e.y + (e.height || 2) + 0.3, e.z, 'STUCK', 'dim'); }
+        break;
+      }
+      gr.vx *= -0.3; gr.vz *= -0.3;
+    }
+  }
+  const gy = Terrain.heightAt(gr.x, gr.z);
+  if (gr.y <= gy + 0.16 && gr.vy < 0) {
+    gr.y = gy + 0.16;
+    if (gy < -3) return 'lost';
+    if (gr.type === 'flame') return 'burst';
+    if (gr.type === 'sticky') { gr.stuck = gr.stuck || 'ground'; if (!dry) Audio.play('thunk'); }
+    else { gr.vy *= -0.36; gr.vx *= 0.55; gr.vz *= 0.55; if (Math.abs(gr.vy) < 1.2) gr.vy = 0; else if (!dry) Audio.play('thunk'); }
+  }
+  return null;
+}
+// Throw from (x,y,z) at (tx,tz).
 export function throwGrenade(type, x, y, z, tx, tz, owner = 'player', mods = {}) {
-  const def = GRENADES[type], mesh = weaponModel(def.model);
-  mesh.scale.setScalar(1.25);
-  gfx.scene.add(mesh);
-  const d = Math.hypot(tx - x, tz - z), T = 0.5 + d * 0.035, g = 24;
-  const gy = Terrain.heightAt(tx, tz);
-  grenades.push({
-    type, def, x, y, z, vx: (tx - x) / T, vz: (tz - z) / T, vy: (gy - y + 0.5 * g * T * T) / T, g,
-    fuse: def.fuse ?? 99, t: 0, stuck: null, mesh, owner, beep: 0, blast: mods.blast || 1, dmgMul: mods.dmg || 1, burn: mods.burn || def.burn, dead: false,
-  });
+  const gr = launch(type, x, y, z, tx, tz, owner, mods, owner === 'player');
+  gr.mesh = weaponModel(gr.def.model);
+  gr.mesh.scale.setScalar(1.25);
+  gfx.scene.add(gr.mesh);
+  grenades.push(gr);
   Audio.play('throw');
+}
+// Rehearse a throw for the aiming line: its path, and where it goes off (`end` is 'lost' over the void).
+export function traceGrenade(type, x, y, z, tx, tz, mods = {}) {
+  const gr = launch(type, x, y, z, tx, tz, 'player', mods, true), step = 1 / 60, pts = [x, y, z];
+  let end = null;
+  for (let t = 0; t < 3 && !end; t += step) {
+    end = fly(gr, step, true);
+    pts.push(gr.x, gr.y, gr.z);
+    if (gr.stuck) end = 'stuck';
+    else if ((gr.fuse -= step) <= 0) end = 'burst';
+  }
+  return { pts, end, x: gr.x, y: gr.y, z: gr.z, r: gr.def.radius * gr.blast, foe: gr.stuck && gr.stuck.e ? gr.stuck.e : null };
 }
 function burst(gr) {
   gr.dead = true;
@@ -221,28 +299,9 @@ export function updateGrenades(dt) {
       if (!e.alive) gr.stuck = 'ground';
       else { gr.x = e.x + gr.stuck.ox; gr.z = e.z + gr.stuck.oz; gr.y = e.y + gr.stuck.oy; }
     } else if (!gr.stuck) {
-      gr.vy -= gr.g * dt;
-      gr.x += gr.vx * dt; gr.y += gr.vy * dt; gr.z += gr.vz * dt;
-      const d = Math.hypot(gr.x, gr.z);
-      if (d > R - 0.4) { const nx = gr.x / d, nz = gr.z / d, dot = gr.vx * nx + gr.vz * nz; gr.vx -= 1.6 * dot * nx; gr.vz -= 1.6 * dot * nz; gr.x = nx * (R - 0.4); gr.z = nz * (R - 0.4); }
-      const targets = gr.owner === 'player' ? G.enemies : [];
-      for (const e of targets) {
-        if (!e.alive || e.untargetable) continue;
-        if (Math.hypot(e.x - gr.x, e.z - gr.z) < e.r + 0.3 && gr.y > e.y - 0.2 && gr.y < e.y + (e.height || 2)) {
-          if (gr.type === 'flame') { burst(gr); break; }
-          if (gr.type === 'sticky') { gr.stuck = { e, ox: gr.x - e.x, oz: gr.z - e.z, oy: Math.max(0.5, gr.y - e.y) }; Audio.play('thunk'); FX.text(e.x, e.y + (e.height || 2) + 0.3, e.z, 'STUCK', 'dim'); break; }
-          gr.vx *= -0.3; gr.vz *= -0.3;
-        }
-      }
-      if (gr.dead) continue;
-      const gy = Terrain.heightAt(gr.x, gr.z);
-      if (gr.y <= gy + 0.16 && gr.vy < 0) {
-        gr.y = gy + 0.16;
-        if (gy < -3) { gr.dead = true; gfx.scene.remove(gr.mesh); continue; } // lost to the void
-        if (gr.type === 'flame') { burst(gr); continue; }
-        if (gr.type === 'sticky') { gr.stuck = 'ground'; Audio.play('thunk'); }
-        else { gr.vy *= -0.36; gr.vx *= 0.55; gr.vz *= 0.55; if (Math.abs(gr.vy) < 1.2) gr.vy = 0; else Audio.play('thunk'); }
-      }
+      const end = fly(gr, dt, false);
+      if (end === 'burst') { burst(gr); continue; }
+      if (end === 'lost') { gr.dead = true; gfx.scene.remove(gr.mesh); continue; }
     }
     gr.fuse -= dt;
     gr.beep -= dt;

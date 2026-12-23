@@ -47,7 +47,7 @@ export const PLAYER = {
 export const RUN_LENGTH = 10; // rounds per run; the last one is the boss
 
 // Accent colours. The picture is monochrome; these are the only saturated hues in it, and they are
-// kept for what fires, burns or explodes. Each family runs from its white-hot heart to a dying edge.
+// kept for what fires, burns or explodes, and for the eyes of a tiger about to spring. Each family runs from its white-hot heart to a dying edge.
 // The hues sit in the widest gaps left by the pigments below and by the Wrath red.
 export const ACCENT = {
   fire: { hot: 0xfff1a6, core: 0xffc12e, mid: 0xff7d12, deep: 0xe22c08, ember: 0x8a1404 },  // flame, blast, lava
@@ -55,6 +55,7 @@ export const ACCENT = {
   bolt: { hot: 0xfff0b8, core: 0xffb81f, mid: 0xff8a10, deep: 0xc85a06 },                   // bolt-gun tracer
   foe:  { hot: 0xffc6ea, core: 0xff2fb4, mid: 0xe0148f, deep: 0x8f0a5c },                   // every hostile shot
   acid: { hot: 0xf0ff8a, core: 0xb4f01c, mid: 0x86c80a, deep: 0x4f8a00 },                   // the Devourer's spit
+  eye:  { hot: 0xfff3b0, core: 0xffc400, mid: 0xff9a00, deep: 0xd06000 },                   // the Void Tiger's eyes
 };
 // Particle ramps: a particle starts on a random `from` colour and cools to `to` over its life.
 export const RAMP = {

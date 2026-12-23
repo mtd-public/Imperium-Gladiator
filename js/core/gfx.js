@@ -25,7 +25,7 @@ export const cam = {
   viewW: 1, viewH: 1,
 };
 
-const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();
+export const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();      // from the scene to the camera
 const S2 = Math.SQRT1_2;
 
 // screen (x right, y up) -> world ground direction (x,z)
@@ -453,6 +453,52 @@ export class Geo {
     const sub = { ...o, flat: (t, i) => fl[i] };
     if (o.bones) sub.bones = (t, i) => o.bones(pts[i], t);
     return this.sweep(pts, (t, i) => rr[i], sub);
+  }
+  // A sculpted closed form. fn(u, a) -> [x, y, z]: `a` runs once around (0..TAU, counter-clockwise seen
+  // from +u), and us lists the u of every ring. Marks can then be drawn on the same fn with ribbon().
+  shell(fn, us, na, o = {}) {
+    const n = us.length, pos = new Float32Array(n * na * 3), idx = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < na; j++) pos.set(fn(us[i], (j / na) * Math.PI * 2), (i * na + j) * 3);
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < na; j++) {
+      const k = (j + 1) % na, a = i * na + j, b = i * na + k;
+      idx.push(a, b, b + na, a, b + na, a + na);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return this.add(g, o);
+  }
+  // A mark drawn on such a form (a stripe, an eye, the line of a lip): a band that follows `path`, a list of
+  // [u, a] points joined smoothly, half(t) wide to either side. It hugs the surface, o.lift above it.
+  // o: { n: steps along, across: strips to each side, lift, and whatever add() takes }
+  ribbon(fn, path, half, o = {}) {
+    const n = o.n ?? 12, m = o.across ?? 1, lift = o.lift ?? 0.006, hf = typeof half === 'function' ? half : () => half;
+    const L = path.length - 1, at = (i) => path[Math.max(0, Math.min(L, i))], e = 1e-3;
+    const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+    const q = (t) => { const f = Math.min(0.99999, Math.max(0, t)) * L, k = Math.floor(f), u = f - k; return [0, 1].map((c) => cr(at(k - 1)[c], at(k)[c], at(k + 1)[c], at(k + 2)[c], u)); };
+    const V = (p) => new THREE.Vector3(p[0], p[1], p[2]), A = new THREE.Vector3(), N = new THREE.Vector3(), T = new THREE.Vector3(), D = new THREE.Vector3();
+    const slope = (u, a) => [V(fn(u + e, a)).sub(A.fromArray(fn(u - e, a))).multiplyScalar(0.5 / e), V(fn(u, a + e)).sub(A.fromArray(fn(u, a - e))).multiplyScalar(0.5 / e)];
+    const w = 2 * m + 1, pos = [], nor = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, [u, a] = q(t), [Su, Sa] = slope(u, a), a0 = q(t - 0.02), a1 = q(t + 0.02);
+      N.crossVectors(Sa, Su).normalize();
+      T.copy(Su).multiplyScalar(a1[0] - a0[0]).addScaledVector(Sa, a1[1] - a0[1]).normalize();
+      D.crossVectors(N, T);
+      // the step in (u, a) that moves one unit sideways along the surface
+      const uu = Su.dot(Su), ua = Su.dot(Sa), aa = Sa.dot(Sa), du = D.dot(Su), da = D.dot(Sa), det = uu * aa - ua * ua || 1e-9, h = hf(t);
+      const ku = ((du * aa - da * ua) / det) * h, ka = ((da * uu - du * ua) / det) * h;
+      for (let j = -m; j <= m; j++) {
+        const uj = u + (ku * j) / m, aj = a + (ka * j) / m, [Pu, Pa] = slope(uj, aj), P = V(fn(uj, aj));
+        A.crossVectors(Pa, Pu).normalize(); P.addScaledVector(A, lift);
+        pos.push(P.x, P.y, P.z); nor.push(A.x, A.y, A.z);
+      }
+      if (i < n) for (let j = 0; j < w - 1; j++) { const p = i * w + j; idx.push(p, p + w, p + w + 1, p, p + w + 1, p + 1); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+    g.setIndex(idx);
+    return this.add(g, { ink: 0, ...o });
   }
   // Repaint triangles already added (from vertex `from` on): fn(x, y, z, nx, ny, nz) of the face's
   // centre and normal returns a new grey, or undefined to leave it. Whole faces, so edges stay hard.

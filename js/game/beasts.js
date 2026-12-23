@@ -6,8 +6,9 @@
 // for a few seconds the gladiator can climb on and ride it against everything
 // else in the pit (def.ride drives it; attack = its natural weapon, roll = def.dash).
 
-import { THREE, Geo, MAT, disposeTree } from '../core/gfx.js';
+import { THREE, gfx, Geo, MAT, disposeTree, glowSprite, ISO_DIR } from '../core/gfx.js';
 import { G } from '../state.js';
+import { ACCENT } from '../config.js';
 import { damp, angDamp, angDiff, rand, clamp, clamp01, chance, lerp, smooth, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
@@ -15,6 +16,7 @@ import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { makeHumanoid } from '../actors/humanoid.js';
 import { bakeModel, instance } from '../actors/rig.js';
+import { headBones, tigerHead, eyeSpot } from '../actors/tigerhead.js';
 import { weaponModel } from '../items/models.js';
 import { TYPES, spawnEnemy, stalk, nearWall } from './enemy.js';
 import { hurtPlayerArc, hurtPlayerCircle, hitEnemiesInArc, nearestEnemy } from './combat.js';
@@ -87,8 +89,8 @@ function trample(e, set, dmg, o = {}) {
 }
 
 // ================================================================ VOID TIGER
-// A starved striped hunter: knife-thin waist, lantern eyes, sabre fangs and a
-// tail that ends in a tight spiral.
+// A starved striped hunter: knife-thin waist, a great scowling cat's head with sabre
+// fangs (actors/tigerhead.js) and a tail that ends in a tight spiral.
 let TG = null;
 const T_BODY = 1.33;
 const T_STRIPE = [0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0];
@@ -96,7 +98,7 @@ function tigerModel() {
   if (TG) return TG;
   const table = [
     ['body', null, 0, T_BODY, 0], ['fore', 'body', 0, T_BODY, 0], ['hind', 'body', 0, T_BODY, 0],
-    ['head', 'fore', 0, 1.49, 1.2], ['jaw', 'head', 0, 1.13, 1.632],
+    ...headBones([0, 1.52, 1.22], 'fore'),
     ['FLh', 'fore', 0.3, 1.21, 0.78], ['FLk', 'FLh', 0.3, 0.59, 0.78],
     ['FRh', 'fore', -0.3, 1.21, 0.78], ['FRk', 'FRh', -0.3, 0.59, 0.78],
     ['HLh', 'hind', 0.28, 1.25, -0.95], ['HLk', 'HLh', 0.28, 0.65, -0.95],
@@ -128,31 +130,7 @@ function tigerModel() {
     // ---- neck and head ----
     g.loft([[0, 1.47, 1.08, 0.34, 1.1, 0.85], [0, 1.5, 1.28, 0.31, 1.06, 0.9], [0, 1.53, 1.5, 0.3, 1, 0.96]],
       { n: 7, sides: 9, band: stripe(2), up: [0, 1, 0], bones: (p) => (p[2] < 1.14 ? I.fore : p[2] > 1.4 ? I.head : [I.fore, I.head, (p[2] - 1.14) / 0.26]) });
-    g.on(I.head, B.head, () => g.at([0, 0, 0], null, () => {
-      g.sph(0.31, 9, 7, { p: [0, 0.07, 0.3], s: [1, 0.84, 1.18], v: PALE });
-      g.loft([[0, -0.02, 0.4, 0.27, 0.9, 1.0], [0, -0.06, 0.66, 0.22, 0.86, 1.0], [0, -0.1, 0.94, 0.16, 0.8, 1.0]], { n: 6, sides: 8, v: [PALE, PALE + 0.06], capB: true, up: [0, 1, 0] });
-      g.box(0.18, 0.08, 0.1, { p: [0, -0.02, 0.95], v: 0.03, sm: false, ink: 0 });                                   // nose
-      g.box(0.66, 0.13, 0.3, { p: [0, 0.21, 0.46], r: [0.22, 0, 0], v: 0.04, sm: false });                           // the black mask over the eyes
-      g.box(0.1, 0.05, 0.5, { p: [0, 0.31, 0.3], v: 0.04, sm: false, ink: 0 });
-      for (const s of [-1, 1]) {
-        g.sph(0.115, 6, 5, { p: [s * 0.21, 0.13, 0.6], s: [1, 0.7, 0.6], v: 3.4, ink: 0 });                          // lantern eyes
-        g.sph(0.04, 5, 4, { p: [s * 0.23, 0.13, 0.665], s: [0.5, 1.5, 0.5], v: 0.0, ink: 0 });                       // slit pupils
-        g.sweep([[s * 0.2, 0.3, 0.1], [s * 0.27, 0.52, -0.02], [s * 0.3, 0.76, -0.2], [s * 0.26, 0.92, -0.42]], (t) => 0.1 * (1 - t) + 0.01, { sides: 4, flat: [1, 0.5], v: [PALE, DARK], sm: false });   // long swept ears
-        for (let k = 0; k < 3; k++) g.cone(0.075, 0.5 - k * 0.08, 4, { p: [s * (0.35 + 0.02 * k), -k * 0.12, 0.16 - k * 0.03], r: [0, s * 0.75, -s * (1.2 + k * 0.12)], v: k % 2 ? DARK : PALE, sm: false });   // cheek ruff
-        g.sweep([[s * 0.14, -0.12, 0.8], [s * 0.15, -0.36, 0.86], [s * 0.145, -0.58, 0.84], [s * 0.13, -0.76, 0.76]], (t) => 0.06 * (1 - t) + 0.006, { sides: 5, v: 0.98 });                                   // sabre fangs
-        for (let k = 0; k < 4; k++) g.cone(0.03, 0.13, 3, { p: [s * 0.18, -0.2, 0.4 + k * 0.1], r: [PI, 0, 0], v: 0.95, sm: false, ink: 0.5 });
-        for (let k = 0; k < 3; k++) g.seg([s * 0.2, -0.04, 0.8], [s * (0.5 + k * 0.03), -0.02 - k * 0.08, 0.72 + k * 0.05], 0.008, 0.003, 3, { v: 0.95, ink: 0 });                                             // whiskers
-      }
-    }, 1.2));
-    g.on(I.jaw, B.jaw, () => g.at([0, 0, 0], null, () => {
-      g.loft([[0, 0.0, -0.06, 0.2, 0.7, 1.0], [0, -0.02, 0.26, 0.17, 0.66, 1.0], [0, -0.04, 0.54, 0.11, 0.62, 1.0]], { n: 5, sides: 7, v: 0.6, capA: true, capB: true, up: [0, 1, 0] });
-      g.box(0.26, 0.03, 0.42, { p: [0, 0.1, 0.28], v: 0.02, sm: false, ink: 0 });
-      for (const s of [-1, 1]) {
-        for (let k = 0; k < 3; k++) g.cone(0.028, 0.12, 3, { p: [s * 0.12, 0.14, 0.2 + k * 0.1], v: 0.95, sm: false, ink: 0.5 });
-        g.cone(0.04, 0.22, 4, { p: [s * 0.08, 0.17, 0.5], v: 0.97, sm: false, ink: 0.5 });
-      }
-      g.cone(0.07, 0.34, 4, { p: [0, -0.24, 0.12], r: [PI + 0.35, 0, 0], v: DARK, sm: false });                     // a tuft under the chin
-    }, 1.2));
+    tigerHead(g, I, B);
     // ---- legs: long, hard-jointed, ending in hooked claws ----
     const paw = (kb, kn, y, z, sc) => g.on(kb, kn, () => {
       g.sph(0.16 * sc, 7, 5, { p: [0, y, z], s: [0.92, 0.52, 1.25], v: 0.1 });
@@ -206,15 +184,16 @@ function tigerSaddle() {
   return TSADDLE;
 }
 
-const T_KEYS = ['by', 'fx', 'hx', 'roll', 'headX', 'headY', 'jaw', 'flh', 'flk', 'frh', 'frk', 'hlh', 'hlk', 'hrh', 'hrk', 'tailX', 'tailC', 'sway'];
+const T_KEYS = ['by', 'fx', 'hx', 'roll', 'headX', 'headY', 'jaw', 'ear', 'droop', 'lid', 'glow', 'flh', 'flk', 'frh', 'frk', 'hlh', 'hlk', 'hrh', 'hrk', 'tailX', 'tailC', 'sway'];
 function buildTiger(e, o) {
   const J = skinned(e, tigerModel());
   if (o.saddled) part(e, tigerSaddle(), J.body);
   const P = {}, T = {};
   for (const k of T_KEYS) P[k] = T[k] = 0;
-  P.by = T_BODY; P.flh = P.frh = 0.26; P.flk = P.frk = -0.5; P.hlh = P.hrh = -0.5; P.hlk = P.hrk = 0.5;
+  P.by = T_BODY; P.lid = 1; P.flh = P.frh = 0.26; P.flk = P.frk = -0.5; P.hlh = P.hrh = -0.5; P.hlk = P.hrk = 0.5;
   e.rigT = {
-    body: J.body, fore: J.fore, hind: J.hind, head: J.head, jaw: J.jaw,
+    body: J.body, fore: J.fore, hind: J.hind, head: J.head, jaw: J.jaw, eyes: J.eyes, ears: [J.earL, J.earR],
+    twitch: [0, 0], twitchAt: rand(0.5, 3), blinkAt: rand(1, 4), halos: [0, 1].map(() => { const h = glowSprite(1, 0, ACCENT.eye.mid, false); gfx.scene.add(h); return h; }), was: [null, null],
     FL: { hip: J.FLh, kn: J.FLk }, FR: { hip: J.FRh, kn: J.FRk }, HL: { hip: J.HLh, kn: J.HLk }, HR: { hip: J.HRh, kn: J.HRk },
     tail: [J.tail0, J.tail1, J.tail2, J.tail3], P, T,
   };
@@ -238,7 +217,8 @@ function animTiger(e, dt) {
   const sn = Math.sin(ph);
   T.by = T_BODY - 0.05 * mov * Math.abs(sn) * (1 - run) + run * 0.12 * sn;
   T.fx = run * 0.18 * sn; T.hx = -run * 0.2 * sn;
-  T.roll = 0; T.headX = 0.12 + Math.sin(e.t * 1.7) * 0.04 - run * 0.12; T.headY = 0;
+  T.roll = 0; T.headX = -0.04 + Math.sin(e.t * 1.7) * 0.04 - run * 0.04; T.headY = 0;
+  T.ear = -0.5 * run; T.droop = 0; T.lid = 0.92; T.glow = e.tamed ? 0.75 : 0.6;
   T.jaw = 0.1 + run * 0.25; T.tailX = 0.45 - run * 0.3; T.tailC = 0.14 - run * 0.08; T.sway = 0.28;
   if (e.alive && !e.tamed && G.player) T.headY = -clamp(angDiff(e.facing, e.toPlayer().ang), -0.75, 0.75);
   const a = e.atk;
@@ -248,27 +228,31 @@ function animTiger(e, dt) {
     T.roll = 1.45 * k * e.dieSide; T.by = lerp(T_BODY, 0.42, k); T.fx = T.hx = 0;
     T.flh = T.frh = 0.5; T.hlh = T.hrh = 0.3; T.flk = T.frk = -0.2; T.hlk = T.hrk = 0.3;
     T.jaw = 0.6; T.headX = 0.5; T.headY = 0; T.tailX = -0.1; T.tailC = -0.05; T.sway = 0;
+    T.droop = 0.6; T.lid = 0; T.glow = 0;                               // the light goes out
   } else if (e.gift) {                 // saddled and waiting: it looks about, and paws the sand
-    T.headY = Math.sin(e.t * 0.7) * 0.5; T.headX = 0.1 + Math.sin(e.t * 1.3) * 0.08; T.frh = 0.26 - Math.max(0, Math.sin(e.t * 0.9) - 0.8) * 3;
+    T.headY = Math.sin(e.t * 0.7) * 0.5; T.headX = Math.sin(e.t * 1.3) * 0.08; T.lid = 0.7; T.glow = 0.4; T.frh = 0.26 - Math.max(0, Math.sin(e.t * 0.9) - 0.8) * 3;
   } else if (e.dazeT > 0) {            // reeling: sunk on its haunches, head hanging
     T.by = 1.02 + Math.sin(e.t * 3) * 0.03; T.roll = Math.sin(e.t * 2.4) * 0.12; T.fx = 0.16; T.hx = 0;
     T.headX = 0.75; T.headY = Math.sin(e.t * 1.9) * 0.35; T.jaw = 0.45;
     T.flh = 0.5; T.frh = 0.1; T.flk = T.frk = -0.95; T.hlh = T.hrh = -0.8; T.hlk = T.hrk = 1.05;
     T.tailX = -0.15; T.tailC = -0.08; T.sway = 0.05;
+    T.droop = 0.75; T.ear = -0.2; T.lid = 0.42 + Math.max(0, Math.sin(e.t * 2.7)) * 0.2; T.glow = 0.22 + Math.sin(e.t * 9) * 0.1;
   } else if (e.stunT > 0) {
-    T.by = 1.2; T.roll = Math.sin(e.t * 16) * 0.05; T.headX = 0.5; T.jaw = 0.4;
+    T.by = 1.2; T.roll = Math.sin(e.t * 16) * 0.05; T.headX = 0.5; T.jaw = 0.4; T.ear = -0.6; T.droop = 0.4; T.lid = 0.25;
   } else if (e.leap) {                 // stretched out in the air
     T.flh = T.frh = -1.25; T.flk = T.frk = -0.15; T.hlh = T.hrh = 0.95; T.hlk = T.hrk = 0.25;
-    T.fx = -0.2; T.hx = -0.12; T.jaw = 0.95; T.headX = -0.2; T.tailX = 0.1; T.tailC = 0.02; T.by = T_BODY;
+    T.fx = -0.2; T.hx = -0.12; T.jaw = 0.95; T.headX = -0.2; T.ear = -1.1; T.lid = 1.1; T.glow = 1.2; T.tailX = 0.1; T.tailC = 0.02; T.by = T_BODY;
     rate = 26;
   } else if (a) {
     const k = smooth(clamp01(a.t / a.windup)), s = a.struck ? clamp01((a.t - a.windup) / a.recover) : 0;
     if (a.anim === 'pounce') {        // crouch, chest to the floor, tail lashing
       T.by = T_BODY - 0.42 * k; T.fx = 0.28 * k; T.hx = 0.1 * k; T.roll = Math.sin(e.t * 24) * 0.05 * k;
       T.flh = T.frh = 0.26 + 0.5 * k; T.flk = T.frk = -0.5 - 0.75 * k; T.hlh = T.hrh = -0.5 - 0.45 * k; T.hlk = T.hrk = 0.5 + 0.7 * k;
+      T.ear = -1.1 * k; T.lid = 1 + 0.12 * k; T.glow = 0.6 + 0.8 * k * k;       // ears flat, eyes flaring: it is about to spring
       T.headX = -0.25 * k; T.jaw = 0.2 + 0.3 * k; T.tailX = 0.7; T.sway = 0.9;
     } else {                           // rear up, then rake down
       const R = a.variant > 0;
+      T.ear = -1.0; T.lid = 1.08; T.glow = 1;
       if (!a.struck) {
         T.fx = -0.32 * k; T.by = T_BODY + 0.08 * k; T.headX = -0.2 * k; T.jaw = 0.25 + 0.65 * k;
         if (R) { T.frh = 0.26 - 1.75 * k; T.frk = -0.5 - 0.5 * k; } else { T.flh = 0.26 - 1.75 * k; T.flk = -0.5 - 0.5 * k; }
@@ -291,6 +275,41 @@ function animTiger(e, dt) {
     r.tail[i].rotation.y = Math.sin(e.t * 2.6 - i * 0.8) * P.sway * (i === 0 ? 0.5 : 1);
   }
   e.seatBob = P.by - T_BODY;
+  tigerFace(e, dt);
+}
+
+// Ears that flick and pin back, eyes that blink, and the light in them: a halo on each eye, seen only while
+// the eye itself can be, and two streaks of light left hanging in the air by a leap.
+let EYE = null;
+const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
+function tigerFace(e, dt) {
+  const r = e.rigT, P = r.P;
+  if (!EYE) EYE = eyeSpot();
+  r.twitchAt -= dt; r.blinkAt -= dt;
+  if (r.twitchAt < 0) { r.twitchAt = rand(0.8, 3.5); r.twitch[chance(0.5) ? 0 : 1] = 1; }
+  if (r.blinkAt < -0.09) r.blinkAt = rand(1.8, 5);
+  r.ears.forEach((b, i) => {
+    const s = i ? -1 : 1, w = r.twitch[i] = Math.max(0, r.twitch[i] - dt * 5);
+    b.rotation.set(P.ear * 0.75 + Math.sin(w * 9) * w * 0.3, s * (P.ear * 0.35 + P.droop * 0.3), -s * (P.droop * 0.75 - P.ear * 0.3 + Math.sin(w * 14) * w * 0.2));
+  });
+  const shut = r.blinkAt < 0 && e.alive && !e.atk && !e.leap;
+  r.eyes.scale.set(1, Math.max(0.001, shut ? 0.08 : P.lid), P.lid < 0.05 ? 0.001 : 1);
+  e.sync(); r.eyes.updateWorldMatrix(true, false);
+  const m = r.eyes.matrixWorld, S = e.size, streak = !!e.leap && e.alive;
+  for (let i = 0; i < 2; i++) {
+    const s = i ? -1 : 1, h = r.halos[i];
+    _eye.set(EYE.p[0] * s, EYE.p[1], EYE.p[2]).applyMatrix4(m);
+    _look.set(EYE.n[0] * s, EYE.n[1], EYE.n[2]).transformDirection(m);
+    const seen = smooth(clamp01((_look.dot(ISO_DIR) + 0.05) / 0.5));
+    h.material.opacity = shut ? 0 : seen * Math.min(1, Math.max(0, P.glow)) * (0.72 + Math.sin(e.t * 5.3 + i) * 0.06);
+    h.visible = h.material.opacity > 0.01;
+    h.scale.setScalar((0.8 + 0.5 * P.glow) * S);
+    h.position.copy(_eye).addScaledVector(ISO_DIR, 0.3 * S);          // clear of the brow and the muzzle
+    // the streaks: motes strung between where the eye was and where it is
+    const w = r.was[i];
+    if (streak && w) for (let k = 0; k < 4; k++) FX.spawn(lerp(w.x, _eye.x, k / 4), lerp(w.y, _eye.y, k / 4), lerp(w.z, _eye.z, k / 4), 0, 0, 0, 0.3, 0.1 * S, 1, 0, -50, ACCENT.eye.core, ACCENT.eye.deep);
+    r.was[i] = streak ? (w || new THREE.Vector3()).copy(_eye) : null;
+  }
 }
 
 function startLeap(e, dist, dmg) {
@@ -363,6 +382,7 @@ TYPES.tiger = {
     }
   },
   animate: animTiger,
+  dispose(e) { for (const h of e.rigT.halos) { gfx.scene.remove(h); h.material.dispose(); } },
   loot: () => (chance(0.3) ? { vial: true } : {}),
 };
 

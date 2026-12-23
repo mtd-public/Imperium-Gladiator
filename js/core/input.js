@@ -1,10 +1,11 @@
 // Unified input: gamepad, touch (virtual stick + tap/swipe) and keyboard/mouse.
 // The game reads one device-agnostic state object; edge flags are cleared by endFrame().
 //
-// Gamepad (standard mapping):
+// Gamepad (standard mapping; every button and the stick can be changed in Settings, see padmap.js):
 //   Left stick / D-pad  move            A  jump          B  roll-dodge
 //   X or RT             attack          Y  pick up / mount   RB  grenade (hold to aim)   LB  Wrath (ultimate)
-//   Start               pause           (paused) Right stick pan, LT/RT zoom, R3 recentre, D-pad menu
+//   Start               pause
+//   In menus, always: A confirms, B goes back. (paused) Right stick pan, LT/RT zoom, R3 recentre, D-pad menu
 // Touch:
 //   Left side  virtual stick            Right side  tap = attack, swipe = roll-dodge
 //   On-screen buttons for jump, grenade (hold to aim), take/mount, Wrath, pause. Paused: drag = pan, pinch = zoom.
@@ -14,6 +15,7 @@
 
 import { clamp } from './util.js';
 import { G } from '../state.js';
+import { buttonName, padUse } from './padmap.js';
 
 export const Input = {
   device: 'kbm',                 // last device used: 'kbm' | 'touch' | 'pad'
@@ -26,7 +28,7 @@ export const Input = {
   panX: 0, panY: 0, zoomMul: 1, recenter: false,
   // menu navigation edges
   navX: 0, navY: 0, confirm: false, back: false,
-  padConnected: false, padName: '',
+  padConnected: false, padName: '', padStandard: true,
   gameplay: false,               // set by the game: true while the pit is live (enables stick/taps)
   freeLook: false,               // set by the game while paused
   onDevice: null,                // callback when the active device changes
@@ -183,6 +185,7 @@ export function releaseAction(name, lost = false) { if (name === 'grenade' && to
 const prevBtn = [];
 let navRepeat = 0, navLast = { x: 0, y: 0 };
 const DEAD = 0.22;
+const MENU_BUTTONS = [0, 1, 12, 13, 14, 15];      // confirm, back and the D-pad belong to the menu while one is open, even if pause is on one of them
 const dz = (v) => (Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD));
 
 function getPad() {
@@ -193,41 +196,56 @@ function getPad() {
 let padRef = null;
 let padMove = { x: 0, y: 0 };
 
+// The next button pressed goes to fn(index) and to nobody else. Whatever is held now must be let go first.
+// Returns a way to call it off.
+let ear = null;
+export function nextPadButton(fn) { const me = ear = { fn, open: false }; return () => { if (ear === me) ear = null; }; }
+
 function pollPad(dt) {
   const p = getPad();
   padRef = p;
   Input.padConnected = !!p;
   padMove.x = padMove.y = 0; padAttack = false;
   if (!p) { padBomb = false; return; }
-  Input.padName = p.id;
-  const b = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.45));
+  if (Input.padName !== p.id) { Input.padName = p.id; Input.padStandard = p.mapping === 'standard'; if (Input.onDevice) Input.onDevice(Input.device); }
+  const M = G.settings.pad, b = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.45));
   const hit = (i) => b(i) && !prevBtn[i];
-  let lx = dz(p.axes[0] || 0), ly = dz(p.axes[1] || 0);
-  if (b(14)) lx = -1; if (b(15)) lx = 1; if (b(12)) ly = -1; if (b(13)) ly = 1;
-  const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0);
+  if (ear) {                       // a button is being chosen: nothing else listens
+    const down = p.buttons.findIndex((q, i) => b(i));
+    if (down < 0) ear.open = true;
+    for (let i = 0; i < p.buttons.length; i++) prevBtn[i] = b(i);
+    if (down >= 0) setDevice('pad');
+    if (down >= 0 && ear.open) { const { fn } = ear; ear = null; fn(down); }
+    return;
+  }
+  const ax = Input.gameplay && G.settings.padStick === 'right' ? 2 : 0;             // the stick that moves
+  let lx = dz(p.axes[ax] || 0), ly = dz(p.axes[ax + 1] || 0);
+  const cross = (i) => b(i) && !(Input.gameplay && padUse(M, i));                   // a direction that has been given something else to do does not move
+  if (cross(14)) lx = -1; if (cross(15)) lx = 1; if (cross(12)) ly = -1; if (cross(13)) ly = 1;
+  const rx = dz(p.axes[2 - ax] || 0), ry = dz(p.axes[3 - ax] || 0);
   let any = Math.abs(lx) + Math.abs(ly) + Math.abs(rx) + Math.abs(ry) > 0.01;
   for (let i = 0; i < p.buttons.length; i++) if (b(i)) any = true;
   if (any) setDevice('pad');
 
-  if (hit(9)) { edge.pause = true; }
+  if (hit(M.pause) && (Input.gameplay || !MENU_BUTTONS.includes(M.pause))) edge.pause = true;
   if (Input.freeLook) {
     // pan with the right stick, zoom with triggers (left stick / d-pad work the pause menu)
     const sp = 900 * dt;
     Input.panX -= rx * sp; Input.panY -= ry * sp;
-    const lt = p.buttons[6] ? p.buttons[6].value : 0, rt = p.buttons[7] ? p.buttons[7].value : 0;
+    const pull = (i) => (p.buttons[i] && i !== M.pause ? p.buttons[i].value : 0), lt = pull(6), rt = pull(7);
     Input.zoomMul *= Math.exp((rt - lt) * 1.6 * dt);
-    if (hit(11) || hit(10)) Input.recenter = true;
+    if ((hit(11) && M.pause !== 11) || (hit(10) && M.pause !== 10)) Input.recenter = true;
   }
   if (Input.gameplay) {
     padMove.x = lx; padMove.y = -ly;
-    if (hit(2) || hit(7)) edge.attack = true;
-    padAttack = b(2) || b(7);
-    if (hit(0)) edge.jump = true;
-    if (hit(1)) edge.roll = true;
-    if (hit(3)) edge.pickup = true;
-    if (hit(5)) { edge.grenade = true; padBomb = true; }
-    else if (padBomb && !b(5)) { padBomb = false; edge.grenadeUp = true; }
-    if (hit(4)) edge.ult = true;
+    if (hit(M.attack) || hit(M.attack2)) edge.attack = true;
+    padAttack = b(M.attack) || b(M.attack2);
+    if (hit(M.jump)) edge.jump = true;
+    if (hit(M.roll)) edge.roll = true;
+    if (hit(M.pickup)) edge.pickup = true;
+    if (hit(M.grenade)) { edge.grenade = true; padBomb = true; }
+    else if (padBomb && !b(M.grenade)) { padBomb = false; edge.grenadeUp = true; }
+    if (hit(M.ult)) edge.ult = true;
   } else {
     // menus: stick / d-pad with key-repeat
     const nx = Math.abs(lx) > 0.55 ? Math.sign(lx) : 0, ny = Math.abs(ly) > 0.55 ? Math.sign(ly) : 0;
@@ -330,10 +348,11 @@ export function resetGameplayInput() {
   pointers.clear();
 }
 
-// Button glyphs for prompts, per active device.
+// Button glyphs for prompts, per active device. On a gamepad: whatever the player has put the action on.
+export const padButton = (i) => buttonName(i, Input.padName, Input.padStandard);
+export const padGlyph = (action) => padButton(action === 'confirm' ? 0 : action === 'back' ? 1 : G.settings.pad[action]);
 const GLYPH = {
-  pad: { attack: 'X', jump: 'A', roll: 'B', pickup: 'Y', grenade: 'RB', ult: 'LB', pause: 'START', confirm: 'A', back: 'B' },
   kbm: { attack: 'J', jump: 'SPACE', roll: 'SHIFT', pickup: 'E', grenade: 'G', ult: 'R', pause: 'ESC', confirm: 'ENTER', back: 'ESC' },
   touch: { attack: 'TAP', jump: 'JUMP', roll: 'SWIPE', pickup: 'TAKE', grenade: 'BOMB', ult: 'WRATH', pause: 'II', confirm: 'TAP', back: 'BACK' },
 };
-export const glyph = (action) => (GLYPH[Input.device] || GLYPH.kbm)[action] || '';
+export const glyph = (action) => (Input.device === 'pad' ? padGlyph(action) : (GLYPH[Input.device] || GLYPH.kbm)[action]) || '';

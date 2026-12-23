@@ -284,26 +284,27 @@ export class Player {
   aim(range, cone, mv, ml) { const s = this.sight(range, cone, mv, ml); this.facing = s.ang; return s.e; }
 
   // One-line lessons for someone's first few runs, shown while there is nothing more pressing to say.
-  teach(id, key, text, of) {
+  // `on`: the action it speaks of, which is named for whatever is in the player's hands at the moment
+  teach(id, on, text, of) {
     const run = G.run;
     if (!run || Profile.d.runs > 3 || (run.taught && run.taught[id])) return;
     (run.taught ||= {})[id] = true;
-    this.tip = { key, text, tip: true, t: 6, of };      // `of`: the bag or weapon it speaks of; the tip leaves with it
+    this.tip = { on, text, t: 6, of };      // `of`: the bag or weapon it speaks of; the tip leaves with it
   }
   tips(dt) {
     const w = this.weapon;
-    if (this.bag) this.teach('bag', glyph('grenade'), 'Hold to aim, let go to throw', this.bag);
-    if (w && (w.def.kind === 'thrown' || (w.def.kind === 'gun' && w.ammo <= 0))) {
-      const what = w.def.kind === 'gun' ? 'Empty: throw it' : 'Hold to aim, let go to throw';
-      if (Input.device === 'touch') this.teach(w.def.kind, w.def.kind === 'gun' ? 'TAP' : 'HOLD', w.def.kind === 'gun' ? what : 'to aim, let go to throw', w);
-      else this.teach(w.def.kind, glyph('attack'), what, w);
-    }
+    if (this.bag) this.teach('bag', 'grenade', 'Hold to aim, let go to throw', this.bag);
+    if (w && w.def.kind === 'thrown') this.teach('thrown', 'attack', 'Hold to aim, let go to throw', w);
+    if (w && w.def.kind === 'gun' && w.ammo <= 0) this.teach('gun', 'attack', 'Empty: throw it', w);
     if (this.tip && ((this.tip.t -= dt) <= 0 || (this.tip.of !== this.bag && this.tip.of !== w))) this.tip = null;
     if (this.bagAim > TAP) this.prompt = { key: glyph('grenade'), text: 'Let go to throw · ' + glyph('roll') + ' to keep it', tip: true };
     else if (victimNear(this)) {       // offered beside whatever else can be done here
       const x = { act: 'attack', key: glyph('attack'), text: 'Execute' };
       this.prompt = this.prompt ? { ...this.prompt, text: this.prompt.short || this.prompt.text, also: x } : { ...x, tip: true };
-    } else if (!this.prompt && this.tip) this.prompt = this.tip;
+    } else if (!this.prompt && this.tip) {
+      const { on, text } = this.tip, hold = Input.device === 'touch' && on === 'attack' && text.startsWith('Hold ');       // there is no button to name: "HOLD to aim"
+      this.prompt = { key: hold ? 'HOLD' : glyph(on), text: hold ? text.slice(5) : text, tip: true };
+    }
   }
 
   // The aiming line (aim.js), asked for every frame there is something in hand to aim.

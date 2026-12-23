@@ -4,6 +4,7 @@
 
 import { PASS_HASH, VERSION } from './config.js';
 import { Offline } from './core/offline.js';
+import { buttonName } from './core/padmap.js';
 
 Offline.listen();
 
@@ -141,7 +142,7 @@ function step(dx, dy) {
 
 form.addEventListener('submit', (e) => { e.preventDefault(); attempt(); });
 input.addEventListener('input', () => { msg.textContent = ''; });
-window.addEventListener('gamepadconnected', () => { focusKey(); msg.textContent = 'Gamepad: pick letters with the stick, A to type, START to enter.'; });
+window.addEventListener('gamepadconnected', (e) => { const b = (i) => buttonName(i, e.gamepad.id, e.gamepad.mapping === 'standard'); focusKey(); msg.textContent = `Gamepad: pick letters with the stick, ${b(0)} to type, ${b(9)} to enter.`; });
 padLoop = requestAnimationFrame(pollPad);
 document.title = 'Imperium Gladiator';
 form.dataset.version = VERSION;

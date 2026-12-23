@@ -1,5 +1,7 @@
 // Shared game state. Modules import G and read/write the pieces they own.
 
+import { padLayout } from './core/padmap.js';
+
 export const G = {
   state: 'boot',        // boot | title | intro | play | clear | armory | dead | victory
   paused: false,
@@ -31,12 +33,13 @@ export const DEFAULT_SETTINGS = {
   aimAssist: true,
   damageNumbers: true,
   touchHints: true,
+  pad: null, padStick: 'left',      // which gamepad button does what (core/padmap.js), and which stick moves
 };
 
 export function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { s = {}; }
-  G.settings = { ...DEFAULT_SETTINGS, ...s };
+  G.settings = { ...DEFAULT_SETTINGS, ...s, pad: padLayout(s.pad) };
   return G.settings;
 }
 export function saveSettings() {

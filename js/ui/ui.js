@@ -3,7 +3,8 @@
 
 import { G, saveSettings, loadBest, clearBest } from '../state.js';
 import { VERSION, BUILD_DATE, BUILD_NAME, PIGMENTS, RUN_LENGTH } from '../config.js';
-import { Input, glyph, pressAction, releaseAction } from '../core/input.js';
+import { Input, glyph, padButton, padGlyph, nextPadButton, pressAction, releaseAction } from '../core/input.js';
+import { PAD_ACTIONS, padBind, padDefaults } from '../core/padmap.js';
 import { applyPigment, setQuality, setLook, gfx } from '../core/gfx.js';
 import { Audio } from '../core/audio.js';
 import { clamp, roman } from '../core/util.js';
@@ -124,7 +125,7 @@ export const UI = {
       D.prompt.hidden = !pr;
       // with a finger on the glass each half is itself the button: a tap that missed would strike whoever stands there
       const touch = Input.device === 'touch';
-      if (pr) D.prompt.innerHTML = [pr, pr.also].filter(Boolean).map((q) => (touch && q.act ? `<button type="button" tabindex="-1" data-act="${q.act}">${esc(q.text)}</button>` : `<span><kbd>${esc(q.key)}</kbd>${esc(q.text)}</span>`)).join('');
+      if (pr) D.prompt.innerHTML = [pr, pr.also].filter(Boolean).map((q) => (touch && q.act ? `<button type="button" tabindex="-1" data-act="${q.act}">${esc(q.text)}</button>` : `<span>${cap(q.key)}${esc(q.text)}</span>`)).join('');
       const act = pr && !pr.tip;           // a tip only tells; anything else is something the Take button does
       D.tbPickup.classList.toggle('off', !act);
       D.tbPickup.textContent = act ? (pr.short || 'Take') : 'Take';
@@ -328,7 +329,7 @@ export const UI = {
   // ---- pause (docked, so the pit stays visible for the free camera) ----
   pause() {
     const n = el('div', 'dock');
-    const hint = Input.device === 'pad' ? 'Right stick pans · LT / RT zoom · R3 recentres'
+    const hint = Input.device === 'pad' ? `Right stick pans · ${padButton(6)} / ${padButton(7)} zoom · ${padButton(11)} recentres`
       : Input.device === 'touch' ? 'Drag to pan · pinch to zoom' : 'Drag or WASD to pan · wheel or + / − to zoom';
     n.innerHTML = `<div class="panel pause-panel">
       <h2>Paused — Round ${roman(G.round ? G.round.i : 1)}</h2>
@@ -405,39 +406,95 @@ export const UI = {
       draw();
       box.appendChild(row);
     }
-    n.querySelector('#set-pad').textContent = Input.padConnected ? (Input.padName || 'Connected').slice(0, 34) : 'None detected';
+    const pads = el('div', 'row', '<span>Gamepad buttons</span><span class="val"><span>Change</span><span class="arrow">›</span></span>');
+    pads.tabIndex = -1; pads.dataset.a = 'pads';
+    box.appendChild(pads);
+    n.querySelector('#set-pad').textContent = Input.padConnected ? padTitle() : 'None detected';
     wire(n, {
-      back: () => UI.pop('settings'), controls: () => UI.controls(),
+      back: () => UI.pop('settings'), controls: () => UI.controls(), pads: () => UI.padButtons(),
       erase: () => UI.confirm('Erase all progress?', 'Laurels, store upgrades and claimed weapons will be gone for good.', 'Erase', () => { Profile.erase(); clearBest(); UI.title(); }),
     });
     UI.push('settings', n, { onBack: () => UI.pop('settings') });
     UI.offline();
   },
 
-  controls() {
+  // ---- which gamepad button does what ----
+  padButtons() {
+    const S = G.settings, n = el('div', 'veil');
+    n.innerHTML = `<div class="panel wide pads"><h2>Gamepad Buttons</h2>
+      <p class="lede" id="pads-name"></p>
+      <div class="rows two"></div>
+      <p id="pads-note" role="status">Pick an action, then press the button you want for it.</p>
+      <div class="menu inline"><button type="button" class="btn small" data-a="usual">Defaults</button><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
+    const box = n.querySelector('.rows'), note = n.querySelector('#pads-note'), name = n.querySelector('#pads-name'), rows = {};
+    const draw = (lit = []) => {
+      name.textContent = Input.padConnected ? padTitle() : 'No gamepad yet: press any button on it';
+      for (const a of PAD_ACTIONS) {
+        rows[a.id].innerHTML = `<span>${esc(a.name)}</span><span class="val">${cap(padGlyph(a.id))}</span>`;
+        rows[a.id].classList.toggle('lit', lit.includes(a.id));
+      }
+      rows.move.innerHTML = `<span>Move with</span><span class="val"><span class="arrow">‹</span><span>${S.padStick === 'right' ? 'Right stick' : 'Left stick'}</span><span class="arrow">›</span></span>`;
+    };
+    const kept = (lit, text) => { note.textContent = text; draw(lit); saveSettings(); resetHudCache(); };
+    for (const a of [...PAD_ACTIONS, { id: 'move' }]) {
+      const row = rows[a.id] = el('div', 'row');
+      row.tabIndex = -1; box.appendChild(row);
+      if (a.id === 'move') {
+        row.dataset.adjust = '1';
+        row._adjust = () => { S.padStick = S.padStick === 'right' ? 'left' : 'right'; kept(['move'], `You move with the ${S.padStick} stick${S.padStick === 'left' ? '' : ', or the D-pad'}.`); };
+        row.addEventListener('click', () => { row._adjust(); Audio.play('ui'); });
+      } else row.addEventListener('click', () => UI.padListen(a, (i) => {
+        const other = padBind(S.pad, a.id, i);
+        kept([a.id, other && other.id], other ? `${a.name} is on ${padButton(i)} now, and ${other.name.toLowerCase()} on ${padGlyph(other.id)}.` : `${a.name} is on ${padButton(i)} now.`);
+      }));
+    }
+    const watch = setInterval(() => { if (!n.isConnected) clearInterval(watch); else if (name.dataset.pad !== Input.padConnected + Input.padName) { name.dataset.pad = Input.padConnected + Input.padName; draw(); } }, 400);       // plugged in, or swapped for another
+    draw();
+    wire(n, { back: () => UI.pop('pads'), usual: () => { S.pad = padDefaults(); S.padStick = 'left'; kept([], 'Every button is back where it was.'); } });
+    UI.push('pads', n, { onBack: () => UI.pop('pads') });
+  },
+  // wait for a button to be pressed for an action; fn(index)
+  padListen(a, fn) {
     const n = el('div', 'veil');
+    n.innerHTML = `<div class="panel listen"><p class="lede">Press the button for</p><h2>${esc(a.name)}</h2>
+      <p>It is on ${cap(padGlyph(a.id))} now.</p>
+      <p id="listen-left"></p>
+      <div class="menu"><button type="button" class="btn small" data-a="keep">Keep it</button></div></div>`;
+    let left = 8;
+    const line = n.querySelector('#listen-left');
+    const close = () => { clearInterval(tick); stop(); UI.pop('listen'); };
+    const say = () => { line.textContent = Input.padConnected ? `Press nothing and it stays there. ${left}` : 'No gamepad found: press any button on it to wake it.'; };
+    const stop = nextPadButton((i) => { close(); Audio.play('uiOk'); fn(i); });
+    const tick = setInterval(() => { if (Input.padConnected) left--; if (left <= 0 || !n.isConnected) close(); else say(); }, 1000);
+    say();
+    wire(n, { keep: close });
+    UI.push('listen', n, { onBack: close });
+  },
+
+  controls() {
+    const n = el('div', 'veil'), P = padGlyph, hit = P('attack');
     const rows = [
-      ['Move', 'Left stick / D-pad', 'W A S D', 'Left thumb: virtual stick'],
-      ['Attack', 'X or RT', 'J or mouse', 'Tap the right side'],
-      ['Execute the beaten', 'X beside them', 'J or mouse beside them', 'Tap the right side beside them'],
-      ['Aim a spear, or an empty gun', 'Hold X, let go to throw', 'Hold J or mouse, let go to throw', 'Hold the right side, let go to throw'],
-      ['Dodge roll (stamina)', 'B', 'Shift or K', 'Swipe the right side'],
-      ['Jump', 'A', 'Space', 'Jump button'],
-      ['Take · claim · mount', 'Y', 'E', 'Take button'],
-      ['Grenade', 'RB · hold to aim', 'G · hold to aim', 'Bomb button · hold to aim'],
-      ['Wrath (ultimate)', 'LB', 'R', 'Wrath button'],
-      ['Pause · free camera', 'Start', 'Esc', 'II button'],
+      ['Move', G.settings.padStick === 'right' ? 'Right stick / D-pad' : 'Left stick / D-pad', 'W A S D', 'Left thumb: virtual stick'],
+      ['Attack', `${hit} or ${P('attack2')}`, 'J or mouse', 'Tap the right side'],
+      ['Execute the beaten', `${hit} beside them`, 'J or mouse beside them', 'Tap the right side beside them'],
+      ['Aim a spear, or an empty gun', `Hold ${hit}, let go to throw`, 'Hold J or mouse, let go to throw', 'Hold the right side, let go to throw'],
+      ['Dodge roll (stamina)', P('roll'), 'Shift or K', 'Swipe the right side'],
+      ['Jump', P('jump'), 'Space', 'Jump button'],
+      ['Take · claim · mount', P('pickup'), 'E', 'Take button'],
+      ['Grenade', `${P('grenade')} · hold to aim`, 'G · hold to aim', 'Bomb button · hold to aim'],
+      ['Wrath (ultimate)', P('ult'), 'R', 'Wrath button'],
+      ['Pause · free camera', P('pause'), 'Esc', 'II button'],
     ];
     const col = Input.device === 'pad' ? 1 : Input.device === 'touch' ? 3 : 2;
     n.innerHTML = `<div class="panel wide"><h2>How to Fight</h2>
-      <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${r[col]}</span></div>`).join('')}</div>
+      <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${esc(r[col])}</span></div>`).join('')}</div>
       <p>Weapons wear out: blades break, guns run dry and are thrown. Jump and attack to plunge. Roll through blows to dodge them.</p>
       <p>A rival near death falls to one knee; a great beast near death reels. A white blade hangs over them: strike beside them to execute them. It mends you, feeds your Wrath, pays more, and nothing can touch you while it lasts. Left alone, they get up again.</p>
       <p>Or climb onto the reeling beast and ride it against the rest. When the Wrath gauge is full, unleash it.</p>
       <p>Every foe felled and every round survived pays credits — more for clean, fast, stylish fighting. Spend them in the armory on vitality, stamina, weapon, armour and durability.</p>
       <p>Fell a rival whose weapon you have never held and it is left standing in the light: claim it, and any later run can begin with it. Laurels outlive you; spend them in the store on the title screen.</p>
       <h3>All devices</h3>
-      <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${[1, 2, 3].filter((c) => c !== col).map((c) => r[c]).join(' · ')}</span></div>`).join('')}</div>
+      <div class="controls">${rows.map((r) => `<div><span>${r[0]}</span><span>${esc([1, 2, 3].filter((c) => c !== col).map((c) => r[c]).join(' · '))}</span></div>`).join('')}</div>
       <div class="menu"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
     wire(n, { back: () => UI.pop('controls') });
     UI.push('controls', n, { onBack: () => UI.pop('controls') });
@@ -562,6 +619,10 @@ export const UI = {
 function set(key, value, fn) { if (last[key] !== value) { last[key] = value; fn(value); } }
 export function resetHudCache() { last = {}; }
 
+// a button cap; the four shapes on a PlayStation pad are drawn larger than their letters would be
+const cap = (t) => `<kbd${/^[✕○□△]$/.test(t) ? ' class="shape"' : ''}>${esc(t)}</kbd>`;
+// the gamepad's own name, without the numbers the browser adds
+const padTitle = () => Input.padName.replace(/\s*\(.*$/, '').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, '').trim().slice(0, 40) || 'Connected';
 function wire(node, map) {
   for (const b of node.querySelectorAll('[data-a]')) {
     const fn = map[b.dataset.a];

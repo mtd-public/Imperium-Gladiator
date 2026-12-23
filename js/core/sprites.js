@@ -143,7 +143,10 @@ void main() {
       if (e < R) { float q = sqrt(R * R - e * e) + g * 0.3; if (q > front) { front = q; z = R - e; rad = R; s.xy = o; } }
     }
     vec4 n = texture2D(uNoise, p * 0.13 + vec2(seed * 2.3, seed - k * 0.18));
-    f -= smoothstep(kind < 1.5 ? 0.5 : 0.35, 1.0, k) * (0.06 + 0.9 * n.g);                 // it is eaten away from its thin places
+    float gone = smoothstep(kind < 1.5 ? 0.46 : 0.3, 1.0, k);
+    vec2 hole = p - vec2(hash(seed * 3.1) * 0.8 - 0.4, -0.42 + 0.2 * hash(seed * 5.7));
+    f = min(f, length(hole) - gone * 1.42 - (n.g - 0.45) * 0.7 * min(1.0, gone * 4.0));      // a hollow opens in it from below, and what is left is a curl
+    f -= gone * 0.34 * n.g;
     s = vec3(s.xy / rad, 0.0); s.z = sqrt(max(0.0, 1.0 - dot(s.xy, s.xy)));
     float lit = dot(s, vec3(-0.34, 0.72, 0.6)) * 0.8 + p.y * 0.3 + (n.b - 0.5) * 0.35;      // each bud is round, and lit from above like everything else
     float heat = kind < 1.5 ? 1.5 - k * 3.0 + f * 1.1 + s.z * 0.25 - n.r * 0.95 : -1.0;

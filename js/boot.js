@@ -1,8 +1,11 @@
-// The gate. Nothing but this file and the config loads until the password is
-// given; the game itself is imported only after the word is spoken.
+// The gate. Nothing but this file, the config and an ear for the browser's offer to
+// install loads until the password is given; the game is imported only after the word is spoken.
 // (A client-side gate keeps casual visitors out — it is not real security.)
 
 import { PASS_HASH, VERSION } from './config.js';
+import { Offline } from './core/offline.js';
+
+Offline.listen();
 
 // ---- SHA-256 (plain JS so the gate also works outside secure contexts) ----
 function sha256(str) {

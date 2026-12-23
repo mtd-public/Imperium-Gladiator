@@ -7,6 +7,8 @@ import { Audio } from './core/audio.js';
 import { Game } from './game/game.js';
 import { Profile } from './game/progress.js';
 import { warmUp } from './game/warm.js';
+import { Offline } from './core/offline.js';
+import { UI } from './ui/ui.js';
 
 // report(k): how far along the loading is, 0..1
 export async function start(report) {
@@ -17,6 +19,8 @@ export async function start(report) {
   initInput(document.body);
   Game.init();
   try { await warmUp(report); } catch (e) { console.warn('warm-up skipped:', e); }      // it only saves stutter: the game runs without it
+  Offline.onChange = () => UI.offline();
+  Offline.begin();
 
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);

@@ -12,6 +12,7 @@ import { TRACKS, trackCost } from '../game/upgrades.js';
 import { Profile, ARMS, STORE, storeCost } from '../game/progress.js';
 import { WEAPONS } from '../items/weapons.js';
 import { weaponIcon } from './icons.js';
+import { Offline } from '../core/offline.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -200,21 +201,52 @@ export const UI = {
     UI.closeAll();
     const best = loadBest();
     const n = el('div', 'veil');
-    n.innerHTML = `<div class="panel">
+    n.innerHTML = `<div class="panel title">
       <div class="title-art"><span class="eye"><i></i></span></div>
       <h1>Imperium Gladiator</h1>
       <p class="lede">Ten rounds in the pit · one champion</p>
       ${best ? `<p>Furthest: round ${roman(Math.min(RUN_LENGTH, best.round))}${best.won ? ' — champion' : ''} · ${best.kills} kills</p>` : ''}
       <div class="menu">
+        <button type="button" class="btn update" data-a="update" hidden>A new version is ready<small>Restart</small></button>
         <button type="button" class="btn primary" data-a="play">Enter the Pit</button>
         <button type="button" class="btn" data-a="store">Store<small class="tally"><span class="laurel"></span>${Profile.d.laurels}</small></button>
         <button type="button" class="btn" data-a="settings">Settings</button>
         <button type="button" class="btn" data-a="controls">How to Fight</button>
+        <button type="button" class="btn" data-a="install" hidden>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button>
       </div>
-      <div class="version">Version ${VERSION} · ${esc(BUILD_NAME)}</div>
+      <div class="version">Version ${VERSION} · ${esc(BUILD_NAME)}<span data-offline></span></div>
     </div>`;
-    wire(n, { play: () => UI.actions.play(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls() });
-    UI.push('title', n);
+    wire(n, { play: () => UI.actions.play(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
+    UI.push('title', n, { focus: n.querySelector('[data-a="play"]') });
+    UI.offline();
+  },
+
+  // the offline copy or the browser's offer has changed: every open screen that speaks of it follows
+  offline() {
+    for (const q of document.querySelectorAll('[data-offline]')) q.textContent = Offline.line;
+    for (const s of stack) {
+      const show = (a, on) => { const b = s.node.querySelector(`[data-a="${a}"]`); if (b && b.hidden === on) { b.hidden = !on; if (on) hover(s, b); } };
+      if (s.name === 'title') { show('install', Offline.possible && !Offline.installed); show('update', Offline.update); }
+      if (s.name === 'install') show('go', Offline.offered);
+    }
+  },
+
+  // ---- onto the Home Screen ----
+  install() {
+    const n = el('div', 'veil'), phone = Offline.phone;
+    const steps = Offline.apple ? ['Open the browser’s <b>Share</b> menu.', 'Choose <b>Add to Home Screen</b>, then <b>Add</b>.', 'Open the game from its new icon <b>once while you are online</b> and enter the password. It saves itself on this device; from then on it needs no connection.']
+      : phone ? ['Open the browser’s <b>menu</b>.', 'Choose <b>Install app</b> or <b>Add to Home screen</b>.', 'Open the game from its new icon. Once it is saved on this device it needs no connection.']
+        : ['Open the browser’s <b>menu</b>.', 'Choose <b>Install</b> (Chrome and Edge) or <b>File, Add to Dock</b> (Safari on a Mac).', 'Once it is saved on this device it needs no connection.'];
+    n.innerHTML = `<div class="panel install">
+      <img alt="" src="icons/icon-192.png" width="84" height="84">
+      <h2>${phone ? 'Add to Home Screen' : 'Install the Game'}</h2>
+      <p class="lede">Full screen · no connection needed</p>
+      <ol class="steps">${steps.map((q) => `<li><span>${q}</span></li>`).join('')}</ol>
+      <p class="saved" data-offline></p>
+      <div class="menu inline"><button type="button" class="btn small" data-a="back">Back</button><button type="button" class="btn small primary" data-a="go" hidden>Install now</button></div></div>`;
+    wire(n, { back: () => UI.pop('install'), go: async () => { if (await Offline.install()) UI.pop('install'); UI.offline(); } });
+    UI.push('install', n, { onBack: () => UI.pop('install') });
+    UI.offline();
   },
 
   // ---- the arms rack: which weapon a run begins with ----
@@ -340,7 +372,7 @@ export const UI = {
       { k: 'damageNumbers', label: 'Damage numbers', type: 'bool' },
     ];
     n.innerHTML = `<div class="panel"><h2>Settings</h2><div class="rows"></div>
-      <dl class="kv"><dt>Version</dt><dd>${VERSION}</dd><dt>Release</dt><dd>${esc(BUILD_NAME)}</dd><dt>Built</dt><dd>${BUILD_DATE}</dd><dt>Controller</dt><dd id="set-pad"></dd></dl>
+      <dl class="kv"><dt>Version</dt><dd>${VERSION}</dd><dt>Release</dt><dd>${esc(BUILD_NAME)}</dd><dt>Built</dt><dd>${BUILD_DATE}</dd><dt>Controller</dt><dd id="set-pad"></dd>${Offline.possible ? '<dt>Offline</dt><dd data-offline></dd>' : ''}</dl>
       <div class="menu inline"><button type="button" class="btn small" data-a="controls">Controls</button>${G.run ? '' : '<button type="button" class="btn small" data-a="erase">Erase progress</button>'}<button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
     const box = n.querySelector('.rows');
     for (const r of rows) {
@@ -379,6 +411,7 @@ export const UI = {
       erase: () => UI.confirm('Erase all progress?', 'Laurels, store upgrades and claimed weapons will be gone for good.', 'Erase', () => { Profile.erase(); clearBest(); UI.title(); }),
     });
     UI.push('settings', n, { onBack: () => UI.pop('settings') });
+    UI.offline();
   },
 
   controls() {
@@ -535,11 +568,11 @@ function wire(node, map) {
     if (fn) b.addEventListener('click', () => { if (!b.disabled) { Audio.unlock(); Audio.play('uiOk'); fn(); } });
   }
 }
-function focusables(s) { return [...s.node.querySelectorAll('.btn, .row, .card')].filter((e) => !e.disabled && !e.classList.contains('taken')); }
+function focusables(s) { return [...s.node.querySelectorAll('.btn, .row, .card')].filter((e) => !e.disabled && !e.hidden && !e.classList.contains('taken')); }
 function hover(s, node) {
   if (node._hov) return;
   node._hov = true;
-  node.addEventListener('pointerenter', () => setFocus(s, node, true));
+  node.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse' || Input.device !== 'touch') setFocus(s, node, true); });      // a tap leaves a mouse behind that nobody holds
 }
 function setFocus(s, node, quiet) {
   if (s.focus) s.focus.classList.remove('focus');

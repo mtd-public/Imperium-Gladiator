@@ -165,10 +165,15 @@ body.paused #touch-buttons, body.paused #stick { display: none !important; }
 .btn { display: block; width: 100%; padding: 12px 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--mid); color: var(--bone); font-family: var(--caps); font-weight: 800; font-size: 14px; letter-spacing: 0.22em; text-transform: uppercase; cursor: pointer; text-align: center; transition: background 0.12s, color 0.12s, transform 0.12s; }
 .btn.primary { border-color: #fff; }
 .btn.small { padding: 8px 10px; font-size: 11px; letter-spacing: 0.16em; }
-.btn:hover, .btn.focus, .btn:focus-visible { background: #fff; color: #000; outline: none; }
+.btn.focus, .btn:focus-visible { background: #fff; color: #000; outline: none; }
+@media (hover: hover) { .btn:hover { background: #fff; color: #000; } }
 .btn:active { transform: scale(0.98); }
 .btn[disabled] { opacity: 0.35; pointer-events: none; }
 .version { margin-top: 14px; font-size: 10px; letter-spacing: 0.26em; color: var(--mid); text-align: center; text-transform: uppercase; }
+.version [data-offline] { display: block; margin-top: 5px; font-size: 9px; letter-spacing: 0.16em; color: var(--mid); }
+.version [data-offline]:empty { display: none; }
+.btn.update { border-style: dashed; border-color: #fff; }
+.btn.update small { display: block; margin-top: 2px; font-size: 10px; letter-spacing: 0.2em; opacity: 0.75; }
 .title-art { text-align: center; margin: -4px 0 2px; }
 .title-art, .gate-panel > .gate-eye { filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.55)); }
 .title-art .eye, .gate-eye { display: inline-grid; place-items: center; width: 104px; height: 50px; background: #fff; clip-path: polygon(0% 50%, 5% 41%, 11% 32%, 18% 22%, 26% 13%, 35% 6%, 43% 2%, 50% 1%, 57% 2%, 65% 6%, 74% 13%, 82% 22%, 89% 32%, 95% 41%, 100% 50%, 95% 59%, 89% 68%, 82% 78%, 74% 87%, 65% 94%, 57% 98%, 50% 99%, 43% 98%, 35% 94%, 26% 87%, 18% 78%, 11% 68%, 5% 59%); position: relative; }
@@ -176,10 +181,19 @@ body.paused #touch-buttons, body.paused #stick { display: none !important; }
 .title-art .eye i::after, .gate-eye i::after { content: ''; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 6px; margin-left: -3px; background: #000; border-radius: 50%; }
 @keyframes look { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-18px); } 45% { transform: translateX(16px); } 70% { transform: translateX(-6px); } }
 
+/* onto the Home Screen */
+.install { text-align: center; max-width: 430px; }
+.install img { display: block; margin: 0 auto 10px; border-radius: 19px; border: 1px solid var(--mid); }
+.steps { list-style: none; counter-reset: step; margin: 14px 0 12px; padding: 0; display: grid; gap: 9px; text-align: left; font-size: 14px; line-height: 1.4; color: var(--pale); }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 26px 1fr; gap: 10px; }
+.steps b { color: #fff; }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid #fff; color: #fff; font-family: var(--caps); font-weight: 800; font-size: 12px; transform: rotate(45deg) scale(0.86); }
+.install .saved { font-size: 12px; letter-spacing: 0.06em; color: var(--bone); min-height: 1.4em; }
+
 /* settings rows */
 .rows { display: grid; gap: 6px; }
 .row { display: grid; grid-template-columns: 1fr minmax(150px, 46%); align-items: center; gap: 12px; padding: 7px 10px; border: 1px solid transparent; background: rgba(255, 255, 255, 0.03); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
-.row.focus, .row:hover { border-color: #fff; background: rgba(255, 255, 255, 0.1); }
+.row.focus { border-color: #fff; background: rgba(255, 255, 255, 0.1); }
 .row .val { display: flex; align-items: center; gap: 8px; justify-content: flex-end; font-weight: 800; }
 .row .track { position: relative; flex: 1; height: 8px; background: rgba(255, 255, 255, 0.16); }
 .row .track b { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; }
@@ -343,6 +357,19 @@ body[data-device="touch"] #boss { width: min(46vw, 640px); }
   .title-art .eye i, .gate-eye i { width: 20px; height: 20px; }
 }
 /* landscape phones: the armory keeps its two columns and a squeezed header, so it barely scrolls */
+@media (max-height: 460px) and (min-width: 560px) {
+  .panel.title { padding: 10px 22px; }
+  .title .menu { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+  .title .menu .primary, .title .menu .update { grid-column: 1 / -1; }
+  .title .menu .btn { padding: 10px 8px; font-size: 13px; letter-spacing: 0.16em; }
+  .title .version { margin-top: 8px; }
+  .title .update small { display: inline; margin-left: 12px; }
+  .panel.install { max-width: 620px; padding: 12px 20px 12px 136px; position: relative; text-align: left; }
+  .install img { position: absolute; left: 26px; top: 24px; margin: 0; }
+  .install h2, .install p { text-align: left; }
+  .install .steps { margin: 8px 0; gap: 6px; font-size: 13px; }
+  .install .menu { margin-top: 8px; }
+}
 @media (max-height: 460px) and (min-width: 641px) {
   .panel.armory { padding: 10px 14px; }
   .armory h2 { font-size: 22px; margin: 0; }

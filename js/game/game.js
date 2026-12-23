@@ -29,6 +29,7 @@ import { makeWeapon, GRENADES } from '../items/weapons.js';
 import { UI, resetHudCache } from '../ui/ui.js';
 
 const UP = { x: Math.cos(FAR_ANG), z: Math.sin(FAR_ANG) };   // up-screen on the ground
+const ACROSS = { x: -UP.z, z: UP.x };                         // and to the right
 const LIVE = new Set(['play', 'clear']);                    // the gladiator answers to the player (a cleared round can still be walked and looted)
 
 export const Game = {
@@ -145,12 +146,12 @@ export const Game = {
     run.round = i;
     const def = run.rounds[i - 1];
     G.arena.setPyres(true);
-    G.arena.setVariant(def.floor); Terrain.syncTexture();
+    G.arena.setVariant(def.floor, def.mood); Terrain.syncTexture();
     const rd = makeRound(def);
     G.round = rd;
     p.place(rd.start[0], rd.start[1]);
     p.root.visible = true;
-    cam.tx = p.x; cam.tz = p.z; cam.ty = 0;
+    this.cut = true;
     this.setState('intro');
     this.introDur = def.boss ? 3.4 : 2.6;
     UI.banner(def.boss ? 'The final round' : `Round ${roman(i)} of ${roman(RUN_LENGTH)}`, def.name, def.sub, this.introDur + 0.4);
@@ -368,19 +369,24 @@ export const Game = {
     }
     const f = p.mount || p;
     updateLights(realDt, f.x, Math.max(-1, f.y), f.z);
-    let zoom = (G.round ? G.round.zoom : 0.9) * (p.mount ? 0.9 : 1), ox = 0, oz = 0;
-    if (s === 'intro') { // sweep down from the far wall to the gladiator
-      const k = 1 - smooth(clamp01(this.stateT / (this.introDur * 0.85)));
-      ox = UP.x * 15 * k; oz = UP.z * 15 * k; zoom *= 1 - 0.5 * k;
+    // Not at the gladiator but a little beyond them: that is where trouble comes from, and where the arena is. The nearer
+    // they are to the far wall the less, for then it is all behind them.
+    const u = f.x * UP.x + f.z * UP.z, r = f.x * ACROSS.x + f.z * ACROSS.z, near = s === 'dead' ? 0 : p.exec ? 0.35 : 1;
+    let zoom = (G.round ? G.round.zoom : CAM.play) * (p.mount ? 0.9 : 1), out = (4.2 - 0.22 * u) * near, over = -0.1 * r * near, lift = 0;
+    if (s === 'intro') {
+      const boss = G.round.def.boss, k = 1 - smooth(clamp01((this.stateT - (boss ? 0.55 : 0)) / (this.introDur * (boss ? 0.68 : 0.85))));
+      if (boss) { out += (24 - out) * k; lift = 38 * k; zoom += (0.35 - zoom) * k; }        // the last round begins with the Eye itself, then falls into the pit
+      else { out += 12 * k; zoom *= 1 - 0.5 * k; }                                      // sweep down from the far wall to the gladiator
     } else if (s === 'dead') zoom *= 1.25;
     else if (s === 'armory') zoom *= 0.8;
     else if (p.exec) zoom *= p.exec.kind === 'beast' ? 1.28 : 1.34;           // leans in for the kill
     else if (p.wrath) zoom *= 1.06;
-    const rate = s === 'intro' ? 30 : 6.5;
-    cam.tx = damp(cam.tx, f.x + ox, rate, realDt);
-    cam.tz = damp(cam.tz, f.z + oz, rate, realDt);
-    cam.ty = damp(cam.ty, Math.max(-3, Math.min(3, f.y)) * 0.75, 3, realDt);
-    cam.zoom = damp(cam.zoom, zoom, s === 'intro' ? 30 : p.exec ? 4.5 : 2.6, realDt);
+    const rate = s === 'intro' ? (this.cut ? 1e6 : 30) : 6.5;      // a round begins with a cut, not with a dash across the pit
+    this.cut = false;
+    cam.tx = damp(cam.tx, f.x + UP.x * out + ACROSS.x * over, rate, realDt);
+    cam.tz = damp(cam.tz, f.z + UP.z * out + ACROSS.z * over, rate, realDt);
+    cam.ty = damp(cam.ty, Math.max(-3, Math.min(3, f.y)) * 0.75 + lift, s === 'intro' ? rate : 3, realDt);
+    cam.zoom = damp(cam.zoom, zoom, s === 'intro' ? rate : p.exec ? 4.5 : 2.6, realDt);
     // pause: free look around the player
     if (G.paused) {
       if (Input.panX || Input.panY) {

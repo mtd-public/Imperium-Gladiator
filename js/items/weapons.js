@@ -10,7 +10,7 @@ export const WEAPONS = {
   dagger: { name: 'Dagger', kind: 'melee', anim: 'stab', dmg: 13, range: 1.75, arc: 1.3, time: 0.18, hitAt: 0.4, kb: 2, lunge: 3.6, dur: 50, backstab: 2.2, parry: 0.19, sound: 'swing', hit: 'hit', model: 'dagger' },
   axe: { name: 'War Axe', kind: 'melee', anim: 'chop', dmg: 42, range: 2.55, arc: 2.7, time: 0.62, hitAt: 0.52, kb: 12, lunge: 2.0, dur: 26, heavy: true, sound: 'heavySwing', hit: 'heavyHit', model: 'axe' },
   spear: { name: 'Spear', kind: 'thrown', anim: 'throw', dmg: 46, time: 0.46, hitAt: 0.55, dur: 5, speed: 32, pierce: 2, sound: 'throw', model: 'spear' },
-  laser: { name: 'Las-Pistol', kind: 'gun', anim: 'shoot', dmg: 13, time: 0.15, ammo: 16, speed: 48, proj: 'laser', sound: 'laser', model: 'laser' },
+  laser: { name: 'Laser Pistol', kind: 'gun', anim: 'shoot', dmg: 13, time: 0.15, ammo: 16, speed: 48, proj: 'laser', sound: 'laser', model: 'laser' },
   boltgun: { name: 'Bolt Gun', kind: 'gun', anim: 'shoot', dmg: 36, time: 0.44, ammo: 7, speed: 40, proj: 'bolt', kb: 9, pierce: 1, sound: 'bolt', model: 'boltgun' },
 };
 

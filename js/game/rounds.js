@@ -2,7 +2,7 @@
 // and decides when the round is won. What each round *is* lives in roundlist.js; how it works is here.
 
 import { G } from '../state.js';
-import { ARENA_R as R, FAR_ANG } from '../config.js';
+import { ARENA_R as R, FAR_ANG, CAM } from '../config.js';
 import { THREE, gfx, MAT, setDim, readyLamp } from '../core/gfx.js';
 import { makeRng, TAU, rand, pick, chance, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -37,7 +37,7 @@ export function makeRound(def) {
   const rd = {
     i, def, tier, trapMul: [0.75, 1, 1.15][tier - 1], rng: makeRng(def.seed), t: 0, objective: '', boss: null, bar: null, tokens: tier >= 3 ? 3 : 2, done: false,
     hpMul: 1 + 0.06 * (i - 1), dmgMul: 1 + 0.045 * (i - 1), hazardMul: 1,
-    zoom: 0.9, start: pol(DOWN, 5.5), entry: null, pending: [], spawnT: 0, gateT: [0, 0, 0, 0], idleT: 0,
+    zoom: CAM.play, start: pol(DOWN, 3.5), entry: null, pending: [], spawnT: 0, gateT: [0, 0, 0, 0], idleT: 0,
     waves: [], waveIdx: -1, waveGap: 0, parts: [], begins: [], ends: [],
     // performance this round: decides the credit payout
     perf: { taken: 0, dodges: 0, deflects: 0, flair: 0, kills: 0, streak: 0, earned: 0 }, par: 0,

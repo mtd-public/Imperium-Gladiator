@@ -7,6 +7,7 @@
 //           leap   platforming over the void          gas · lava · rise   the ground is the enemy
 // from    the earliest round it may be drawn for        open   may also be the opening fight
 // calm    nobody to fight: never two of these in a row
+// mood    the light it is fought in (MOODS in palette.js), if not the usual one for its floor
 // kind    the builder in rounds.js that sets it up; every other key is an option for that builder
 
 import { RUN_LENGTH } from '../config.js';
@@ -18,10 +19,10 @@ export const ROUNDS = [
   { id: 'knives', name: 'A Knife Each', sub: 'A gang of cutthroats', fam: 'gang', kind: 'fight', open: true, pool: ['duelist'] },
   { id: 'shieldwall', name: 'The Shield Wall', sub: 'Break the line, or go around it', fam: 'gang', kind: 'fight', open: true, pool: ['swordsman'] },
   { id: 'javelins', name: 'The Javelin Line', sub: 'Keep moving', fam: 'gang', kind: 'fight', from: 2, pool: ['spearman'] },
-  { id: 'brood', name: 'The Brood', sub: 'Widows, from above', fam: 'gang', kind: 'fight', from: 2, pool: ['spider'] },
+  { id: 'brood', name: 'The Brood', sub: 'Widows, from above', fam: 'gang', kind: 'fight', from: 2, pool: ['spider'], mood: 'moon' },
   { id: 'headsmen', name: 'The Headsmen', sub: 'Slow, enormous, and many', fam: 'gang', kind: 'fight', from: 3, pool: ['axeman'] },
-  { id: 'firingsquad', name: 'The Firing Squad', sub: 'Gunners. Close the distance', fam: 'gang', kind: 'fight', from: 3, pool: ['gunner'] },
-  { id: 'arsonists', name: 'The Arsonists', sub: 'They came to burn it all', fam: 'gang', kind: 'fight', from: 3, pool: ['firebrand'], floor: 'stone' },
+  { id: 'firingsquad', name: 'The Crossfire', sub: 'Gunners. Close the distance', fam: 'gang', kind: 'fight', from: 3, pool: ['gunner'] },
+  { id: 'arsonists', name: 'The Arsonists', sub: 'They came to burn it all', fam: 'gang', kind: 'fight', from: 3, pool: ['firebrand'], floor: 'stone', mood: 'lava' },
   { id: 'outriders', name: 'The Outriders', sub: 'Spears from the saddle', fam: 'gang', kind: 'fight', from: 4, pool: ['spiderRider'] },
   { id: 'shiver', name: 'The Shiver', sub: 'Fins in the sand', fam: 'gang', kind: 'fight', from: 4, pool: ['shark'] },
   { id: 'breach', name: 'The Breach', sub: 'Plate armour and bolt guns', fam: 'gang', kind: 'fight', from: 5, pool: ['breacher'], floor: 'stone' },
@@ -29,11 +30,11 @@ export const ROUNDS = [
   // ---- fights ----
   { id: 'rivals', name: 'Blood Rivals', sub: 'The condemned fight for the Eye', fam: 'fight', kind: 'fight', open: true, pool: 'rivals', strikes: 7 },
   { id: 'feeding', name: 'Feeding Time', sub: 'Beasts of the void', fam: 'fight', kind: 'fight', open: true, pool: 'beasts' },
-  { id: 'rabble', name: 'The Rabble', sub: 'Starved, desperate, and far too many', fam: 'fight', kind: 'fight', from: 2, pool: ['duelist', 'swordsman', 'spearman'], waves: 4, load: 1.5, mob: { hp: 0.45, dmg: 0.6, size: 0.93 } },
+  { id: 'rabble', name: 'The Rabble', sub: 'Weak alone. They are not alone', fam: 'fight', kind: 'fight', from: 2, pool: ['duelist', 'swordsman', 'spearman'], waves: 4, load: 1.5, mob: { hp: 0.45, dmg: 0.6, size: 0.93 } },
   { id: 'hounds', name: 'Hunter and Hound', sub: 'Claws in front, javelins behind', fam: 'fight', kind: 'fight', from: 2, pool: ['tiger', 'spearman'] },
   { id: 'melee', name: 'The Melee', sub: 'All against all, on a floor of teeth', fam: 'fight', kind: 'fight', from: 3, pool: 'mixed', waves: 3, twist: 'plates' },
   { id: 'threshing', name: 'The Threshing Floor', sub: 'Mind the blades', fam: 'fight', kind: 'fight', from: 4, pool: 'rivals', twist: 'saws', load: 0.85 },
-  { id: 'wheel', name: 'The Burning Wheel', sub: 'Jump the fire, then strike', fam: 'fight', kind: 'fight', from: 4, pool: 'rivals', twist: 'bars', load: 0.85, floor: 'stone' },
+  { id: 'wheel', name: 'The Burning Wheel', sub: 'Jump the fire, then strike', fam: 'fight', kind: 'fight', from: 4, pool: 'rivals', twist: 'bars', load: 0.85, floor: 'stone', mood: 'lava' },
   { id: 'judged', name: 'Under Judgement', sub: 'The Eye strikes where you stand', fam: 'fight', kind: 'fight', from: 4, pool: 'beasts', strikes: 3.2, load: 0.9 },
   { id: 'tremor', name: 'The Tremor', sub: 'Fight between the shocks', fam: 'fight', kind: 'fight', from: 4, pool: 'mixed', twist: 'shocks', load: 0.85 },
   { id: 'saddle', name: 'The Saddled Beast', sub: 'A mount waits for you. So does a mob', fam: 'fight', kind: 'saddle', from: 3, pool: ['duelist', 'swordsman', 'spearman', 'gunner'], waves: 3, load: 1.6, mob: { hp: 0.7, dmg: 0.75 } },
@@ -42,10 +43,10 @@ export const ROUNDS = [
   { id: 'lightsout', name: 'Lights Out', sub: 'Watch for their eyes', fam: 'fight', kind: 'fight', from: 4, pool: ['duelist', 'spider', 'tiger', 'swordsman'], dark: 0.2, floor: 'stone' },
 
   // ---- elites ----
-  { id: 'duel', name: 'The Duel', sub: 'One rival. The best of them', fam: 'elite', kind: 'elite', from: 3 },
+  { id: 'duel', name: 'The Duel', sub: 'One rival. The best of them', fam: 'elite', kind: 'elite', from: 3, mood: 'throne' },
   { id: 'trials', name: 'Three Trials', sub: 'One at a time, each worse', fam: 'elite', kind: 'elite', from: 5, trials: 3 },
   { id: 'alpha', name: 'King of Beasts', sub: 'The old tiger, and its young', fam: 'elite', kind: 'elder', from: 4, beast: 'tiger', title: 'Old Hunger', size: 1.42, hp: 3.0, young: { size: 0.74, hp: 0.42, dmg: 0.6, speed: 1.08 } },
-  { id: 'broodmother', name: 'The Broodmother', sub: 'Everything here is hers', fam: 'elite', kind: 'elder', from: 5, beast: 'spider', title: 'Mother of Widows', size: 1.36, hp: 2.7, young: { size: 0.6, hp: 0.3, dmg: 0.5, speed: 1.1 }, floor: 'stone' },
+  { id: 'broodmother', name: 'The Broodmother', sub: 'Everything here is hers', fam: 'elite', kind: 'elder', from: 5, beast: 'spider', mood: 'moon', title: 'Mother of Widows', size: 1.36, hp: 2.7, young: { size: 0.6, hp: 0.3, dmg: 0.5, speed: 1.1 }, floor: 'stone' },
 
   // ---- traps ----
   { id: 'gauntlet', name: 'The Gauntlet', sub: 'No foe but the floor', fam: 'trap', kind: 'gauntlet', from: 2, calm: true },
@@ -58,8 +59,8 @@ export const ROUNDS = [
   { id: 'crumbling', name: 'The Crumbling Way', sub: 'Never stand still', fam: 'leap', kind: 'leap', from: 4, calm: true, crumble: 1, drift: 0 },
 
   // ---- gas ----
-  { id: 'miasma', name: 'The Miasma', sub: 'Climb when the gas rises', fam: 'gas', kind: 'miasma', from: 2 },
-  { id: 'breath', name: 'Hold Your Breath', sub: 'Only gas, and fewer ledges each time', fam: 'gas', kind: 'breath', from: 3, calm: true },
+  { id: 'miasma', name: 'The Miasma', sub: 'Climb when it rises', fam: 'gas', kind: 'miasma', from: 2 },
+  { id: 'breath', name: 'Hold Your Breath', sub: 'Only spores, and fewer ledges each time', fam: 'gas', kind: 'breath', from: 3, calm: true },
 
   // ---- lava ----
   { id: 'crucible', name: 'The Crucible', sub: 'The floor is fire', fam: 'lava', kind: 'crucible', from: 2 },
@@ -70,11 +71,13 @@ export const ROUNDS = [
   { id: 'hold', name: 'Hold the Ground', sub: 'Stand on the marked stones until they are yours', fam: 'rise', kind: 'hold', from: 3 },
 ];
 export const FINALS = [
-  { id: 'worm', name: 'The Devourer', sub: 'Final round', fam: 'final', kind: 'worm', boss: true, floor: 'sand' },
-  { id: 'champion', name: "The Imperator's Hand", sub: 'Final round', fam: 'final', kind: 'champion', boss: true, floor: 'sand' },
+  { id: 'worm', name: 'The Devourer', sub: 'Final round', fam: 'final', kind: 'worm', boss: true, floor: 'sand', mood: 'gore' },
+  { id: 'champion', name: "The Imperator's Hand", sub: 'Final round', fam: 'final', kind: 'champion', boss: true, floor: 'sand', mood: 'throne' },
 ];
 // open fights are on sand unless told otherwise; anything built from the floor itself is on stone
 const SANDY = new Set(['gang', 'fight', 'elite']);
+// and every kind of ground has a light of its own
+const MOOD = { gas: 'gas', lava: 'lava', leap: 'void' };
 
 export const ROUND_IDS = [...ROUNDS, ...FINALS].map((r) => r.id);
 const byId = new Map([...ROUNDS, ...FINALS].map((r) => [r.id, r]));
@@ -83,7 +86,8 @@ const byId = new Map([...ROUNDS, ...FINALS].map((r) => [r.id, r]));
 export function roundDef(id, i, seed) {
   const r = byId.get(id);
   if (!r) throw new Error('unknown round ' + id);
-  return { boss: false, ...r, i, seed, floor: r.floor || (SANDY.has(r.fam) ? 'sand' : 'stone') };
+  const floor = r.floor || (SANDY.has(r.fam) ? 'sand' : 'stone');
+  return { boss: false, ...r, i, seed, floor, mood: r.mood || (r.dark ? 'night' : MOOD[r.fam] || (floor === 'sand' ? 'sand' : 'moon')) };
 }
 
 // Ten rounds from a seed. Every run holds four or all five of the set pieces (traps, void, gas, lava,

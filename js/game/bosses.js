@@ -60,18 +60,18 @@ function wormModel() {
         // bone arches: a broad vertebra over the back whose ribs run to points down the flanks
         const arch = (z, rr, w, th, span, v) => {
           const pts = []; for (let j = -8; j <= 8; j++) { const a = (j / 8) * span; pts.push([Math.sin(a) * rr, Math.cos(a) * rr, z - 0.16 * Math.abs(Math.sin(a))]); }
-          g.sweep(pts, (t) => { const q = 1 - Math.abs(t * 2 - 1); return 0.02 + w * Math.pow(q, 0.6); }, { sides: 6, flat: [th, 1], v, up: [0, -1, 0], ink: 0.8 });
+          g.sweep(pts, (t) => { const q = 1 - Math.abs(t * 2 - 1); return 0.02 + w * Math.pow(q, 0.6); }, { sides: 6, flat: [th, 1], v, dye: 'bone', up: [0, -1, 0], ink: 0.8 });
         };
         arch(0.02, r * 1.02, 0.2 * r, 0.62, 2.05, i % 2 ? BONE - 0.1 : BONE);
         arch(-0.42 * r, r * 0.95, 0.07 * r, 1, 1.75, 0.36);
         // belly plates, overlapping like the soles of armoured boots: what you see when it rears up
         for (const [z, w, v] of [[0.3, 0.86, 0.34], [-0.34, 0.8, 0.26]]) {
           const pts = []; for (let j = -5; j <= 5; j++) { const q = PI + (j / 5) * w; pts.push([Math.sin(q) * r * 0.99, Math.cos(q) * r * 0.99, z * r + 0.14 * r * Math.cos((j / 5) * 1.5)]); }
-          g.sweep(pts, (t) => { const q = 1 - Math.abs(t * 2 - 1); return 0.02 + 0.24 * r * Math.pow(q, 0.45); }, { sides: 6, flat: [0.3, 1], v, up: [0, 1, 0], ink: 0.7 });
+          g.sweep(pts, (t) => { const q = 1 - Math.abs(t * 2 - 1); return 0.02 + 0.24 * r * Math.pow(q, 0.45); }, { sides: 6, flat: [0.3, 1], v, dye: 'worm', up: [0, 1, 0], ink: 0.7 });
         }
         // dorsal thorns, tall behind the head and dwindling
         const h = (i % 2 ? 0.7 : 1.25) * r * lerp(1.15, 0.6, i / W_N);
-        g.sweep([[0, r * 0.98, 0.12], [0, r + h * 0.5, 0.02], [0, r + h * 0.9, -0.3 * r], [0, r + h, -0.75 * r]], (t) => 0.17 * r * (1 - t) + 0.008, { sides: 5, flat: [1, 0.7], v: [BONE, 0.3], sm: false });
+        g.sweep([[0, r * 0.98, 0.12], [0, r + h * 0.5, 0.02], [0, r + h * 0.9, -0.3 * r], [0, r + h, -0.75 * r]], (t) => 0.17 * r * (1 - t) + 0.008, { sides: 5, flat: [1, 0.7], v: [BONE, 0.3], dye: 'bone', sm: false });
         for (const s of [-1, 1]) {
           // spiracles: acid-lit slits along the flanks
           if (i < W_N - 1) {
@@ -80,15 +80,15 @@ function wormModel() {
             g.sph(0.11 * r, 6, 5, { p: [c[0] * 1.045, c[1], c[2]], s: [0.4, 1.1, 0.55], c: acid.core, ink: 0 });
           }
           // stars in the hide
-          for (let k = 0; k < 5; k++) { const a = s * (0.25 + rnd() * 1.5), z = (rnd() - 0.5) * W_SP * 0.8, q = 0.018 + rnd() * rnd() * 0.05; g.octa(q, { p: [Math.sin(a) * r * 1.005, Math.cos(a) * r * 1.005, z], v: 2.4, ink: 0, sm: false }); }
+          for (let k = 0; k < 5; k++) { const a = s * (0.25 + rnd() * 1.5), z = (rnd() - 0.5) * W_SP * 0.8, q = 0.018 + rnd() * rnd() * 0.05; g.octa(q, { p: [Math.sin(a) * r * 1.005, Math.cos(a) * r * 1.005, z], v: 2.4, dye: k % 3 ? 'chill' : 'window', ink: 0, sm: false }); }
         }
       });
       // bristle fins: they row in a wave down the body
       if (i > 0 && i < W_N - 1) for (const s of [-1, 1]) {
         const n = (s > 0 ? 'finL' : 'finR') + i;
         g.on(I[n], B[n], () => {
-          g.sweep([[0, 0, 0], [s * 0.45 * r, 0.1 * r, -0.05], [s * 0.85 * r, -0.12 * r, -0.2 * r], [s * 1.1 * r, -0.5 * r, -0.36 * r]], (t) => 0.2 * r * (1 - t) + 0.01, { sides: 5, flat: [0.5, 1.2], v: [0.12, 0.6], sm: false });
-          for (let k = 0; k < 2; k++) g.sweep([[s * 0.2 * r, 0.02, 0.06 - k * 0.16], [s * 0.75 * r, 0.2 * r, 0.14 - k * 0.3], [s * 1.05 * r, 0.06 * r, 0.1 - k * 0.42]], (t) => 0.05 * r * (1 - t) + 0.004, { sides: 4, v: [0.3, 0.92], ink: 0.6 });
+          g.sweep([[0, 0, 0], [s * 0.45 * r, 0.1 * r, -0.05], [s * 0.85 * r, -0.12 * r, -0.2 * r], [s * 1.1 * r, -0.5 * r, -0.36 * r]], (t) => 0.2 * r * (1 - t) + 0.01, { sides: 5, flat: [0.5, 1.2], v: [0.12, 0.6], dye: 'maw', sm: false });
+          for (let k = 0; k < 2; k++) g.sweep([[s * 0.2 * r, 0.02, 0.06 - k * 0.16], [s * 0.75 * r, 0.2 * r, 0.14 - k * 0.3], [s * 1.05 * r, 0.06 * r, 0.1 - k * 0.42]], (t) => 0.05 * r * (1 - t) + 0.004, { sides: 4, v: [0.3, 0.92], dye: 'bone', ink: 0.6 });
         });
       }
     }
@@ -97,49 +97,49 @@ function wormModel() {
       g.sph(0.62, 10, 8, { p: [0, 0.06, -1.55], c: [acid.core, acid.hot], ink: 0 });
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * TAU + 0.26, c = Math.cos(a), q = Math.sin(a);
-        g.sweep([[c * 0.36, q * 0.36, -0.75], [c * 0.72, q * 0.72 + 0.03, -1.2], [c * 0.74, q * 0.74 + 0.06, -1.75], [c * 0.36, q * 0.36 + 0.08, -2.25], [c * 0.05, q * 0.05 + 0.1, -2.5]], (t) => 0.075 * (1 - 0.4 * t), { sides: 5, v: [0.4, BONE] });
+        g.sweep([[c * 0.36, q * 0.36, -0.75], [c * 0.72, q * 0.72 + 0.03, -1.2], [c * 0.74, q * 0.74 + 0.06, -1.75], [c * 0.36, q * 0.36 + 0.08, -2.25], [c * 0.05, q * 0.05 + 0.1, -2.5]], (t) => 0.075 * (1 - 0.4 * t), { sides: 5, v: [0.4, BONE], dye: 'bone' });
       }
-      g.sweep([[0, 0.1, -2.35], [0, 0.22, -2.9], [0, 0.62, -3.35], [0, 1.2, -3.5]], (t) => 0.16 * (1 - t) + 0.008, { sides: 6, v: [0.5, 0.98] });
-      for (const s of [-1, 1]) g.sweep([[s * 0.1, 0.1, -2.4], [s * 0.45, 0.14, -2.75], [s * 0.7, 0.36, -2.95]], (t) => 0.09 * (1 - t) + 0.006, { sides: 5, v: [0.5, 0.95] });
+      g.sweep([[0, 0.1, -2.35], [0, 0.22, -2.9], [0, 0.62, -3.35], [0, 1.2, -3.5]], (t) => 0.16 * (1 - t) + 0.008, { sides: 6, v: [0.5, 0.98], dye: 'bone' });
+      for (const s of [-1, 1]) g.sweep([[s * 0.1, 0.1, -2.4], [s * 0.45, 0.14, -2.75], [s * 0.7, 0.36, -2.95]], (t) => 0.09 * (1 - t) + 0.006, { sides: 5, v: [0.5, 0.95], dye: 'bone' });
     });
     // ---- the head: gullet, teeth, petals, ruff ----
     g.on(I.head, null, () => {
-      g.torus(1.36, 0.16, 6, 18, { p: [0, 0, 0.72], v: 0.3 });
-      g.cyl(1.3, 1.3, 0.05, 18, { p: [0, 0, 0.78], r: [PI / 2, 0, 0], v: 0.015, ink: 0 });
+      g.torus(1.36, 0.16, 6, 18, { p: [0, 0, 0.72], v: 0.3, dye: 'gum' });
+      g.cyl(1.3, 1.3, 0.05, 18, { p: [0, 0, 0.78], r: [PI / 2, 0, 0], v: 0.015, dye: 'maw', ink: 0 });
       for (const [r, hex, z] of [[0.86, acid.deep, 0.81], [0.66, acid.mid, 0.825], [0.46, acid.core, 0.84], [0.24, acid.hot, 0.855]]) g.cyl(r, r, 0.03, 16, { p: [0, 0, z], r: [PI / 2, 0, 0], c: hex, ink: 0 });   // a throat full of light
-      for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU, c = Math.cos(a), q = Math.sin(a), L = k % 2 ? 0.55 : 0.8; g.sweep([[c * 1.2, q * 1.2, 0.76], [c * 1.12, q * 1.12, 0.76 + L * 0.6], [c * 0.86, q * 0.86, 0.76 + L]], (t) => 0.09 * (1 - t) + 0.005, { sides: 5, v: 0.97, ink: 0.7 }); }
-      for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + 0.2, c = Math.cos(a), q = Math.sin(a); g.sweep([[c * 0.92, q * 0.92, 0.8], [c * 0.8, q * 0.8, 1.05], [c * 0.58, q * 0.58, 1.18]], (t) => 0.06 * (1 - t) + 0.004, { sides: 4, v: 0.9, ink: 0.6 }); }
+      for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU, c = Math.cos(a), q = Math.sin(a), L = k % 2 ? 0.55 : 0.8; g.sweep([[c * 1.2, q * 1.2, 0.76], [c * 1.12, q * 1.12, 0.76 + L * 0.6], [c * 0.86, q * 0.86, 0.76 + L]], (t) => 0.09 * (1 - t) + 0.005, { sides: 5, v: 0.97, dye: 'bone', ink: 0.7 }); }
+      for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + 0.2, c = Math.cos(a), q = Math.sin(a); g.sweep([[c * 0.92, q * 0.92, 0.8], [c * 0.8, q * 0.8, 1.05], [c * 0.58, q * 0.58, 1.18]], (t) => 0.06 * (1 - t) + 0.004, { sides: 4, v: 0.9, dye: 'bone', ink: 0.6 }); }
     });
     for (let k = 0; k < W_PET; k++) {        // petals, modelled closed: together they make one bone bud
       const a = (k / W_PET) * TAU + PI / 2, c = Math.cos(a), q = Math.sin(a), bn = I['pet' + k];
       const P = (r, z, tan = 0) => [c * r - q * tan, q * r + c * tan, z];
       const path = [[1.3, 0.62], [1.56, 1.1], [1.62, 1.7], [1.42, 2.35], [1.0, 2.95], [0.5, 3.4], [0.14, 3.72]], m0 = g.count;
       const half = (t) => [0.74, 0.88, 0.92, 0.8, 0.56, 0.28, 0.05];
-      g.loft(path.map(([r, z], j) => [...P(r, z), 1, 0.15 - j * 0.012, half()[j]]), { n: 14, sides: 10, v: BONE, capA: true, capB: true, up: [c, q, 0], bone: bn, sq: 0.9 });
-      g.paint((x, y, z, nx, ny) => (nx * c + ny * q < -0.12 ? 0.06 : Math.abs(-x * q + y * c) < 0.07 && z > 0.9 && z < 3.1 ? 0.2 : undefined), m0);        // black lining, a dark seam down the back
-      g.sweep([P(1.5, 0.7), P(1.8, 1.2), P(1.86, 1.75), P(1.62, 2.45), P(1.14, 3.1)], (t) => 0.06 * (1 - 0.6 * t), { sides: 5, v: 0.97, bone: bn, ink: 0.6 });         // keel
-      for (let j = 0; j < 3; j++) g.sweep([P(1.76 - j * 0.03, 1.15 + j * 0.5), P(2.1 - j * 0.08, 1.05 + j * 0.5), P(2.3 - j * 0.16, 0.82 + j * 0.5)], (t) => 0.075 * (1 - t) + 0.005, { sides: 4, v: [BONE, 0.35], bone: bn, sm: false });
-      g.sweep([P(0.22, 3.6), P(0.1, 3.95), P(-0.16, 4.2)], (t) => 0.1 * (1 - t) + 0.006, { sides: 5, v: 0.98, bone: bn });                                               // the hook at the tip
+      g.loft(path.map(([r, z], j) => [...P(r, z), 1, 0.15 - j * 0.012, half()[j]]), { n: 14, sides: 10, v: BONE, dye: 'bone', capA: true, capB: true, up: [c, q, 0], bone: bn, sq: 0.9 });
+      g.paint((x, y, z, nx, ny) => (nx * c + ny * q < -0.12 ? [0.06, 'maw'] : Math.abs(-x * q + y * c) < 0.07 && z > 0.9 && z < 3.1 ? 0.2 : undefined), m0);        // a lining of raw flesh, a dark seam down the back
+      g.sweep([P(1.5, 0.7), P(1.8, 1.2), P(1.86, 1.75), P(1.62, 2.45), P(1.14, 3.1)], (t) => 0.06 * (1 - 0.6 * t), { sides: 5, v: 0.97, dye: 'bone', bone: bn, ink: 0.6 });         // keel
+      for (let j = 0; j < 3; j++) g.sweep([P(1.76 - j * 0.03, 1.15 + j * 0.5), P(2.1 - j * 0.08, 1.05 + j * 0.5), P(2.3 - j * 0.16, 0.82 + j * 0.5)], (t) => 0.075 * (1 - t) + 0.005, { sides: 4, v: [BONE, 0.35], dye: 'bone', bone: bn, sm: false });
+      g.sweep([P(0.22, 3.6), P(0.1, 3.95), P(-0.16, 4.2)], (t) => 0.1 * (1 - t) + 0.006, { sides: 5, v: 0.98, dye: 'bone', bone: bn });                                               // the hook at the tip
       for (const s of [-1, 1]) for (let j = 0; j < 5; j++) {                                                                                                         // teeth down both edges, folded inward
         const u = j / 4, r = lerp(1.44, 0.72, u * u), z = lerp(1.1, 3.05, u), w = s * lerp(0.76, 0.34, u), L = 0.5 - 0.2 * u;
-        g.sweep([P(r - 0.06, z, w), P(r - L * 0.6, z + 0.08, w * 0.86), P(r - L, z + 0.18, w * 0.66)], (t) => 0.075 * (1 - t) + 0.004, { sides: 4, v: 0.97, bone: bn, ink: 0.6 });
+        g.sweep([P(r - 0.06, z, w), P(r - L * 0.6, z + 0.08, w * 0.86), P(r - L, z + 0.18, w * 0.66)], (t) => 0.075 * (1 - t) + 0.004, { sides: 4, v: 0.97, dye: 'bone', bone: bn, ink: 0.6 });
       }
     }
-    g.on(I.ruff, B.ruff, () => {             // a ruff of thorns strung with torn membrane: a black sun behind the bud
+    g.on(I.ruff, B.ruff, () => {             // a ruff of thorns strung with torn membrane, spread like a fan behind the bud
       const N = 14, len = (k) => (k % 2 ? 1.55 : 2.35), rib = [];
       for (let k = 0; k < N; k++) {
         const a = (k / N) * TAU + PI / 2, c = Math.cos(a), q = Math.sin(a), L = len(k) * (1 + 0.16 * q);
         const pts = [[c * 1.34, q * 1.34, 0.1], [c * (1.4 + L * 0.45), q * (1.4 + L * 0.45), 0.12], [c * (1.4 + L * 0.85), q * (1.4 + L * 0.85), -0.22], [c * (1.35 + L), q * (1.35 + L), -0.75]];
-        g.sweep(pts, (t) => 0.13 * (1 - t) + 0.008, { sides: 5, v: [0.45, 0.97] }); rib.push(pts);
+        g.sweep(pts, (t) => 0.13 * (1 - t) + 0.008, { sides: 5, v: [0.45, 0.97], dye: 'bone' }); rib.push(pts);
       }
       for (let k = 0; k < N; k++) {
         const A = rib[k], Bq = rib[(k + 1) % N], sag = (p, r, z) => { const m = [(p[0] + r[0]) / 2, (p[1] + r[1]) / 2, (p[2] + r[2]) / 2 + z]; return [m[0] * 0.9, m[1] * 0.9, m[2]]; };
-        const web = (x, y, z, v) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...x, ...y, ...z, ...x, ...z, ...y]), 3)); geo.computeVertexNormals(); g.add(geo, { v, ink: 0, sm: false }); };
+        const web = (x, y, z, v) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...x, ...y, ...z, ...x, ...z, ...y]), 3)); geo.computeVertexNormals(); g.add(geo, { v, dye: 'maw', ink: 0, sm: false }); };
         const m0 = sag(A[0], Bq[0], 0), m1 = sag(A[1], Bq[1], 0.04);
         web(A[0], A[1], m1, 0.2); web(A[0], m1, m0, 0.16); web(m0, m1, Bq[0], 0.16); web(Bq[0], m1, Bq[1], 0.2);
       }
     });
-  }, { hide: 0.7, gloss: (v) => (v < 0.4 ? 0.9 : 0.5) });
+  }, { hide: 0.7, dye: 'abyss', gloss: (v) => (v < 0.4 ? 0.9 : 0.5) });
   return WM;
 }
 

@@ -25,11 +25,9 @@ const STYLE = {
   dagger: { pose: 'xThrust', reach: 1.02, fall: 1 },
   axe: { pose: 'xChop', reach: 1.4, fall: 2 },
   spear: { pose: 'xImpale', reach: 1.55, fall: 1 },
-  laser: { pose: 'xShot', reach: 1.5, fall: 1, shot: true },
-  boltgun: { pose: 'xShot', reach: 1.62, fall: 3, shot: true },
-  club: { pose: 'xChop', reach: 1.1, fall: 2 },            // a gun with nothing left in it
+  gun: { pose: 'xChop', reach: 1.1, fall: 2 },             // brought down like a club: nobody is shot on their knees here
 };
-const styleOf = (p) => { const w = p.weapon; return !w ? 'fists' : w.def.kind === 'gun' && w.ammo <= 0 ? 'club' : w.type; };
+const styleOf = (p) => { const w = p.weapon; return !w ? 'fists' : w.def.kind === 'gun' ? 'gun' : w.type; };
 
 const DUR = 0.95, HIT = 0.42, STEP_IN = 0.15;              // a rival: seconds for the move, until the blow, and to step in
 const LEAP = 0.5, DRIVE = 0.42, STAND = 0.55;              // a beast: in the air, bearing down, standing over it
@@ -77,8 +75,8 @@ export function beginExecution(p, e) {
     const side = Math.abs(angDiff(to, RIGHT)) < Math.PI / 2 ? RIGHT : RIGHT + Math.PI, a = side + clamp(angDiff(side, to), -0.65, 0.65);
     const fits = (q) => clear(e.x - Math.cos(q) * X.reach, e.z - Math.sin(q) * X.reach, e.y);
     if (fits(a)) X.ang = a; else if (!fits(to)) X.stay = true;
-    const A = p.rig.anim, up = e.rig.scale, chest = 1.03 * up, brow = 1.27 * up;
-    A.pitch = S.shot ? Math.atan2(1.6 - brow, X.reach - 0.5) : Math.atan2(1.16 - chest, X.reach - 0.55);
+    const A = p.rig.anim, up = e.rig.scale, chest = 1.03 * up;
+    A.pitch = Math.atan2(1.16 - chest, X.reach - 0.55);
     FX.dust(p.x, p.z, 4, p.y + 0.1);
   } else {
     Audio.play('jump'); FX.dust(p.x, p.z, 8, p.y + 0.1, 4);
@@ -163,7 +161,7 @@ function strike(p, X) {
   const e = X.e, beastly = X.kind === 'beast', S = X.S, c = Math.cos(X.ang), s = Math.sin(X.ang), up = e.rig ? e.rig.scale : 1;
   X.hit = true;
   const foes = G.enemies.reduce((n, q) => n + (q.alive && !q.gift && !q.proxy ? 1 : 0), 0), big = beastly || e.boss || foes <= 1;
-  const chest = beastly ? p.y - 0.1 : e.y + (S.shot ? 1.27 : 1.0) * up, gy = Terrain.heightAt(e.x, e.z);
+  const chest = beastly ? p.y - 0.1 : e.y + up, gy = Terrain.heightAt(e.x, e.z);
   const moving = Terrain.blockAt(e.x, e.z), ground = moving ? (moving.moveA ? null : () => Terrain.heightAt(e.x, e.z)) : undefined;
 
   // ink: black, with a few white flecks, flung the way the blow went
@@ -173,10 +171,8 @@ function strike(p, X) {
   const out = beastly || S.fall === 2 ? 0 : 1.1;
   if (ground !== null && gy > -3) FX.splat(e.x + c * out, gy, e.z + s * out, (beastly ? 2.9 : 1.75) * Math.max(1, up * 0.9), { ang: X.ang, ground });
 
-  if (S.shot) {
-    const look = shotLook(p.weapon.def.proj, 'player');
-    if (beastly) muzzleFlash(p.x + Math.cos(p.facing) * 0.5, p.y + 0.35, p.z + Math.sin(p.facing) * 0.5, p.facing, look, 8);
-    else muzzleFlash(p.x + c * 1.0, p.y + 1.45, p.z + s * 1.0, X.ang, look, 8);
+  if (beastly && p.weapon && p.weapon.def.kind === 'gun' && p.weapon.ammo > 0) {        // into the back of a beast it goes off as well
+    muzzleFlash(p.x + Math.cos(p.facing) * 0.5, p.y + 0.35, p.z + Math.sin(p.facing) * 0.5, p.facing, shotLook(p.weapon.def.proj, 'player'), 8);
     Audio.play(p.weapon.def.sound);
   }
   if (beastly) { FX.ring(e.x, e.z, 0.6, e.r + 3.4, 0.4, { y: gy }); FX.dust(e.x, e.z, 18, gy + 0.1, 7); }

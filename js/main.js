@@ -15,7 +15,7 @@ export async function start(report) {
   loadSettings();
   Profile.load();
   initGfx(document.getElementById('game'), G.settings.quality, G.settings.picture);
-  applyPigment(G.settings.pigment);
+  applyPigment(G.settings.colour);
   initInput(document.body);
   Game.init();
   try { await warmUp(report); } catch (e) { console.warn('warm-up skipped:', e); }      // it only saves stutter: the game runs without it

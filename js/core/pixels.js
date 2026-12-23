@@ -16,7 +16,7 @@ const VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
 // Everything here is in the values the eye sees (sRGB), as they were written by the scene's own shaders. The alpha of
 // the picture says what a pixel is (see inkPatch in gfx.js): ink, the skin of an inked model, or the set.
 const DEVELOP = /* glsl */`
-uniform sampler2D tCol, tDep; uniform ivec2 uSize; uniform vec2 uGrid; uniform float uRange, uTexel, uInner, uRim, uLift, uLight, uDark; uniform vec2 uSkin, uSet;
+uniform sampler2D tCol, tDep; uniform ivec2 uSize; uniform vec2 uGrid; uniform float uRange, uTexel, uInner, uRim, uLift, uLight, uDark, uColour; uniform vec2 uSkin, uSet; uniform vec3 uRimCol, uLine;
 vec4 pic(ivec2 p) { return texelFetch(tCol, clamp(p, ivec2(0), uSize - 1), 0); }
 float depth(ivec2 p) { return texelFetch(tDep, clamp(p, ivec2(0), uSize - 1), 0).x * uRange; }             // metres from the camera
 float bayer(vec2 p) {             // 0..1 in sixteen steps
@@ -26,28 +26,36 @@ float bayer(vec2 p) {             // 0..1 in sixteen steps
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy), side[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
   vec4 t = pic(p); vec3 c = t.rgb; float d = depth(p), k[4];
-  bool ink = t.a < 0.25, skin = !ink && t.a < 0.75;
+  bool ink = t.a < 0.25, skin = !ink && t.a < 0.75, own = uColour > 0.5 && (abs(t.a - 0.625) < 0.06 || abs(t.a - 0.875) < 0.06);      // own: fire, shots, lit eyes. They keep their own drawing
   if (ink) {                      // around a figure the line is black; inside it, only a darker shade of what it divides
     vec3 sum = vec3(0.0); float n = 0.0; bool open = false;
     for (int i = 0; i < 4; i++) {
       vec4 q = pic(p + side[i]);
       if (q.a >= 0.75 || depth(p + side[i]) - d > 0.9) open = true; else if (q.a >= 0.25) { sum += q.rgb; n += 1.0; }
     }
-    c = open || n < 0.5 ? vec3(0.0) : sum / n * uInner;
+    c = open || n < 0.5 ? uLine : mix(vec3(1.0), vec3(0.86, 0.78, 1.06), uColour) * sum / n * uInner;
   }
   float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), v = hi;
-  float grey = 1.0 - smoothstep(0.3, 0.6, (hi - lo) / max(hi, 0.001));                                    // fire and shots keep their own drawing
+  float grey = own ? 0.0 : mix(1.0 - smoothstep(0.3, 0.6, (hi - lo) / max(hi, 0.001)), 1.0, uColour), light = 0.0, dark = 0.0, rim = 0.0;
   if (!ink && hi > 0.055) {
     for (int i = 0; i < 4; i++) k[i] = pic(p + side[i]).a < 0.25 ? 0.0 : depth(p + side[i]) - d;           // what lies beyond a line of ink is another matter
     float h = k[0] + k[1], u = k[2] + k[3], bend = abs(h) > abs(u) ? h : u, least = uTexel * 0.55, far = uTexel * 9.0;      // how the surface folds here; beyond \`far\` it is not a fold but a gap
-    if (bend > least && bend < far) v += uLight * grey * (0.35 + 0.65 * hi);
-    else if (bend < -least && bend > -far) v -= uDark * grey * hi;
+    if (bend > least && bend < far) light = grey * (0.35 + 0.65 * hi);
+    else if (bend < -least && bend > -far) dark = grey;
+    v += uLight * light - uDark * dark * hi;
     if (skin) {
       v = mix(v, pow(v, uLift), grey);                                                                      // the dark figures are lifted a little out of the dark,
       ivec2 up[3] = ivec2[3](ivec2(-1, 1), ivec2(0, 1), ivec2(-1, 0)); float lit = 0.0;                    // and have a thin bright edge on the side the light comes from
       for (int i = 0; i < 3; i++) if (pic(p + up[i]).a < 0.25 && depth(p + up[i] * 3) - d > 0.5) lit += i == 0 ? 0.4 : 0.6;
-      v += uRim * grey * min(lit, 1.0) * smoothstep(0.03, 0.12, hi);
+      rim = grey * min(lit, 1.0) * smoothstep(0.03, 0.12, hi);
+      v += uRim * rim;
     }
+  }
+  if (uColour > 0.5) {            // the dyes have mixed the tones already (dyed() in gfx.js): all that is left is to draw on them, light lines in the colour of the light
+    c = pow(c, vec3(skin ? uLift : 1.0));
+    c = mix(c, uRimCol, light * uLight * 1.1); c *= mix(vec3(1.0), vec3(0.62, 0.52, 0.74), dark * uDark * 1.6); c = mix(c, uRimCol, rim * uRim * 1.5);
+    gl_FragColor = vec4(c, 1.0);
+    return;
   }
   vec2 s = skin || ink ? uSkin : uSet;                                                                    // how many greys, and how wide the dither between two of them
   float q = floor(clamp(v, 0.0, 1.0) * s.x + 0.5 + (bayer(vec2(p) + uGrid) - 0.5) * s.y) / s.x;
@@ -73,7 +81,7 @@ const likeScreen = (t) => { t.isXRRenderTarget = true; t.texture.colorSpace = TH
 const NEAREST = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
 function passes() {
   if (develop) return;
-  develop = pass(DEVELOP, { tCol: { value: null }, tDep: { value: null }, uSize: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() }, uRange: { value: 1 }, uTexel: { value: 1 }, uInner: { value: 0 }, uRim: { value: 0 }, uLift: { value: 1 }, uLight: { value: 0 }, uDark: { value: 0 }, uSkin: { value: [16, 0] }, uSet: { value: [16, 0] } });
+  develop = pass(DEVELOP, { tCol: { value: null }, tDep: { value: null }, uSize: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() }, uRange: { value: 1 }, uTexel: { value: 1 }, uInner: { value: 0 }, uRim: { value: 0 }, uLift: { value: 1 }, uLight: { value: 0 }, uDark: { value: 0 }, uSkin: { value: [16, 0] }, uSet: { value: [16, 0] }, uColour: Pixels.colour, uRimCol: { value: new THREE.Color(1, 1, 1) }, uLine: { value: new THREE.Color(0, 0, 0) } });
   show = pass(SHOW, { tPic: { value: null }, uPic: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector2() }, uK: { value: 1 } });
 }
 
@@ -82,8 +90,11 @@ export const Pixels = {
   k: 2,                           // screen pixels to one of these
   texel: 1 / 30,                  // metres to one of these, at the zoom of the moment
   tune: { skin: [16, 0.3], set: [14, 0.45], inner: 0.45, rim: 0.3, lift: 0.78, light: 0.12, dark: 0.3 },
+  hues: { skin: [16, 0.45], set: [16, 0.7], inner: 0.5, rim: 0.34, lift: 0.9, light: 0.16, dark: 0.3 },      // the same, in colour
+  // shared with the scene's own shaders, which mix the tones of a dyed surface themselves (dyed() in gfx.js)
+  grid: { value: new THREE.Vector2() }, steps: { value: new THREE.Vector4() }, colour: { value: 1 }, rim: null, line: new THREE.Color(0.03, 0.015, 0.055),
 
-  set(mode) { this.on = mode in FINE; this.fine = FINE[mode] || 0; this.free(); },
+  set(mode) { this.on = mode in FINE; this.fine = FINE[mode] || 0; this.steps.value.set(0, 0, 0, 0); this.free(); },
 
   // called when the canvas changes size. unit: screen pixels to a metre at the game's own zoom
   resize(W, H, unit) {
@@ -122,10 +133,14 @@ export const Pixels = {
     const { left, right, top, bottom } = camera;
     camera.left = (-w / 2 - fa) * t; camera.right = (w / 2 - fa) * t; camera.bottom = (-h / 2 - fb) * t; camera.top = (h / 2 - fb) * t;
     camera.updateProjectionMatrix();
+    const T = this.colour.value ? this.hues : this.tune;
+    this.grid.value.set(mod4(ga - w / 2), mod4(gb - h / 2)); this.steps.value.set(...T.skin, ...T.set);
     renderer.setRenderTarget(first); renderer.render(scene, camera);
     camera.left = left; camera.right = right; camera.top = top; camera.bottom = bottom; camera.updateProjectionMatrix();
-    const D = develop.u, T = this.tune;
-    D.uGrid.value.set(mod4(ga - w / 2), mod4(gb - h / 2)); D.uRange.value = camera.far - camera.near; D.uTexel.value = t;
+    const D = develop.u;
+    if (this.rim) D.uRimCol.value.copy(this.rim);
+    if (this.colour.value) D.uLine.value.copy(this.line); else D.uLine.value.setRGB(0, 0, 0);
+    D.uGrid.value.copy(this.grid.value); D.uRange.value = camera.far - camera.near; D.uTexel.value = t;
     D.uSkin.value = T.skin; D.uSet.value = T.set; D.uInner.value = T.inner; D.uRim.value = T.rim; D.uLift.value = T.lift; D.uLight.value = T.light; D.uDark.value = T.dark;
     renderer.setRenderTarget(second); renderer.render(develop.scene, eye);
     this.lay(renderer, second, w / 2 + fa - this.W / (2 * k), h / 2 + fb - this.H / (2 * k), k);

@@ -10,7 +10,7 @@
 // (they lie on the ground), Warnings (where a blow is about to land) and Arcs (blades). fx.js is the way in
 // for the rest of the game.
 
-import { THREE, gfx, tint, FIRES } from './gfx.js';
+import { THREE, gfx, tint, dyeAt, FIRES } from './gfx.js';
 import { Pixels } from './pixels.js';
 import { ACCENT } from '../config.js';
 import { TAU, clamp01 } from './util.js';
@@ -47,15 +47,27 @@ const PALS = {
   dust: [0x4a4a4f, 0x77777d, 0xa0a0a6, 0xc8c8ce],
   white: [0x9b9ba0, 0xe4e4e8, 0xffffff, 0xffffff],
 };
+// In colour, what is only smoke, dust or steel takes its tones from the dyes of palette.js, and so from the mood of the round.
+const DYED = { smoke: ['smoke', 0.07, 0.2, 0.34, 0.52], dust: ['sand', 0.34, 0.5, 0.64, 0.8], white: ['bone', 0.62, 0.86, 1, 1] };
 const PAL = {};
 Object.keys(PALS).forEach((k, i) => { PAL[k] = i; });
 
 const U = {       // uniforms, shared by reference
   uNoise: { value: null }, uTime: { value: 0 }, uDim: { value: 1 }, uInvDepth: { value: 1 }, uSoft: { value: 1 }, uGrain: { value: 0 },
   uPal: { value: [] },
+  uOwn: { value: 1 }, uInk: { value: new THREE.Color(0, 0, 0) }, uWarn: { value: new THREE.Color(1, 1, 1) }, uFog: { value: [new THREE.Color(0.3, 0.3, 0.3), new THREE.Color(0.62, 0.62, 0.62)] },
 };
+function mixPalettes() {
+  Object.entries(PALS).forEach(([name, hexes], i) => hexes.forEach((hex, k) => {
+    const d = DYED[name], c = (d && dyeAt(d[0], d[k + 1])) || tint(hex);
+    U.uPal.value[i * 4 + k].set(c.r, c.g, c.b);
+  }));
+  const on = gfx.colour.value;
+  if (on) { dyeAt('smoke', 0.03, U.uInk.value); dyeAt('bone', 1, U.uWarn.value); dyeAt('haunt', 0.34, U.uFog.value[0]); dyeAt('haunt', 0.7, U.uFog.value[1]); }
+  else { U.uInk.value.setRGB(0, 0, 0); U.uWarn.value.setRGB(1, 1, 1); U.uFog.value[0].setRGB(0.3, 0.3, 0.3); U.uFog.value[1].setRGB(0.62, 0.62, 0.62); }
+}
 const HEAD = /* glsl */`
-uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth, uSoft, uGrain; uniform vec3 uPal[${Object.keys(PALS).length * 4}];
+uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth, uSoft, uGrain, uOwn; uniform vec3 uInk, uWarn, uFog[2], uPal[${Object.keys(PALS).length * 4}];
 float ramp(float edge, float v) { return clamp((v - edge) / max(fwidth(v) * uSoft, 1e-4) + 0.5, 0.0, 1.0); }      // a hard edge, one pixel soft (or not at all: see pixels.js)
 float bayer(vec2 p) {             // 0..1 in sixteen steps
   vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0);
@@ -192,9 +204,9 @@ void main() {
   float cover = ramp(0.0, f);
   if (cover < 0.02) discard;
   float ink = 1.0 - ramp(min(rim, 0.3), f);
-  col *= 1.0 - ink;
+  col = mix(col, uInk, ink);
   gl_FragDepth = gl_FragCoord.z - size * mix(push, -0.3, step(0.5, ink)) * uInvDepth;
-  gl_FragColor = vec4(col, cover);
+  gl_FragColor = vec4(col, cover * uOwn);
   #include <colorspace_fragment>
 }`;
 
@@ -315,8 +327,8 @@ void main() {
   } else { f = 1.0 - max(abs(p.x), abs(p.y)); col *= uDim; }                                 // ---- a petal, a scrap
   float cover = ramp(0.0, f);
   if (cover < 0.02) discard;
-  col *= rim > 0.0 ? ramp(min(rim, 0.4), f) : 1.0;
-  gl_FragColor = vec4(col, cover);
+  col = mix(uInk, col, rim > 0.0 ? ramp(min(rim, 0.4), f) : 1.0);
+  gl_FragColor = vec4(col, cover * uOwn);
   #include <colorspace_fragment>
 }`;
 export const Bits = {
@@ -510,7 +522,7 @@ void main() {
   float a = max(max(fill, edge * 0.85), line * 0.95) * (1.0 - far), dark = ink * (1.0 - line) * 0.55 * (1.0 - far);
   a = max(a, dark) * vExt.y;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(vec3(dark > max(fill, line) ? 0.0 : 1.0), a);
+  gl_FragColor = vec4(dark > max(fill, line) ? uInk : uWarn, a);
   #include <colorspace_fragment>
 }`;
 export const Warnings = {
@@ -561,7 +573,7 @@ void main() {
   float ink = ramp(-0.05 / (vR * (1.0 - vExt.z)), f) * ramp(0.955, v);
   float a = max(body, ink * 0.9) * vExt.x;
   if (a < 0.02) discard;
-  gl_FragColor = vec4(vec3(1.0 - ink), a);
+  gl_FragColor = vec4(mix(uWarn, uInk, ink), a);
   #include <colorspace_fragment>
 }`;
 export const Arcs = {
@@ -655,7 +667,7 @@ void main() {
   n += (uK - 1.0) * 0.6;
   float a = ramp(0.36, n) * 0.24 + ramp(0.48, n) * 0.18 + ramp(0.6, n) * 0.16;
   float line = 1.0 - min(1.0, min(abs(n - 0.48), min(abs(n - 0.6), abs(n - 0.36))) / max(fwidth(n) * 1.1, 1e-4));
-  vec3 col = mix(vec3(0.3), vec3(0.62), smoothstep(0.36, 0.62, n)) * (1.0 - 0.6 * line) * uDim;
+  vec3 col = mix(uFog[0], uFog[1], smoothstep(0.36, 0.62, n)) * (1.0 - 0.6 * line) * uDim;
   gl_FragColor = vec4(col, min(0.92, a + line * 0.22) * min(1.0, uK * 1.6));
   #include <colorspace_fragment>
 }`,
@@ -665,7 +677,8 @@ void main() {
 // ---------------------------------------------------------------- setting up
 export function initSprites() {
   U.uNoise.value = gfx.noise.value = noiseTexture();
-  U.uPal.value = Object.values(PALS).flat().map((h) => { const c = tint(h); return new THREE.Vector3(c.r, c.g, c.b); });
+  U.uPal.value = Object.values(PALS).flat().map(() => new THREE.Vector3());
+  mixPalettes(); gfx.onMood.push(mixPalettes);
   U.uInvDepth.value = 1 / (gfx.camera.far - gfx.camera.near);
   const strip = [], ix = [];
   for (let i = 0; i <= SEG; i++) { strip.push(i / SEG, 0, 0, i / SEG, 1, 0); if (i < SEG) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
@@ -680,7 +693,7 @@ export function initSprites() {
 let clock = 0;
 export function updateSprites(dt, x, z, view) {
   clock = (clock + dt) % 1000;
-  U.uSoft.value = Pixels.on ? 0.01 : 1; U.uGrain.value = Pixels.on ? 0.14 : 0;
+  U.uSoft.value = Pixels.on ? 0.01 : 1; U.uGrain.value = Pixels.on ? 0.14 : 0; U.uOwn.value = Pixels.on && gfx.colour.value ? 0.875 : 1;      // see `own` in pixels.js
   U.uTime.value = Pixels.on ? Math.floor(clock * BEAT) / BEAT : clock;
   U.uDim.value = 0.2 + 0.8 * gfx.dim;
   Lights.update(dt, x, z, view);

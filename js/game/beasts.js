@@ -17,6 +17,7 @@ import { Crowd } from '../world/crowd.js';
 import { makeHumanoid } from '../actors/humanoid.js';
 import { bakeModel, instance } from '../actors/rig.js';
 import { headBones, tigerHead, eyeSpot } from '../actors/tigerhead.js';
+import { widowModel, widowSaddle, L1, L2, W_BODY, LEG_ANG, LEG_R, EYES, legHip } from '../actors/widow.js';
 import { weaponModel } from '../items/models.js';
 import { TYPES, spawnEnemy, stalk, nearWall } from './enemy.js';
 import { hurtPlayerArc, hurtPlayerCircle, hitEnemiesInArc, nearestEnemy } from './combat.js';
@@ -134,7 +135,7 @@ function tigerModel() {
     // ---- legs: long, hard-jointed, ending in hooked claws ----
     const paw = (kb, kn, y, z, sc) => g.on(kb, kn, () => {
       g.sph(0.16 * sc, 7, 5, { p: [0, y, z], s: [0.92, 0.52, 1.25], v: 0.1 });
-      for (const k of [-1, 0, 1]) g.sweep([[k * 0.09 * sc, y + 0.02, z + 0.14], [k * 0.1 * sc, y + 0.03, z + 0.26], [k * 0.1 * sc, y - 0.06, z + 0.34]], (t) => 0.034 * (1 - t) + 0.004, { sides: 4, v: 0.97, ink: 0.6 });
+      for (const k of [-1, 0, 1]) g.sweep([[k * 0.09 * sc, y + 0.02, z + 0.14], [k * 0.1 * sc, y + 0.03, z + 0.26], [k * 0.1 * sc, y - 0.06, z + 0.34]], (t) => 0.034 * (1 - t) + 0.004, { sides: 4, v: 0.97, dye: 'bone', ink: 0.6 });
     });
     for (const s of [1, -1]) {
       const fh = B[s > 0 ? 'FLh' : 'FRh'], fk = B[s > 0 ? 'FLk' : 'FRk'], FH = I[s > 0 ? 'FLh' : 'FRh'], FK = I[s > 0 ? 'FLk' : 'FRk'];
@@ -160,7 +161,7 @@ function tigerModel() {
       for (let i = 0; i <= 22; i++) { const a = (i / 22) * TAU * 1.55, rr = 0.42 * (1 - (i / 22) * 0.84); sp.push([0, 0.42 - rr * Math.cos(a), -0.02 - rr * Math.sin(a)]); }
       g.sweep(sp, (t) => 0.075 - 0.055 * t, { sides: 5, band: (i) => (i % 3 === 1 ? DARK : PALE), capB: true });
     });
-  }, { hide: 0.35 });
+  }, { hide: 0.35, dye: 'tiger' });
   return TG;
 }
 
@@ -168,17 +169,17 @@ function tigerModel() {
 let TSADDLE = null;
 function tigerSaddle() {
   if (TSADDLE) return TSADDLE;
-  const g = new Geo({ ink: 0.026, smooth: true });
+  const g = new Geo({ ink: 0.026, smooth: true, dye: 'leather' });
   for (const [z, w] of [[0.36, 0.05], [-0.16, 0.05]]) g.torus(1, w, 4, 16, { p: [0, 0.0, z], s: [z > 0 ? 0.36 : 0.27, z > 0 ? 0.46 : 0.38, 1], v: 0.12, ink: 0.6 });                 // girths
-  g.loft([[0, 0.05, 0.52, 0.42, 1.06, 1], [0, 0.03, 0.28, 0.36, 1.12, 1], [0, 0.0, 0.04, 0.27, 1.3, 1], [0, 0.03, -0.24, 0.34, 1.12, 1]], { n: 9, sides: 12, v: 0.2, capA: false, capB: false, up: [0, 1, 0] });     // blanket
+  g.loft([[0, 0.05, 0.52, 0.42, 1.06, 1], [0, 0.03, 0.28, 0.36, 1.12, 1], [0, 0.0, 0.04, 0.27, 1.3, 1], [0, 0.03, -0.24, 0.34, 1.12, 1]], { n: 9, sides: 12, v: 0.26, dye: 'tyrian', capA: false, capB: false, up: [0, 1, 0] });     // blanket
   g.sph(0.24, 10, 6, { p: [0, 0.36, 0.1], s: [0.95, 0.42, 1.35], v: 0.42 });
-  g.torus(0.17, 0.045, 5, 12, { p: [0, 0.4, 0.4], r: [0.25, 0, 0], s: [1, 1.05, 1], v: 0.7 }, PI);
-  g.torus(0.2, 0.05, 5, 12, { p: [0, 0.38, -0.2], r: [-0.3, 0, 0], s: [1, 1.15, 1], v: 0.7 }, PI);
-  g.sph(0.05, 6, 5, { p: [0, 0.6, 0.45], v: 1.4, ink: 0.6 });
+  g.torus(0.17, 0.045, 5, 12, { p: [0, 0.4, 0.4], r: [0.25, 0, 0], s: [1, 1.05, 1], v: 0.7, dye: 'brass' }, PI);
+  g.torus(0.2, 0.05, 5, 12, { p: [0, 0.38, -0.2], r: [-0.3, 0, 0], s: [1, 1.15, 1], v: 0.7, dye: 'brass' }, PI);
+  g.sph(0.05, 6, 5, { p: [0, 0.6, 0.45], v: 1.4, dye: 'brass', ink: 0.6 });
   for (const s of [-1, 1]) {
     g.sweep([[s * 0.3, 0.1, 0.14], [s * 0.37, -0.12, 0.16], [s * 0.38, -0.34, 0.16]], 0.022, { sides: 4, v: 0.1, ink: 0.5 });
-    g.torus(0.075, 0.016, 4, 9, { p: [s * 0.385, -0.42, 0.16], r: [0, PI / 2, 0], v: 0.8, ink: 0.5 });      // stirrups
-    for (let k = 0; k < 3; k++) g.cone(0.03, 0.1, 4, { p: [s * (0.33 + k * 0.015), 0.0 - k * 0.1, 0.44 - k * 0.24], r: [0, 0, -s * 1.7], v: 0.9, sm: false, ink: 0.5 });       // bone fringe
+    g.torus(0.075, 0.016, 4, 9, { p: [s * 0.385, -0.42, 0.16], r: [0, PI / 2, 0], v: 0.8, dye: 'brass', ink: 0.5 });      // stirrups
+    for (let k = 0; k < 3; k++) g.cone(0.03, 0.1, 4, { p: [s * (0.33 + k * 0.015), 0.0 - k * 0.1, 0.44 - k * 0.24], r: [0, 0, -s * 1.7], v: 0.9, dye: 'bone', sm: false, ink: 0.5 });       // bone fringe
   }
   TSADDLE = g.build();
   return TSADDLE;
@@ -425,38 +426,38 @@ function sharkModel() {
       const z = 0.92 - k * 0.17, pts = [];
       for (let j = 0; j <= 4; j++) { const a = 0.95 + j * 0.3; pts.push([s * Math.sin(a) * 0.97, 1.05 + Math.cos(a) * 0.83, z - 0.1 * Math.sin((j / 4) * PI)]); }
       g.sweep(pts, (t) => 0.05 * Math.sin(PI * (0.12 + 0.76 * t)), { sides: 5, v: 0.03, bone: I.body, ink: 0 });
-      g.sweep(pts.map(([x, y, q]) => [x * 1.02, y, q - 0.055]), (t) => 0.026 * Math.sin(PI * (0.12 + 0.76 * t)) + 0.004, { sides: 4, v: 0.7, bone: I.body, ink: 0 });
+      g.sweep(pts.map(([x, y, q]) => [x * 1.02, y, q - 0.055]), (t) => 0.026 * Math.sin(PI * (0.12 + 0.76 * t)) + 0.004, { sides: 4, v: 0.7, dye: 'gum', bone: I.body, ink: 0 });
     }
     // ---- head: a wedge under a helm of naked bone ----
     m0 = g.count;
     g.loft([[0, 1.03, 1.1, 0.74, 0.86, 1.0], [0, 1.08, 1.5, 0.66, 0.78, 1.06], [0, 1.17, 1.95, 0.5, 0.7, 1.1], [0, 1.3, 2.35, 0.3, 0.7, 1.1], [0, 1.4, 2.6, 0.12, 0.8, 1.0]],
       { n: 13, sides: 12, v: HIDE, capB: true, up: [0, 1, 0], bones: (p) => (p[2] < 1.35 ? [I.body, I.head, clamp01((p[2] - 1.05) / 0.3)] : I.head) });
-    g.paint((x, y, z, nx, ny) => (ny < -0.45 ? 0.05 : undefined), m0);                   // the roof of the mouth
+    g.paint((x, y, z, nx, ny) => (ny < -0.45 ? [0.05, 'maw'] : undefined), m0);          // the roof of the mouth
     g.loft([[0, 1.52, 0.72, 0.5, 0.28, 1.0], [0, 1.58, 1.15, 0.62, 0.3, 1.0], [0, 1.52, 1.6, 0.58, 0.3, 1.0], [0, 1.49, 2.05, 0.42, 0.3, 1.0], [0, 1.51, 2.45, 0.24, 0.36, 1.0], [0, 1.48, 2.7, 0.08, 0.6, 1.0]],
-      { n: 16, sides: 10, v: [0.7, BONE], capA: true, capB: true, up: [0, 1, 0], bone: I.head });                                                    // the bone helm
-    g.sweep([[0, 1.68, 0.7], [0, 1.78, 1.15], [0, 1.7, 1.65], [0, 1.62, 2.1], [0, 1.6, 2.5]], (t) => 0.06 - 0.035 * t, { sides: 5, v: 0.95, bone: I.head, ink: 0.6 });   // its keel
+      { n: 16, sides: 10, v: [0.7, BONE], dye: 'bone', capA: true, capB: true, up: [0, 1, 0], bone: I.head });                                                    // the bone helm
+    g.sweep([[0, 1.68, 0.7], [0, 1.78, 1.15], [0, 1.7, 1.65], [0, 1.62, 2.1], [0, 1.6, 2.5]], (t) => 0.06 - 0.035 * t, { sides: 5, v: 0.95, dye: 'bone', bone: I.head, ink: 0.6 });   // its keel
     for (const s of [-1, 1]) {
       // horns swept back off the brow, and three lamplit pits where eyes should be
       for (let k = 0; k < 3; k++) {
         const z = 0.95 + k * 0.3, x = 0.56 - k * 0.06, h = 0.62 - k * 0.17;
-        g.sweep([[s * x, 1.5, z], [s * (x + 0.2), 1.62, z - 0.18], [s * (x + 0.3), 1.8, z - 0.18 - h * 0.6], [s * (x + 0.24), 1.98, z - 0.18 - h]], (t) => (0.085 - k * 0.014) * (1 - t) + 0.006, { sides: 5, v: [0.6, 0.98], bone: I.head });
-        g.sph(0.055 - k * 0.008, 6, 5, { p: [s * (0.615 - k * 0.12), 1.36 + k * 0.03, 1.5 + k * 0.32], s: [0.6, 0.8, 1.3], v: 3.2, bone: I.head, ink: 0.6 });
+        g.sweep([[s * x, 1.5, z], [s * (x + 0.2), 1.62, z - 0.18], [s * (x + 0.3), 1.8, z - 0.18 - h * 0.6], [s * (x + 0.24), 1.98, z - 0.18 - h]], (t) => (0.085 - k * 0.014) * (1 - t) + 0.006, { sides: 5, v: [0.6, 0.98], dye: 'bone', bone: I.head });
+        g.sph(0.055 - k * 0.008, 6, 5, { p: [s * (0.615 - k * 0.12), 1.36 + k * 0.03, 1.5 + k * 0.32], s: [0.6, 0.8, 1.3], v: 3.2, dye: 'chill', bone: I.head, ink: 0.6 });
       }
       // upper teeth: long, curved, splayed out over the lip so they read from above
       for (let k = 0; k < 7; k++) {
         const u = k / 6, z = 1.32 + u * 1.12, w = lerp(0.66, 0.2, u * u), y = lerp(0.86, 1.2, u), L = 0.4 + 0.16 * Math.sin(u * PI);
-        g.sweep([[s * w, y + 0.06, z], [s * (w + 0.1), y - L * 0.45, z + 0.05], [s * (w + 0.06), y - L, z + 0.02]], (t) => 0.06 * (1 - t) + 0.004, { sides: 5, v: 0.97, bone: I.head, ink: 0.7 });
+        g.sweep([[s * w, y + 0.06, z], [s * (w + 0.1), y - L * 0.45, z + 0.05], [s * (w + 0.06), y - L, z + 0.02]], (t) => 0.06 * (1 - t) + 0.004, { sides: 5, v: 0.97, dye: 'bone', bone: I.head, ink: 0.7 });
       }
     }
     // ---- the lower jaw: deep, underslung, bristling ----
     g.on(I.jaw, B.jaw, () => {
       const m1 = g.count;
       g.loft([[0, 0.0, -0.25, 0.42, 0.7, 1.2], [0, -0.1, 0.35, 0.54, 0.55, 1.16], [0, -0.1, 0.95, 0.48, 0.5, 1.12], [0, -0.02, 1.45, 0.3, 0.55, 1.1], [0, 0.1, 1.76, 0.12, 0.8, 1.0]], { n: 13, sides: 11, v: 0.62, capA: true, capB: true, up: [0, 1, 0] });
-      g.paint((x, y, z, nx, ny) => (ny > 0.55 ? 0.03 : undefined), m1);
-      g.loft([[0, 0.14, 0.1, 0.18, 0.4, 1.3], [0, 0.2, 0.7, 0.2, 0.35, 1.2], [0, 0.26, 1.2, 0.1, 0.4, 1.1]], { n: 6, sides: 7, v: 0.36, capA: true, capB: true, up: [0, 1, 0], ink: 0.6 });         // tongue
+      g.paint((x, y, z, nx, ny) => (ny > 0.55 ? [0.04, 'maw'] : undefined), m1);
+      g.loft([[0, 0.14, 0.1, 0.18, 0.4, 1.3], [0, 0.2, 0.7, 0.2, 0.35, 1.2], [0, 0.26, 1.2, 0.1, 0.4, 1.1]], { n: 6, sides: 7, v: 0.36, dye: 'gum', capA: true, capB: true, up: [0, 1, 0], ink: 0.6 });         // tongue
       for (const s of [-1, 1]) for (let k = 0; k < 7; k++) {
         const u = k / 6, z = 0.3 + u * 1.32, w = lerp(0.6, 0.12, u * u), L = 0.34 + 0.16 * Math.sin(u * PI);
-        g.sweep([[s * w, 0.02 + u * 0.08, z], [s * (w + 0.08), 0.02 + L * 0.5, z + 0.03], [s * (w + 0.02), 0.04 + L, z]], (t) => 0.055 * (1 - t) + 0.004, { sides: 5, v: 0.97, ink: 0.7 });
+        g.sweep([[s * w, 0.02 + u * 0.08, z], [s * (w + 0.08), 0.02 + L * 0.5, z + 0.03], [s * (w + 0.02), 0.04 + L, z]], (t) => 0.055 * (1 - t) + 0.004, { sides: 5, v: 0.97, dye: 'bone', ink: 0.7 });
       }
       for (const s of [-1, 1]) g.sweep([[s * 0.2, -0.36, 0.5], [s * 0.24, -0.62, 0.42], [s * 0.2, -0.8, 0.25]], (t) => 0.05 * (1 - t) + 0.006, { sides: 4, v: [0.4, 0.8] });                     // chin barbels
     });
@@ -469,11 +470,11 @@ function sharkModel() {
       g.extrude(sh, 0.05, { p: [0.025, 0, 0], r: [0, -PI / 2, 0], v: 0.16, sm: false }, 'sharksail');
       g.paint((x, y) => (y > S_BODY + 1.55 ? 0.5 : undefined), m1);
       for (const [a, b] of [[[0, 0.0, 0.42], [0, 1.4, -0.34]], [[0, 0.0, 0.12], [0, 1.1, -0.5]], [[0, 0.0, -0.18], [0, 0.72, -0.7]], [[0, 0.0, -0.44], [0, 0.27, -0.85]]]) {
-        g.sweep([a, [0, (a[1] + b[1]) / 2 - 0.02, (a[2] + b[2]) / 2 + 0.05], b], (t) => 0.05 * (1 - t) + 0.01, { sides: 5, v: [0.3, 0.92], ink: 0.6 });
+        g.sweep([a, [0, (a[1] + b[1]) / 2 - 0.02, (a[2] + b[2]) / 2 + 0.05], b], (t) => 0.05 * (1 - t) + 0.01, { sides: 5, v: [0.3, 0.92], dye: 'bone', ink: 0.6 });
       }
     });
     // somebody's spear, still in it
-    g.seg([-0.42, 1.55, -0.75], [-1.05, 2.45, -1.2], 0.03, 0.026, 5, { v: 0.32, bone: I.body }); g.seg([-1.05, 2.45, -1.2], [-1.12, 2.5, -1.12], 0.026, 0.004, 4, { v: 0.5, bone: I.body });
+    g.seg([-0.42, 1.55, -0.75], [-1.05, 2.45, -1.2], 0.03, 0.026, 5, { v: 0.32, dye: 'wood', bone: I.body }); g.seg([-1.05, 2.45, -1.2], [-1.12, 2.5, -1.12], 0.026, 0.004, 4, { v: 0.5, dye: 'wood', bone: I.body });
     // ---- tail: small raked fins, then a tall crescent fluke ----
     for (const [z, h, bn] of [[-1.55, 0.42, 't1'], [-1.95, 0.34, 't1'], [-2.3, 0.26, 't2']]) g.cone(0.15, h, 4, { p: [0, 1.1 + h * 0.4, z - 0.06], r: [-0.65, PI / 4, 0], s: [0.22, 1, 1.2], v: [HIDE, 0.6], sm: false, bone: I[bn] });
     {
@@ -488,11 +489,11 @@ function sharkModel() {
       const n = s > 0 ? 'cl' : 'cr';
       g.on(I[n], B[n], () => {
         g.loft([[-s * 0.16, 0.12, -0.02, 0.3, 1, 1], [s * 0.2, 0.02, 0.06, 0.26, 1, 1], [s * 0.44, -0.14, 0.18, 0.19, 1, 1], [s * 0.5, -0.36, 0.38, 0.17, 1, 1.15], [s * 0.5, -0.5, 0.52, 0.15, 0.8, 1.5]], { n: 11, sides: 8, v: HIDE + 0.02, capA: true, capB: true });
-        for (const k of [-1.5, -0.5, 0.5, 1.5]) g.sweep([[s * 0.5 + k * 0.12, -0.46, 0.58], [s * 0.5 + k * 0.15, -0.42, 0.82], [s * 0.5 + k * 0.16, -0.58, 1.0]], (t) => 0.056 * (1 - t) + 0.004, { sides: 5, v: 0.95, ink: 0.7 });
+        for (const k of [-1.5, -0.5, 0.5, 1.5]) g.sweep([[s * 0.5 + k * 0.12, -0.46, 0.58], [s * 0.5 + k * 0.15, -0.42, 0.82], [s * 0.5 + k * 0.16, -0.58, 1.0]], (t) => 0.056 * (1 - t) + 0.004, { sides: 5, v: 0.95, dye: 'bone', ink: 0.7 });
         g.sweep([[s * 0.3, 0.12, 0], [s * 0.5, 0.3, -0.2], [s * 0.56, 0.42, -0.45]], (t) => 0.08 * (1 - t) + 0.006, { sides: 4, v: [HIDE, 0.7] });                                                             // elbow blade
       });
     }
-  }, { hide: 0.75, gloss: (v) => (v < 0.4 ? 0.7 : 0.35) });
+  }, { hide: 0.75, dye: 'shark', gloss: (v) => (v < 0.4 ? 0.7 : 0.35) });
   return SG;
 }
 
@@ -679,106 +680,10 @@ TYPES.shark = {
 };
 
 // ================================================================ WIDOW (giant spider)
-// Eight needle legs on two-bone IK, a ribbed abdomen with a pale hourglass,
-// and sometimes a rider on its back throwing spears.
-let WG = null, WSADDLE = null;
-const L1 = 1.5, L2 = 2.0, W_BODY = 1.05;
-const LEG_ANG = [0.5, 1.12, 1.9, 2.6], LEG_R = [2.55, 2.4, 2.35, 2.6];
-const legHip = (i) => { const s = i < 4 ? 1 : -1, k = i % 4; return [s * 0.46, -0.02, 0.62 - k * 0.3]; };
-function spiderModel() {
-  if (WG) return WG;
-  const table = [['body', null, 0, W_BODY, 0], ['abd', 'body', 0, 1.13, -0.5], ['mL', 'body', 0.2, 0.93, 0.85], ['mR', 'body', -0.2, 0.93, 0.85]];
-  for (let i = 0; i < 8; i++) { const h = legHip(i); table.push(['up' + i, null, h[0], W_BODY + h[1], h[2]], ['lo' + i, null, h[0], W_BODY + h[1] + L1, h[2]]); }
-  const HIDE = 0.1, PALE = 0.9;
-  WG = model(table, 0.028, (g, I, B) => {
-    // ---- the fore-body: a laced corset of plates under a brow full of eyes ----
-    g.on(I.body, B.body, () => {
-      g.loft([[0, 0.02, -0.6, 0.3, 0.8, 1], [0, 0.03, -0.3, 0.56, 0.66, 1.05], [0, 0.05, 0.1, 0.66, 0.62, 1.05], [0, 0.05, 0.5, 0.58, 0.64, 1.0], [0, 0.03, 0.85, 0.34, 0.74, 1.05], [0, 0.0, 1.02, 0.12, 0.8, 1.1]], { n: 15, sides: 12, v: HIDE, capA: true, capB: true, up: [0, 1, 0] });
-      for (let k = 0; k < 4; k++) {                                                      // corset stays, laced down the middle
-        const z = 0.44 - k * 0.24, w = [0.6, 0.66, 0.64, 0.56][k], pts = [];
-        for (let j = -4; j <= 4; j++) { const a = j * 0.36; pts.push([Math.sin(a) * w * 1.06, 0.045 + Math.cos(a) * w * 0.66, z - 0.12 * Math.cos(a)]); }
-        g.sweep(pts, (t) => 0.045 * Math.sin(PI * (0.1 + 0.8 * t)) + 0.008, { sides: 5, v: 0.42, ink: 0.6 });
-      }
-      for (let k = 0; k < 3; k++) for (const s of [-1, 1]) g.beam([s * 0.09, 0.5, 0.26 - k * 0.24], [-s * 0.09, 0.5, 0.1 - k * 0.24], 0.022, 0.022, { v: 0.95, sm: false, ink: 0 });
-      const eyes = [[0.14, 0.2, 0.92, 0.1], [0.35, 0.16, 0.76, 0.068], [0.1, 0.36, 0.72, 0.056], [0.29, 0.33, 0.6, 0.05]];
-      for (const s of [-1, 1]) {
-        for (const [x, y, z, rr] of eyes) { g.sph(rr * 1.25, 7, 5, { p: [s * x, y - 0.01, z - 0.03], v: 0.03, ink: 0.7 }); g.sph(rr, 7, 5, { p: [s * x, y, z], v: 3.4, ink: 0 }); }
-        g.sweep([[s * 0.12, 0.44, 0.62], [s * 0.3, 0.62, 0.44], [s * 0.36, 0.86, 0.16], [s * 0.26, 1.0, -0.04]], (t) => 0.06 * (1 - t) + 0.006, { sides: 5, v: [HIDE, 0.85] });   // brow horns
-        for (let k = 0; k < 4; k++) g.sph(0.15, 7, 5, { p: [s * 0.46, -0.02, 0.62 - k * 0.3], v: 0.34 });                                                                          // hip sockets
-      }
-    });
-    // ---- the abdomen: a black lantern of a thing with a hollow-eyed face on its back ----
-    g.on(I.abd, B.abd, () => {
-      const C = [0, 0.3, -1.05], Rx = 0.96, Ry = 0.88, Rz = 1.2;
-      // a point on its back: u across (radians from the crown, + = left), w along (radians from the crown, + = towards the spinneret)
-      const on = (u, w, out = 0) => { const y = Math.cos(u) * Math.cos(w), x = Math.sin(u), z = -Math.cos(u) * Math.sin(w); return [C[0] + x * (Rx + out), C[1] + y * (Ry + out), C[2] + z * (Rz + out)]; };
-      g.sph(1, 16, 12, { p: C, s: [Rx, Ry, Rz], v: HIDE });
-      g.loft([[0, 0.0, 0.2, 0.2, 1, 1], [0, 0.08, 0.0, 0.17, 1, 1], [0, 0.18, -0.25, 0.3, 1, 1]], { n: 5, sides: 8, v: 0.3 });                                                   // waist
-      for (const w of [-0.95, 1.08, 1.32]) {                                                 // ribs before and behind the face
-        const pts = []; for (let j = -6; j <= 6; j++) pts.push(on(j * 0.2, w, 0.012));
-        g.sweep(pts, (t) => 0.05 * Math.sin(PI * (0.08 + 0.84 * t)) + 0.006, { sides: 5, v: 0.4, ink: 0.6 });
-      }
-      // the face: built from curved patches laid on the shell, seen best from above
-      const patch = (pts, v, out) => {                       // a convex patch given as [u, w] points
-        const c = pts.reduce((q, p) => [q[0] + p[0] / pts.length, q[1] + p[1] / pts.length], [0, 0]), T = [];
-        const tri = (a, b2, d, n) => { if (!n) { T.push(a, b2, d); return; } const ab = [(a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2], bd = [(b2[0] + d[0]) / 2, (b2[1] + d[1]) / 2], da = [(d[0] + a[0]) / 2, (d[1] + a[1]) / 2]; tri(a, ab, da, n - 1); tri(ab, b2, bd, n - 1); tri(da, bd, d, n - 1); tri(ab, bd, da, n - 1); };
-        for (let i = 0; i < pts.length; i++) tri(c, pts[i], pts[(i + 1) % pts.length], 2);
-        const pos = new Float32Array(T.length * 3); let area = 0;
-        T.forEach((q, i) => { const p = on(q[0], q[1], out); pos.set(p, i * 3); });
-        for (let i = 0; i < T.length; i += 3) { const a = i * 3; area += ((pos[a + 5] - pos[a + 2]) * (pos[a + 6] - pos[a]) - (pos[a + 3] - pos[a]) * (pos[a + 8] - pos[a + 2])); }
-        if (area < 0) for (let i = 0; i < T.length; i += 3) for (let q = 0; q < 3; q++) { const a = i * 3; const t = pos[a + 3 + q]; pos[a + 3 + q] = pos[a + 6 + q]; pos[a + 6 + q] = t; }
-        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.computeVertexNormals();
-        g.add(geo, { v, ink: 0, sm: false });
-      };
-      const oval = (u, w, ru, rw, n = 10, rot = 0) => { const o = []; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, x = Math.cos(a) * ru, y = Math.sin(a) * rw; o.push([u + x * Math.cos(rot) - y * Math.sin(rot), w + x * Math.sin(rot) + y * Math.cos(rot)]); } return o; };
-      patch([[-0.2, -0.72], [0.2, -0.72], [0.5, -0.5], [0.6, -0.12], [0.5, 0.24], [0.3, 0.52], [0.24, 0.84], [-0.24, 0.84], [-0.3, 0.52], [-0.5, 0.24], [-0.6, -0.12], [-0.5, -0.5]], PALE, 0.012);
-      for (const s of [-1, 1]) { patch(oval(s * 0.27, -0.12, 0.19, 0.25, 10, s * 0.35), 0.02, 0.022); patch(oval(s * 0.3, -0.05, 0.045, 0.06, 6), 3.2, 0.03); }                      // hollow eyes with a spark in each
-      patch([[0, 0.12], [0.07, 0.34], [-0.07, 0.34]], 0.02, 0.022);
-      patch(oval(0, 0.58, 0.2, 0.07, 8), 0.02, 0.022);                                                                                                                           // the sewn mouth
-      for (let k = -2; k <= 2; k++) { const a = on(k * 0.075, 0.46, 0.03), b2 = on(k * 0.075, 0.7, 0.03); g.beam(a, b2, 0.02, 0.02, { v: 0.02, sm: false, ink: 0 }); }
-      for (const s of [-1, 1]) for (let k = 0; k < 5; k++) { const p = on(s * (0.78 + 0.08 * (k % 2)), -0.7 + k * 0.42, 0.06), q = on(s * (0.9 + 0.08 * (k % 2)), -0.62 + k * 0.46, 0.46); g.seg(p, q, 0.04, 0.004, 4, { v: [0.7, HIDE], sm: false, ink: 0.7 }); }   // bristles
-      g.sweep([[0, 0.12, -2.1], [0, 0.06, -2.4], [0, 0.16, -2.68]], (t) => 0.17 * (1 - t) + 0.02, { sides: 6, v: [HIDE, 0.6] });                                                    // spinneret
-    });
-    // ---- fangs ----
-    for (const s of [-1, 1]) {
-      const n = s > 0 ? 'mL' : 'mR';
-      g.on(I[n], B[n], () => {
-        g.sph(0.15, 7, 5, { p: [s * 0.03, -0.03, 0.06], s: [0.9, 0.9, 1.3], v: 0.3 });
-        g.sweep([[s * 0.04, -0.04, 0.16], [s * 0.14, -0.14, 0.4], [s * 0.08, -0.38, 0.56], [-s * 0.08, -0.62, 0.48]], (t) => 0.1 * (1 - t) + 0.008, { sides: 6, v: [0.3, 0.98] });
-        g.sweep([[s * 0.14, 0.02, 0.06], [s * 0.34, 0.08, 0.3], [s * 0.36, -0.12, 0.52]], (t) => 0.045 * (1 - t) + 0.012, { sides: 5, v: 0.22 });                                     // feeler
-      });
-    }
-    // ---- eight needle legs: a spined thigh, a knee like a thorn, a bowed shin tapering to nothing ----
-    for (let i = 0; i < 8; i++) {
-      g.on(I['up' + i], B['up' + i], () => {
-        g.loft([[0, 0, 0, 0.09], [0, L1 * 0.3, 0, 0.115], [0, L1 * 0.7, 0, 0.082], [0, L1, 0, 0.07]], { n: 8, sides: 7, v: [0.2, HIDE] });
-        for (const k of [0.32, 0.62]) g.torus(0.112 - k * 0.03, 0.022, 4, 7, { p: [0, L1 * k, 0], r: [PI / 2, 0, 0], v: 0.72, ink: 0 });
-        for (const k of [0.4, 0.58, 0.76]) for (const q of [-1, 1]) g.cone(0.025, 0.2, 4, { p: [q * 0.11, L1 * k, 0], r: [0, 0, -q * 1.1], v: 0.55, sm: false, ink: 0.6 });
-        g.sph(0.115, 7, 5, { p: [0, L1, 0], v: 0.7 });
-        g.cone(0.055, 0.42, 5, { p: [0, L1 + 0.24, 0], v: [0.7, 0.98] });
-      });
-      g.on(I['lo' + i], B['lo' + i], () => {
-        // the shin bows outward (local +Z is turned that way by the leg solver)
-        const bow = (t) => 0.16 * Math.sin(PI * t), pts = [];
-        for (let k = 0; k <= 8; k++) pts.push([0, (k / 8) * L2, bow(k / 8)]);
-        g.sweep(pts, (t) => 0.078 * (1 - t) + 0.008, { sides: 6, band: (k) => (k === 2 || k === 5 ? 0.72 : k === 7 ? 0.95 : HIDE) });
-        for (const k of [0.2, 0.36, 0.52]) g.cone(0.022, 0.2, 4, { p: [0, L2 * k, bow(k) + 0.1], r: [1.9, 0, 0], v: 0.6, sm: false, ink: 0.6 });
-      });
-    }
-  }, { hide: 0.6, gloss: (v) => (v < 0.05 || v > 0.7 ? 0 : v < 0.4 ? 0.5 : 0.35) });
-  const sg = new Geo({ ink: 0.022 });            // the rider's saddle: horn, girth straps, trophy skulls
-  sg.box(0.56, 0.1, 0.66, { p: [0, 0.46, -0.04], v: 0.5 }); sg.box(0.44, 0.2, 0.1, { p: [0, 0.56, -0.38], r: [-0.25, 0, 0], v: 0.36 });
-  for (const s of [-1, 1]) {
-    sg.sweep([[s * 0.18, 0.52, 0.26], [s * 0.22, 0.72, 0.34], [s * 0.14, 0.88, 0.3]], (t) => 0.05 * (1 - t) + 0.008, { sides: 5, v: 0.92 });
-    sg.box(0.05, 0.6, 0.1, { p: [s * 0.56, 0.14, 0.0], r: [0, 0, s * 0.42], v: 0.34 });
-    sg.sph(0.1, 6, 5, { p: [s * 0.66, 0.12, 0.1], v: 0.9 }); sg.box(0.09, 0.06, 0.08, { p: [s * 0.68, 0.04, 0.12], v: 0.85 });
-  }
-  WSADDLE = sg.build();
-  return WG;
-}
-
+// The body is in actors/widow.js: eight arms on two-bone IK, a doll's mask on a neck, a lantern for a
+// belly, five loose eyes. Some carry a rider who throws spears.
 function buildSpider(e, o) {
-  const J = skinned(e, spiderModel()), legs = [];
+  const J = skinned(e, widowModel()), legs = [];
   for (let i = 0; i < 8; i++) {
     const s = i < 4 ? 1 : -1, k = i % 4, ux = s * Math.sin(LEG_ANG[k]), uz = Math.cos(LEG_ANG[k]);
     legs.push({
@@ -786,10 +691,16 @@ function buildSpider(e, o) {
       hip: legHip(i), home: [ux * LEG_R[k], uz * LEG_R[k]], fx: 0, fy: 0, fz: 0, step: null, seeded: false,
     });
   }
-  e.rigW = { body: J.body, abd: J.abd, mL: J.mL, mR: J.mR, legs, by: W_BODY, pitch: 0, roll: 0, abdA: 0, mand: 0.2 };
-  if (o.saddled) part(e, WSADDLE, J.body);
+  const halo = glowSprite(1, 0, ACCENT.brood.mid, true); gfx.scene.add(halo);
+  e.rigW = {
+    body: J.body, neck: J.neck, head: J.head, abd: J.abd, lamp: J.lamp, brood: J.brood, mL: J.mL, mR: J.mR, legs, by: W_BODY, pitch: 0, roll: 0, abdA: 0, mand: 0, nk: 0, halo, glow: 0.5,
+    hx: 0, hy: 0, hz: 0, look: { x: 0, y: 0, z: 0 }, lookAt: 0, spin: rand(0, 6),
+    eyes: EYES.map((r, k) => ({ b: J['eye' + k], r, a: (k / EYES.length) * TAU + rand(-0.3, 0.3), h: rand(0, 6), x: 0, y: 2.6, z: 0, vy: 0, seeded: false })),
+  };
+  J.head.scale.setScalar(1.2);
+  if (o.saddled) part(e, widowSaddle(), J.body);
   if (o.rider) {
-    part(e, WSADDLE, J.body);
+    part(e, widowSaddle(), J.body);
     const rr = makeHumanoid('rider', 1);
     rr.setHeld(weaponModel('spear')); rr.anim.armed = true; rr.anim.action = 'ride'; rr.anim.snap = true;
     rr.root.position.set(0, -0.36, -0.05);
@@ -827,24 +738,26 @@ function animSpider(e, dt) {
   const r = e.rigW, f = e.facing, cf = Math.cos(f), sf = Math.sin(f), a = e.atk;
   const S = e.size, wx = (lx, lz) => e.x + (lx * sf + lz * cf) * S, wz = (lx, lz) => e.z + (lz * sf - lx * cf) * S;
   let by = W_BODY + Math.sin(e.t * 9) * 0.03 * clamp01(e.speedNow / 2), pitch = 0, roll = 0;
-  let abd = Math.sin(e.t * 2.3) * 0.06, mand = 0.25 + Math.sin(e.t * 5) * 0.15, mode = 'walk', rate = 12;
-  if (!e.alive) { mode = 'dead'; by = e.slain ? 0.36 : lerp(W_BODY, 0.42, smooth(e.deadT / 0.45)); mand = 0.9; abd = -0.2; if (e.slain) rate = 26; }
-  else if (!e.grounded && !e.tamed) mode = 'air';
+  let abd = 0.05 + Math.sin(e.t * 1.7) * 0.09, mand = 0, nk = Math.sin(e.t * 1.3) * 0.05, glow = 0.55 + Math.sin(e.t * 2.1) * 0.08, mode = 'walk', rate = 12;       // the mask stays shut until it means to use what is behind it
+  if (!e.alive) { mode = 'dead'; by = e.slain ? 0.36 : lerp(W_BODY, 0.42, smooth(e.deadT / 0.45)); mand = 1.25; abd = -0.35; nk = 0.75; glow = 0; if (e.slain) rate = 26; }
+  else if (!e.grounded && !e.tamed) { mode = 'air'; mand = 0.8; glow = 0.9; }
   else if (e.gift) by = W_BODY - 0.12 + Math.sin(e.t * 1.6) * 0.05;
-  else if (e.dazeT > 0) { by = 0.55 + Math.sin(e.t * 3) * 0.04; roll = Math.sin(e.t * 2.1) * 0.1; pitch = 0.12; mand = 0.6; }
-  else if (e.stunT > 0) { by = 0.8; roll = Math.sin(e.t * 14) * 0.05; }
+  else if (e.dazeT > 0) { by = 0.55 + Math.sin(e.t * 3) * 0.04; roll = Math.sin(e.t * 2.1) * 0.1; pitch = 0.12; mand = 0.5 + Math.sin(e.t * 2.6) * 0.25; nk = 0.55 + Math.sin(e.t * 1.9) * 0.12; abd = -0.18; glow = 0.22 + 0.2 * Math.max(0, Math.sin(e.t * 13) * Math.sin(e.t * 3.1)); }
+  else if (e.stunT > 0) { by = 0.8; roll = Math.sin(e.t * 14) * 0.05; mand = 0.4; nk = 0.3; }
   else if (a && a.anim === 'stab') {
     const k = smooth(clamp01(a.t / a.windup));
-    if (!a.struck) { pitch = -0.32 * k; by = W_BODY + 0.25 * k; mand = 0.9; } else { pitch = 0.3; by = W_BODY - 0.15; mand = 0.05; rate = 30; }
+    if (!a.struck) { pitch = -0.32 * k; by = W_BODY + 0.25 * k; mand = 0.95 * k; nk = -0.45 * k; glow = 0.55 + 0.45 * k; } else { pitch = 0.3; by = W_BODY - 0.15; mand = 0.15; nk = 0.5; rate = 30; }
   } else if (a && a.anim === 'spit') {
     const k = smooth(clamp01(a.t / a.windup));
-    pitch = -0.2 * k; abd = a.struck ? -0.2 : 0.7 * k; mand = 1;
+    pitch = -0.2 * k; abd = a.struck ? -0.2 : 0.7 * k; mand = a.struck ? 1.2 : 0.75 * k; nk = a.struck ? 0.35 : -0.3 * k; glow = a.struck ? 0.35 : 0.55 + 0.7 * k;
   }
   r.by = damp(r.by, by, rate, dt); r.pitch = damp(r.pitch, pitch, rate, dt); r.roll = damp(r.roll, roll, 8, dt);
   r.abdA = damp(r.abdA, abd, 10, dt); r.mand = damp(r.mand, mand, 16, dt);
   r.body.position.y = r.by; r.body.rotation.set(r.pitch, 0, r.roll);
   r.abd.rotation.x = r.abdA;
   r.mL.rotation.y = r.mand; r.mR.rotation.y = -r.mand;
+  r.nk = damp(r.nk, nk, rate, dt); r.glow = damp(r.glow, glow, 12, dt);
+  widowFace(e, r, dt);
   e.seatBob = r.by - W_BODY;
 
   // ---- legs ----
@@ -895,6 +808,51 @@ function animSpider(e, dt) {
   }
   if (e.speedNow > 2 && e.alive) { e.skitT = (e.skitT || 0) - dt; if (e.skitT <= 0) { e.skitT = 0.34; Audio.play('skitter'); } }
   if (e.riderRig && e.alive) riderThrow(e, dt);
+}
+
+// The head turns by jerks and cocks itself, the young turn over in their sleep, and the eyes go round.
+const _W = new THREE.Vector3(), _V = new THREE.Vector3();
+function widowFace(e, r, dt) {
+  const S = e.size, P = e.alive && !e.tamed && !e.gift && G.player ? e.toPlayer() : null, off = P ? clamp(-angDiff(e.facing, P.ang), -0.95, 0.95) : 0, busy = !!e.atk;
+  r.lookAt -= dt;
+  if (r.lookAt < 0) { r.lookAt = rand(0.35, 1.3); r.look = { x: rand(-0.1, 0.12), y: off + rand(-0.22, 0.22), z: chance(0.4) ? rand(-0.75, 0.75) : 0 }; }
+  const L = !e.alive ? { x: 0.4, y: 0.5, z: 0.7 } : busy ? { x: 0, y: off, z: 0 } : e.dazeT > 0 ? { x: 0.35, y: Math.sin(e.t * 1.4) * 0.5, z: Math.sin(e.t * 1.9) * 0.6 } : r.look;
+  r.hx = damp(r.hx, L.x, 22, dt); r.hy = damp(r.hy, L.y, 22, dt); r.hz = damp(r.hz, L.z, 22, dt);
+  r.neck.rotation.x = r.nk; r.head.rotation.set(r.hx - 0.4 - r.nk * 0.8 - r.pitch * 0.7, r.hy, r.hz);          // face up, to whoever is watching
+  r.spin += dt * (e.alive ? (e.dazeT > 0 ? 0.1 : 0.32) : 0);
+  r.brood.rotation.set(Math.sin(r.spin * 1.3) * 0.22, Math.sin(r.spin * 0.9) * 0.22, r.spin);
+  // the lamp: steady while it lives, guttering when it is dazed, gone with a last few flickers when it dies
+  const out = !e.alive ? e.deadT > 0.75 || Math.sin(e.deadT * 41) > 0.2 : e.dazeT > 0 && Math.sin(e.t * 17) * Math.sin(e.t * 5.3) > 0.42;
+  r.lamp.scale.setScalar(out ? 0.95 : 1 + 0.03 * clamp01(r.glow - 0.6) + 0.008 * Math.sin(e.t * 2.1));
+  // the light of the lantern on the air round it
+  e.sync(); r.brood.getWorldPosition(_W);
+  r.halo.position.copy(_W).addScaledVector(ISO_DIR, 1.1 * S); r.halo.scale.setScalar(4.6 * S * (0.9 + 0.2 * r.glow));
+  r.halo.material.opacity = clamp01(r.glow) * 0.5; r.halo.visible = r.glow > 0.02 && e.root.visible;
+  // the eyes: a slow orbit; drawn in before the mask when it is about to strike; on the ground when it is dead
+  const tx = P ? (G.player.x - e.x) / S : 0, tz = P ? (G.player.z - e.z) / S : 0, sf = Math.sin(e.facing), cf = Math.cos(e.facing), lx = tx * sf - tz * cf, lz = tx * cf + tz * sf;
+  _V.set(ISO_DIR.x * sf - ISO_DIR.z * cf, ISO_DIR.y, ISO_DIR.x * cf + ISO_DIR.z * sf);           // towards the viewer, seen from the body
+  const wind = busy && !e.atk.struck ? smooth(clamp01(e.atk.t / e.atk.windup)) : 0, low = e.alive && (e.dazeT > 0 || e.stunT > 0), n = r.eyes.length;
+  r.eyes.forEach((q, k) => {
+    if (e.alive) {
+      q.a += dt * (low ? 0.35 : 0.8 + wind * 3) * (k % 2 ? 1 : 0.82);
+      const R = 1.38 + 0.2 * Math.sin(e.t * 0.7 + q.h), c = (k / n) * TAU + e.t * 2.2;
+      let x = Math.cos(q.a) * R, y = r.by + (low ? 0.35 + 0.2 * Math.sin(e.t * 2 + q.h) : 1.55 + 0.28 * Math.sin(e.t * 1.1 + q.h) + (e.riderRig || e.tamed ? 0.5 : 0)), z = -0.45 + Math.sin(q.a) * R;
+      if (wind) { x = lerp(x, Math.cos(c) * 0.72, wind); y = lerp(y, r.by + 1.05 + Math.sin(c) * 0.72, wind); z = lerp(z, 1.35, wind); }
+      if (!q.seeded) { q.x = x; q.y = y; q.z = z; q.seeded = true; }
+      const f = wind ? 14 : 5; q.x = damp(q.x, x, f, dt); q.y = damp(q.y, y, f, dt); q.z = damp(q.z, z, f, dt); q.vy = 1.5;
+      // they look at the gladiator, and at us
+      _W.set(P ? lx - q.x : q.x, P ? 1.1 - q.y : 0, P ? lz - q.z : q.z + 0.45).normalize().addScaledVector(_V, 0.95);
+      const blink = Math.sin(e.t * (0.8 + k * 0.13) + q.h) > 0.985 ? 0.15 : 1;
+      q.b.scale.set(1, damp(q.b.scale.y, blink, 40, dt), 1);
+      q.b.rotation.set(low ? Math.sin(e.t * 3 + q.h) : -Math.atan2(_W.y, Math.hypot(_W.x, _W.z)), Math.atan2(_W.x, _W.z), 0, 'YXZ');
+    } else if (dt > 0) {                          // they drop, bounce, and roll to a stop looking up
+      q.vy -= 15 * dt; q.y += q.vy * dt;
+      const u = Math.max(0, 1 - e.deadT * 1.1); q.x += Math.cos(q.a) * u * 1.3 * dt; q.z += Math.sin(q.a) * u * 1.3 * dt;
+      if (q.y < q.r) { q.y = q.r; q.vy = q.vy < -1.5 ? -q.vy * 0.42 : 0; }
+      q.b.rotation.x = damp(q.b.rotation.x, -1.1, 3, dt); q.b.rotation.z = damp(q.b.rotation.z, q.h, 2, dt);
+    }
+    q.b.position.set(q.x, q.y, q.z);
+  });
 }
 
 // the rider on its back: aims independently and hurls spears
@@ -957,6 +915,7 @@ function spiderSpit(e) {
     during(en, dt, k) { en.atk.track = k > 0.75 ? 0 : 5; },
     strike(en) {
       const c = Math.cos(en.facing), s = Math.sin(en.facing);
+      FX.star(en.x + c * 1.7 * en.size, en.y + 1.7 * en.size, en.z + s * 1.7 * en.size, 0.5, 'white', { dur: 0.08, points: 8 });
       spawnProjectile({ kind: 'web', x: en.x + c * 1.2, y: en.y + 1.0, z: en.z + s * 1.2, ang: en.facing, speed: 16, owner: 'enemy', dmg: 6 * en.dmgMul, kb: 2, slow: 2.4, life: 1.6, r: 0.5, src: 'shot' });
       Audio.play('hiss');
     },
@@ -1008,5 +967,6 @@ TYPES.spider = {
     }
   },
   animate: animSpider,
+  dispose(e) { gfx.scene.remove(e.rigW.halo); e.rigW.halo.material.dispose(); },
   loot: () => (chance(0.25) ? { vial: true } : {}),
 };

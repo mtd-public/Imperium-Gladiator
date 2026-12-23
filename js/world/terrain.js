@@ -5,8 +5,9 @@
 // flagstone rings) or a free-standing disc. Its top carries the floor texture,
 // so a raised block reads as a piece of the ground that has lifted.
 
-import { THREE, Geo, MAT, gfx, lin, glowSprite, firelit } from '../core/gfx.js';
+import { THREE, Geo, MAT, gfx, lin, glowSprite } from '../core/gfx.js';
 import { lavaMaterial, gasMaterial } from '../core/sprites.js';
+import { PLAIN } from './floortex.js';
 import { ARENA_R as R, PIT_DEPTH, ACCENT } from '../config.js';
 import { G } from '../state.js';
 import { TAU, damp, rand, clamp01 } from '../core/util.js';
@@ -41,11 +42,15 @@ function sectorGeo(r0, r1, a0, span, depth, ucx = 0, ucz = 0) {
   top.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
   return { top, side: sideGeo.build() };
 }
-// vertical quad from a->b at y=0 down to -depth, shaded darker toward the bottom
+// A wall from a to b, from y = 0 down to -depth: nearly black, under a thin pale lip that shows where the ground is higher.
+const LIP = 0.1, WALLS = [[0, 0.62, 0.62], [-LIP, 0.17, 0.02]];
 function quad(geo, a, b, depth) {
-  const ct = lin(0.3), cb = lin(0.03);
-  const v = [[a[0], 0, a[1], ct], [b[0], 0, b[1], ct], [b[0], -depth, b[1], cb], [a[0], 0, a[1], ct], [b[0], -depth, b[1], cb], [a[0], -depth, a[1], cb]];
-  for (const p of v) { geo.P.push(p[0], p[1], p[2]); geo.N.push(0, 0, 1); geo.C.push(p[3], p[3], p[3]); }
+  const dye = G.arena.floorDye.value;
+  WALLS.forEach(([y0, top, foot], i) => {
+    const y1 = i ? -depth : -LIP, ct = lin(top), cb = lin(foot);
+    const v = [[a[0], y0, a[1], ct], [b[0], y0, b[1], ct], [b[0], y1, b[1], cb], [a[0], y0, a[1], ct], [b[0], y1, b[1], cb], [a[0], y1, a[1], cb]];
+    for (const p of v) { geo.P.push(p[0], p[1], p[2]); geo.N.push(0, 0, 1); geo.C.push(p[3], p[3], p[3]); geo.D.push(dye); }
+  });
 }
 
 export const Terrain = {
@@ -61,7 +66,7 @@ export const Terrain = {
     gfx.scene.add(this.group);
     // tops share the floor texture but not the floor's material (which dims when the floor drops)
     this.topMat = new THREE.MeshToonMaterial({ map: A.floorMat.map, gradientMap: MAT.gradient });
-    this.topMat.onBeforeCompile = firelit;
+    this.topMat.onBeforeCompile = A.floorPatch;
     const lava = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 64), lavaMaterial());
     lava.rotation.x = -Math.PI / 2; lava.position.y = -1; lava.visible = false;
     this.lava = lava;
@@ -82,7 +87,7 @@ export const Terrain = {
 
   clear() {
     for (const b of this.blocks) { this.group.remove(b.mesh); b.geo.top.dispose(); b.geo.side.dispose(); }
-    this.blocks.length = 0;
+    this.blocks.length = 0; if (G.arena) G.arena.relief = 0;
     this.base = 0; this.mode = 'solid';
     this.flood.type = 'none'; this.flood.level = 0; this.flood.target = 0;
     if (this.lava) { this.lava.visible = false; this.lavaGlow.visible = false; gfx.fire.lava.value.y = 0; for (const g of this.gas) g.m.visible = false; }
@@ -98,7 +103,9 @@ export const Terrain = {
       active: true, shake: 0, moveA: o.moveA || null, moveB: o.moveB || null, moveT: Math.random() * TAU, moveSpeed: o.moveSpeed ?? 0.5,
       home: o.h ?? 0,
     });
-    b.geo = sectorGeo(b.r0, b.r1, b.a0, b.span, b.depth, b.cx || 0, b.cz || 0);
+    // a disc's top is cut from plain paving: a chance piece of the great Eye would look like a mistake
+    const cut = b.kind === 'disc' ? PLAIN[this.blocks.length % PLAIN.length] : [0, 0];
+    b.geo = sectorGeo(b.r0, b.r1, b.a0, b.span, b.depth, cut[0], cut[1]);
     const grp = new THREE.Group();
     const top = new THREE.Mesh(b.geo.top, this.topMat); top.receiveShadow = true;
     const side = new THREE.Mesh(b.geo.side, MAT.toon); side.castShadow = true; side.receiveShadow = true;
@@ -188,6 +195,7 @@ export const Terrain = {
 
   update(dt) {
     const f = this.flood, t = G.time;
+    let relief = 0;
     for (const b of this.blocks) {
       if (b.spin) b.rot += b.spin * dt;
       b.vx = b.vz = 0;
@@ -212,7 +220,9 @@ export const Terrain = {
         b.h = Math.abs(d) <= st ? b.target : b.h + Math.sign(d) * st;
       }
       this._place(b);
+      if (b.active && b.h - this.base > relief) relief = b.h - this.base;
     }
+    G.arena.relief = this.mode === 'void' ? 0 : clamp01(relief / 1.1);
     // flood level + visuals
     if (f.type !== 'none') {
       f.level = damp(f.level, f.target, f.target > f.level ? 1.3 : 2.2, dt);

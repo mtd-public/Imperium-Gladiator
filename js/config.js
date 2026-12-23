@@ -22,6 +22,7 @@ export const PIT_DEPTH = 15;          // how far the floor drops in abyss rounds
 export const CAM = {
   viewH: 15,          // world units visible vertically at zoom 1 (landscape)
   minViewW: 13,       // never show less than this horizontally (portrait)
+  play: 0.86,         // how close it stands in a round that does not ask for more room
   zoomMin: 0.11,
   zoomMax: 2.6,
   panLimit: 60,
@@ -55,6 +56,7 @@ export const ACCENT = {
   bolt: { hot: 0xfff0b8, core: 0xffb81f, mid: 0xff8a10, deep: 0xc85a06 },                   // bolt-gun tracer
   foe:  { hot: 0xffc6ea, core: 0xff2fb4, mid: 0xe0148f, deep: 0x8f0a5c },                   // every hostile shot
   acid: { hot: 0xf0ff8a, core: 0xb4f01c, mid: 0x86c80a, deep: 0x4f8a00 },                   // the Devourer's spit
+  brood: { hot: 0xf3dfff, core: 0xb67dff, mid: 0x7d3df2, deep: 0x3b1596 },                  // the light in the Widow
   eye:  { hot: 0xfff3b0, core: 0xffc400, mid: 0xff9a00, deep: 0xd06000 },                   // the Void Tiger's eyes
 };
 // Particle ramps: a particle starts on a random `from` colour and cools to `to` over its life. `pal` is the
@@ -69,8 +71,9 @@ export const RAMP = {
   acid:  { pal: 'acid', shape: 'drop', from: [ACCENT.acid.hot, ACCENT.acid.core], to: ACCENT.acid.deep },
 };
 
+// The picture without its colours (palette.js), under a light with a faint tint. Full colour is the usual look.
 export const PIGMENTS = {
-  ash:       { name: 'Ash',       h: 220, s: 0.06 },
+  ash:       { name: 'Black & white', h: 220, s: 0.06 },
   bone:      { name: 'Bone',      h: 42,  s: 0.20 },
   blood:     { name: 'Blood',     h: 356, s: 0.62 },
   verdigris: { name: 'Verdigris', h: 162, s: 0.34 },

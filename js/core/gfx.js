@@ -4,7 +4,8 @@
 
 import * as THREE from '../../vendor/three.module.min.js';
 import { CAM, PIGMENTS } from '../config.js';
-import { clamp, damp } from './util.js';
+import { DYES, MOODS, INK, OWN } from '../palette.js';
+import { clamp, clamp01, damp, smooth } from './util.js';
 import { Pixels } from './pixels.js';
 
 export { THREE };
@@ -53,32 +54,164 @@ export function tint(hex) {
   return c;
 }
 
+// ---------- dyes ----------
+// The ramps of palette.js, one to a row of a small texture, already leaning towards the mood of the moment. Every
+// surface ends its shader by looking up the colour of the grey it has come out as (dyed() below).
+const RAMP_W = 64, DYE_NAMES = Object.keys(DYES), DYE_N = DYE_NAMES.length, DYE_ID = new Map(DYE_NAMES.map((n, i) => [n, i]));
+gfx.colour = Pixels.colour;                                      // 1 in colour, 0 in black and white
+gfx.dyes = { value: null };
+export function dyeId(name) { const i = DYE_ID.get(name); if (i === undefined) throw new Error('no such dye: ' + name); return i; }
+
+const toLab = (hex) => {                                         // OKLab: even steps for the eye, so that a mixture is never muddy
+  const c = tint(hex), l = Math.cbrt(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b), m = Math.cbrt(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b), s = Math.cbrt(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+};
+const fromLab = (L, a, b, out, i) => {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  _c.setRGB(clamp01(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), clamp01(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), clamp01(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s));
+  _c.getRGB(_c, THREE.SRGBColorSpace); out[i] = _c.r * 255; out[i + 1] = _c.g * 255; out[i + 2] = _c.b * 255;
+};
+const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const rampAt = (stops, y) => { let i = 1; while (i < stops.length - 1 && stops[i][0] < y) i++; const a = stops[i - 1], b = stops[i]; return mix3(a[1], b[1], clamp01((y - a[0]) / (b[0] - a[0]))); };
+const _c = new THREE.Color(), RAMPS = DYE_NAMES.map((n) => Object.entries(DYES[n]).map(([k, hex]) => [+k / 100, toLab(hex)]).sort((a, b) => a[0] - b[0]));
+const _moods = new Map();
+function moodRamps(name) {
+  let R = _moods.get(name);
+  if (R) return R;
+  const M = MOODS[name], shade = toLab(M.shade), light = toLab(M.light), mid = M.mid ? toLab(M.mid) : null;
+  R = new Float32Array(RAMP_W * DYE_N * 4);
+  for (let d = 0; d < DYE_N; d++) for (let i = 0, own = OWN.includes(DYE_NAMES[d]) ? (mid ? 0 : 0.4) : 1; i < RAMP_W; i++) {
+    const y = i / (RAMP_W - 1), c = rampAt(RAMPS[d], y);
+    const t = mid ? (y < 0.4 ? mix3(shade, mid, smooth(y / 0.4)) : mix3(mid, light, smooth((y - 0.4) / 0.45))) : mix3(shade, light, smooth(clamp01((y - 0.12) / 0.6)));
+    const k = own * M.k * (mid ? 1 : 0.55 + 0.9 * Math.abs(y - 0.42));      // a mood shows most at both ends; the middle keeps the colour of the thing itself
+    fromLab(c[0], c[1] + (t[1] - c[1]) * k, c[2] + (t[2] - c[2]) * k, R, (d * RAMP_W + i) * 4);
+    R[(d * RAMP_W + i) * 4 + 3] = 255;
+  }
+  _moods.set(name, R);
+  return R;
+}
+const mood = { name: 'plain', from: null, to: null, t: 1, dur: 1, now: null, sky: new THREE.Color(), sky0: new THREE.Color(), sky1: new THREE.Color(), haze: new THREE.Color(), haze0: new THREE.Color(), haze1: new THREE.Color(), rim: new THREE.Color(1, 1, 1), rim0: new THREE.Color(1, 1, 1), rim1: new THREE.Color(1, 1, 1) };
+gfx.haze = mood.haze;                                            // what drifts in the sky of this mood (space.js)
+gfx.onMood = [];                                                 // called whenever the ramps have changed (sprites.js mixes its smoke from them)
+// The mood of the round. Wrath has one of its own, and covers it for as long as it burns.
+let roundMood = 'plain';
+export function setRoundMood(name, secs = 1.2) { roundMood = name; if (gfx.look !== 'wrath') setMood(name, secs); }
+// Lean the picture towards a mood of palette.js, over so many seconds.
+export function setMood(name, secs = 0) {
+  if (!MOODS[name]) name = 'plain';
+  const M = MOODS[name];
+  mood.name = name; mood.to = moodRamps(name); mood.from = mood.now ? mood.now.slice() : mood.to; mood.t = 0; mood.dur = secs;
+  mood.sky0.copy(mood.sky); mood.sky1.set(M.sky); mood.haze0.copy(mood.haze); mood.haze1.set(M.haze); mood.rim0.copy(mood.rim); mood.rim1.set(M.rim).convertLinearToSRGB();
+  if (!secs || !gfx.dyes.value) stepMood(0);
+}
+function stepMood(dt) {
+  if (mood.t >= 1 || !mood.to) return;
+  mood.t = mood.dur > 0 ? Math.min(1, mood.t + dt / mood.dur) : 1;
+  const k = smooth(mood.t), A = mood.from, B = mood.to, now = mood.now || (mood.now = new Float32Array(B.length));
+  for (let i = 0; i < now.length; i++) now[i] = A[i] + (B[i] - A[i]) * k;
+  if (!gfx.dyes.value) {
+    const t = gfx.dyes.value = new THREE.DataTexture(new Uint8Array(now.length), RAMP_W, DYE_N, THREE.RGBAFormat);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  }
+  gfx.dyes.value.image.data.set(now); gfx.dyes.value.needsUpdate = true;
+  mood.sky.lerpColors(mood.sky0, mood.sky1, k); mood.haze.lerpColors(mood.haze0, mood.haze1, k); mood.rim.lerpColors(mood.rim0, mood.rim1, k);
+  Pixels.rim = mood.rim;
+  if (gfx.colour.value && gfx.scene) gfx.scene.background = mood.sky;
+  for (const fn of gfx.onMood) fn();
+}
+// The colour of a dye at a grey 0..1, as it is now: linear, or null in black and white.
+export function dyeAt(name, y, out = new THREE.Color()) {
+  if (!gfx.colour.value || !mood.now) return null;
+  const i = (dyeId(name) * RAMP_W + Math.round(clamp01(y) * (RAMP_W - 1))) * 4;
+  return out.setRGB(mood.now[i] / 255, mood.now[i + 1] / 255, mood.now[i + 2] / 255, THREE.SRGBColorSpace);
+}
+
+// Give a shader its dye: a name, or a uniform { value: id }, or nothing for models made with Geo, whose every part knows its own.
+export function dyed(shader, dye) {
+  const own = dye === undefined, fixed = typeof dye === 'string';
+  shader.uniforms.uDyes = gfx.dyes; shader.uniforms.uColour = gfx.colour; shader.uniforms.uGrid = Pixels.grid; shader.uniforms.uSteps = Pixels.steps;
+  if (!own && !fixed) shader.uniforms.uDye = dye;
+  if (own) shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float dyeOf; varying float vDye;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vDye = inked.w > 254.5 ? dyeOf : inked.w;');      // 255: each member of a crowd has its own (crowd.js)
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+uniform sampler2D uDyes; uniform float uColour; uniform vec2 uGrid; uniform vec4 uSteps; ${own ? 'varying float vDye;' : fixed ? '' : 'uniform float uDye;'}
+float bayer4(vec2 p) { vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0); return (4.0 * (2.0 * a.x + 3.0 * a.y - 4.0 * a.x * a.y) + (2.0 * b.x + 3.0 * b.y - 4.0 * b.x * b.y) + 0.5) / 16.0; }`)
+    .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+  if (uColour > 0.5${own ? ' && vColor.r + vColor.g + vColor.b >= 0.0' : ''}) {
+    float y = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)); vec3 thrown = gl_FragColor.rgb - y;          // thrown: what a fire or a shot has thrown on it
+    y = clamp(y, 0.0, 1.0);
+    vec2 st = ${own ? 'vMark.x > 0.5 ? uSteps.xy : uSteps.zw' : 'uSteps.zw'};                                    // in the pixel picture: so many tones, and a dither between them
+    if (st.x > 0.0) y = clamp(floor(y * st.x + 0.5 + (bayer4(floor(gl_FragCoord.xy) + uGrid) - 0.5) * st.y) / st.x, 0.0, 1.0);
+    gl_FragColor.rgb = clamp(texture2D(uDyes, vec2((y * ${RAMP_W - 1}.0 + 0.5) / ${RAMP_W}.0, (${own ? 'floor(vDye + 0.5)' : fixed ? dyeId(dye) + '.0' : 'uDye'} + 0.5) / ${DYE_N}.0)).rgb + thrown, 0.0, 1.0);
+  }`);
+}
+
+// For whatever is painted in its own colours and takes no dye (a moon, a star, a halo): in black and white it keeps only its brightness.
+export function faded(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uColour = gfx.colour;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uColour;')
+      .replace('#include <colorspace_fragment>', 'if (uColour < 0.5) gl_FragColor.rgb = vec3(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)));\n  #include <colorspace_fragment>');
+  };
+  return mat;
+}
+
+// Something transparent laid over the picture. It leaves the alpha of the picture alone, for that is where the pixel pass
+// reads what each pixel is; and in colour it fades in steps, like everything else in a pixel picture.
+export function overlay(mat, additive = false) {
+  Object.assign(mat, {
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.SrcAlphaFactor, blendDst: additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uColour = gfx.colour; shader.uniforms.uGrid = Pixels.grid; shader.uniforms.uSteps = Pixels.steps;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uColour; uniform vec2 uGrid; uniform vec4 uSteps;
+float bayer4(vec2 p) { vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0); return (4.0 * (2.0 * a.x + 3.0 * a.y - 4.0 * a.x * a.y) + (2.0 * b.x + 3.0 * b.y - 4.0 * b.x * b.y) + 0.5) / 16.0; }`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+  if (uColour > 0.5 && uSteps.x > 0.0) gl_FragColor.a = floor(gl_FragColor.a * 14.0 + bayer4(floor(gl_FragCoord.xy) + uGrid)) / 14.0;`);
+  };
+  return mat;
+}
+
+// A light or a halo of one colour, `was` in black and white. For things that stay: they are never let go.
+export function toned(mesh, hex, was = 0xffffff) {
+  const set = () => mesh.material.color.set(gfx.colour.value ? hex : was);
+  gfx.onMood.push(set); set();
+  return mesh;
+}
+
+// The look of the picture: 'colour', or one of the PIGMENTS, which are black and white under a tinted light.
 export function applyPigment(name) {
-  const p = PIGMENTS[name] || PIGMENTS.ash;
-  gfx.pigment = PIGMENTS[name] ? name : 'ash';
+  const full = !PIGMENTS[name], p = full ? { h: 0, s: 0 } : PIGMENTS[name];
+  gfx.pigment = full ? 'colour' : name; gfx.colour.value = full ? 1 : 0;
+  if (!mood.to) setMood('plain');
+  for (const fn of gfx.onMood) fn();
   if (gfx.sun) {
     gfx.sun.color.copy(hsl(p.h, p.s * 0.55, 0.86));
     gfx.hemi.color.copy(hsl(p.h, p.s * 0.9, 0.62));
     gfx.hemi.groundColor.copy(hsl(p.h, p.s, 0.16));
     gfx.fill.color.copy(hsl(p.h, p.s * 0.8, 0.6));
-    gfx.scene.background = hsl(p.h, p.s * 0.8, 0.012);
+    gfx.scene.background = full ? mood.sky : hsl(p.h, p.s * 0.8, 0.012);
   }
   // HUD follows the pigment through CSS variables.
   const root = document.documentElement.style;
   const c = (l, a = 1, sm = 1) => `hsla(${p.h}, ${Math.round(p.s * sm * 100)}%, ${l}%, ${a})`;
-  root.setProperty('--ink', c(4));
-  root.setProperty('--ink-2', c(9));
-  root.setProperty('--ink-3', c(16));
-  root.setProperty('--mid', c(42, 1, 0.8));
-  root.setProperty('--pale', c(72, 1, 0.7));
-  root.setProperty('--bone', c(90, 1, 0.6));
-  root.setProperty('--veil', c(3, 0.82));
+  root.setProperty('--ink', full ? INK.ink : c(4));
+  root.setProperty('--ink-2', full ? INK.ink2 : c(9));
+  root.setProperty('--ink-3', full ? INK.ink3 : c(16));
+  root.setProperty('--mid', full ? INK.mid : c(42, 1, 0.8));
+  root.setProperty('--pale', full ? INK.pale : c(72, 1, 0.7));
+  root.setProperty('--bone', full ? INK.bone : c(90, 1, 0.6));
+  root.setProperty('--veil', full ? INK.veil : c(3, 0.82));
+  document.documentElement.classList.toggle('mono', !full);
 }
 
 // The Wrath look: lights flood one saturated hue; self-lit whites stay white-hot.
 export function setLook(mode) {
   gfx.look = mode;
-  if (mode === 'wrath' && gfx.sun) {
+  setMood(mode === 'wrath' ? 'wrath' : roundMood, mode === 'wrath' ? 0.3 : 0.7);
+  if (mode === 'wrath' && gfx.sun && !gfx.colour.value) {
     const h = gfx.pigment === 'blood' ? 252 : 356;      // under the red pigment: a cold violet, clear of every accent hue
     gfx.sun.color.copy(hsl(h, 0.96, 0.56));
     gfx.hemi.color.copy(hsl(h, 0.92, 0.42)); gfx.hemi.groundColor.copy(hsl(h, 1, 0.07));
@@ -91,7 +224,7 @@ export function setLook(mode) {
 // How bright the pit is. 1 is full light. A round fought in the dark sinks the key and sky lights and hangs
 // a lamp over the gladiator; whatever glows of itself (eyes, shots, fire, telegraphs, the Eye) is untouched.
 function setLights() {
-  const wrath = gfx.look === 'wrath', k = gfx.dim;
+  const wrath = gfx.look === 'wrath' && !gfx.colour.value, k = gfx.dim;
   gfx.sun.intensity = (wrath ? 3.3 : 2.5) * k; gfx.hemi.intensity = 0.95 * k; gfx.fill.intensity = 0.5 * k;
   gfx.lamp.color.copy(gfx.sun.color); gfx.lamp.intensity = 34 * (1 - k);
 }
@@ -99,6 +232,7 @@ export function setDim(k) { gfx.dimTo = k; if (k < 1) gfx.lamp.visible = true; e
 // switched on ahead of time so that the shaders for one more light are built behind the round banner, not in play
 export function readyLamp() { gfx.lamp.visible = true; }
 export function updateLights(dt, x, y, z) {
+  stepMood(dt);
   gfx.lamp.position.set(x, y + 4.2, z);
   const to = gfx.look === 'wrath' ? Math.max(gfx.dimTo, 0.4) : gfx.dimTo;
   if (gfx.dim === to) return;
@@ -166,7 +300,8 @@ uniform int fireN; uniform vec4 fireAt[${FIRES}]; uniform vec3 fireCol[${FIRES}]
 }
 
 // For the pixel picture (pixels.js). A line of ink has to be a pixel wide to be there at all, so the shell is pushed
-// out by uInk more; and the alpha of the picture says what each pixel is: 0 ink, 0.5 the skin of an inked model, 1 the set.
+// out by uInk more; and the alpha of the picture says what each pixel is: 0 ink, 0.5 the skin of an inked model, 1 the set
+// (an eighth to the side of the last two: something there shines in a colour of its own, and wants no drawing over it).
 // The same mark carries the finish of the surface: the glint on metal and shell, and the blotches of a hide, which are
 // laid on in the pose the model was built in, so they stay where they are as it moves.
 gfx.ink = { value: 0 }; gfx.noise = { value: null };
@@ -188,14 +323,21 @@ function inkPatch(shader) {
     reflectedLight.directDiffuse += directionalLights[0].color * vMark.y * (0.04 * clamp((gl - 0.925) / gw + 0.5, 0.0, 1.0) + 0.18 * clamp((gl - 0.975) / gw + 0.5, 0.0, 1.0));
   }
 #endif`)
-    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (uInk > 0.0) gl_FragColor.a = vMark.x > 1.5 ? 0.0 : vMark.x > 0.5 ? 0.5 : 1.0;');
+    .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+  if (uInk > 0.0) {
+    bool own = false;                                // it shines in an accent colour of its own
+#ifdef USE_COLOR
+    own = vColor.r + vColor.g + vColor.b < 0.0;
+#endif
+    gl_FragColor.a = vMark.x > 1.5 ? 0.0 : vMark.x > 0.5 ? (own ? 0.625 : 0.5) : (own ? 0.875 : 1.0);
+  }`);
 }
 
 function initMaterials() {
   const gradientMap = makeGradientMap();
   MAT.gradient = gradientMap;
   MAT.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });
-  const patch = (shader) => { glowPatch(shader); firelit(shader); inkPatch(shader); };
+  const patch = (shader) => { glowPatch(shader); firelit(shader); inkPatch(shader); dyed(shader); };
   MAT.toon.onBeforeCompile = patch;
   // double sided variant for thin things (cloth, fins)
   MAT.toonDS = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, side: THREE.DoubleSide });
@@ -215,16 +357,11 @@ function initMaterials() {
   };
   MAT.white = new THREE.MeshBasicMaterial({ color: 0xffffff });
   MAT.black = new THREE.MeshBasicMaterial({ color: 0x000000 });
-  MAT.tele = (opacity = 0.5, color = 0xffffff) => new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
-  });
+  MAT.tele = (opacity = 0.5, color = 0xffffff) => overlay(new THREE.MeshBasicMaterial({ color, opacity, side: THREE.DoubleSide }));
   MAT.glowTex = makeGlowTexture();
   // Soft halo. Additive reads as light but bleaches to white over a pale floor; `additive: false`
   // lays the colour over the picture instead, so a hue keeps its saturation on sand.
-  MAT.glow = (opacity = 1, color = 0xffffff, additive = true) => new THREE.MeshBasicMaterial({
-    map: MAT.glowTex, color, transparent: true, opacity, depthWrite: false,
-    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-  });
+  MAT.glow = (opacity = 1, color = 0xffffff, additive = true) => overlay(new THREE.MeshBasicMaterial({ map: MAT.glowTex, color, opacity }), additive);
   // Flat unlit colour, one shared material per hue (bolts, flame bars). Never dispose these.
   const solids = new Map();
   MAT.solid = (color) => {
@@ -337,7 +474,7 @@ function inkHull(P, K, thick) {
 // a primitive opts out with { ink: 0 } or scales its line with { ink: 0.5 }.
 export class Geo {
   constructor(o = {}) {
-    this.P = []; this.N = []; this.C = []; this.K = []; this.S = []; this.W = []; this.F = [];
+    this.P = []; this.N = []; this.C = []; this.K = []; this.S = []; this.W = []; this.F = []; this.D = [];
     this.parent = null; this.smoothN = false;
     this.ink = o.ink ?? 0;          // thickness of the ink shell in model units (0 = none)
     this.smooth = !!o.smooth;       // default shading for primitives: rounded (true) or faceted (false)
@@ -348,7 +485,10 @@ export class Geo {
     // The finish of what is added, each a number or a function of its grey; a primitive can say otherwise.
     // gloss: how hard metal, shell or wet hide throws back the light. hide: how blotched it is (0..1).
     this.gloss = o.gloss ?? 0; this.hide = o.hide ?? 0;
+    // The dye (palette.js) of what is added: a name, or a function of its grey. A primitive can say otherwise.
+    this.dye = o.dye ?? 'slate';
   }
+  dyeOf(o, v, i) { const d = o.dye ?? this.dye; return d === 'each' ? 255 : dyeId(typeof d === 'function' ? d(v, i) : d); }
   finish(from, o, v) {
     const f = (q) => (typeof q === 'function' ? q(Array.isArray(v) ? v[v.length - 1] : typeof v === 'number' ? v : 0.5) : q), a = f(o.gloss ?? this.gloss), b = f(o.hide ?? this.hide);
     if (a || b) this.F.push([from, this.P.length / 3, a, b]);
@@ -378,6 +518,7 @@ export class Geo {
 
   // o: { p:[x,y,z], r:[x,y,z] (YXZ euler), s: number|[x,y,z], v: grey | [greyBottom, greyTop],
   //      c: accent hex | [hexBottom, hexTop] (self-lit colour, replaces v), e: accent brightness (1),
+  //      dye: the ramp of palette.js that gives its grey a colour ('each': every instance has its own),
   //      sm: true = rounded shading (the primitive's own normals) / false = faceted,
   //      ink: scale of this primitive's ink line (0 = none) }
   add(g, o = {}) {
@@ -401,11 +542,11 @@ export class Geo {
     const c0 = grad || acc ? 0 : lin(v);
     // accents are stored negated: the shader shows a negative vertex colour unlit, exactly as authored
     const e = -(o.e ?? 1), ca = acc ? tint(grad ? o.c[0] : o.c) : null, cb = acc && grad ? tint(o.c[1]) : ca;
-    const ik = o.ink ?? 1, sm = (o.sm ?? this.smooth) && na ? 1 : 0, bn = o.bone ?? this.bone, from = this.P.length / 3;
+    const ik = o.ink ?? 1, sm = (o.sm ?? this.smooth) && na ? 1 : 0, bn = o.bone ?? this.bone, from = this.P.length / 3, dy = this.dyeOf(o, Array.isArray(v) ? (v[0] + v[1]) / 2 : v);
     for (let i = 0; i < pa.count; i++) {
       const ly = pa.getY(i);
       _v.set(pa.getX(i), ly, pa.getZ(i)).applyMatrix4(_mat);
-      this.P.push(_v.x, _v.y, _v.z); this.K.push(ik); this.S.push(sm);
+      this.P.push(_v.x, _v.y, _v.z); this.K.push(ik); this.S.push(sm); this.D.push(dy);
       if (o.bw) { const w = o.bw(_v.x, _v.y, _v.z); this.W.push(w[0], w[1], w[2]); } else this.W.push(bn, bn, 0);
       if (na) { _v.set(na.getX(i), na.getY(i), na.getZ(i)).applyMatrix3(_nm).normalize(); this.N.push(_v.x, _v.y, _v.z); }
       else this.N.push(0, 1, 0);
@@ -435,7 +576,7 @@ export class Geo {
     const len = _d.length() || 1e-4;
     _q2.setFromUnitVectors(_Y, _d.multiplyScalar(1 / len));
     return this.add(cached(`c${r1},${r0},1,${sides}`, () => new THREE.CylinderGeometry(r1, r0, 1, sides)),
-      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw, gloss: o.gloss, hide: o.hide });
+      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, dye: o.dye, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw, gloss: o.gloss, hide: o.hide });
   }
   // box beam (w x h cross-section) running from a to b
   beam(a, b, w, h, o = {}) {
@@ -443,7 +584,7 @@ export class Geo {
     const len = _d.length() || 1e-4;
     _q2.setFromUnitVectors(_Y, _d.multiplyScalar(1 / len));
     return this.add(cached(`b${w},1,${h}`, () => new THREE.BoxGeometry(w, 1, h)),
-      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw, gloss: o.gloss, hide: o.hide });
+      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e, dye: o.dye, sm: o.sm, ink: o.ink, bone: o.bone, bw: o.bw, gloss: o.gloss, hide: o.hide });
   }
   // Skin a tube along a polyline (parallel-transport frames, so it never twists).
   // pts: [[x,y,z], ...]; radius: number | (t, i) => number.
@@ -465,6 +606,7 @@ export class Geo {
     const T = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Vector3();
     const nm = this.parent ? new THREE.Matrix3().getNormalMatrix(this.parent) : null;
     const rings = [], norms = [], cols = [], ctr = [], tans = [];
+    let dy = 0;
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       T.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
@@ -499,20 +641,23 @@ export class Geo {
     const put = (i, j, c) => {
       const ring = rings[i], nr = norms[i];
       this.P.push(ring[j * 3], ring[j * 3 + 1], ring[j * 3 + 2]); this.N.push(nr[j * 3], nr[j * 3 + 1], nr[j * 3 + 2]);
-      col(c); this.K.push(ik); this.S.push(sm); this.W.push(skin[i][0], skin[i][1], skin[i][2]);
+      col(c); this.K.push(ik); this.S.push(sm); this.D.push(dy); this.W.push(skin[i][0], skin[i][1], skin[i][2]);
     };
-    const putC = (i, sgn, c) => { const q = ctr[i], nrm = tans[i]; this.P.push(q[0], q[1], q[2]); this.N.push(nrm[0] * sgn, nrm[1] * sgn, nrm[2] * sgn); col(c); this.K.push(ik); this.S.push(0); this.W.push(skin[i][0], skin[i][1], skin[i][2]); };
-    const putR = (i, j, sgn, c) => { const ring = rings[i], q = tans[i]; this.P.push(ring[j * 3], ring[j * 3 + 1], ring[j * 3 + 2]); this.N.push(q[0] * sgn, q[1] * sgn, q[2] * sgn); col(c); this.K.push(ik); this.S.push(0); this.W.push(skin[i][0], skin[i][1], skin[i][2]); };
+    const putC = (i, sgn, c) => { const q = ctr[i], nrm = tans[i]; this.P.push(q[0], q[1], q[2]); this.N.push(nrm[0] * sgn, nrm[1] * sgn, nrm[2] * sgn); col(c); this.K.push(ik); this.S.push(0); this.D.push(dy); this.W.push(skin[i][0], skin[i][1], skin[i][2]); };
+    const putR = (i, j, sgn, c) => { const ring = rings[i], q = tans[i]; this.P.push(ring[j * 3], ring[j * 3 + 1], ring[j * 3 + 2]); this.N.push(q[0] * sgn, q[1] * sgn, q[2] * sgn); col(c); this.K.push(ik); this.S.push(0); this.D.push(dy); this.W.push(skin[i][0], skin[i][1], skin[i][2]); };
     for (let i = 0; i < n - 1; i++) {
       let c0 = cols[i], c1 = cols[i + 1];
       if (o.band && !acc) c0 = c1 = lin(o.band(i));
+      dy = this.dyeOf(o, o.band ? o.band(i) : vf((i + 0.5) / (n - 1), i), i);
       for (let j = 0; j < sides; j++) {
         const k = (j + 1) % sides;
         put(i, j, c0); put(i, k, c0); put(i + 1, k, c1);
         put(i, j, c0); put(i + 1, k, c1); put(i + 1, j, c1);
       }
     }
+    dy = this.dyeOf(o, o.band ? o.band(0) : vf(0, 0), 0);
     if (o.capA) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides, c = o.band && !acc ? lin(o.band(0)) : cols[0]; putC(0, -1, c); putR(0, k, -1, c); putR(0, j, -1, c); }
+    dy = this.dyeOf(o, o.band ? o.band(n - 2) : vf(1, n - 1), n - 2);
     if (o.capB) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides, c = o.band && !acc ? lin(o.band(n - 2)) : cols[n - 1]; putC(n - 1, 1, c); putR(n - 1, j, 1, c); putR(n - 1, k, 1, c); }
     return acc ? this : this.finish(from, o, vf(0.5, n >> 1));
   }
@@ -579,15 +724,17 @@ export class Geo {
     return this.add(g, { ink: 0, ...o });
   }
   // Repaint triangles already added (from vertex `from` on): fn(x, y, z, nx, ny, nz) of the face's
-  // centre and normal returns a new grey, or undefined to leave it. Whole faces, so edges stay hard.
+  // centre and normal returns a new grey, or [grey, dye], or undefined to leave it. Whole faces, so edges stay hard.
   paint(fn, from = 0, to = this.P.length / 3) {
     const P = this.P, C = this.C;
     for (let i = from; i < to; i += 3) {
       const a = i * 3;
       const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
-      const v = fn((P[a] + P[a + 3] + P[a + 6]) / 3, (P[a + 1] + P[a + 4] + P[a + 7]) / 3, (P[a + 2] + P[a + 5] + P[a + 8]) / 3, nx / l, ny / l, nz / l);
-      if (v !== undefined) { const c = lin(v); for (let k = 0; k < 9; k++) C[a + k] = c; }
+      let v = fn((P[a] + P[a + 3] + P[a + 6]) / 3, (P[a + 1] + P[a + 4] + P[a + 7]) / 3, (P[a + 2] + P[a + 5] + P[a + 8]) / 3, nx / l, ny / l, nz / l);
+      if (v === undefined) continue;
+      if (Array.isArray(v)) { this.D[i] = this.D[i + 1] = this.D[i + 2] = dyeId(v[1]); v = v[0]; }
+      const c = lin(v); for (let k = 0; k < 9; k++) C[a + k] = c;
     }
     return this;
   }
@@ -609,7 +756,8 @@ export class Geo {
     const P = this.P, n = P.length / 3, S = this.S, K = this.K;
     const H = this.ink > 0 ? inkHull(P, K, this.ink) : null, hull = H ? H.pos : null, hn = hull ? hull.length / 3 : 0;
     const pos = new Float32Array((n + hn) * 3), col = new Float32Array((n + hn) * 3), nor = new Float32Array((n + hn) * 3);
-    let mark = null;
+    const mark = new Uint8Array((n + hn) * 4), D = this.D;           // what it is (0 the set, 1 a figure, 2 the ink round it), gloss, hide, dye
+    for (let i = 0; i < n; i++) mark[i * 4 + 3] = D[i];
     pos.set(P); col.set(this.C);
     // faceted by default; a vertex flagged smooth keeps the normal its primitive gave it
     for (let i = 0; i < n; i += 3) {
@@ -627,12 +775,11 @@ export class Geo {
     if (hull) {
       pos.set(hull, n * 3);                       // colour stays 0,0,0: black under any light
       nor.set(H.dir, n * 3);                      // so its normal is free to keep the way it was pushed out, turned inward (see inkPatch)
-      mark = new Uint8Array((n + hn) * 4);
       for (let i = 0; i < n + hn; i++) mark[i * 4] = i < n ? 1 : 2;
       for (const [a, b, gloss, hide] of this.F) for (let i = a; i < b; i++) { mark[i * 4 + 1] = gloss * 255; mark[i * 4 + 2] = hide * 255; }
     }
     const g = new THREE.BufferGeometry();
-    if (mark) g.setAttribute('inked', new THREE.BufferAttribute(mark, 4));
+    g.setAttribute('inked', new THREE.BufferAttribute(mark, 4));
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));

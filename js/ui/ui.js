@@ -363,13 +363,12 @@ export const UI = {
   settings() {
     const S = G.settings;
     const n = el('div', 'veil');
-    const pigNames = Object.keys(PIGMENTS);
     const rows = [
       { k: 'master', label: 'Master volume', type: 'range', min: 0, max: 1, step: 0.1 },
       { k: 'sfx', label: 'Effects volume', type: 'range', min: 0, max: 1, step: 0.1 },
       { k: 'music', label: 'Choir volume', type: 'range', min: 0, max: 1, step: 0.1 },
       { k: 'shake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.25 },
-      { k: 'pigment', label: 'Pigment', type: 'pick', opts: pigNames },
+      { k: 'colour', label: 'Colour', type: 'pick', opts: ['full', ...Object.keys(PIGMENTS)], names: { full: 'Full colour', ...Object.fromEntries(Object.entries(PIGMENTS).map(([k, p]) => [k, p.name])) } },
       { k: 'picture', label: 'Picture', type: 'pick', opts: ['pixel', 'big pixel', 'smooth'] },
       { k: 'quality', label: 'Detail', type: 'pick', opts: ['low', 'medium', 'high'] },
       { k: 'vibration', label: 'Vibration', type: 'bool' },
@@ -388,7 +387,7 @@ export const UI = {
         const v = S[r.k];
         let val;
         if (r.type === 'range') val = `<span class="arrow" data-d="-1">‹</span><span class="track"><b style="width:${((v - r.min) / (r.max - r.min) * 100).toFixed(0)}%"></b></span><span class="arrow" data-d="1">›</span><span class="num">${Math.round(v * 100)}%</span>`;
-        else if (r.type === 'pick') val = `<span class="arrow" data-d="-1">‹</span><span>${esc(v)}</span><span class="arrow" data-d="1">›</span>`;
+        else if (r.type === 'pick') val = `<span class="arrow" data-d="-1">‹</span><span>${esc(r.names ? r.names[v] ?? v : v)}</span><span class="arrow" data-d="1">›</span>`;
         else val = `<span>${v ? 'On' : 'Off'}</span>`;
         row.innerHTML = `<span>${r.label}</span><span class="val">${val}</span>`;
       };
@@ -670,7 +669,7 @@ function neighbour(list, cur, dx, dy) {
 function applySetting(k) {
   const S = G.settings;
   if (k === 'master' || k === 'sfx' || k === 'music') Audio.applyVolumes();
-  if (k === 'pigment') { applyPigment(S.pigment); if (gfx.look === 'wrath') setLook('wrath'); }
+  if (k === 'colour') { applyPigment(S.colour); if (gfx.look === 'wrath') setLook('wrath'); }
   if (k === 'quality') setQuality(S.quality);
   if (k === 'picture') setPicture(S.picture);
 }

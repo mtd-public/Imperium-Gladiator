@@ -27,7 +27,7 @@ const BEST = 'imperium-gladiator.best.v1';
 export const DEFAULT_SETTINGS = {
   master: 0.8, sfx: 1.0, music: 0.6,
   shake: 1.0,
-  pigment: 'ash',
+  colour: 'full',                   // 'full', or one of the PIGMENTS of config.js: the picture in black and white
   quality: 'high',
   picture: 'pixel',                 // 'pixel', 'big pixel' or 'smooth' (core/pixels.js)
   vibration: true,

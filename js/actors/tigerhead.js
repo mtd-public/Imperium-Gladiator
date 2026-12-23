@@ -99,7 +99,7 @@ export function tigerHead(g, I, B) {
     g.shell(skull, zs, 28, { v: PALE });
     g.paint((x, y, z, nx, ny) => {
       const lz = (z - B.head[2]) / SCALE, ly = (y - B.head[1]) / SCALE;
-      if (ny < -0.6 && lz > 0.36 && ly < -0.16) return GUM * 0.4;                                    // the roof of the mouth
+      if (ny < -0.6 && lz > 0.36 && ly < -0.16) return [GUM * 0.4, 'gum'];                                    // the roof of the mouth
       const ang = Math.atan2(ly, Math.abs(x) / SCALE) / RAD;
       if (lz > 0.57 && ang < 26) return WHITE;                                                          // pale muzzle
       if (lz <= 0.57 && ang < -4) return WHITE;                                                         // and throat
@@ -148,13 +148,13 @@ export function tigerHead(g, I, B) {
         if (k < 6) tuft(0.17 + 0.17 * u, d - 9, dir, (k % 2 ? 0.25 : 0.29) - 0.05 * u, 0.078, WHITE, 0.12);
       }
       // sabres, out from under the pads, and the lesser teeth behind them
-      g.sweep([[s * 0.14, -0.17, 0.79], [s * 0.166, -0.29, 0.845], [s * 0.166, -0.42, 0.85], [s * 0.152, -0.54, 0.805], [s * 0.134, -0.63, 0.72]], (t) => 0.052 * Math.pow(1 - t, 0.75) + 0.003, { sides: 7, flat: [1, 0.8], v: [1.0, 1.25], ink: 0.8 });
-      for (let k = 0; k < 4; k++) g.cone(0.03 - k * 0.003, 0.12 - k * 0.012, 4, { p: [s * (0.165 + k * 0.012), -0.245 + k * 0.012, 0.67 - k * 0.075], r: [PI, 0, 0], v: 1, sm: false, ink: 0.5 });
+      g.sweep([[s * 0.14, -0.17, 0.79], [s * 0.166, -0.29, 0.845], [s * 0.166, -0.42, 0.85], [s * 0.152, -0.54, 0.805], [s * 0.134, -0.63, 0.72]], (t) => 0.052 * Math.pow(1 - t, 0.75) + 0.003, { sides: 7, flat: [1, 0.8], v: [1.0, 1.25], dye: 'bone', ink: 0.8 });
+      for (let k = 0; k < 4; k++) g.cone(0.03 - k * 0.003, 0.12 - k * 0.012, 4, { p: [s * (0.165 + k * 0.012), -0.245 + k * 0.012, 0.67 - k * 0.075], r: [PI, 0, 0], v: 1, dye: 'bone', sm: false, ink: 0.5 });
     }
-    for (let k = -1.5; k <= 1.5; k++) g.cone(0.02, 0.07, 4, { p: [k * 0.042, -0.225, 0.86 - Math.abs(k) * 0.008], r: [PI, 0, 0], v: 1, sm: false, ink: 0.4 });
+    for (let k = -1.5; k <= 1.5; k++) g.cone(0.02, 0.07, 4, { p: [k * 0.042, -0.225, 0.86 - Math.abs(k) * 0.008], r: [PI, 0, 0], v: 1, dye: 'bone', sm: false, ink: 0.4 });
     // ---- nose, the line down from it, and the lips ----
     g.loft([[0, -0.105, 0.944, 0.012, 1, 0.8], [0, -0.07, 0.946, 0.045, 1, 0.5], [0, -0.03, 0.936, 0.08, 1, 0.34], [0, 0.008, 0.912, 0.096, 1, 0.32], [0, 0.028, 0.886, 0.074, 1, 0.4], [0, 0.04, 0.862, 0.02, 1, 0.6]],
-      { n: 11, sides: 10, up: [1, 0, 0], v: [0.24, 0.42], ink: 0.75 });
+      { n: 11, sides: 10, up: [1, 0, 0], v: [0.24, 0.42], dye: 'gum', ink: 0.75 });
     for (const s of [1, -1]) g.sweep([[s * 0.088, -0.018, 0.944], [s * 0.062, -0.045, 0.966], [s * 0.034, -0.034, 0.97]], (t) => 0.019 * Math.sin(PI * (0.2 + 0.7 * t)), { sides: 5, v: 0, ink: 0 });      // nostrils
     g.sweep([[0, -0.11, 0.945], [0, -0.16, 0.942], [0, -0.215, 0.915]], (t) => 0.011 + 0.007 * t, { sides: 4, v: 0.01, ink: 0 });
     mark([[0.915, -80], [0.87, -64], [0.77, -53], [0.63, -48], [0.48, -42], [0.375, -26], [0.345, -10]], (t) => 0.018 * Math.pow(Math.sin(PI * (0.12 + 0.86 * t)), 0.5), { v: 0.01, n: 18 });
@@ -176,18 +176,18 @@ export function tigerHead(g, I, B) {
   g.on(I.jaw, B.jaw, () => g.at([0, 0, 0], null, () => {
     const m1 = g.count, Hy = B.jaw[1];
     g.shell(jawForm, [-0.07, -0.02, 0.05, 0.13, 0.21, 0.29, 0.37, 0.45, 0.52, 0.58, 0.63, 0.665, 0.685], 20, { v: WHITE });
-    g.paint((x, y, z, nx, ny) => (ny > 0.55 ? GUM * 0.35 : y - Hy > 0.02 ? PALE : undefined), m1);
+    g.paint((x, y, z, nx, ny) => (ny > 0.55 ? [GUM * 0.35, 'gum'] : y - Hy > 0.02 ? PALE : undefined), m1);
     // tongue
-    g.sweep([[0, -0.03, 0.05], [0, -0.045, 0.2], [0, -0.055, 0.36], [0, -0.07, 0.49], [0, -0.055, 0.57]], (t) => 0.095 * Math.pow(1 - t * 0.72, 0.6), { sides: 8, flat: [0.34, 1], up: [0, 1, 0], v: 0.46, ink: 0.5, capB: true });
-    g.sweep([[0, -0.006, 0.12], [0, -0.018, 0.34], [0, -0.034, 0.5]], (t) => 0.012 * (1 - t) + 0.003, { sides: 4, v: 0.12, ink: 0 });
+    g.sweep([[0, -0.03, 0.05], [0, -0.045, 0.2], [0, -0.055, 0.36], [0, -0.07, 0.49], [0, -0.055, 0.57]], (t) => 0.095 * Math.pow(1 - t * 0.72, 0.6), { sides: 8, flat: [0.34, 1], up: [0, 1, 0], v: 0.46, dye: 'gum', ink: 0.5, capB: true });
+    g.sweep([[0, -0.006, 0.12], [0, -0.018, 0.34], [0, -0.034, 0.5]], (t) => 0.012 * (1 - t) + 0.003, { sides: 4, v: 0.12, dye: 'gum', ink: 0 });
     for (const s of [-1, 1]) {
-      g.sweep([[s * 0.092, -0.14, 0.585], [s * 0.1, -0.02, 0.61], [s * 0.092, 0.09, 0.585]], (t) => 0.036 * Math.pow(1 - t, 0.8) + 0.003, { sides: 6, v: [1, 1.25], ink: 0.7 });
-      for (let k = 0; k < 4; k++) g.cone(0.028, 0.11 - k * 0.008, 4, { p: [s * (0.128 + k * 0.016), -0.075 + k * 0.012, 0.48 - k * 0.075], v: 1, sm: false, ink: 0.5 });
+      g.sweep([[s * 0.092, -0.14, 0.585], [s * 0.1, -0.02, 0.61], [s * 0.092, 0.09, 0.585]], (t) => 0.036 * Math.pow(1 - t, 0.8) + 0.003, { sides: 6, v: [1, 1.25], dye: 'bone', ink: 0.7 });
+      for (let k = 0; k < 4; k++) g.cone(0.028, 0.11 - k * 0.008, 4, { p: [s * (0.128 + k * 0.016), -0.075 + k * 0.012, 0.48 - k * 0.075], v: 1, dye: 'bone', sm: false, ink: 0.5 });
       // the lip along the jaw, and tufts of beard
       g.ribbon(jawForm, [[0.655, s > 0 ? 18 * RAD : PI - 18 * RAD], [0.5, s > 0 ? 16 * RAD : PI - 16 * RAD], [0.25, s > 0 ? 14 * RAD : PI - 14 * RAD]], (t) => 0.018 * (1 - t * 0.6), { v: 0.01, n: 10 });
       g.sweep([[s * 0.07, -0.24, 0.5], [s * 0.085, -0.34, 0.47], [s * 0.1, -0.44, 0.38]], (t) => 0.045 * (1 - t) + 0.004, { sides: 5, flat: [1, 0.55], v: WHITE, sm: false, ink: 0.8 });
     }
-    for (let k = -1; k <= 1; k++) g.cone(0.017, 0.06, 4, { p: [k * 0.042, -0.095, 0.655], v: 1, sm: false, ink: 0.4 });
+    for (let k = -1; k <= 1; k++) g.cone(0.017, 0.06, 4, { p: [k * 0.042, -0.095, 0.655], v: 1, dye: 'bone', sm: false, ink: 0.4 });
     g.sweep([[0, -0.25, 0.56], [0, -0.36, 0.55], [0, -0.45, 0.47], [0, -0.49, 0.37]], (t) => 0.055 * (1 - t) + 0.004, { sides: 5, flat: [1, 0.6], v: WHITE, sm: false, ink: 0.8 });
   }, SCALE));
 }

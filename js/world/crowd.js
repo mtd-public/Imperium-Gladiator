@@ -8,7 +8,7 @@
 // Only the part of the crowd that is in the picture is posed and drawn: each frame its members are
 // packed to the front of the instance buffers.
 
-import { THREE, Geo, MAT, gfx, cam } from '../core/gfx.js';
+import { THREE, Geo, MAT, gfx, cam, dyeId } from '../core/gfx.js';
 import { TAU, clamp01, damp } from '../core/util.js';
 import { FAR_ANG } from '../config.js';
 import { FX } from '../core/fx.js';
@@ -17,41 +17,46 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const _m = new THREE.Matrix4(), _am = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _d = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
 
+// What they wear (dyes of palette.js), the commonest first.
+const CLOTH = ['tyrian', 'tyrian', 'indigo', 'indigo', 'rag', 'rag', 'slate', 'rust', 'shark'];
 // Three silhouettes: hooded penitent, gaunt noble in a crooked hat, squat brute.
 const SHOULDER = [[0.2, 0.86], [0.15, 0.95], [0.27, 0.7]];
 function bodyGeo(kind) {
-  const g = new Geo();
+  const g = new Geo({ dye: 'each' });
   if (kind === 0) {
-    g.cyl(0.13, 0.31, 0.95, 6, { p: [0, 0.475, 0], v: [0.04, 0.15] });
-    g.sph(0.2, 6, 4, { p: [0, 1.06, -0.03], v: 0.08 });
-    g.cone(0.17, 0.5, 5, { p: [0, 1.36, -0.1], r: [-0.35, 0, 0], v: 0.08 });
-    g.sph(0.13, 5, 4, { p: [0, 1.04, 0.1], v: 0.7 });
-    for (const s of [-1, 1]) g.box(0.045, 0.06, 0.03, { p: [s * 0.05, 1.06, 0.215], v: 0 });
+    g.cyl(0.13, 0.31, 0.95, 6, { p: [0, 0.475, 0], v: [0.12, 0.3] });
+    g.sph(0.2, 6, 4, { p: [0, 1.06, -0.03], v: 0.24 });
+    g.cone(0.17, 0.5, 5, { p: [0, 1.36, -0.1], r: [-0.35, 0, 0], v: 0.24 });
+    g.sph(0.13, 5, 4, { p: [0, 1.04, 0.1], v: 0.5, dye: 'pallor' });
+    for (const s of [-1, 1]) g.box(0.045, 0.06, 0.03, { p: [s * 0.05, 1.06, 0.215], v: 0, dye: 'ink' });
   } else if (kind === 1) {
-    g.cyl(0.09, 0.2, 1.06, 5, { p: [0, 0.53, 0], v: [0.04, 0.13] });
-    g.cyl(0.25, 0.1, 0.13, 6, { p: [0, 1.02, 0], v: 0.55 });                      // ruff
-    g.sph(0.175, 6, 5, { p: [0, 1.24, 0.02], v: 0.82 });
-    for (const s of [-1, 1]) g.box(0.075, 0.095, 0.03, { p: [s * 0.068, 1.26, 0.17], v: 0 });
-    g.box(0.13, 0.018, 0.03, { p: [0, 1.15, 0.165], v: 0.05 });                   // stitched mouth
-    g.cyl(0.26, 0.26, 0.03, 8, { p: [0, 1.4, 0], r: [0.08, 0, 0.12], v: 0.04 });  // brim
-    g.cyl(0.12, 0.16, 0.52, 6, { p: [0.05, 1.66, -0.02], r: [0.08, 0, 0.2], v: 0.04 });
-    g.cyl(0.165, 0.165, 0.07, 6, { p: [0.015, 1.46, -0.005], r: [0.08, 0, 0.2], v: 0.5 });
+    g.cyl(0.09, 0.2, 1.06, 5, { p: [0, 0.53, 0], v: [0.12, 0.28] });
+    g.cyl(0.25, 0.1, 0.13, 6, { p: [0, 1.02, 0], v: 0.4, dye: 'bone' });         // ruff
+    g.sph(0.175, 6, 5, { p: [0, 1.24, 0.02], v: 0.56, dye: 'pallor' });
+    for (const s of [-1, 1]) g.box(0.075, 0.095, 0.03, { p: [s * 0.068, 1.26, 0.17], v: 0, dye: 'ink' });
+    g.box(0.13, 0.018, 0.03, { p: [0, 1.15, 0.165], v: 0.05, dye: 'ink' });       // stitched mouth
+    g.cyl(0.26, 0.26, 0.03, 8, { p: [0, 1.4, 0], r: [0.08, 0, 0.12], v: 0.14 });  // brim
+    g.cyl(0.12, 0.16, 0.52, 6, { p: [0.05, 1.66, -0.02], r: [0.08, 0, 0.2], v: 0.16 });
+    g.cyl(0.165, 0.165, 0.07, 6, { p: [0.015, 1.46, -0.005], r: [0.08, 0, 0.2], v: 0.3 });
   } else {
-    g.cyl(0.2, 0.37, 0.8, 6, { p: [0, 0.4, 0], v: [0.05, 0.19] });
-    g.sph(0.2, 6, 5, { p: [0, 0.98, 0.03], v: 0.62 });
-    g.cyl(0.075, 0.075, 0.03, 8, { p: [-0.07, 1.01, 0.21], r: [Math.PI / 2, 0, 0], v: 1.15 }); // one big staring eye
-    g.box(0.03, 0.03, 0.03, { p: [-0.07, 1.01, 0.23], v: 0 });
-    g.box(0.05, 0.035, 0.03, { p: [0.08, 1.0, 0.215], v: 0 });
-    for (let i = -1; i <= 1; i++) g.cone(0.06, 0.26, 4, { p: [i * 0.1, 1.24, -0.02], r: [0, 0, -i * 0.35], v: 0.05 });
+    g.cyl(0.2, 0.37, 0.8, 6, { p: [0, 0.4, 0], v: [0.14, 0.32] });
+    g.sph(0.2, 6, 5, { p: [0, 0.98, 0.03], v: 0.46, dye: 'skin' });
+    g.cyl(0.075, 0.075, 0.03, 8, { p: [-0.07, 1.01, 0.21], r: [Math.PI / 2, 0, 0], v: 0.8, dye: 'bone' }); // one big staring eye
+    g.box(0.03, 0.03, 0.03, { p: [-0.07, 1.01, 0.23], v: 0, dye: 'ink' });
+    g.box(0.05, 0.035, 0.03, { p: [0.08, 1.0, 0.215], v: 0, dye: 'ink' });
+    for (let i = -1; i <= 1; i++) g.cone(0.06, 0.26, 4, { p: [i * 0.1, 1.24, -0.02], r: [0, 0, -i * 0.35], v: 0.05, dye: 'hair' });
   }
   return g.build();
 }
 function armGeo() {
-  const g = new Geo();
-  g.cyl(0.06, 0.045, 0.46, 5, { p: [0, -0.23, 0], v: [0.24, 0.14] });
-  g.sph(0.075, 5, 4, { p: [0, -0.5, 0], v: 0.8 });
+  const g = new Geo({ dye: 'each' });
+  g.cyl(0.06, 0.045, 0.46, 5, { p: [0, -0.23, 0], v: [0.3, 0.2] });
+  g.sph(0.075, 5, 4, { p: [0, -0.5, 0], v: 0.66, dye: 'pallor' });
   return g.build();
 }
+
+// a dye for each member of a crowd
+function wear(m) { m.geometry.setAttribute('dyeOf', new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count), 1)); }
 
 export const Crowd = {
   joy: 0, anger: 0, awe: 0,          // targets, set by cheer()/boo()/gasp()
@@ -66,15 +71,15 @@ export const Crowd = {
     spots.forEach((s, i) => { s.kind3 = s.style % 3; byKind[s.kind3].push(i); });
     this.bodies = byKind.map((list, k) => {
       const m = new THREE.InstancedMesh(bodyGeo(k), MAT.toon, Math.max(1, list.length));
-      m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, _c);
+      m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, _c); wear(m);
       group.add(m);
       return m;
     });
     this.arms = new THREE.InstancedMesh(armGeo(), MAT.toon, spots.length * 2);
-    this.arms.castShadow = false; this.arms.frustumCulled = false; this.arms.setColorAt(0, _c);
+    this.arms.castShadow = false; this.arms.frustumCulled = false; this.arms.setColorAt(0, _c); wear(this.arms);
     group.add(this.arms);
     this.M = new Float32Array(spots.length * 48);
-    this.tint = spots.map((s) => [_c.setScalar(s.tone).r, _c.setScalar(0.7 + s.tone * 0.3).r]);
+    this.tint = spots.map((s, i) => [_c.setScalar(s.tone).r, _c.setScalar(0.7 + s.tone * 0.3).r, dyeId(CLOTH[(i * 7 + ((s.ph * 9) | 0)) % CLOTH.length])]);
     this.seen = new Uint8Array(spots.length); this.was = new Uint8Array(spots.length);
     for (let i = 0; i < spots.length; i++) this.pose(i);
     this.place(false);
@@ -110,15 +115,16 @@ export const Crowd = {
     if (moved) {                                             // the same people sit in new places in the buffers
       const t = [0, 0, 0]; let b = 0;
       for (let i = 0; i < S.length; i++) if (seen[i]) {
-        const q = S[i].kind3, col = this.bodies[q].instanceColor.array, arm = this.arms.instanceColor.array, [x, y] = this.tint[i];
+        const q = S[i].kind3, col = this.bodies[q].instanceColor.array, arm = this.arms.instanceColor.array, [x, y, dye] = this.tint[i];
+        this.bodies[q].geometry.attributes.dyeOf.array[t[q]] = dye; this.arms.geometry.attributes.dyeOf.array.fill(dye, b * 2, b * 2 + 2);
         col.fill(x, t[q] * 3, t[q] * 3 + 3); t[q]++; arm.fill(y, b * 6, b * 6 + 6); b++;
       }
     }
     const draw = (m, count) => {
       m.count = count; m.visible = count > 0;
       if (!count) return;
-      for (const [att, size] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) {
-        if (att === m.instanceColor && !moved) continue;
+      for (const [att, size] of [[m.instanceMatrix, 16], [m.instanceColor, 3], [m.geometry.attributes.dyeOf, 1]]) {
+        if (att !== m.instanceMatrix && !moved) continue;
         att.clearUpdateRanges(); att.addUpdateRange(0, count * size); att.needsUpdate = true;
       }
     };
@@ -151,15 +157,15 @@ export const Crowd = {
         ar = al = 2.0 + 0.15 * beat; asr = asl = -0.12 + 0.42 * c;
       } else if (s.kind === 1) { // both arms overhead, waving
         ar = 2.85 + 0.2 * beat; al = 2.85 - 0.2 * beat; asr = 0.35 + 0.3 * Math.sin(t * 5 + s.ph); asl = 0.35 - 0.3 * Math.sin(t * 5 + s.ph);
-      } else { // pumping a fist
-        ar = 2.3 + 0.7 * Math.sin(t * 9.5 + s.ph); al = 0.5; asr = 0.2; asl = 0.25;
+      } else { // pumping both fists, one after the other
+        ar = 2.7 + 0.4 * Math.sin(t * 9.5 + s.ph); al = 2.7 - 0.4 * Math.sin(t * 9.5 + s.ph); asr = asl = 0.55;
       }
       wr += J * ar; wl += J * al; wsr += J * asr; wsl += J * asl;
     }
     if (A > 0.01) {
       let ar, al, asr, asl;
-      if (s.kind === 0) { // thumb down, jabbing
-        ar = 1.25 + 0.3 * Math.sin(t * 8 + s.ph); al = 0.35; asr = 0.05; asl = 0.5;
+      if (s.kind === 0) { // drumming on the rail
+        ar = 1.3 + 0.3 * Math.sin(t * 8 + s.ph); al = 1.3 - 0.3 * Math.sin(t * 8 + s.ph); asr = asl = -0.25;
       } else if (s.kind === 1) { // shaking both fists
         ar = 2.45 + 0.22 * Math.sin(t * 13 + s.ph); al = 2.45 + 0.22 * Math.sin(t * 13 + s.ph + 2); asr = 0.5; asl = 0.5;
       } else { // hands cupped round the mouth, bellowing

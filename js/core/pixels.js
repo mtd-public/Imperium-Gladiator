@@ -66,7 +66,16 @@ const pass = (fragmentShader, uniforms) => {
   return { scene: s, u: uniforms };
 };
 
-let first = null, second = null, develop = null, show = null;
+let first = null, second = null, soft = null, develop = null, show = null;
+// The scene's shaders write to such a target exactly what they write to the screen: the same colours, mixed the same
+// way, and no shader has to be built twice. (That is what three.js does for a headset's screens.)
+const likeScreen = (t) => { t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; t.texture.internalFormat = 'RGBA8'; return t; };
+const NEAREST = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
+function passes() {
+  if (develop) return;
+  develop = pass(DEVELOP, { tCol: { value: null }, tDep: { value: null }, uSize: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() }, uRange: { value: 1 }, uTexel: { value: 1 }, uInner: { value: 0 }, uRim: { value: 0 }, uLift: { value: 1 }, uLight: { value: 0 }, uDark: { value: 0 }, uSkin: { value: [16, 0] }, uSet: { value: [16, 0] } });
+  show = pass(SHOW, { tPic: { value: null }, uPic: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector2() }, uK: { value: 1 } });
+}
 
 export const Pixels = {
   on: false, fine: 30,
@@ -74,7 +83,7 @@ export const Pixels = {
   texel: 1 / 30,                  // metres to one of these, at the zoom of the moment
   tune: { skin: [16, 0.3], set: [14, 0.45], inner: 0.45, rim: 0.3, lift: 0.78, light: 0.12, dark: 0.3 },
 
-  set(mode) { this.on = mode in FINE; this.fine = FINE[mode] || 0; if (!this.on) this.free(); },
+  set(mode) { this.on = mode in FINE; this.fine = FINE[mode] || 0; this.free(); },
 
   // called when the canvas changes size. unit: screen pixels to a metre at the game's own zoom
   resize(W, H, unit) {
@@ -83,19 +92,28 @@ export const Pixels = {
     this.W = W; this.H = H;
     if (first && first.width === w && first.height === h) return;
     this.free();
-    first = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
-    // The scene's shaders write to this one exactly what they write to the screen: the same colours, mixed the same
-    // way, and no shader has to be built twice. (That is what three.js does for a headset's screens.)
-    first.isXRRenderTarget = true; first.texture.colorSpace = THREE.SRGBColorSpace;
-    second = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: false });
-    if (!develop) {
-      develop = pass(DEVELOP, { tCol: { value: null }, tDep: { value: null }, uSize: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() }, uRange: { value: 1 }, uTexel: { value: 1 }, uInner: { value: 0 }, uRim: { value: 0 }, uLift: { value: 1 }, uLight: { value: 0 }, uDark: { value: 0 }, uSkin: { value: [16, 0] }, uSet: { value: [16, 0] } });
-      show = pass(SHOW, { tPic: { value: null }, uPic: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector2() }, uK: { value: 1 } });
-    }
+    first = likeScreen(new THREE.WebGLRenderTarget(w, h, { ...NEAREST, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }));
+    second = new THREE.WebGLRenderTarget(w, h, { ...NEAREST, depthBuffer: false });
+    passes();
     develop.u.tCol.value = first.texture; develop.u.tDep.value = first.depthTexture; develop.u.uSize.value.set(w, h);
-    show.u.tPic.value = second.texture; show.u.uPic.value.set(w, h);
   },
-  free() { if (first) { first.depthTexture.dispose(); first.dispose(); second.dispose(); first = second = null; } },
+  free() {
+    if (first) { first.depthTexture.dispose(); first.dispose(); second.dispose(); }
+    if (soft) soft.dispose();
+    first = second = soft = null;
+  },
+
+  // The smooth look on a canvas that was made for pixels: drawn at full size with its edges smoothed, then laid on it as it is.
+  smooth(renderer, scene, camera) {
+    const { width: W, height: H } = renderer.domElement;
+    if (!soft || soft.width !== W || soft.height !== H) { if (soft) soft.dispose(); soft = likeScreen(new THREE.WebGLRenderTarget(W, H, { ...NEAREST, samples: 4 })); passes(); }
+    renderer.setRenderTarget(soft); renderer.render(scene, camera);
+    this.lay(renderer, soft, 0, 0, 1);
+  },
+  lay(renderer, from, x, y, k) {
+    const u = show.u; u.tPic.value = from.texture; u.uPic.value.set(from.width, from.height); u.uOff.value.set(x, y); u.uK.value = k;
+    renderer.setRenderTarget(null); renderer.render(show.scene, eye);
+  },
 
   draw(renderer, scene, camera, viewH) {
     const w = first.width, h = first.height, k = this.k, t = this.texel = viewH / (this.H / k), p = camera.position;
@@ -110,7 +128,6 @@ export const Pixels = {
     D.uGrid.value.set(mod4(ga - w / 2), mod4(gb - h / 2)); D.uRange.value = camera.far - camera.near; D.uTexel.value = t;
     D.uSkin.value = T.skin; D.uSet.value = T.set; D.uInner.value = T.inner; D.uRim.value = T.rim; D.uLift.value = T.lift; D.uLight.value = T.light; D.uDark.value = T.dark;
     renderer.setRenderTarget(second); renderer.render(develop.scene, eye);
-    show.u.uOff.value.set(w / 2 + fa - this.W / (2 * k), h / 2 + fb - this.H / (2 * k)); show.u.uK.value = k;
-    renderer.setRenderTarget(null); renderer.render(show.scene, eye);
+    this.lay(renderer, second, w / 2 + fa - this.W / (2 * k), h / 2 + fb - this.H / (2 * k), k);
   },
 };

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2, 23 December 2026
+
+- The pixel look takes about a third less work to draw, and much less memory on a phone: its shadows are no
+  finer than its pixels, and the screen is no longer set up for smoothed edges it does not show.
+
 ## 1.1.1, 23 December 2026
 
 - Words and numbers that float up beside a fighter are no longer cut off at the sides of a phone's screen.

@@ -694,7 +694,9 @@ export function archFrameShape(w, h, t, k = 1) {
 // ---------- init / resize / camera ----------
 export function initGfx(canvas, quality = 'high', picture = 'pixel') {
   gfx.quality = quality; Pixels.set(picture);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // Big square pixels have no use for smoothed edges, and on a phone's fine screen those take a great deal of memory.
+  gfx.edges = !Pixels.on;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: gfx.edges, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.NoToneMapping;
@@ -743,7 +745,7 @@ export function initGfx(canvas, quality = 'high', picture = 'pixel') {
 
 export function setQuality(q) {
   gfx.quality = q;
-  const size = q === 'low' ? 1024 : q === 'medium' ? 2048 : 4096;
+  const size = q === 'low' ? 1024 : (q === 'medium' ? 3 : 4) * (Pixels.on ? 512 : 1024);      // a shadow need not be finer than the pixels it falls on
   const sun = gfx.sun;
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size);
@@ -769,7 +771,7 @@ export function resize() {
 export function setPicture(mode) {
   Pixels.set(mode);
   if (!Pixels.on) gfx.ink.value = 0;
-  resize();
+  setQuality(gfx.quality);
 }
 
 function updateFrustum() {
@@ -821,7 +823,8 @@ export function render() {
   if (Pixels.on) {
     gfx.ink.value = clamp(cam.viewH / (Pixels.H / Pixels.k) * 1.15 - 0.022, 0, 0.05);
     Pixels.draw(gfx.renderer, gfx.scene, c, cam.viewH);
-  } else gfx.renderer.render(gfx.scene, c);
+  } else if (gfx.edges) gfx.renderer.render(gfx.scene, c);
+  else Pixels.smooth(gfx.renderer, gfx.scene, c);      // the canvas was made for pixels, and smooths nothing itself
 }
 
 // Dispose a subtree's geometries (materials are shared and long-lived).

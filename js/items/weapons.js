@@ -1,6 +1,8 @@
 // Weapon and grenade definitions. Melee weapons wear down with every blow
 // that lands; guns carry one clip and are thrown when it runs dry.
 
+import { ACCENT } from '../config.js';
+
 export const WEAPONS = {
   fists: { name: 'Fists', kind: 'melee', anim: 'punch', dmg: 9, range: 1.45, arc: 1.8, time: 0.25, hitAt: 0.4, kb: 3.5, lunge: 2.6, sound: 'punch', hit: 'hit' },
   sword: { name: 'Gladius', kind: 'melee', anim: 'slash', dmg: 21, range: 2.3, arc: 2.3, time: 0.34, hitAt: 0.42, kb: 5.5, lunge: 3.0, dur: 36, sound: 'swing', hit: 'hit', model: 'sword' },
@@ -12,9 +14,10 @@ export const WEAPONS = {
 };
 
 export const GRENADES = {
-  frag: { name: 'Timed Grenades', one: 'Timed Grenade', fuse: 1.5, radius: 4.2, dmg: 75, model: 'frag' },
-  flame: { name: 'Flame Grenades', one: 'Flame Grenade', radius: 3.3, burn: 6, dmg: 9, model: 'flame' },
-  sticky: { name: 'Sticky Grenades', one: 'Sticky Grenade', fuse: 1.9, radius: 3.6, dmg: 100, model: 'sticky' },
+  // lamp: the colour the shell flashes on every fuse beep (it matches the light on its model)
+  frag: { name: 'Timed Grenades', one: 'Timed Grenade', fuse: 1.5, radius: 4.2, dmg: 75, model: 'frag', lamp: ACCENT.fire.core },
+  flame: { name: 'Flame Grenades', one: 'Flame Grenade', radius: 3.3, burn: 6, dmg: 9, model: 'flame', lamp: ACCENT.fire.mid },
+  sticky: { name: 'Sticky Grenades', one: 'Sticky Grenade', fuse: 1.9, radius: 3.6, dmg: 100, model: 'sticky', lamp: ACCENT.fire.deep },
 };
 
 export function makeWeapon(type, wear = 1) {

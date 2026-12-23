@@ -2,7 +2,7 @@
 
 import { THREE, gfx, screenToWorldDir, glowSprite } from '../core/gfx.js';
 import { G } from '../state.js';
-import { PLAYER, FAR_ANG } from '../config.js';
+import { PLAYER, FAR_ANG, ACCENT, RAMP } from '../config.js';
 import { Input, rumble, glyph } from '../core/input.js';
 import { clamp01, damp, angDamp, angDiff, rand, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -13,7 +13,10 @@ import { WEAPONS, GRENADES, bagLabel } from '../items/weapons.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle } from './combat.js';
-import { spawnProjectile, throwGrenade, Pickups } from './items.js';
+import { spawnProjectile, throwGrenade, Pickups, shotLook, muzzleFlash } from './items.js';
+
+// what burns: being hurt by one of these flashes the screen warm instead of white
+const BURNS = new Set(['lava', 'fire', 'blast', 'bombard']);
 
 export const BASE_MODS = {
   // armory tracks
@@ -49,7 +52,7 @@ export class Player {
   place(x, z) {
     this.x = x; this.z = z; this.y = Terrain.heightAt(x, z); this.vy = 0;
     this.facing = FAR_ANG; this.alive = true; this.grounded = true;
-    this.kx = 0; this.kz = 0; this.iT = 1.2; this.hurtT = 0; this.slowT = 0; this.gasT = 0; this.lavaT = 0;
+    this.kx = 0; this.kz = 0; this.iT = 1.2; this.hurtT = 0; this.slowT = 0; this.gasT = 0; this.lavaT = 0; this.inGas = false;
     this.rolling = null; this.stamina = this.maxStamina; this.stamT = 0; this.stamFlash = 0;
     this.atk = null; this.queued = false; this.combo = 0; this.plunge = false; this.fireT = 0;
     this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z;
@@ -189,7 +192,9 @@ export class Player {
       this.lavaT = 0.55;
       this.hurt(15, { src: 'lava', pierce: true, noIFrames: true });
       if (this.alive) { this.vy = 9; this.grounded = false; this.airT = 1; }
-      FX.burst(this.x, 0.3, this.z, { n: 12, speed: 3, up: 7, size: 0.18, life: 0.6, grey: 1, grav: 14 });
+      FX.burst(this.x, 0.3, this.z, { n: 10, speed: 3, up: 7, size: 0.16, life: 0.6, grav: 14, ramp: RAMP.fire });
+      FX.flames(this.x, 0.15, this.z, 0.5, 4, 0.9, 0.45);
+      FX.flare(this.x, 0.6, this.z, { size: 2.4, grow: 1.6, dur: 0.22, color: ACCENT.fire.mid, opacity: 0.6, additive: false });
       Audio.play('fire');
     }
     this.inGas = d === 'gas';
@@ -307,7 +312,7 @@ export class Player {
     w.ammo--;
     const h = this.handPos();
     spawnProjectile({ kind: def.proj, x: h.x, y: h.y, z: h.z, ang: this.facing + rand(-0.015, 0.015), speed: def.speed, owner: 'player', dmg: def.dmg * this.dmgMul('ranged'), pierce: def.pierce || 0, kb: def.kb ?? 2, src: 'shot' });
-    FX.burst(h.x, h.y, h.z, { n: 4, speed: 4, up: 1, size: 0.12, life: 0.12, grey: 1, grav: 0, dirX: Math.cos(this.facing), dirZ: Math.sin(this.facing), cone: 0.5 });
+    muzzleFlash(h.x, h.y, h.z, this.facing, shotLook(def.proj, 'player'), def.proj === 'bolt' ? 7 : 4);
     Audio.play(def.sound);
     if (def.proj === 'bolt') { FX.shake(0.18); this.kx -= Math.cos(this.facing) * 2.5; this.kz -= Math.sin(this.facing) * 2.5; rumble(0.5, 0.3, 80); }
     if (w.ammo <= 0) FX.text(this.x, this.y + 2.3, this.z, 'EMPTY', 'dim');
@@ -434,7 +439,7 @@ export class Player {
   // ---------------------------------------------------------------- riding
   mountBeast(e) {
     e.tame(this);
-    this.mount = e; this.atk = null; this.rolling = null; this.plunge = false; this.queued = false;
+    this.mount = e; this.atk = null; this.rolling = null; this.plunge = false; this.queued = false; this.inGas = false;
     this.iT = Math.max(this.iT, 0.8);
     FX.ring(e.x, e.z, 0.5, 4, 0.4, { y: e.y }); FX.text(e.x, e.y + e.height + 1.4, e.z, 'TAMED', 'word');
     Audio.play('mount'); Crowd.cheer(0.7); Crowd.wave();
@@ -532,7 +537,7 @@ export class Player {
     }
     if (!o.quiet) {
       FX.blood(this.x, this.y + 1.1, this.z, this.x - (o.fromX ?? this.x), this.z - (o.fromZ ?? this.z), 10);
-      FX.shake(0.5); FX.hitstop(0.06); FX.flash(0.12); rumble(0.9, 0.7, 200);
+      FX.shake(0.5); FX.hitstop(0.06); FX.flash(0.12, BURNS.has(o.src) ? '#ffb347' : '#fff'); rumble(0.9, 0.7, 200);
       Audio.play('hurt'); Crowd.gasp(this.hp < this.maxHp * 0.3 ? 1 : 0.5);
       this.atk = this.plunge ? this.atk : null; this.queued = false;
     }

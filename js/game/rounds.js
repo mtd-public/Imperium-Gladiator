@@ -11,7 +11,7 @@ import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { spawnEnemy, livingEnemies } from './enemy.js';
-import { Pickups, spawnProjectile, FirePools } from './items.js';
+import { Pickups, spawnProjectile, FirePools, shotLook, muzzleFlash } from './items.js';
 import { makeWeapon, WEAPON_POOL, GRENADES } from '../items/weapons.js';
 import { Hazards, spikes, flameBars, saw, bombard, shockwave, turret } from './hazards.js';
 
@@ -287,7 +287,10 @@ const SETUP = {
         for (let k = 0; k < rd.tier - 1; k++) {
           const [x, z] = pol(FAR_ANG + (k ? 0.9 : -0.9), R - 2.2);
           Terrain.addDisc(x, z, 1.2, { h: 0, depth: 1.4 });
-          turret(x, z, 3.4 - rd.tier * 0.3, (px, py, pz, ang) => spawnProjectile({ kind: 'bolt', x: px, y: py, z: pz, ang, speed: 15, dmg: 12 * rd.dmgMul, kb: 9, life: 3.2, owner: 'enemy' }));
+          turret(x, z, 3.4 - rd.tier * 0.3, (px, py, pz, ang) => {
+            muzzleFlash(px, py, pz, ang, shotLook('bolt', 'enemy'), 6);
+            spawnProjectile({ kind: 'bolt', x: px, y: py, z: pz, ang, speed: 15, dmg: 12 * rd.dmgMul, kb: 9, life: 3.2, owner: 'enemy' });
+          });
         }
       }
     };

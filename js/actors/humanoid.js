@@ -5,6 +5,7 @@
 // Limb joints: negative X rotation swings a limb forward.
 
 import { THREE, Geo, MAT } from '../core/gfx.js';
+import { ACCENT } from '../config.js';
 import { damp, clamp01, smooth, lerp } from '../core/util.js';
 
 const HIP = 0.93;
@@ -16,7 +17,7 @@ export const LOOKS = {
   axeman: { skin: 0.34, armor: 0.12, trim: 0.46, cloth: 0.06, helm: 'horned', pauldron: 'both', chest: 'harness', bulk: 1.25 },
   duelist: { skin: 0.28, armor: 0.1, trim: 0.55, cloth: 0.05, helm: 'hood', pauldron: 'none', chest: 'bare', bulk: 0.9 },
   spearman: { skin: 0.32, armor: 0.18, trim: 0.5, cloth: 0.1, helm: 'crest', plume: 0.08, pauldron: 'L', chest: 'harness', bulk: 1 },
-  gunner: { skin: 0.26, armor: 0.2, trim: 0.42, cloth: 0.07, helm: 'visor', pauldron: 'R', chest: 'plate', bulk: 1 },
+  gunner: { skin: 0.26, armor: 0.2, trim: 0.42, cloth: 0.07, helm: 'visor', pauldron: 'R', chest: 'plate', bulk: 1, glow: ACCENT.foe.core },   // visor lit in the colour of their shots
   rider: { skin: 0.3, armor: 0.14, trim: 0.5, cloth: 0.05, helm: 'skull', pauldron: 'none', chest: 'bare', bulk: 0.95 },
   champion: { skin: 0.2, armor: 0.05, trim: 0.7, cloth: 0.03, helm: 'tyrant', pauldron: 'spiked', chest: 'ribs', bulk: 1.38, cape: true },
 };
@@ -112,7 +113,7 @@ function partGeos(L) {
       break;
     case 'visor':
       g.sph(0.2, 7, 5, { p: [0, 0.24, 0], s: [1, 0.9, 1.05], v: L.armor });
-      g.box(0.28, 0.075, 0.07, { p: [0, 0.21, 0.16], v: 2.1 });
+      g.box(0.28, 0.075, 0.07, L.glow ? { p: [0, 0.21, 0.16], c: L.glow } : { p: [0, 0.21, 0.16], v: 2.1 });
       g.cyl(0.03, 0.03, 0.22, 5, { p: [0.19, 0.34, -0.05], v: L.trim });
       break;
     case 'skull':

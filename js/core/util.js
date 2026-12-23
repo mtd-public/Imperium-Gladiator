@@ -60,6 +60,8 @@ export const rand = (lo = 0, hi = 1) => lo + (hi - lo) * Math.random();
 export const randInt = (lo, hi) => Math.floor(lo + (hi - lo + 1) * Math.random());
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 export const chance = (p) => Math.random() < p;
+// how many things to emit this frame when `want` are due on average (want = rate * dt): right at any frame rate
+export const perFrame = (want) => Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
 
 export function roman(n) {
   const t = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];

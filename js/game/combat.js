@@ -152,13 +152,34 @@ export function hurtPlayerArc(x, z, facing, range, arc, dmg, o = {}) {
   return p.hurt(dmg, { fromX: x, fromZ: z, ...o });
 }
 
+// What a blast at (x, y, z) stands on: { y, over: 'ground' | 'lava' | 'void', scorch: () => height | false }.
+// A blast at the foot of a raised block can lie inside the block's outline; its floor is then the
+// highest ground close by that is not above it, not the top of the wall.
+function blastFloor(x, y, z) {
+  let gy = Terrain.heightAt(x, z), sx = x, sz = z;
+  if (y < gy - 0.6) {
+    let best = -99;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, px = x + Math.cos(a), pz = z + Math.sin(a), h = Terrain.heightAt(px, pz);
+      if (h <= y + 0.4 && h > best) { best = h; sx = px; sz = pz; }
+    }
+    gy = best > -99 ? best : 0;
+  }
+  if (gy <= -3) return { y: -40, over: 'void', scorch: false };
+  if (Terrain.dangerAt(sx, sz, gy) === 'lava') return { y: Math.max(gy, Terrain.lava.position.y + 0.02), over: 'lava', scorch: false };
+  if (y - gy >= 1.6) return { y: gy, over: 'ground', scorch: false };
+  // a drifting stone carries its scorch with it: the mark is dropped rather than left hanging in the air
+  const b = Terrain.blockAt ? Terrain.blockAt(sx, sz) : null;
+  return { y: gy, over: 'ground', scorch: b && b.moveA ? false : () => Terrain.heightAt(sx, sz) };
+}
+
 // An explosion hurts everyone; the thrower's own blast is softened.
 export function explode(x, y, z, r, dmg, o = {}) {
   const owner = o.owner || 'enemy';
-  FX.ring(x, z, 0.4, r, 0.34, { y });
-  FX.burst(x, y + 0.4, z, { n: 26, speed: r * 3.2, up: 9, size: 0.2, life: 0.55, grey: 1 });
-  FX.burst(x, y + 0.3, z, { n: 14, speed: r * 2.2, up: 6, size: 0.3, life: 0.8, grey: [0.1, 0.4], grav: 14 });
-  FX.shake(0.9); FX.flash(0.16); FX.hitstop(0.05);
+  // the blast scorches the ground under it, unless it went off high in the air, on lava or over the void
+  const B = blastFloor(x, y, z);
+  FX.fireball(x, y, z, r, { floorY: B.y, ringY: B.over === 'void' ? y : undefined, scorch: B.scorch });
+  FX.shake(0.9); FX.flash(0.16, '#ffcf8a'); FX.hitstop(0.05);
   Audio.play('explode');
   if (owner === 'player' || o.hurtsAll) hitEnemiesInCircle(x, z, r, dmg, { kb: 13, falloff: true, stun: 0.5, src: 'blast' });
   const pd = owner === 'player' ? dmg * 0.28 : dmg;

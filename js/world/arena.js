@@ -3,8 +3,8 @@
 // camera always has a clear view of the pit; the near side is a low iron fence.
 
 import { THREE, Geo, MAT, gfx, archShape, archFrameShape, glowSprite } from '../core/gfx.js';
-import { ARENA_R as R, WALL_T, FAR_ANG, PIT_DEPTH } from '../config.js';
-import { TAU, makeRng, damp } from '../core/util.js';
+import { ARENA_R as R, WALL_T, FAR_ANG, PIT_DEPTH, ACCENT } from '../config.js';
+import { TAU, makeRng, damp, clamp01 } from '../core/util.js';
 import { makeFloorTexture, makeSandTexture, makeBannerTexture, HATCHES } from './floortex.js';
 
 const SEG = 48, DTH = TAU / SEG, FAR_B = 30; // boundary index that points up-screen
@@ -76,7 +76,7 @@ function buildFloor(A) {
       g.cyl(0.42, 0.66, 2.1, 4, { p: [0, 1.75, 0], r: [0, Math.PI / 4, 0], v: [0.2, 0.44] });
       for (let k = 0; k < 4; k++) { // glowing rune slits
         const a = k * (Math.PI / 2);
-        g.box(0.09, 1.1, 0.05, { p: [Math.sin(a) * 0.4, 1.8, Math.cos(a) * 0.4], r: [0, a, 0], v: 1.9 });
+        g.box(0.09, 1.1, 0.05, { p: [Math.sin(a) * 0.4, 1.8, Math.cos(a) * 0.4], r: [0, a, 0], c: [ACCENT.fire.deep, ACCENT.fire.core] });
       }
       g.cyl(0.95, 0.5, 0.45, 8, { p: [0, 3.0, 0], v: 0.55 });
       g.cyl(0.8, 0.8, 0.1, 8, { p: [0, 3.2, 0], v: 0.05 });
@@ -630,12 +630,14 @@ function buildHull(A) {
 // ------------------------------------------------------------------ flames + glows (instanced)
 function buildFlames(A) {
   const fl = A.flames;
-  const fg = new Geo();
-  fg.cone(0.3, 0.95, 5, { p: [0, 0.47, 0], v: 1 });
-  fg.cone(0.18, 0.6, 4, { p: [0.16, 0.3, 0.05], v: 1 });
-  fg.cone(0.16, 0.5, 4, { p: [-0.14, 0.25, -0.08], v: 1 });
+  // Fire is one of the few things here that is not grey: each tongue runs from a yellow root to a
+  // red tip, self-lit (a negative vertex colour, see glowPatch) so no light or pigment can dull it.
+  const F = ACCENT.fire, fg = new Geo();
+  fg.cone(0.3, 0.95, 5, { p: [0, 0.47, 0], c: [F.hot, F.mid] });
+  fg.cone(0.18, 0.6, 4, { p: [0.16, 0.3, 0.05], c: [F.core, F.deep] });
+  fg.cone(0.16, 0.5, 4, { p: [-0.14, 0.25, -0.08], c: [F.core, F.deep] });
   const mk = (list) => {
-    const mesh = new THREE.InstancedMesh(fg.build(), MAT.white, list.length);
+    const mesh = new THREE.InstancedMesh(fg.build(), MAT.toon, list.length);
     mesh.frustumCulled = false;
     return mesh;
   };
@@ -647,10 +649,10 @@ function buildFlames(A) {
   for (const s of A.flameSets) {
     s.parent.add(s.mesh);
     for (const f of s.list) {
-      const gl = glowSprite(f.s * 4.2, 0.42);
+      const gl = glowSprite(f.s * 4.2, 0.42, F.mid);
       gl.position.set(f.x, f.y + 0.4, f.z);
       s.parent.add(gl);
-      f.glow = gl; f.ph = Math.random() * 100;
+      f.glow = gl; f.ph = Math.random() * 100; f.k = 1;
     }
   }
   for (const sp of A.glowSpots || []) {
@@ -670,10 +672,10 @@ function updateArena(A, dt, realDt) {
   for (const set of A.flameSets) {
     set.list.forEach((f, i) => {
       const n = Math.sin(t * 13 + f.ph) * 0.14 + Math.sin(t * 23.7 + f.ph * 2) * 0.1;
-      const s = f.s * (1 + n);
+      const s = f.s * (1 + n) * f.k;                         // k: a sinking pyre's fire gutters out
       _m.compose(_p.set(f.x, f.y, f.z), _q.setFromEuler(_e.set(0, t * 2 + f.ph, Math.sin(t * 9 + f.ph) * 0.12)), _s.set(s, s * (1.1 + n), s));
       set.mesh.setMatrixAt(i, _m);
-      f.glow.material.opacity = 0.36 + n * 0.5;
+      f.glow.material.opacity = (0.36 + n * 0.5) * f.k;
     });
     set.mesh.instanceMatrix.needsUpdate = true;
   }
@@ -718,7 +720,8 @@ function updateArena(A, dt, realDt) {
   if (Math.abs(A.pyreY - py) > 0.002) {
     A.pyreY = damp(A.pyreY, py, 4, dt);
     A.pyreGroup.position.y = A.pyreY;
-    for (const f of A.flameSets[1].list) { f.y = 3.35 + A.pyreY; f.glow.position.y = f.y + 0.4; f.glow.visible = A.pyreY > -3; }
+    // the fire dies as its pyre goes under, so no flame is left poking through the floor
+    for (const f of A.flameSets[1].list) { f.y = 3.35 + A.pyreY; f.glow.position.y = f.y + 0.4; f.k = clamp01(1 + A.pyreY / 3); f.glow.visible = f.k > 0; }
   }
   // floor lift (abyss rounds)
   if (Math.abs(A.floorY - A.floorTarget) > 0.001) {

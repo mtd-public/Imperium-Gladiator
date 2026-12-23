@@ -2,6 +2,7 @@
 // origin and its business end along +Z, so the hand joint can aim it.
 
 import { THREE, Geo, MAT } from '../core/gfx.js';
+import { ACCENT } from '../config.js';
 
 const cache = new Map();
 function build(key, fn) {
@@ -41,15 +42,19 @@ const BUILDERS = {
     g.box(0.16, 0.03, 0.05, { p: [0, 0, 1.3], v: 0.6 });
     g.cone(0.04, 0.14, 4, { p: [0, 0, -0.82], r: [-Math.PI / 2, 0, 0], v: 0.5 });
   },
-  laser(g) {
+  // the charge rail and emitter rings glow in the colour the pistol fires: cyan in the gladiator's
+  // hand (and on the sand, waiting to be taken), magenta in a Gunner's
+  laser(g, acc = ACCENT.las) {
     g.box(0.08, 0.14, 0.46, { p: [0, 0.03, 0.22], v: 0.3 });
     g.cyl(0.028, 0.028, 0.34, 6, { p: [0, 0.05, 0.58], r: X90, v: 0.6 });
-    g.box(0.03, 0.03, 0.4, { p: [0, 0.11, 0.26], v: 2.0 });
-    g.torus(0.05, 0.014, 4, 8, { p: [0, 0.05, 0.62], v: 2.0 });
-    g.torus(0.05, 0.014, 4, 8, { p: [0, 0.05, 0.52], v: 2.0 });
+    g.box(0.03, 0.03, 0.4, { p: [0, 0.11, 0.26], c: acc.core });
+    g.torus(0.05, 0.014, 4, 8, { p: [0, 0.05, 0.62], c: acc.hot });
+    g.torus(0.05, 0.014, 4, 8, { p: [0, 0.05, 0.52], c: acc.core });
     g.box(0.06, 0.16, 0.08, { p: [0, -0.08, 0.02], r: [0.3, 0, 0], v: 0.2 });
   },
+  laserFoe(g) { BUILDERS.laser(g, ACCENT.foe); },
   boltgun(g) {
+    for (const s of [-1, 1]) g.box(0.012, 0.05, 0.2, { p: [s * 0.068, 0.04, 0.3], c: ACCENT.bolt.core });   // tracer-amber breech windows
     g.box(0.13, 0.19, 0.56, { p: [0, 0.03, 0.24], v: 0.24 });
     g.cyl(0.055, 0.055, 0.3, 6, { p: [0, 0.06, 0.62], r: X90, v: 0.5 });
     g.cyl(0.075, 0.075, 0.08, 6, { p: [0, 0.06, 0.78], r: X90, v: 0.7 });
@@ -75,20 +80,20 @@ const BUILDERS = {
   frag(g) {
     g.ico(0.16, 0, { v: 0.2 });
     g.cyl(0.05, 0.05, 0.1, 6, { p: [0, 0.17, 0], v: 0.6 });
-    g.torus(0.165, 0.02, 4, 10, { r: X90, v: 2.0 });
+    g.torus(0.165, 0.02, 4, 10, { r: X90, c: ACCENT.fire.core });
   },
   flame(g) {
     g.cyl(0.11, 0.13, 0.26, 6, { v: 0.3 });
     g.cyl(0.05, 0.08, 0.1, 6, { p: [0, 0.18, 0], v: 0.5 });
-    g.cone(0.06, 0.16, 5, { p: [0, 0.3, 0], v: 2.2 });
-    g.box(0.24, 0.07, 0.02, { p: [0, 0, 0.12], v: 2.0 });
+    g.cone(0.06, 0.16, 5, { p: [0, 0.3, 0], c: [ACCENT.fire.hot, ACCENT.fire.mid] });   // the lit wick
+    g.box(0.24, 0.07, 0.02, { p: [0, 0, 0.12], c: ACCENT.fire.mid });
   },
   sticky(g) {
     g.ico(0.15, 0, { v: 0.14 });
     for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
       g.seg([d[0] * 0.1, d[1] * 0.1, d[2] * 0.1], [d[0] * 0.27, d[1] * 0.27, d[2] * 0.27], 0.035, 0.0, 4, { v: 0.7 });
     }
-    g.sph(0.06, 5, 4, { p: [0.09, 0.09, 0.09], v: 2.2 });
+    g.sph(0.06, 5, 4, { p: [0.09, 0.09, 0.09], c: ACCENT.fire.deep });   // red arming lamp
   },
   clip(g) {
     g.box(0.16, 0.3, 0.1, { v: 0.28 });

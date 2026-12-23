@@ -85,6 +85,7 @@ export const Game = {
       credits: 0, earned: 0, levels: { health: 0, stamina: 0, weapon: 0, armor: 0, durability: 0 }, lastPay: null,
       stats: { kills: 0, dealt: 0, taken: 0, time: 0, mounts: 0 },
     };
+    UI.setWrath(false);                  // a Wrath still burning on the victory screen must not light the new run
     G.player.reset();
     resetHudCache();
     UI.showHud(true);

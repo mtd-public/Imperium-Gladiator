@@ -24,7 +24,7 @@ export const UI = {
   init() {
     D = {
       hud: $('hud'), hpFill: $('hp-fill'), hpLag: $('hp-lag'), hpText: $('hp-text'), ultBar: $('ult-bar'), ultFill: $('ult-fill'), ultText: $('ult-text'),
-      stBar: $('st-bar'), stFill: $('st-fill'), round: $('round-label'), objective: $('objective'), credits: $('credits-n'), creditsBox: $('credits'), weaponName: $('weapon-name'), weaponMeter: $('weapon-meter'),
+      stBar: $('st-bar'), stFill: $('st-fill'), round: $('round-label'), objective: $('objective'), credits: $('credits-n'), creditsBox: $('credits'), weaponName: $('weapon-name'), weaponMeter: $('weapon-meter'), weaponCard: $('weapon-card'),
       bagCard: $('bag-card'), bagCount: $('bag-count'), bagName: $('bag-name'), boss: $('boss'), bossName: $('boss-name'), bossFill: $('boss-fill'), bossLag: $('boss-lag'),
       prompt: $('prompt'), banner: $('banner'), bSup: $('banner-sup'), bMain: $('banner-main'), bSub: $('banner-sub'), vfx: $('vfx'), screens: $('screens'),
       touch: $('touch-buttons'), tbUlt: $('tb-ult'), tbPickup: $('tb-pickup'), tbGrenade: $('tb-grenade'),
@@ -39,7 +39,9 @@ export const UI = {
   },
 
   // ------------------------------------------------------------------ HUD
-  showHud(on) { D.hud.hidden = !on; },
+  // hiding the HUD also clears the screen-edge mood, or a run abandoned in gas or Wrath would
+  // leave its vignette over the title screen
+  showHud(on) { D.hud.hidden = !on; if (!on) { D.vfx.className = ''; delete last.mood; } },
 
   hud(dt) {
     const p = G.player, run = G.run, rd = G.round;
@@ -90,12 +92,14 @@ export const UI = {
         if (w.maxAmmo <= 24) for (let i = 0; i < w.maxAmmo; i++) D.weaponMeter.appendChild(el('i', i < w.ammo ? '' : 'off'));
         else D.weaponMeter.textContent = w.ammo + ' / ' + w.maxAmmo;
       }
+      // a gun's rounds are counted in the colour they fly in
+      D.weaponCard.dataset.shot = !p.mount && w && w.def.proj ? w.def.proj : '';
     });
     // grenade bag
     const b = p.bag;
     set('bag', b ? b.type + b.count : '', () => {
       D.bagCard.hidden = !b;
-      if (b) { D.bagCount.textContent = b.count; D.bagName.textContent = bagLabel(b).replace(/^Bag of \d+ /, 'Bag of ') + ' · ' + glyph('grenade'); D.bagCard.title = bagLabel(b); }
+      if (b) { D.bagCount.textContent = b.count; D.bagName.textContent = bagLabel(b).replace(/^Bag of \d+ /, 'Bag of ') + ' · ' + glyph('grenade'); D.bagCard.title = bagLabel(b); D.bagCard.dataset.type = b.type; }
       D.tbGrenade.classList.toggle('off', !b);
       D.tbGrenade.textContent = b ? GRENADES[b.type].one.split(' ')[0] + ' ' + b.count : 'Bomb';
     });

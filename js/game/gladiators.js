@@ -10,7 +10,7 @@ import { weaponModel } from '../items/models.js';
 import { makeWeapon } from '../items/weapons.js';
 import { TYPES, stalk, nearWall } from './enemy.js';
 import { hurtPlayerArc, hurtPlayerCircle } from './combat.js';
-import { spawnProjectile } from './items.js';
+import { spawnProjectile, shotLook, muzzleFlash } from './items.js';
 
 // ---------------------------------------------------------------- shared rig glue
 export function buildHumanoid(e, look, scale = 1, held = null, shield = false) {
@@ -80,6 +80,7 @@ function rangedAttack(e, o) {
   });
   function fire(en) {
     const c = Math.cos(en.facing), s = Math.sin(en.facing);
+    muzzleFlash(en.x + c * 0.9, en.y + 1.3, en.z + s * 0.9, en.facing, shotLook(o.kind, 'enemy'), 3);
     spawnProjectile({
       kind: o.kind, x: en.x + c * 0.8, y: en.y + 1.3, z: en.z + s * 0.8, ang: en.facing + rand(-1, 1) * (o.spread ?? 0),
       speed: o.speed, owner: 'enemy', dmg: o.dmg * en.dmgMul, kb: o.kb ?? 3, grav: o.grav ?? 0, vy: o.vy ?? 0, life: 2.4, src: 'shot',
@@ -211,7 +212,7 @@ TYPES.rider = {
 // ---------------------------------------------------------------- gunner
 TYPES.gunner = {
   id: 'gunner', name: 'Gunner', r: 0.52, mass: 2, hp: 40, speed: 3.3, credits: 12,
-  build(e) { buildHumanoid(e, 'gunner', 1, 'laser'); },
+  build(e) { buildHumanoid(e, 'gunner', 1, 'laserFoe'); },   // the same pistol, charged in the hostile colour
   ai(e, dt) {
     e.cd -= dt;
     const P = e.toPlayer();

@@ -46,6 +46,27 @@ export const PLAYER = {
 
 export const RUN_LENGTH = 10; // rounds per run; the last one is the boss
 
+// Accent colours. The picture is monochrome; these are the only saturated hues in it, and they are
+// kept for what fires, burns or explodes. Each family runs from its white-hot heart to a dying edge.
+// The hues sit in the widest gaps left by the pigments below and by the Wrath red.
+export const ACCENT = {
+  fire: { hot: 0xfff1a6, core: 0xffc12e, mid: 0xff7d12, deep: 0xe22c08, ember: 0x8a1404 },  // flame, blast, lava
+  las:  { hot: 0xc8f8ff, core: 0x22e0ff, mid: 0x12b4e6, deep: 0x0a6f9c },                   // the gladiator's las bolts
+  bolt: { hot: 0xfff0b8, core: 0xffb81f, mid: 0xff8a10, deep: 0xc85a06 },                   // bolt-gun tracer
+  foe:  { hot: 0xffc6ea, core: 0xff2fb4, mid: 0xe0148f, deep: 0x8f0a5c },                   // every hostile shot
+  acid: { hot: 0xf0ff8a, core: 0xb4f01c, mid: 0x86c80a, deep: 0x4f8a00 },                   // the Devourer's spit
+};
+// Particle ramps: a particle starts on a random `from` colour and cools to `to` over its life.
+export const RAMP = {
+  fire:  { from: [ACCENT.fire.hot, ACCENT.fire.core, ACCENT.fire.mid], to: ACCENT.fire.deep },
+  ember: { from: [ACCENT.fire.core, ACCENT.fire.mid], to: ACCENT.fire.ember },
+  spark: { from: [ACCENT.fire.hot, ACCENT.fire.core], to: ACCENT.fire.mid },
+  las:   { from: [ACCENT.las.hot, ACCENT.las.core], to: ACCENT.las.deep },
+  bolt:  { from: [ACCENT.bolt.hot, ACCENT.bolt.core], to: ACCENT.bolt.deep },
+  foe:   { from: [ACCENT.foe.hot, ACCENT.foe.core], to: ACCENT.foe.deep },
+  acid:  { from: [ACCENT.acid.hot, ACCENT.acid.core], to: ACCENT.acid.deep },
+};
+
 export const PIGMENTS = {
   ash:       { name: 'Ash',       h: 220, s: 0.06 },
   bone:      { name: 'Bone',      h: 42,  s: 0.20 },

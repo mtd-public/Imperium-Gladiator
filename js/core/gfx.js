@@ -44,6 +44,14 @@ export function grey(v) { const l = lin(v); return new THREE.Color(l, l, l); }
 
 function hsl(h, s, l) { return new THREE.Color().setHSL(((h % 360) + 360) % 360 / 360, s, l); }
 
+// An accent colour (sRGB hex from ACCENT in config.js) as a cached linear THREE.Color. Read only.
+const _tints = new Map();
+export function tint(hex) {
+  let c = _tints.get(hex);
+  if (!c) { c = new THREE.Color(hex); _tints.set(hex, c); }
+  return c;
+}
+
 export function applyPigment(name) {
   const p = PIGMENTS[name] || PIGMENTS.ash;
   gfx.pigment = PIGMENTS[name] ? name : 'ash';
@@ -70,7 +78,7 @@ export function applyPigment(name) {
 export function setLook(mode) {
   gfx.look = mode;
   if (mode === 'wrath' && gfx.sun) {
-    const h = gfx.pigment === 'blood' ? 44 : 356;
+    const h = gfx.pigment === 'blood' ? 252 : 356;      // under the red pigment: a cold violet, clear of every accent hue
     gfx.sun.color.copy(hsl(h, 0.96, 0.56)); gfx.sun.intensity = 3.3;
     gfx.hemi.color.copy(hsl(h, 0.92, 0.42)); gfx.hemi.groundColor.copy(hsl(h, 1, 0.07));
     gfx.fill.color.copy(hsl(h, 0.9, 0.45));
@@ -96,11 +104,17 @@ function makeGradientMap() {
   return tex;
 }
 
-// vertex colours above 1.0 are treated as self-illumination
+// Vertex colours carry two kinds of light of their own. A grey above 1.0 is white self-illumination on
+// top of the lit surface. A NEGATIVE colour is an accent: it is shown exactly as authored (unlit, so no
+// pigment, shadow or Wrath light can tint it) and the surface takes no light at all. See Geo `c`.
 function glowPatch(shader) {
   shader.fragmentShader = shader.fragmentShader.replace(
     '#include <emissivemap_fragment>',
-    '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance += max(vColor.rgb - vec3(1.0), vec3(0.0));\n#endif'
+    `#include <emissivemap_fragment>
+#ifdef USE_COLOR
+  totalEmissiveRadiance += max(vColor.rgb - vec3(1.0), vec3(0.0)) + max(-vColor.rgb, vec3(0.0));
+  diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.0));
+#endif`
   );
 }
 
@@ -115,13 +129,23 @@ function initMaterials() {
   MAT.flash = new THREE.MeshBasicMaterial({ color: 0xffffff });
   MAT.white = new THREE.MeshBasicMaterial({ color: 0xffffff });
   MAT.black = new THREE.MeshBasicMaterial({ color: 0x000000 });
-  MAT.tele = (opacity = 0.5) => new THREE.MeshBasicMaterial({
-    color: 0xffffff, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+  MAT.tele = (opacity = 0.5, color = 0xffffff) => new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
   });
   MAT.glowTex = makeGlowTexture();
-  MAT.glow = (opacity = 1) => new THREE.MeshBasicMaterial({
-    map: MAT.glowTex, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+  // Soft halo. Additive reads as light but bleaches to white over a pale floor; `additive: false`
+  // lays the colour over the picture instead, so a hue keeps its saturation on sand.
+  MAT.glow = (opacity = 1, color = 0xffffff, additive = true) => new THREE.MeshBasicMaterial({
+    map: MAT.glowTex, color, transparent: true, opacity, depthWrite: false,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
+  // Flat unlit colour, one shared material per hue (bolts, flame bars). Never dispose these.
+  const solids = new Map();
+  MAT.solid = (color) => {
+    let m = solids.get(color);
+    if (!m) { m = new THREE.MeshBasicMaterial({ color }); solids.set(color, m); }
+    return m;
+  };
 }
 
 function makeGlowTexture() {
@@ -142,10 +166,11 @@ function makeGlowTexture() {
 
 // A camera-facing soft glow quad. The camera never rotates, so orientation is set once.
 const _glowGeo = new THREE.PlaneGeometry(1, 1);
-export function glowSprite(size = 2, opacity = 0.8) {
-  const m = new THREE.Mesh(_glowGeo, MAT.glow(opacity));
+export function glowSprite(size = 2, opacity = 0.8, color = 0xffffff, additive = true) {
+  const m = new THREE.Mesh(_glowGeo, MAT.glow(opacity, color, additive));
   m.scale.setScalar(size);
   m.quaternion.copy(gfx.camera.quaternion);
+  m.userData.sharedGeo = true;            // one quad for every glow: disposeTree must leave it alone
   m.renderOrder = 5;
   return m;
 }
@@ -177,7 +202,8 @@ export class Geo {
     return this;
   }
 
-  // o: { p:[x,y,z], r:[x,y,z] (YXZ euler), s: number|[x,y,z], v: grey | [greyBottom, greyTop] }
+  // o: { p:[x,y,z], r:[x,y,z] (YXZ euler), s: number|[x,y,z], v: grey | [greyBottom, greyTop],
+  //      c: accent hex | [hexBottom, hexTop] (self-lit colour, replaces v), e: accent brightness (1) }
   add(g, o = {}) {
     const p = o.p || [0, 0, 0], r = o.r, s = o.s;
     _mat.compose(
@@ -189,21 +215,29 @@ export class Geo {
     const src = g.index ? g.toNonIndexed() : g;
     const pa = src.attributes.position, na = src.attributes.normal;
     const v = o.v ?? 0.5;
-    const grad = Array.isArray(v);
+    const acc = o.c !== undefined;
+    const grad = Array.isArray(acc ? o.c : v);
     let y0 = 0, yr = 1;
     if (grad) {
       if (!src.boundingBox) src.computeBoundingBox();
       y0 = src.boundingBox.min.y; yr = Math.max(1e-6, src.boundingBox.max.y - y0);
     }
-    const c0 = grad ? 0 : lin(v);
+    const c0 = grad || acc ? 0 : lin(v);
+    // accents are stored negated: the shader shows a negative vertex colour unlit, exactly as authored
+    const e = -(o.e ?? 1), ca = acc ? tint(grad ? o.c[0] : o.c) : null, cb = acc && grad ? tint(o.c[1]) : ca;
     for (let i = 0; i < pa.count; i++) {
       const ly = pa.getY(i);
       _v.set(pa.getX(i), ly, pa.getZ(i)).applyMatrix4(_mat);
       this.P.push(_v.x, _v.y, _v.z);
       if (na) { _v.set(na.getX(i), na.getY(i), na.getZ(i)).applyMatrix3(_nm).normalize(); this.N.push(_v.x, _v.y, _v.z); }
       else this.N.push(0, 1, 0);
-      const c = grad ? lin(v[0] + (v[1] - v[0]) * ((ly - y0) / yr)) : c0;
-      this.C.push(c, c, c);
+      if (acc) {
+        const k = grad ? (ly - y0) / yr : 0;
+        this.C.push((ca.r + (cb.r - ca.r) * k) * e, (ca.g + (cb.g - ca.g) * k) * e, (ca.b + (cb.b - ca.b) * k) * e);
+      } else {
+        const c = grad ? lin(v[0] + (v[1] - v[0]) * ((ly - y0) / yr)) : c0;
+        this.C.push(c, c, c);
+      }
     }
     return this;
   }
@@ -223,7 +257,7 @@ export class Geo {
     const len = _d.length() || 1e-4;
     _q2.setFromUnitVectors(_Y, _d.multiplyScalar(1 / len));
     return this.add(cached(`c${r1},${r0},1,${sides}`, () => new THREE.CylinderGeometry(r1, r0, 1, sides)),
-      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v });
+      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e });
   }
   // box beam (w x h cross-section) running from a to b
   beam(a, b, w, h, o = {}) {
@@ -231,7 +265,7 @@ export class Geo {
     const len = _d.length() || 1e-4;
     _q2.setFromUnitVectors(_Y, _d.multiplyScalar(1 / len));
     return this.add(cached(`b${w},1,${h}`, () => new THREE.BoxGeometry(w, 1, h)),
-      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v });
+      { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], q: _q2, s: [1, len, 1], v: o.v, c: o.c, e: o.e });
   }
   // Skin a tube along a polyline (parallel-transport frames, so it never twists).
   // pts: [[x,y,z], ...]; radius: number | (t, i) => number.

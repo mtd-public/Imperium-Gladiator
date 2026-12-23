@@ -4,7 +4,7 @@
 
 import { THREE, gfx, MAT, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ARENA_R as R } from '../config.js';
+import { ARENA_R as R, RAMP } from '../config.js';
 import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
@@ -191,7 +191,14 @@ export class Enemy {
     if (b) { this.onBlock = b; Terrain.carry(this, dt); }
     if (!this.boss && this.alive && this.grounded) {
       const d = Terrain.dangerAt(this.x, this.z, this.y);
-      if (d === 'lava') { this.lavaT = (this.lavaT || 0) - dt; if (this.lavaT <= 0) { this.lavaT = 0.5; this.hurt(22, { src: 'hazard' }); this.vy = 7; this.grounded = false; } }
+      if (d === 'lava') {
+        this.lavaT = (this.lavaT || 0) - dt;
+        if (this.lavaT <= 0) {
+          this.lavaT = 0.5; this.hurt(22, { src: 'hazard' }); this.vy = 7; this.grounded = false;
+          FX.burst(this.x, 0.3, this.z, { n: 8, speed: 3, up: 7, size: 0.16, life: 0.6, grav: 14, ramp: RAMP.fire });
+          FX.flames(this.x, 0.15, this.z, this.r * 0.8, 4, 0.9, 0.45);
+        }
+      }
     }
   }
 

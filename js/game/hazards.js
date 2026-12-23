@@ -6,7 +6,8 @@
 
 import { THREE, gfx, Geo, MAT, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { TAU, rand, clamp01, segDist, damp } from '../core/util.js';
+import { ACCENT, RAMP } from '../config.js';
+import { TAU, rand, clamp01, segDist, damp, perFrame } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
@@ -84,7 +85,7 @@ export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
   const pylon = mesh('pylon', (g) => {
     g.cyl(0.5, 0.75, 0.5, 8, { p: [0, 0.25, 0], v: 0.14 });
     g.cyl(0.3, 0.42, 1.0, 8, { p: [0, 1.0, 0], v: [0.1, 0.3] });
-    g.cyl(0.46, 0.46, 0.12, 8, { p: [0, 0.56, 0], v: 2.0 });
+    g.cyl(0.46, 0.46, 0.12, 8, { p: [0, 0.56, 0], c: ACCENT.fire.mid });   // the burner collar
     g.cone(0.3, 0.7, 6, { p: [0, 1.85, 0], v: 0.5 });
   });
   pylon.castShadow = true;
@@ -93,12 +94,15 @@ export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
   grp.add(spin);
   const bars = [];
   for (let i = 0; i < arms; i++) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.16, 0.2), MAT.white);
-    bar.geometry.translate(0.5, 0, 0);
+    // a bar of fire: orange flame around a white-hot heart (unit length along +x, scaled to reach)
+    const bar = mesh('firebar', (g) => {
+      g.box(1, 0.16, 0.22, { p: [0.5, 0, 0], c: ACCENT.fire.mid });
+      g.box(1, 0.2, 0.08, { p: [0.5, 0, 0], c: ACCENT.fire.hot });
+    });
     const pivot = new THREE.Group();
     pivot.rotation.y = -(i * TAU) / arms;
     pivot.add(bar); bar.position.y = 0.5;
-    const tip = glowSprite(1.6, 0.7); grp.add(tip);       // billboards stay out of the spinning group
+    const tip = glowSprite(1.9, 0.7, ACCENT.fire.mid); grp.add(tip);       // billboards stay out of the spinning group
     spin.add(pivot);
     bars.push({ bar, tip });
   }
@@ -119,7 +123,9 @@ export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
         b.bar.scale.set(L, 1 + Math.sin(h.t * 30 + i) * 0.2, 1);
         const ex = cx + Math.cos(a) * L, ez = cz + Math.sin(a) * L;
         b.tip.position.set(ex - cx, 0.5, ez - cz);
-        if (Math.random() < dt * 30) { const k = Math.random(); FX.spawn(cx + (ex - cx) * k, y + 0.5, cz + (ez - cz) * k, rand(-0.5, 0.5), rand(1, 3), rand(-0.5, 0.5), 0.35, rand(0.1, 0.22), 1, -2, y); }
+        // flames lick up along the bar and trail in its wake; a few embers climb off it
+        if (L > 0.3) for (let n = perFrame(dt * 46); n > 0; n--) { const k = 0.08 + Math.random() * 0.92; FX.flame(cx + (ex - cx) * k, y + 0.36, cz + (ez - cz) * k, rand(0.5, 0.85), rand(0.24, 0.42)); }
+        if (Math.random() < dt * 12) { const k = Math.random(); FX.spawn(cx + (ex - cx) * k, y + 0.6, cz + (ez - cz) * k, rand(-0.5, 0.5), rand(1.5, 3.5), rand(-0.5, 0.5), 0.5, rand(0.06, 0.12), 1, -2, y, RAMP.ember.from, RAMP.ember.to); }
         if (p && p.alive && h.t > 0.5 && p.y < y + 0.95 && segDist(p.x, p.z, cx, cz, ex, ez) < 0.42 + p.r * 0.5) {
           const m = p.mount || p;
           p.hurt(12, { fromX: m.x - Math.cos(a + Math.PI / 2 * Math.sign(h.speed)), fromZ: m.z - Math.sin(a + Math.PI / 2 * Math.sign(h.speed)), kb: 7, src: 'fire' });
@@ -138,7 +144,7 @@ export function flameBars(cx, cz, len, speed, arms = 2, o = {}) {
       }
     },
     retire() { h.off = true; },
-    dispose() { for (const b of bars) b.bar.geometry.dispose(); disposeTree(grp); },
+    dispose() { disposeTree(grp); },
   };
   return Hazards.add(h);
 }
@@ -174,7 +180,7 @@ export function saw(x1, z1, x2, z2, speed = 7) {
       const bx = x1 + (x2 - x1) * k, bz = z1 + (z2 - z1) * k;
       holder.position.set(bx, y - 0.95 + h.rise * 0.75, bz);
       blade.rotation.z -= dt * 16 * h.dir;
-      if (Math.random() < dt * 24) FX.spawn(bx, y + 0.08, bz, -Math.cos(ang) * h.dir * rand(2, 6), rand(2, 5), -Math.sin(ang) * h.dir * rand(2, 6), 0.25, 0.07, 1, 26, y);
+      if (Math.random() < dt * 24) FX.spawn(bx, y + 0.08, bz, -Math.cos(ang) * h.dir * rand(2, 6), rand(2, 5), -Math.sin(ang) * h.dir * rand(2, 6), 0.25, 0.07, 1, 26, y, RAMP.spark.from, RAMP.spark.to);
       if (h.rise > 0.7 && hurtPlayerCircle(bx, bz, 0.8, 16, { ground: true, y, height: 0.95, kb: 10, src: 'saw' })) Audio.play('saw');
       if (h.cool <= 0 && h.rise > 0.7) { h.cool = 0.25; hitEnemiesInCircle(bx, bz, 0.8, 18, { src: 'hazard', kb: 8 }); }
     },
@@ -197,21 +203,28 @@ export function bombard(x, z, r = 2.4, delay = 1.1, dmg = 22) {
       h.t -= dt;
       if (!h.fired && h.t <= 0) {
         h.fired = true; h.t = 0.3;
-        col = new THREE.Mesh(columnGeo, MAT.tele(0.9)); col.userData.sharedGeo = true; col.renderOrder = 6;
+        // a pillar of fire from the Eye, and the blast where it lands
+        col = new THREE.Group();
+        for (const [w, hex, op] of [[1, ACCENT.fire.mid, 0.7], [0.42, ACCENT.fire.hot, 1]]) {     // orange sheath, white-hot heart
+          const m = new THREE.Mesh(columnGeo, MAT.tele(op, hex)); m.userData.sharedGeo = true; m.userData.op = op;
+          m.scale.set(w, 1, w); m.renderOrder = w < 1 ? 6.1 : 6;
+          col.add(m);
+        }
         col.scale.set(r * 0.8, 1, r * 0.8); col.position.set(x, y, z);
         gfx.scene.add(col);
-        FX.ring(x, z, 0.4, r * 1.3, 0.3, { y }); FX.debris(x, y + 0.2, z, 8); FX.shake(0.45);
-        FX.burst(x, y + 0.3, z, { n: 14, speed: r * 3, up: 7, size: 0.2, life: 0.5, grey: 1 });
+        FX.debris(x, y + 0.2, z, 8); FX.shake(0.45);
+        const under = Terrain.blockAt(x, z);
+        FX.fireball(x, y, z, r * 1.3, { floorY: y, soot: false, scorch: !(under && under.moveA) && (() => Terrain.heightAt(x, z)) });   // no mark on a drifting stone: it would be left behind
         Audio.play('zap');
         hurtPlayerCircle(x, z, r, dmg, { y, height: 3, kb: 9, src: 'bombard' });
         hitEnemiesInCircle(x, z, r, dmg * 1.4, { src: 'hazard', kb: 8, stun: 0.5 });
       } else if (h.fired) {
-        col.material.opacity = 0.9 * clamp01(h.t / 0.3);
+        for (const m of col.children) m.material.opacity = m.userData.op * clamp01(h.t / 0.3);
         col.scale.x = col.scale.z = r * 0.8 * clamp01(h.t / 0.3);
         if (h.t <= 0) h.dead = true;
       }
     },
-    dispose() { tele.cancel(); if (col) { gfx.scene.remove(col); col.material.dispose(); } },
+    dispose() { tele.cancel(); if (col) { gfx.scene.remove(col); for (const m of col.children) m.material.dispose(); } },
   };
   return Hazards.add(h);
 }
@@ -254,7 +267,7 @@ export function turret(x, z, period = 3.2, fire) {
     g.cyl(0.5, 0.65, 0.5, 6, { p: [0, 0.25, 0], v: 0.12 });
     g.sph(0.42, 7, 5, { p: [0, 0.75, 0], v: 0.2 });
     g.cyl(0.11, 0.14, 0.9, 6, { p: [0, 0.78, 0.6], r: [Math.PI / 2, 0, 0], v: 0.5 });
-    g.torus(0.16, 0.04, 4, 8, { p: [0, 0.78, 1.02], v: 2.0 });
+    g.torus(0.16, 0.04, 4, 8, { p: [0, 0.78, 1.02], c: ACCENT.foe.core });   // charged in the colour of what it fires
   });
   m.castShadow = true; m.position.set(x, y, z);
   gfx.scene.add(m);

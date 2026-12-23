@@ -1,10 +1,10 @@
 // Things that fly, lie on the ground, or burn: projectiles, grenades, fire
 // pools and pickups.
 
-import { THREE, gfx, MAT, glowSprite, disposeTree } from '../core/gfx.js';
+import { THREE, gfx, MAT, Geo, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ARENA_R as R } from '../config.js';
-import { rand, TAU, clamp01 } from '../core/util.js';
+import { ARENA_R as R, ACCENT, RAMP } from '../config.js';
+import { rand, TAU, clamp01, perFrame } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
@@ -13,36 +13,95 @@ import { WEAPONS, GRENADES, makeWeapon } from '../items/weapons.js';
 import { explode, hitEnemiesInCircle } from './combat.js';
 
 // ------------------------------------------------------------------ projectiles
-const boltGeo = new THREE.BoxGeometry(0.09, 0.09, 1.25);
 const slugGeo = new THREE.BoxGeometry(0.2, 0.2, 0.6);
 const blobGeo = new THREE.IcosahedronGeometry(0.3, 0);
+
+// Shots are where the picture breaks into colour. The gladiator's las bolts burn cyan and their
+// bolt-gun slugs amber; every hostile bolt, whoever fires it, is magenta; the Devourer spits acid
+// green. Spears, hurled guns and webs are plain matter and stay grey.
+const SHOT = {
+  las:  { id: 'las',  acc: ACCENT.las,  ramp: RAMP.las,  halo: 1.7, trail: 0.09 },
+  bolt: { id: 'bolt', acc: ACCENT.bolt, ramp: RAMP.bolt, halo: 2.2, trail: 0.17 },
+  foe:  { id: 'foe',  acc: ACCENT.foe,  ramp: RAMP.foe,  halo: 1.9, trail: 0.1 },
+  acid: { id: 'acid', acc: ACCENT.acid, ramp: RAMP.acid, halo: 2.6, trail: 0.16 },
+};
+// A coloured shot carries its colour in its geometry (self-lit vertex colours, see glowPatch in
+// gfx.js), so no light, pigment or Wrath can grey it: a hot head on a body of the full hue.
+// Built once per kind and accent; the nose points along +Z, the way place() aims the mesh.
+const shotGeos = new Map(), NOSE = [Math.PI / 2, 0, 0];
+function shotGeo(kind, look) {
+  const key = kind + ':' + look.id;
+  let geo = shotGeos.get(key);
+  if (!geo) {
+    const g = new Geo(), A = look.acc;
+    if (kind === 'laser') {
+      g.box(0.09, 1.0, 0.09, { p: [0, 0, -0.125], r: NOSE, c: [A.mid, A.core] });
+      g.box(0.1, 0.25, 0.1, { p: [0, 0, 0.5], r: NOSE, c: [A.core, A.hot] });
+    } else if (kind === 'bolt') {
+      g.box(0.2, 0.46, 0.2, { p: [0, 0, -0.07], r: NOSE, c: [A.deep, A.core] });
+      g.cone(0.14, 0.26, 4, { p: [0, 0, 0.29], r: NOSE, c: [A.core, A.hot] });
+    } else g.ico(0.3, 0, { c: [A.deep, A.core] });          // a glob: dark underside, bright crown
+    geo = g.build(); shotGeos.set(key, geo);
+  }
+  return geo;
+}
+// The accent a shot of this kind and owner flies in, or null for one that stays grey.
+export function shotLook(kind, owner = 'enemy') {
+  if (kind === 'spit') return SHOT.acid;
+  if (kind !== 'laser' && kind !== 'bolt') return null;
+  return owner !== 'player' ? SHOT.foe : kind === 'laser' ? SHOT.las : SHOT.bolt;
+}
+// The flash at the mouth of a gun: a quick halo and a spit of sparks in the shot's colour.
+export function muzzleFlash(x, y, z, ang, look, n = 4) {
+  if (!look) return;
+  FX.flare(x, y, z, { size: 1.5, grow: 1.9, dur: 0.1, color: look.acc.hot, opacity: 0.9 });
+  FX.flare(x, y, z, { size: 2.2, grow: 1.5, dur: 0.16, color: look.acc.core, opacity: 0.5, additive: false });
+  FX.burst(x, y, z, { n, speed: 6, up: 1.5, size: 0.08, life: 0.16, grav: 4, dirX: Math.cos(ang), dirZ: Math.sin(ang), cone: 0.4, ramp: look.ramp });
+}
 
 // o: { kind, x, y, z, ang, speed, vy, owner, dmg, pierce, grav, life, kb, stun, weapon, r, slow, pool }
 export function spawnProjectile(o) {
   let mesh;
-  const k = o.kind;
-  if (k === 'laser') mesh = new THREE.Mesh(boltGeo, MAT.white);
-  else if (k === 'bolt') mesh = new THREE.Mesh(slugGeo, MAT.white);
+  const k = o.kind, look = shotLook(k, o.owner || 'enemy');
+  if (look) { mesh = new THREE.Mesh(shotGeo(k, look), MAT.toon); if (k === 'spit') mesh.scale.setScalar(o.size ?? 1); }
   else if (k === 'spear') mesh = weaponModel('spear');
   else if (k === 'thrown') mesh = weaponModel(o.weapon ? o.weapon.def.model : 'laser') || new THREE.Mesh(slugGeo, MAT.toon);
   else if (k === 'web') { mesh = new THREE.Mesh(blobGeo, MAT.white); mesh.scale.setScalar(0.8); }
-  else { mesh = new THREE.Mesh(blobGeo, k === 'spit' ? MAT.white : MAT.black); mesh.scale.setScalar(o.size ?? 1); }
+  else { mesh = new THREE.Mesh(blobGeo, MAT.black); mesh.scale.setScalar(o.size ?? 1); }
   mesh.userData.sharedGeo = true;
   mesh.castShadow = k === 'spear' || k === 'thrown';
   gfx.scene.add(mesh);
+  // a halo of its own colour rides with every coloured shot (not parented: the mesh turns, a halo must not)
+  let halo = null;
+  if (look) {
+    if (!look.halo0) { look.halo0 = glowSprite(look.halo, 0.6, look.acc.core, false); look.halo0.material.depthTest = false; }
+    halo = look.halo0.clone();           // shares the template's geometry and material
+    gfx.scene.add(halo);
+  }
   const p = {
     kind: k, x: o.x, y: o.y ?? 1.1, z: o.z, vx: Math.cos(o.ang) * o.speed, vz: Math.sin(o.ang) * o.speed, vy: o.vy ?? 0,
     owner: o.owner || 'enemy', dmg: o.dmg ?? 10, pierce: o.pierce ?? 0, grav: o.grav ?? 0, life: o.life ?? 2.2,
     kb: o.kb ?? 4, stun: o.stun ?? 0, weapon: o.weapon || null, r: o.r ?? 0.35, slow: o.slow || 0, pool: o.pool || 0,
     mesh, hit: new Set(), spin: k === 'thrown' ? rand(14, 20) : 0, t: 0, dead: false, src: o.src || 'shot', onLand: o.onLand || null,
+    look, halo,
   };
   place(p);
   G.projectiles.push(p);
   return p;
 }
+function dropHalo(p) { if (p.halo) { gfx.scene.remove(p.halo); p.halo = null; } }
+// where a coloured shot ends: a bloom of its colour and a few sparks
+function shotImpact(p, n = 5) {
+  const L = p.look;
+  if (!L) return;
+  FX.flare(p.x, p.y, p.z, { size: L.halo * 0.8, grow: 2.1, dur: 0.16, color: L.acc.hot, opacity: 0.85 });
+  FX.flare(p.x, p.y, p.z, { size: L.halo * 1.2, grow: 1.6, dur: 0.24, color: L.acc.core, opacity: 0.5, additive: false });
+  if (n) FX.burst(p.x, p.y, p.z, { n, speed: 5, up: 3.5, size: 0.08, life: 0.3, grav: 18, ramp: L.ramp });
+}
 function place(p) {
   const m = p.mesh;
   m.position.set(p.x, p.y, p.z);
+  if (p.halo) p.halo.position.set(p.x, p.y, p.z);
   if (p.spin) { m.rotation.set(p.t * p.spin, Math.PI / 2 - Math.atan2(p.vz, p.vx), 0, 'YXZ'); return; }
   const h = Math.hypot(p.vx, p.vz);
   m.rotation.order = 'YXZ';
@@ -53,6 +112,8 @@ function killProjectile(p, landed) {
   if (p.dead) return;
   p.dead = true;
   gfx.scene.remove(p.mesh);
+  dropHalo(p);
+  if (landed) shotImpact(p, p.kind === 'spit' ? 12 : 5);
   if (p.onLand && landed) p.onLand(p);
   if (p.kind === 'spear' && p.weapon) {
     // the spear survives a few throws, then lies where it fell
@@ -72,10 +133,20 @@ export function updateProjectiles(dt) {
     p.t += dt; p.life -= dt;
     if (p.grav) p.vy -= p.grav * dt;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-    if (p.kind === 'laser' || p.kind === 'bolt') { if (Math.random() < dt * 40) FX.spawn(p.x, p.y, p.z, 0, 0, 0, 0.14, p.kind === 'bolt' ? 0.16 : 0.08, 1, 0); }
+    const L = p.look;
+    for (let n = L ? perFrame(dt * (p.kind === 'spit' ? 26 : 46)) : 0, i = 0; i < n; i++) {   // a wake in the shot's colour; spit drips
+      const k = dt * (i / n), wx = p.x - p.vx * k, wy = p.y - p.vy * k, wz = p.z - p.vz * k;
+      if (p.kind === 'spit') FX.spawn(wx + rand(-0.2, 0.2), wy, wz + rand(-0.2, 0.2), 0, -1, 0, 0.4, L.trail, 1, 14, 0, L.ramp.from, L.ramp.to);
+      else FX.spawn(wx, wy, wz, 0, 0, 0, 0.2, L.trail, 1, 0, 0, L.ramp.from, L.ramp.to);
+    }
     const gy = Terrain.heightAt(p.x, p.z);
     if (p.life <= 0) { killProjectile(p, false); continue; }
-    if (Math.hypot(p.x, p.z) > R - 0.2) { FX.sparks(p.x, p.y, p.z, 4); killProjectile(p, true); continue; }
+    if (Math.hypot(p.x, p.z) > R - 0.2) {
+      // steel strikes sparks from the wall; a web is only a soft grey puff
+      if (p.kind === 'web') FX.burst(p.x, p.y, p.z, { n: 5, speed: 3, up: 2, size: 0.1, life: 0.35, grey: [0.7, 1] });
+      else if (!L) FX.sparks(p.x, p.y, p.z, 4);
+      killProjectile(p, true); continue;
+    }
     if (p.y <= gy + 0.08) {
       p.y = gy + 0.08;
       if (p.kind !== 'laser' && p.kind !== 'bolt') Audio.play('thunk');
@@ -90,6 +161,7 @@ export function updateProjectiles(dt) {
         p.hit.add(e); if (e.proxy) p.hit.add(e.proxy);
         e.hurt(p.dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, stun: p.stun, src: p.src });
         if (p.pierce-- <= 0) { killProjectile(p, true); break; }
+        shotImpact(p, 3);   // punched straight through: mark the hit and fly on
       }
     } else if (pl && pl.alive) {
       if (Math.hypot(pl.x - p.x, pl.z - p.z) < pl.r + p.r && p.y > pl.y - 0.2 && p.y < pl.y + 2.1) {
@@ -103,7 +175,7 @@ export function updateProjectiles(dt) {
   for (let i = list.length - 1; i >= 0; i--) if (list[i].dead) list.splice(i, 1);
 }
 export function clearProjectiles() {
-  for (const p of G.projectiles) gfx.scene.remove(p.mesh);
+  for (const p of G.projectiles) { gfx.scene.remove(p.mesh); dropHalo(p); }
   G.projectiles.length = 0;
 }
 
@@ -126,11 +198,15 @@ function burst(gr) {
   gr.dead = true;
   gfx.scene.remove(gr.mesh);
   const r = gr.def.radius * gr.blast;
-  if (gr.type === 'flame') {
+  if (gr.type === 'flame') {   // no blast: it bursts into a sheet of fire
     FirePools.add(gr.x, gr.z, r, gr.def.burn, gr.owner, 'fire', gr.def.dmg * gr.dmgMul);
-    FX.burst(gr.x, gr.y + 0.3, gr.z, { n: 22, speed: 7, up: 6, size: 0.22, life: 0.6, grey: 1, grav: 8 });
-    FX.ring(gr.x, gr.z, 0.3, r, 0.3, { y: gr.y });
-    Audio.play('fire'); FX.shake(0.35);
+    FX.flare(gr.x, gr.y + 0.5, gr.z, { size: r * 1.3, grow: 1.9, dur: 0.3, color: ACCENT.fire.hot, opacity: 0.85 });
+    FX.flare(gr.x, gr.y + 0.4, gr.z, { size: r * 1.8, grow: 1.5, dur: 0.5, color: ACCENT.fire.mid, opacity: 0.55, additive: false });
+    FX.burst(gr.x, gr.y + 0.3, gr.z, { n: 16, speed: 7, up: 6, size: 0.2, life: 0.6, grav: 8, ramp: RAMP.fire });
+    FX.burst(gr.x, gr.y + 0.3, gr.z, { n: 10, speed: 4, up: 9, size: 0.1, life: 1.1, grav: 7, ramp: RAMP.ember });
+    FX.flames(gr.x, Terrain.heightAt(gr.x, gr.z) + 0.02, gr.z, r * 0.9, Math.round(r * r * 2.2), 1.05, 0.5);
+    FX.ring(gr.x, gr.z, 0.3, r, 0.3, { y: gr.y, color: ACCENT.fire.core });
+    Audio.play('fire'); FX.shake(0.35); FX.flash(0.07, '#ffb347');
     if (gr.owner === 'player') hitEnemiesInCircle(gr.x, gr.z, r, 14 * gr.dmgMul, { src: 'fire', kb: 3 });
   } else {
     explode(gr.x, gr.y, gr.z, r, gr.def.dmg * gr.dmgMul, { owner: gr.owner });
@@ -170,9 +246,15 @@ export function updateGrenades(dt) {
     }
     gr.fuse -= dt;
     gr.beep -= dt;
-    if (gr.fuse < 90 && gr.beep <= 0) { gr.beep = Math.max(0.07, gr.fuse * 0.22); Audio.play('fuse'); gr.blink = 0.05; FX.spawn(gr.x, gr.y + 0.25, gr.z, 0, 1.5, 0, 0.25, 0.1, 1, 0); }
     gr.blink = (gr.blink || 0) - dt;
-    gr.mesh.material = gr.blink > 0 ? MAT.white : MAT.toon;
+    if (gr.fuse < 90 && gr.beep <= 0) {   // each beep: the whole shell flashes its lamp colour and spits a spark
+      gr.beep = Math.max(0.07, gr.fuse * 0.22); Audio.play('fuse'); gr.blink = 0.05;
+      FX.spawn(gr.x, gr.y + 0.25, gr.z, 0, 1.5, 0, 0.25, 0.1, 1, 0, 0, RAMP.spark.from, RAMP.spark.to);
+      FX.flare(gr.x, gr.y + 0.1, gr.z, { size: 1.1, grow: 1.8, dur: 0.12, color: gr.def.lamp, opacity: 0.7 });
+    }
+    // a lit flame grenade trails embers from its wick
+    if (gr.type === 'flame' && !gr.stuck) for (let n = perFrame(dt * 34); n > 0; n--) FX.spawn(gr.x, gr.y + 0.2, gr.z, rand(-0.5, 0.5), rand(0.5, 1.6), rand(-0.5, 0.5), rand(0.25, 0.45), rand(0.07, 0.13), 1, -1, 0, RAMP.fire.from, RAMP.fire.to);
+    gr.mesh.material = gr.blink > 0 ? MAT.solid(gr.def.lamp) : MAT.toon;
     gr.mesh.position.set(gr.x, gr.y, gr.z);
     if (!gr.stuck) gr.mesh.rotation.set(gr.t * 9, gr.t * 7, 0);
     if (gr.fuse <= 0) burst(gr);
@@ -183,42 +265,53 @@ export function clearGrenades() { for (const g of grenades) gfx.scene.remove(g.m
 
 // ------------------------------------------------------------------ burning / corroding ground
 const discGeo = (() => { const g = new THREE.CircleGeometry(1, 28); g.rotateX(-Math.PI / 2); return g; })();
+const POOL_ACID = 0.5;   // opacity of the acid film
+const POOL_GLOW = 0.75;  // opacity of the glowing heart of a fire pool
 export const FirePools = {
   list: [],
+  // fire: a black scorch under an orange glow. acid: a film of the Devourer's green with a pale glow.
   add(x, z, r, dur, owner = 'player', kind = 'fire', dmg = 9) {
-    const y = Terrain.heightAt(x, z);
-    const scorch = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ color: kind === 'fire' ? 0x000000 : 0xffffff, transparent: true, opacity: kind === 'fire' ? 0.55 : 0.22, depthWrite: false }));
+    const y = Terrain.heightAt(x, z), fire = kind === 'fire';
+    const scorch = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ color: fire ? 0x000000 : ACCENT.acid.deep, transparent: true, opacity: fire ? 0.55 : POOL_ACID, depthWrite: false }));
     scorch.scale.set(r, 1, r); scorch.position.set(x, y + 0.03, z); scorch.renderOrder = 1; scorch.userData.sharedGeo = true;
-    const glow = new THREE.Mesh(discGeo, MAT.glow(kind === 'fire' ? 0.5 : 0.25));
+    const glow = new THREE.Mesh(discGeo, MAT.glow(fire ? POOL_GLOW : 0.25, fire ? ACCENT.fire.mid : ACCENT.acid.core, !fire));
     glow.scale.set(r * 1.5, 1, r * 1.5); glow.position.set(x, y + 0.05, z); glow.renderOrder = 2; glow.userData.sharedGeo = true;
     gfx.scene.add(scorch, glow);
-    this.list.push({ x, z, y, r, t: dur, dur, owner, kind, dmg, tick: 0, scorch, glow });
+    // y follows the ground so the fire is drawn on it; burnY is where it was lit, and only that height burns the player
+    this.list.push({ x, z, y, burnY: y, r, t: dur, dur, owner, kind, dmg, tick: 0, scorch, glow });
   },
   update(dt) {
     const pl = G.player;
     for (const f of this.list) {
       f.t -= dt; f.tick -= dt;
+      const gy = Terrain.heightAt(f.x, f.z);            // the ground can rise or drop away under a pool
+      f.scorch.visible = f.glow.visible = gy > -3;
+      if (gy <= -3) continue;
+      if (gy !== f.y) { f.y = gy; f.scorch.position.y = gy + 0.03; f.glow.position.y = gy + 0.05; }
       const k = clamp01(f.t / 0.6);
-      f.glow.material.opacity = (f.kind === 'fire' ? 0.42 : 0.22) * k * (0.85 + Math.sin(G.time * 17 + f.x) * 0.15);
-      f.scorch.material.opacity = (f.kind === 'fire' ? 0.55 : 0.22) * clamp01(f.t / 0.3);
-      const want = f.r * f.r * dt * (f.kind === 'fire' ? 7 : 2.5);
-      const n = Math.min(14, Math.floor(want) + (Math.random() < want % 1 ? 1 : 0));
+      f.glow.material.opacity = (f.kind === 'fire' ? POOL_GLOW : 0.3) * k * (0.85 + Math.sin(G.time * 17 + f.x) * 0.15);
+      f.scorch.material.opacity = (f.kind === 'fire' ? 0.55 : POOL_ACID) * clamp01(f.t / 0.3);
+      const fire = f.kind === 'fire', want = f.r * f.r * dt * (fire ? 9 : 2.5);
+      const n = Math.min(14, perFrame(want));
+      const heat = 0.45 + 0.55 * clamp01(f.t / 1.2);          // the flames sink as the pool burns out
       for (let i = 0; i < n; i++) {
-        const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * f.r;
-        if (f.kind === 'fire') FX.spawn(f.x + Math.cos(a) * rr, f.y + 0.15, f.z + Math.sin(a) * rr, rand(-0.4, 0.4), rand(2.2, 4.6), rand(-0.4, 0.4), rand(0.3, 0.6), rand(0.16, 0.34), 1, -2, f.y);
-        else FX.spawn(f.x + Math.cos(a) * rr, f.y + 0.1, f.z + Math.sin(a) * rr, 0, rand(0.6, 1.6), 0, rand(0.4, 0.7), rand(0.1, 0.2), 0.9, -1, f.y);
+        const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * f.r, px = f.x + Math.cos(a) * rr, pz = f.z + Math.sin(a) * rr;
+        if (fire) {   // a bed of flame tongues, with embers climbing out of it
+          FX.flame(px, f.y + 0.02, pz, rand(0.6, 1.15) * heat, rand(0.4, 0.75));
+          if (Math.random() < 0.3) FX.spawn(px, f.y + 0.5, pz, rand(-0.5, 0.5), rand(2.6, 5.2), rand(-0.5, 0.5), rand(0.5, 0.9), rand(0.06, 0.13), 1, -2.5, f.y, RAMP.ember.from, RAMP.ember.to);
+        } else FX.spawn(px, f.y + 0.1, pz, 0, rand(0.6, 1.6), 0, rand(0.4, 0.7), rand(0.1, 0.2), 0.9, -1, f.y, RAMP.acid.from, RAMP.acid.to);
       }
       if (f.tick <= 0) {
         f.tick = 0.38;
         if (f.owner === 'player') hitEnemiesInCircle(f.x, f.z, f.r, f.dmg, { src: 'fire', quiet: true, y: f.y });
-        if (pl && pl.alive && Math.hypot(pl.x - f.x, pl.z - f.z) < f.r && pl.y < f.y + 0.9) {
+        if (pl && pl.alive && Math.hypot(pl.x - f.x, pl.z - f.z) < f.r && pl.y < f.burnY + 0.9) {
           pl.hurt(f.owner === 'player' ? 4 : f.dmg, { src: f.kind, pierce: true, quiet: true, noIFrames: true });
         }
       }
     }
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].t <= 0) { const f = this.list[i]; gfx.scene.remove(f.scorch, f.glow); f.scorch.material.dispose(); f.glow.material.dispose(); this.list.splice(i, 1); }
   },
-  clear() { for (const f of this.list) { gfx.scene.remove(f.scorch, f.glow); } this.list.length = 0; },
+  clear() { for (const f of this.list) { gfx.scene.remove(f.scorch, f.glow); f.scorch.material.dispose(); f.glow.material.dispose(); } this.list.length = 0; },
 };
 
 // ------------------------------------------------------------------ pickups

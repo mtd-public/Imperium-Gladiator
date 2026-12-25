@@ -10,8 +10,9 @@ import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { TYPES, spawnEnemy, crown, livingEnemies } from './enemy.js';
+import { armEpic } from './gladiators.js';
 import { Pickups, spawnProjectile, FirePools, shotLook, muzzleFlash } from './items.js';
-import { makeWeapon, WEAPON_POOL, GRENADES } from '../items/weapons.js';
+import { makeWeapon, rollEpic, WEAPON_POOL, GRENADES } from '../items/weapons.js';
 import { Hazards, spikes, flameBars, saw, bombard, shockwave, turret } from './hazards.js';
 
 export { planRun, roundDef, ROUND_IDS } from './roundlist.js';
@@ -109,6 +110,7 @@ function spawnOne(rd, s) {
   }
   if (s.elite) {
     crown(e); e.bounty = s.bounty ?? 8 + 2 * rd.i;
+    if (!s.plain) armEpic(e);
     if (s.title) { e.title = s.title; rd.bar = e; shout(s.title.toUpperCase()); Audio.play('horn'); Crowd.cheer(0.4); }
   }
   if (s.young) e.wasDazed = true;           // too small to carry anyone
@@ -184,7 +186,12 @@ function dispense(rd, n = 2, spots = null) {
     const from = { x: s.x, y: Terrain.heightAt(s.x, s.z) - 1.2, z: s.z };
     if (k > 0 && !first && rd.rng.chance(0.4)) {
       Pickups.spawn('bag', s.x, s.z, { type: rd.rng.pick(Object.keys(GRENADES)), count: 3 }, { from });
-    } else Pickups.spawn('weapon', s.x, s.z, { weapon: makeWeapon(k === 0 && first && !armed ? 'sword' : rd.rng.pick(pool)) }, { from });
+    } else {
+      // an epic one now and then from the third round on, and the first for certain: nobody should go a whole run without having held one
+      const t = k === 0 && first && !armed ? 'sword' : rd.rng.pick(pool), E = rd.i >= 3 && (!G.run.epicOut || rd.rng.chance(0.14)) ? rollEpic(t, G.run.epics, rd.rng) : null;
+      if (E) G.run.epicOut = true;
+      Pickups.spawn('weapon', s.x, s.z, { weapon: makeWeapon(t, 1, E), prize: !!E }, { from });
+    }
   }
   Audio.play('thunk');
 }
@@ -311,7 +318,7 @@ const SETUP = {
     const n = d.trials || 1, names = rd.rng.shuffle([...CHAMPIONS]), list = [];
     for (let k = 0; k < n; k++) {
       const t = rivalFor(rd, k, n), light = COST[t] < 1.8;
-      list.push([{ t, elite: true, title: names[k], hp: (n > 1 ? 1.7 + k * 0.35 : 2.9) * (light ? 1.5 : COST[t] > 3.2 ? 0.8 : 1), dmg: 1.18, speed: 1.12, size: 1.2, bounty: (n > 1 ? 8 : 26) + 3 * rd.i }]);
+      list.push([{ t, elite: true, plain: k < n - 1, title: names[k], hp: (n > 1 ? 1.7 + k * 0.35 : 2.9) * (light ? 1.5 : COST[t] > 3.2 ? 0.8 : 1), dmg: 1.18, speed: 1.12, size: 1.2, bounty: (n > 1 ? 8 : 26) + 3 * rd.i }]);
     }
     fight(rd, { pool: [], list, alone: true });
     rd.begins.push(() => { dispense(rd); Crowd.cheer(0.6); });

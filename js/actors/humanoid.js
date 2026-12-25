@@ -658,7 +658,7 @@ export function makeHumanoid(lookName, scale = 1) {
     root, sc, tumble, pelvis: J.pelvis, bones: J, mesh, meshes: [mesh],
     hand, handL, offhand: J.foreL, scale, look: L, height: M.top * scale,
     // animation inputs, set by the owner each frame
-    anim: { action: 'idle', u: 0, variant: 0, moving: 0, phase: 0, armed: false, shield: false, twoHand: false, carry: 'blade', t: Math.random() * 10, snap: false, lookY: 0, speed: 0, pitch: 0.2 },
+    anim: { action: 'idle', u: 0, variant: 0, moving: 0, look: 0, kick: 1, phase: 0, armed: false, shield: false, twoHand: false, carry: 'blade', t: Math.random() * 10, snap: false, lookY: 0, speed: 0, pitch: 0.2 },
     held: null, shieldMesh: null,
     setHeld(m) {
       if (rig.held) hand.remove(rig.held);
@@ -845,10 +845,84 @@ function computePose(a, P, M) {
       P.flat = 0; P.rAnk = P.lAnk = 0.55;
       break;
     }
-    case 'plunge': // falling strike
-      P.rSx = P.lSx = -2.9; P.rEl = P.lEl = 0.3; P.rWr = 0.6; P.lean = 0.4; P.lSy = -0.3; P.rSy = 0.3;
-      P.rHip = P.lHip = -0.6; P.rKnee = P.lKnee = 1.3; P.pelY = 0;
-      P.flat = 0; P.rAnk = P.lAnk = 0.5;
+    // ---- from a jump. u: 0 to 0.4 gathering at the top, 0.4 to 0.6 coming down, 0.6 to 1 the landing ----
+    case 'dFists': case 'dCut': case 'dStab': case 'dChop': {
+      const w = smooth(seg(u, 0, 0.34)), st = smooth(seg(u, 0.56, 0.66)), rec = smooth(seg(u, 0.86, 1)), air = 1 - st, kind = a.action;
+      P.pelY = 0; P.pelZ = 0; P.tilt = 0; P.headY = 0;
+      if (kind === 'dStab') {          // folded up over the point, both hands behind it: a needle, dropped
+        P.lean = lerp(0.3 * w, 0.5, st); P.headX = lerp(0.3, 0.1, st); P.twist = 0;
+        P.rHip = -1.5 * w * air; P.lHip = -1.25 * w * air; P.rKnee = 2.0 * w * air; P.lKnee = 2.1 * w * air;
+        P.rSx = lerp(lerp(-0.6, -2.0, w), -0.95, st); P.rEl = lerp(lerp(1, 0.75, w), 0.12, st); P.rSy = 0.32; P.lSy = -0.4; P.lSx = P.rSx; P.lEl = P.rEl;
+        point(P, lerp(0.4, 1.5, w));
+      } else if (kind === 'dCut') {    // arched back, the blade behind the head; then all of it comes over at once
+        P.lean = lerp(-0.5 * w, 0.62, st); P.headX = lerp(0.3 * w, -0.1, st); P.twist = lerp(-0.7 * w, 0.6, st);
+        P.rHip = lerp(0.5, 0, st) * w; P.lHip = -0.95 * w * air; P.rKnee = 1.75 * w * air; P.lKnee = 1.25 * w * air;
+        P.rSx = lerp(lerp(-0.8, -3.0, w), -0.85, st); P.rEl = lerp(lerp(1, 0.8, w), 0.06, st); P.rSy = lerp(0.2, -0.15, st);
+        point(P, lerp(lerp(-1, -2.5, w), 0.42, st));
+        P.lSx = lerp(-1.5 * w, 0.75, st); P.lSz = 0.25 + 0.55 * w; P.lEl = 0.35; P.lSy = 0;
+      } else {                         // both hands high: a hammer, or an axe hung down the back
+        const bare = kind === 'dFists';
+        P.lean = lerp(-0.42 * w, bare ? 1.0 : 0.78, st); P.headX = lerp(0.25 * w, -0.3, st); P.twist = 0;
+        P.rHip = 0.2 * w * air; P.lHip = -0.5 * w * air; P.rKnee = 1.8 * w * air; P.lKnee = 1.7 * w * air;
+        P.rSx = lerp(lerp(-0.8, -3.0, w), bare ? -1.05 : -0.95, st); P.rEl = lerp(lerp(1, 0.55, w), 0.05, st); P.rSy = 0.33; P.lSx = P.rSx; P.lEl = P.rEl; P.lSy = -0.42;
+        if (!bare) point(P, lerp(lerp(-1.2, -2.5, w), 0.62, st));
+      }
+      P.hy = 0; P.flat = st; P.rAnk = P.lAnk = 0.6 * air;
+      if (st > 0) { const l = P.lean, tw = P.twist; kneel(P, st * (1 - rec * 0.7)); P.lean = lerp(l, 0.12, rec); P.twist = tw * (1 - rec); }
+      break;
+    }
+    // Firing or throwing down from the air. a.pitch: how far below level the mark is
+    case 'airShot': case 'airThrow': {
+      const shot = a.action === 'airShot', kick = shot ? (1 - clamp01(u * 2.5)) * 0.3 : 0;
+      P.pelY = 0; P.hy = 0; P.twist = 0; P.headY = 0; P.headX = 0.25; P.flat = 0; P.rAnk = P.lAnk = 0.6;
+      P.rHip = 0.25; P.rKnee = 1.5; P.lHip = -1.35; P.lKnee = 1.7; P.rHipZ = -0.18; P.lHipZ = 0.2;
+      P.lSx = -0.5; P.lSz = 1.15; P.lEl = 0.35; P.lSy = 0;
+      if (shot) {
+        P.lean = 0.42 - kick * 0.4; P.rSy = 0.1; P.rEl = 0.06; P.rSx = -PI / 2 + a.pitch - P.lean - kick; P.rWr = a.pitch - P.lean - P.rSx + P.rEl - kick;
+      } else {
+        const w = smooth(seg(u, 0, 0.45)), st = smooth(seg(u, 0.48, 0.64));
+        P.twist = lerp(-0.75 * w, 0.6, st); P.lean = lerp(-0.4 * w, 0.75, st);
+        P.rSx = lerp(lerp(-0.7, -2.6, w), -0.95, st); P.rEl = lerp(lerp(0.9, 1.35, w), 0.08, st); P.rSy = -P.twist * 0.8;
+        P.rWr = lerp(0.1, a.pitch, w) - P.lean - P.rSx + P.rEl;
+        P.rHip = lerp(0.25, 0.65, w); P.lSx = lerp(-0.5, -1.7, w * (1 - st));
+      }
+      break;
+    }
+    // ---- out of a roll, along the ground ----
+    case 'slideKick': case 'slideCut': case 'slideShot': case 'slideThrow': {
+      const k = smooth(seg(u, 0, 0.14)) * (1 - smooth(seg(u, 0.88, 1))), act = a.action;
+      if (act === 'slideShot' && a.variant < 0) {      // carried backwards, still facing them: one knee down, the other leg thrown out to brake
+        kneel(P, k);
+        P.lHip = lerp(P.lHip, -1.42, k); P.lKnee = lerp(P.lKnee, 0.42, k); P.lHipZ = 0.38; P.rHipZ = -0.3; P.hy -= 0.08 * k;
+        const kick = (1 - clamp01(a.kick * 2.5)) * 0.3;
+        P.lean = 0.42 - kick * 0.4; P.rSx = -PI / 2 - P.lean - kick; P.rEl = 0.06; P.rSy = 0.08; P.rWr = -P.lean - P.rSx + P.rEl - kick;
+        P.lSx = 0.35; P.lSz = 0.75; P.lEl = 0.15; P.lSy = 0; P.headX = 0; P.headY = 0;
+        break;
+      }
+      const tum = -0.92 * k;                            // on the hip, feet first, one leg out and the other folded under
+      P.tumX = tum; P.tumY = -(M.hip - 0.31) * k; P.hy = 0; P.pelY = 0; P.pelZ = 0; P.twist = 0; P.tilt = 0; P.headY = 0;
+      P.lean = 0.5 * k; P.headX = 0.42 * k;
+      P.lHip = lerp(P.lHip, -0.58, k); P.lKnee = lerp(P.lKnee, 0.08, k); P.lHipZ = 0.1; P.rHip = lerp(P.rHip, -0.95, k); P.rKnee = lerp(P.rKnee, 2.05, k); P.rHipZ = -0.55 * k;
+      P.flat = 1 - k; P.lAnk = -0.15 * k; P.rAnk = 0.5 * k;
+      P.lSx = 0.5; P.lSz = 0.7; P.lEl = 0.12; P.lSy = 0;                          // a hand trailing in the sand
+      const aim = (A) => { P.rWr = A - P.lean - P.rSx + P.rEl - tum; };
+      if (act === 'slideKick') { P.rSx = -1.1; P.rEl = 1.9; P.rSy = 0; P.lHip = -0.72 * k; P.lAnk = -0.4; }
+      else if (act === 'slideCut') {
+        const c = smooth(seg(u, 0.1, 0.55)), yaw = lerp(1.35, -1.5, c) * dir;
+        P.rSx = -1.12; P.rSy = yaw; P.rEl = 0.12; aim(0.12); P.twist = yaw * 0.35;
+      } else if (act === 'slideShot') {
+        const kick = (1 - clamp01(a.kick * 2.5)) * 0.3;
+        P.rSx = -PI / 2 - P.lean - tum - kick; P.rEl = 0.05; P.rSy = 0.05; aim(-kick);
+      } else {
+        const c = smooth(seg(u, 0.18, 0.4));
+        P.twist = lerp(-0.8, 0.45, c); P.rSx = lerp(-1.9, -1.15, c); P.rEl = lerp(1.7, 0.08, c); P.rSy = -P.twist * 0.7; aim(0);
+      }
+      break;
+    }
+    case 'slideReap':       // low and wide, the axe held out at the full length of the arms: the owner turns the whole figure
+      P.hy = -0.5; P.pelY = 0; P.lean = 0.5; P.twist = 0; P.headX = -0.3; P.headY = 0;
+      P.rHip = -1.25; P.rKnee = 1.75; P.rHipZ = -0.35; P.lHip = -0.25; P.lKnee = 0.5; P.lHipZ = 0.95;
+      P.rSx = -1.35; P.rSy = -0.95; P.rEl = 0.06; P.lSx = -1.3; P.lSy = -1.3; P.lEl = 0.5; point(P, 0.05);
       break;
     case 'hit':
       P.lean = -0.4; P.headX = -0.4; P.rSx = 0.4; P.lSx = 0.4; P.rSz = -0.7; P.lSz = 0.7; P.rEl = 0.5; P.lEl = 0.5; P.hy -= 0.06; P.lSy = 0; P.rSy = 0;

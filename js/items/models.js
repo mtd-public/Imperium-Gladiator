@@ -13,7 +13,8 @@ function build(key, fn) {
   if (!g) { const geo = new Geo({ ink: 0.017, dye: 'iron', gloss: (v) => (v >= 0.45 ? 0.8 : 0) }); fn(geo); g = geo.build(); cache.set(key, g); }
   const m = new THREE.Mesh(g, MAT.toon);
   m.castShadow = true; m.userData.sharedGeo = true;
-  if (CARRY[key]) m.userData.carry = CARRY[key];
+  const type = key.split(':')[0];
+  if (CARRY[type]) m.userData.carry = CARRY[type];
   return m;
 }
 const X90 = [Math.PI / 2, 0, 0];
@@ -163,7 +164,92 @@ const BUILDERS = {
   },
 };
 
+// The epic weapons (EPICS in weapons.js): the same grip and the same length as the weapon each is made from, so that every
+// pose fits, but grown rather than forged, round something that burns with a light of its own.
+const A = ACCENT;
+// ribs along the haft or barrel, from z0 to z1
+const ribs = (g, n, z0, z1, r, o = {}) => { for (let k = 0; k < n; k++) g.torus(r(k / Math.max(1, n - 1)), 0.012, 4, 8, { p: [o.x || 0, o.y || 0, z0 + ((z1 - z0) * k) / Math.max(1, n - 1)], v: o.v ?? 0.75, dye: o.dye ?? 'bone', ink: 0.5 }); };
+const EPIC = {
+  emberglass(g) {       // a blade of black glass, with the fire that made it still inside
+    blade(g, 0.12, 1.3, (t) => (t < 0.7 ? 0.075 + 0.03 * Math.sin(t * 9) * t : 0.075 * (1 - (t - 0.7) / 0.3) + 0.004), { v: 0.16, n: 12, thick: 0.24 });
+    for (const s of [-1, 1]) g.sweep([[s * 0.03, 0, 0.18], [s * 0.052, 0, 0.5], [s * 0.028, 0, 0.8], [s * 0.012, 0, 1.12]], (t) => 0.021 * (1 - t * 0.7), { sides: 4, flat: [1.5, 1], c: [A.fire.core, A.fire.hot], ink: 0 });
+    g.sph(0.075, 7, 5, { p: [0, 0, 0.1], c: A.fire.mid, ink: 0.7 });
+    for (const s of [-1, 1]) g.sweep([[s * 0.04, 0, 0.1], [s * 0.17, 0, 0.13], [s * 0.21, 0, 0.27]], (t) => 0.035 * (1 - t) + 0.007, { sides: 5, v: 0.75, dye: 'bone' });
+    g.cyl(0.032, 0.03, 0.2, 6, { p: [0, 0, -0.04], r: X90, v: 0.2, dye: 'leather' }); g.sph(0.05, 6, 4, { p: [0, 0, -0.17], c: A.fire.core, ink: 0.6 });
+  },
+  twiceborn(g) {        // two thin blades out of one hilt, and what is between them
+    for (const s of [-1, 1]) blade(g, 0.14, s > 0 ? 1.28 : 1.12, (t) => 0.038 * (1 - t * t) + 0.004, { n: 8, bend: (t) => s * (0.06 + 0.05 * Math.sin(t * Math.PI) - 0.045 * t), thick: 0.34, v: 1.0 });
+    g.sweep([[0, 0, 0.12], [0, 0, 0.5], [0, 0, 1.0]], (t) => 0.024 * (1 - t * 0.8), { sides: 4, c: [A.brood.core, A.brood.hot], ink: 0 });
+    g.torus(0.095, 0.02, 5, 12, { p: [0, 0, 0.12], r: X90, v: 0.7, dye: 'brass' });
+    g.cyl(0.028, 0.03, 0.22, 6, { p: [0, 0, -0.03], r: X90, v: 0.2, dye: 'husk' }); g.octa(0.06, { p: [0, 0, -0.18], c: A.brood.core });
+  },
+  thirst(g) {           // a fang, with a vein down it and a bulb that fills
+    blade(g, 0.08, 0.8, (t) => 0.06 * (1 - t) ** 0.6 + 0.004, { n: 10, bend: (t) => -0.02 + 0.13 * t * t, thick: 0.7, v: 0.92 });
+    g.sweep([[0, 0.03, 0.02], [-0.02, 0.045, 0.24], [0.01, 0.036, 0.46], [0.07, 0.012, 0.7]], (t) => 0.017 * (1 - t * 0.7), { sides: 5, c: [A.vita.mid, A.vita.core], ink: 0 });
+    for (const s of [-1, 1]) g.sweep([[s * 0.03, 0, 0.07], [s * 0.1, 0, 0.06], [s * 0.12, 0, -0.05]], (t) => 0.026 * (1 - t) + 0.006, { sides: 5, v: 0.6, dye: 'bone' });
+    g.cyl(0.028, 0.026, 0.15, 6, { p: [0, 0, -0.03], r: X90, v: 0.18, dye: 'husk' }); g.sph(0.065, 8, 6, { p: [0, 0, -0.17], s: [1, 1, 1.25], c: A.vita.core, ink: 0.8 });
+  },
+  nettle(g) {           // three needles round a spark
+    for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.52, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 0.03, s * 0.03, 0.06], [c * 0.085, s * 0.085, 0.22], [c * 0.06, s * 0.06, 0.5], [c * 0.012, s * 0.012, k ? 0.72 : 0.84]], (t) => 0.02 * (1 - t) + 0.003, { sides: 4, v: 0.95 }); }
+    g.sph(0.038, 6, 4, { p: [0, 0, 0.24], s: [1, 1, 3], c: A.las.hot, ink: 0 }); g.sph(0.055, 7, 5, { p: [0, 0, 0.22], s: [0.9, 0.9, 1.7], c: A.las.core, ink: 0.6 });
+    g.torus(0.085, 0.014, 4, 10, { p: [0, 0, 0.2], v: 0.6, dye: 'brass' });
+    g.cyl(0.028, 0.028, 0.18, 6, { p: [0, 0, -0.03], r: X90, v: 0.18, dye: 'leather' }); g.cone(0.032, 0.09, 5, { p: [0, 0, -0.16], r: [-Math.PI / 2, 0, 0], v: 0.6, dye: 'brass' });
+  },
+  faultline(g) {        // a slab of bedrock on a haft, split, with light in the split
+    g.cyl(0.036, 0.042, 1.3, 6, { p: [0, 0, 0.44], r: X90, v: 0.3, dye: 'wood' });
+    g.at([0, -0.18, 0.94], [0, 0, 0], (g) => { g.dye = 'basalt'; g.ico(0.3, 0, { p: [0, 0, 0.12], s: [0.42, 1, 0.8], v: 0.42, sm: false }); g.ico(0.3, 0, { p: [0, -0.06, -0.17], s: [0.4, 1.05, 0.7], v: 0.3, sm: false }); });
+    g.sweep([[0.0, 0.08, 0.93], [0.02, -0.1, 0.89], [-0.01, -0.26, 0.96], [0, -0.46, 0.9]], (t) => 0.05 - 0.02 * t, { sides: 4, flat: [2.9, 1], c: [A.gold.core, A.gold.hot], ink: 0 });
+    g.cone(0.07, 0.22, 4, { p: [0, 0.17, 0.93], s: [0.6, 1, 1], v: 0.5, dye: 'basalt' });
+    ribs(g, 3, 0.62, 0.74, () => 0.05, { dye: 'brass' }); g.cone(0.045, 0.1, 4, { p: [0, 0, -0.25], r: [-Math.PI / 2, 0, 0], v: 0.6 });
+  },
+  furnace(g) {          // an open jaw, with a fire banked in it
+    g.cyl(0.034, 0.04, 1.3, 6, { p: [0, 0, 0.44], r: X90, v: 0.22, dye: 'husk' });
+    for (const s of [-1, 1]) {
+      g.sweep([[0, 0.02, 0.93 + s * 0.1], [0, -0.16, 0.93 + s * 0.27], [0, -0.36, 0.93 + s * 0.29], [0, -0.52, 0.93 + s * 0.12]], (t) => 0.075 * (1 - t) ** 0.7 + 0.008, { sides: 5, flat: [0.55, 1], v: 0.85 });
+      g.cone(0.022, 0.09, 4, { p: [0, -0.27, 0.93 + s * 0.2], r: [-s * Math.PI / 2, 0, 0], v: 1, dye: 'bone' });
+    }
+    g.sph(0.13, 8, 6, { p: [0, -0.2, 0.93], s: [0.7, 1.1, 1], c: A.fire.mid, ink: 0.6 }); g.sph(0.085, 7, 5, { p: [0.03, -0.18, 0.95], s: [0.8, 1.1, 1], c: A.fire.hot, ink: 0 });
+    g.cyl(0.07, 0.06, 0.2, 7, { p: [0, 0, 0.93], r: X90, v: 0.4, dye: 'brass' }); g.cone(0.05, 0.24, 4, { p: [0, 0.16, 0.93], v: 0.8 });
+    ribs(g, 4, 0.5, 0.74, () => 0.045, { dye: 'bone' }); g.sph(0.045, 6, 4, { p: [0, 0, -0.24], c: A.fire.core });
+  },
+  homeward(g) {         // two wings and a ring: it looks as if it wanted to turn round
+    g.cyl(0.022, 0.026, 2.1, 6, { p: [0, 0, 0.3], r: X90, v: 0.8, dye: 'bone' });
+    blade(g, 1.36, 1.9, (t) => 0.06 * Math.sin(Math.min(1, t * 1.6 + 0.3) * 1.57) * (1 - t) ** 0.5 + 0.003, { n: 7, thick: 0.4 });
+    for (const s of [-1, 1]) g.sweep([[s * 0.03, 0, 1.42], [s * 0.19, 0, 1.33], [s * 0.21, 0, 1.12], [s * 0.1, 0, 0.98]], (t) => 0.03 * (1 - t) + 0.005, { sides: 4, v: 0.85, dye: 'brass' });
+    g.torus(0.1, 0.022, 5, 14, { p: [0, 0, 1.2], c: A.gold.core, ink: 0.6 });
+    for (const z of [0, 0.14]) g.cyl(0.032, 0.032, 0.03, 6, { p: [0, 0, z], r: X90, v: 0.14, ink: 0, dye: 'leather' });
+    g.torus(0.075, 0.018, 5, 12, { p: [0, 0, -0.78], c: A.gold.core, ink: 0.6 });
+  },
+  thunderhead(g) {      // a fork, tuned
+    g.cyl(0.026, 0.03, 2.0, 6, { p: [0, 0, 0.25], r: X90, v: 0.24, dye: 'husk' });
+    for (const s of [-1, 1]) g.sweep([[0, 0, 1.18], [s * 0.1, 0, 1.3], [s * 0.095, 0, 1.6], [s * 0.05, 0, 1.92]], (t) => 0.034 * (1 - t * 0.75), { sides: 4, v: 1.0, capB: true });
+    g.sweep([[0, 0, 1.24], [0.03, 0, 1.36], [-0.03, 0, 1.47], [0.02, 0, 1.6], [0, 0, 1.76]], (t) => 0.021 * (1 - t * 0.6), { sides: 4, c: [A.las.core, A.las.hot], ink: 0 });
+    g.sph(0.05, 6, 4, { p: [0, 0, 1.24], c: A.las.core, ink: 0.7 });
+    ribs(g, 4, 0.92, 1.12, (t) => 0.036 + t * 0.012, { dye: 'brass' }); for (const z of [0, 0.14]) g.cyl(0.034, 0.034, 0.03, 6, { p: [0, 0, z], r: X90, v: 0.14, ink: 0, dye: 'leather' });
+    g.cone(0.04, 0.16, 4, { p: [0, 0, -0.83], r: [-Math.PI / 2, 0, 0], v: 0.6 });
+  },
+  swarm(g) {            // a comb: many small mouths, each with its own light
+    BUILDERS.laser(g, A.gold, ['wood', 'brass', 'leather']);
+    for (let k = 0; k < 6; k++) { const a = k * 1.047, c = Math.cos(a), s = Math.sin(a); g.cyl(0.04, 0.03, 0.2, 6, { p: [c * 0.085, 0.05 + s * 0.085, 0.8], r: X90, v: 0.4, dye: 'wood' }); g.sph(0.028, 5, 4, { p: [c * 0.085, 0.05 + s * 0.085, 0.91], c: A.gold.hot, ink: 0 }); }
+  },
+  prism(g) {            // a crystal held in claws where the barrel should be
+    BUILDERS.laser(g, A.boon, ['iron', 'bone', 'husk']);
+    g.octa(0.1, { p: [0, 0.05, 0.78], s: [1, 1, 2.4], c: [A.boon.mid, A.boon.hot], ink: 0.7 });
+    for (let k = 0; k < 3; k++) { const a = k * 2.094 + 1.57, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 0.05, 0.05 + s * 0.05, 0.48], [c * 0.16, 0.05 + s * 0.16, 0.66], [c * 0.13, 0.05 + s * 0.13, 0.88], [c * 0.05, 0.05 + s * 0.05, 0.98]], (t) => 0.024 * (1 - t) + 0.005, { sides: 4, v: 0.85, dye: 'bone' }); }
+  },
+  verdict(g) {          // it has eaten something that is still burning
+    BUILDERS.boltgun(g, A.fire, ['husk', 'brass', 'husk']);
+    for (let k = 0; k < 4; k++) { const a = k * 1.571 + 0.785, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 0.12, 0.05 + s * 0.12, 0.14], [c * 0.19, 0.05 + s * 0.19, 0.4], [c * 0.15, 0.06 + s * 0.15, 0.7]], (t) => 0.024 * (1 - t * 0.6), { sides: 4, c: [A.fire.mid, A.fire.core], ink: 0.4 }); }
+    g.sph(0.09, 7, 5, { p: [0, 0.06, 0.92], s: [1, 1, 0.4], c: A.fire.hot, ink: 0 });
+  },
+  stillness(g) {        // rings that never quite touch the barrel
+    BUILDERS.boltgun(g, A.las, ['iron', 'chalk', 'husk']);
+    for (let k = 0; k < 3; k++) g.torus(0.2 - k * 0.028, 0.017, 5, 14, { p: [0, 0.055, 0.28 + k * 0.24], r: [0.22 - k * 0.2, k * 0.16, 0], c: k === 1 ? A.las.hot : A.las.core, ink: 0.5 });
+  },
+};
+
+// type: a weapon or item, or 'sword:emberglass' for an epic one (modelOf in weapons.js)
 export function weaponModel(type) {
-  const fn = BUILDERS[type];
+  const fn = EPIC[type.split(':')[1]] || BUILDERS[type];
   return fn ? build(type, fn) : null;
 }

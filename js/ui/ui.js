@@ -17,6 +17,7 @@ import { TRACKS, trackCost } from '../game/upgrades.js';
 import { Profile, ARMS, STORE, storeCost } from '../game/progress.js';
 import { WEAPONS } from '../items/weapons.js';
 import { weaponIcon, wareIcon } from './icons.js';
+import { TOUCH, SMALLEST, LARGEST, cleanLabel, touchLayout, touchLabel, renamed, attackSide, layButton } from '../core/touchmap.js';
 import { Offline } from '../core/offline.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,10 @@ let D = null;              // cached HUD nodes
 let bannerT = 0, toastT = 0, last = {}, hushed = '', hushT = 0;
 const CALM = 600;
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 10;      // 1 in a small window; the display grows with a large one (css/style.css)
+
+const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
+// the name on the weapon card, and in a word what an epic one does
+function nameWeapon(w) { D.weaponName.innerHTML = esc(w.name) + (w.epic ? `<em>${esc(w.epic.word)}</em>` : ''); }
 
 export const UI = {
   actions: {},             // filled by the game: play, resume, abandon, nextRound, pickBoon, buy, title, recentre
@@ -51,6 +56,7 @@ export const UI = {
       if (b) { e.preventDefault(); e.stopPropagation(); pressAction(b.dataset.act); }
     });
     $('pause-btn').addEventListener('click', () => UI.actions.pause && UI.actions.pause());
+    layTouch();
   },
 
   // ------------------------------------------------------------------ HUD
@@ -90,7 +96,7 @@ export const UI = {
     });
     // weapon card
     const w = p.mount ? null : p.weapon;
-    const wKey = p.mount ? 'm' + p.mount.def.name + Math.ceil(p.mount.hp / p.mount.maxHp * 20) : w ? w.type + (w.maxDur ? 'd' + w.dur + '/' + w.maxDur : 'a' + w.ammo + '/' + w.maxAmmo) : 'fists';
+    const wKey = p.mount ? 'm' + p.mount.def.name + Math.ceil(p.mount.hp / p.mount.maxHp * 20) : w ? (w.epic ? w.epic.id : w.type) + (w.maxDur ? 'd' + w.dur + '/' + w.maxDur : 'a' + w.ammo + '/' + w.maxAmmo) : 'fists';
     set('weapon', wKey, () => {
       D.weaponMeter.innerHTML = '';
       if (p.mount) {
@@ -99,16 +105,17 @@ export const UI = {
         D.weaponMeter.innerHTML = `<div class="dur${k < 0.3 ? ' low' : ''}"><b style="width:${(k * 100).toFixed(0)}%"></b></div>`;
       } else if (!w) { D.weaponName.textContent = 'Fists'; D.weaponMeter.textContent = 'Unbreakable'; }
       else if (w.maxDur) {
-        D.weaponName.textContent = w.def.name;
+        nameWeapon(w);
         const k = w.dur / w.maxDur;
         D.weaponMeter.innerHTML = `<div class="dur${k < 0.25 ? ' low' : ''}"><b style="width:${(k * 100).toFixed(0)}%"></b></div><span>${w.dur}</span>`;
       } else {
-        D.weaponName.textContent = w.def.name;
-        if (w.maxAmmo <= 24) for (let i = 0; i < w.maxAmmo; i++) D.weaponMeter.appendChild(el('i', i < w.ammo ? '' : 'off'));
+        nameWeapon(w);
+        if (w.maxAmmo <= 32) for (let i = 0; i < w.maxAmmo; i++) D.weaponMeter.appendChild(el('i', i < w.ammo ? '' : 'off'));
         else D.weaponMeter.textContent = w.ammo + ' / ' + w.maxAmmo;
       }
       // a gun's rounds are counted in the colour they fly in
-      D.weaponCard.dataset.shot = !p.mount && w && w.def.proj ? w.def.proj : '';
+      const E = !p.mount && w && w.epic;
+      D.weaponCard.dataset.shot = !p.mount && w && (w.def.proj || (E ? 'epic' : '')) || ''; D.weaponCard.classList.toggle('epic', !!E); D.weaponCard.style.setProperty('--glow', E ? css(E.acc.core) : '');
     });
     // grenade bag
     const b = p.bag;
@@ -116,7 +123,7 @@ export const UI = {
       D.bagCard.hidden = !b;
       if (b) { D.bagCount.textContent = b.count; D.bagName.innerHTML = `Bag of ${GRENADES[b.type].name}${Input.device === 'touch' ? '' : ' ' + cap(glyph('grenade'))}`; D.bagCard.title = bagLabel(b); D.bagCard.dataset.type = b.type; }
       D.tbGrenade.classList.toggle('off', !b);
-      D.tbGrenade.innerHTML = b ? `Bomb<b>${b.count}</b>` : 'Bomb'; D.tbGrenade.dataset.type = b ? b.type : '';      // always the name the prompt and How to Fight use
+      D.tbGrenade.innerHTML = b ? `${esc(touchLabel('grenade'))}<b>${b.count}</b>` : esc(touchLabel('grenade')); D.tbGrenade.dataset.type = b ? b.type : '';      // always the name the prompt and How to Fight use
     });
     // boss bar
     const foe = rd && (rd.boss || rd.bar), boss = foe && foe.alive && !foe.tamed ? foe : null;
@@ -136,7 +143,7 @@ export const UI = {
       if (pr) D.prompt.innerHTML = [pr, pr.also].filter(Boolean).map((q) => (touch && q.act ? `<button type="button" tabindex="-1" data-act="${q.act}">${esc(q.text)}</button>` : `<span>${cap(q.key)}${esc(q.text)}</span>`)).join('');
       const act = pr && !pr.tip;           // a tip only tells; anything else is something the Take button does
       D.tbPickup.classList.toggle('off', !act);
-      D.tbPickup.textContent = act ? (pr.short || 'Take') : 'Take';
+      D.tbPickup.textContent = (act && !renamed('pickup') && pr.short) || touchLabel('pickup');
     });
     // screen-edge moods
     const mood = p.exec ? (p.wrath ? 'wrath exec' : 'exec') : p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
@@ -154,10 +161,10 @@ export const UI = {
   },
   hideBanner() { bannerT = 0; FX.hush = false; D.banner.hidden = true; document.body.classList.remove('bannered'); toastT = 0; D.toast.hidden = true; },
   // a short notice under the round number
-  toast(main, sub = '', dur = 4) {
-    D.toastMain.textContent = main; D.toastSub.textContent = sub; D.toast.hidden = false; FX.makeWay();
+  toast(main, sub = '', epic = null) {
+    D.toastMain.textContent = main; D.toast.classList.toggle('epic', !!epic); D.toast.style.setProperty('--glow', epic ? css(epic.acc.core) : ''); D.toastSub.textContent = sub; D.toast.hidden = false; FX.makeWay();
     D.toast.style.animation = 'none'; void D.toast.offsetWidth; D.toast.style.animation = '';
-    toastT = dur;
+    toastT = epic ? 5 : 4;
   },
 
   // The Wrath look: lights, canvas filter, burning screen edges.
@@ -201,7 +208,7 @@ export const UI = {
     const cur = s.focus;
     if (Input.navX && cur.dataset.adjust) { cur._adjust(Input.navX); Audio.play('ui'); }
     else if (Input.navX || Input.navY) {
-      const next = (Input.navY && cur.dataset.adjust && reading(cur, Input.navY)) || neighbour(list, cur, Input.navX, Input.navY);
+      const next = (Input.navY && cur.matches('.rows:has([data-adjust]) > .row') && reading(cur, Input.navY)) || neighbour(list, cur, Input.navX, Input.navY);
       if (next && next !== cur) { setFocus(s, next); Audio.play('ui'); }
     }
     if (Input.confirm && cur) { cur.click(); }
@@ -462,14 +469,14 @@ export const UI = {
       draw();
       box.appendChild(row);
     }
-    for (const [a, label, word] of [['pads', 'Gamepad buttons', 'Change'], ['controls', 'Controls', 'Show'], ...(G.run ? [] : [['erase', 'All progress', 'Erase']])]) {      // and what leads elsewhere
+    for (const [a, label, word] of [['glass', 'On-screen buttons', 'Change'], ['pads', 'Gamepad buttons', 'Change'], ['controls', 'Controls', 'Show'], ...(G.run ? [] : [['erase', 'All progress', 'Erase']])]) {      // and what leads elsewhere
       const row = el('div', 'row', `<span>${label}</span><span class="val"><span>${word}</span><span class="arrow">›</span></span>`);
       row.tabIndex = -1; row.dataset.a = a;
       box.appendChild(row);
     }
     n.querySelector('#set-pad').textContent = Input.padConnected ? padTitle() : 'None detected';
     wire(n, {
-      back: () => UI.pop('settings'), controls: () => UI.controls(), pads: () => UI.padButtons(),
+      back: () => UI.pop('settings'), controls: () => UI.controls(), pads: () => UI.padButtons(), glass: () => UI.arrange(),
       erase: () => UI.confirm('Erase all progress?', 'Laurels, store upgrades and claimed weapons will be gone for good.', 'Erase', () => { Profile.erase(); clearBest(); UI.actions.dress(); UI.title(); }, 'Keep it'),
     });
     UI.push('settings', n, { onBack: () => UI.pop('settings') });
@@ -512,6 +519,105 @@ export const UI = {
     wire(n, { back: () => UI.pop('pads'), usual: () => { S.pad = padDefaults(); S.padStick = 'left'; kept([], 'Every button is back where it was.'); } });
     UI.push('pads', n, { onBack: () => UI.pop('pads') });
   },
+  // The buttons on the glass, as they lie in a fight: drag one to move it, drag its corner (or pinch) to size it, give it another name.
+  arrange() {
+    const T = () => G.settings.touch, n = el('div', 'veil arrange'), HOW = 'Drag a button to move it. Drag its gold handle, or pinch, to resize it.';
+    n.innerHTML = `<div class="ghost">Move</div><div class="mark"><i class="grip"></i></div>
+      <div class="panel"><h2>On-screen Buttons</h2><p id="arr-note" role="status">${HOW}</p>
+      <div class="rows"><div class="row" data-k="which" data-adjust="1"></div>
+        <label class="row" data-k="name"><span>Label</span><span class="val"><input id="arr-name" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></span></label>
+        <div class="row" data-k="side" data-adjust="1"></div><div class="row" data-k="size" data-adjust="1"></div></div>
+      <div class="menu inline foot"><button type="button" class="btn small" data-a="usual">Defaults</button><button type="button" class="btn small primary" data-a="back">Done</button></div></div>
+      <div class="probe" style="position:fixed;visibility:hidden;pointer-events:none;padding:var(--sat) var(--sar) var(--sab) var(--sal)"></div>`;
+    const q = (s) => n.querySelector(s), note = q('#arr-note'), name = q('#arr-name'), ghost = q('.ghost'), mark = q('.mark'), row = Object.fromEntries([...n.querySelectorAll('.row')].map((r) => [r.dataset.k, r]));
+    const node = (id) => (id === 'stick' ? ghost : id === 'pause' ? $('pause-btn') : $('tb-' + id)), def = (id) => TOUCH.find((b) => b.id === id);
+    let at = 'jump';
+    const arrows = (v) => `<span class="arrow" data-d="-1">‹</span><span>${v}</span><span class="arrow" data-d="1">›</span>`;
+    const draw = () => {
+      layTouch();
+      const S = T().stick, b = def(at), size = Math.round(T()[at].s * 100);
+      ghost.classList.toggle('right', S.side === 'right');
+      ghost.style.width = ghost.style.height = 116 * S.s + 'px';
+      const r = node(at).getBoundingClientRect(), k = rem() * 10, W = innerWidth, H = innerHeight;
+      Object.assign(mark.style, { left: r.left - 0.4 * k + 'px', top: r.top - 0.4 * k + 'px', width: r.width + 0.8 * k + 'px', height: r.height + 0.8 * k + 'px' });
+      n.classList.toggle('over', r.left + r.width / 2 < W * 0.5); n.classList.toggle('low', r.top + r.height / 2 < H * 0.5);
+      row.which.innerHTML = `<span>Button</span><span class="val">${arrows(esc(b.name))}</span>`;
+      row.size.innerHTML = `<span>Size</span><span class="val">${arrows(size + '%')}</span>`;
+      row.side.innerHTML = `<span>Side</span><span class="val">${arrows(S.side === 'right' ? 'Right' : 'Left')}</span>`;
+      row.side.hidden = at !== 'stick'; row.name.hidden = at === 'stick';
+      if (document.activeElement !== name) name.value = T()[at].label;
+      name.placeholder = b.name;
+    };
+    const tell = () => {      // two that lie on one another are worth a word
+      const c = (id) => { const r = node(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; };
+      const me = c(at), hit = TOUCH.find((b) => b.id !== at && (() => { const o = c(b.id); return Math.hypot(o.x - me.x, o.y - me.y) < (o.r + me.r) * 0.86; })());
+      note.textContent = hit ? `${def(at).name} and ${hit.name.toLowerCase()} overlap. Move one of them, or make it smaller.` : HOW;
+    };
+    const keep = () => { saveSettings(); resetHudCache(); draw(); tell(); };
+    const sized = (s) => { T()[at].s = clamp(s, SMALLEST, LARGEST); };
+    const place = (cx, cy) => {      // a middle on the screen, kept as how far it lies from the nearer edges
+      const p = getComputedStyle(q('.probe')), k = rem() * 10, W = innerWidth, H = innerHeight, r = (def(at).d * T()[at].s * k) / 2, [t, ri, bo, l] = ['Top', 'Right', 'Bottom', 'Left'].map((e) => parseFloat(p['padding' + e]));
+      const x = clamp(cx, l + r, W - ri - r), y = clamp(cy, t + r, H - bo - r), right = x > W / 2, low = y > H / 2;
+      T()[at].at = { h: right ? 'r' : 'l', v: low ? 'b' : 't', x: +((right ? W - ri - x : x - l) / k).toFixed(2), y: +((low ? H - bo - y : y - t) / k).toFixed(2) };
+    };
+    const toSide = (side) => {      // the buttons cross over with the stick, to stay under the other thumb
+      if (T().stick.side === side) return;
+      T().stick.side = side;
+      for (const b of TOUCH) if (b.x) { const P = T()[b.id].at || { h: 'r', v: 'b', x: b.x, y: b.y }; T()[b.id].at = { ...P, h: P.h === 'r' ? 'l' : 'r' }; }
+    };
+    row.which._adjust = (d) => { name.blur(); at = TOUCH[(TOUCH.findIndex((b) => b.id === at) + d + TOUCH.length) % TOUCH.length].id; draw(); tell(); };
+    row.size._adjust = (d) => { sized(Math.round((T()[at].s + d * 0.1) * 10) / 10); keep(); };
+    row.side._adjust = () => { toSide(T().stick.side === 'right' ? 'left' : 'right'); keep(); };
+    for (const k of ['which', 'size', 'side']) row[k].addEventListener('click', (e) => { const a = e.target.closest('.arrow'); row[k]._adjust(a ? Number(a.dataset.d) : 1); Audio.play('ui'); });
+    row.name.addEventListener('click', (e) => { if (e.target !== name) { e.preventDefault(); name.focus(); name.select(); } });
+    name.addEventListener('input', () => { const c = cleanLabel(name.value); if (c !== name.value) name.value = c; T()[at].label = c.trimEnd(); saveSettings(); resetHudCache(); draw(); });
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); name.blur(); } });
+    name.addEventListener('blur', () => { window.scrollTo(0, 0); draw(); });
+    // fingers on the glass (or the mouse)
+    const down = new Map(); let grab = null, spread = 0;
+    n.addEventListener('touchstart', (e) => { if (!e.target.closest('.panel')) e.preventDefault(); }, { passive: false });      // or the browser takes a quick drag for a flick, and swallows the next tap
+    n.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.panel')) return;
+      e.preventDefault(); name.blur(); n.setPointerCapture(e.pointerId);
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const mid = (id) => { const r = node(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; };
+      if (down.size === 2) { const [a, b] = [...down.values()]; spread = Math.hypot(a.x - b.x, a.y - b.y) / T()[at].s; grab = { pinch: true, mid: mid(at) }; return; }
+      if (down.size > 2) return;
+      // nearer to the handle than to the middle: on a small button the two almost touch
+      const g = q('.grip').getBoundingClientRect(), far = Math.hypot(e.clientX - g.left - g.width / 2, e.clientY - g.top - g.height / 2), own = mid(at);
+      if (far < Math.max(22, g.width) && far < Math.hypot(e.clientX - own.x, e.clientY - own.y) * 0.9) { grab = { size: true, id: e.pointerId, mid: mid(at) }; return; }
+      const near = TOUCH.map((b) => { const m = mid(b.id); return { id: b.id, ...m, d: Math.hypot(e.clientX - m.x, e.clientY - m.y) - m.r }; }).filter((m) => m.d < 14).sort((a, b) => a.d - b.d)[0];
+      if (!near) return;
+      at = near.id; grab = { id: e.pointerId, dx: near.x - e.clientX, dy: near.y - e.clientY, x: e.clientX, y: e.clientY, moved: false };
+      Audio.play('ui'); draw(); tell();
+    });
+    n.addEventListener('pointermove', (e) => {
+      const f = down.get(e.pointerId);
+      if (!f || !grab) return;
+      f.x = e.clientX; f.y = e.clientY;
+      const inPlace = (s, m) => { sized(s); if (at !== 'stick' && (T()[at].at || def(at).x)) place(m.x, m.y); };
+      if (grab.pinch) { if (down.size >= 2) { const [a, b] = [...down.values()]; inPlace(Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, spread), grab.mid); } }
+      else if (e.pointerId !== grab.id) return;
+      else if (grab.size) inPlace((2 * Math.hypot(e.clientX - grab.mid.x, e.clientY - grab.mid.y)) / (at === 'stick' ? 116 : def(at).d * rem() * 10), grab.mid);
+      else {
+        if (!grab.moved && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 5) return;
+        grab.moved = true;
+        if (at === 'stick') toSide(e.clientX > innerWidth / 2 ? 'right' : 'left'); else place(e.clientX + grab.dx, e.clientY + grab.dy);
+      }
+      n.classList.add('moving'); draw();
+    });
+    const up = (e) => { if (!down.delete(e.pointerId)) return; if (grab) { grab = null; n.classList.remove('moving'); keep(); } };
+    n.addEventListener('pointerup', up); n.addEventListener('pointercancel', up);
+    const again = () => { if (n.isConnected) draw(); else removeEventListener('resize', again); };
+    addEventListener('resize', again);
+    const hud = $('hud'), was = hud.hidden;
+    const done = () => { name.blur(); document.body.classList.remove('arranging'); hud.hidden = was; removeEventListener('resize', again); resetHudCache(); UI.pop('arrange'); };
+    wire(n, { back: done, usual: () => { G.settings.touch = touchLayout(null); keep(); note.textContent = 'Every button is back where it was.'; } });
+    hud.hidden = false; document.body.classList.add('arranging');
+    UI.push('arrange', n, { onBack: done });
+    draw();
+  },
+
   // wait for a button to be pressed for an action; fn(index)
   padListen(a, fn) {
     const n = el('div', 'veil');
@@ -531,25 +637,29 @@ export const UI = {
   },
 
   controls() {
-    const n = el('div', 'veil'), P = (id) => cap(padGlyph(id)), K = cap, hit = P('attack');
+    const n = el('div', 'veil'), P = (id) => cap(padGlyph(id)), K = cap, hit = P('attack'), L = (id) => esc(touchLabel(id));
     const DEVICES = [['kbm', 'Keyboard'], ['pad', 'Gamepad'], ['touch', 'Touch']];
     const rows = [        // what to do, and how on each device
-      ['Move', `${K('W')} ${K('A')} ${K('S')} ${K('D')}`, G.settings.padStick === 'right' ? 'Right stick or D-pad' : 'Left stick or D-pad', 'Left thumb'],
-      ['Attack', `${K('J')} or mouse`, `${hit} or ${P('attack2')}`, 'Tap the right side'],
-      ['Dodge roll', `${K('Shift')} or ${K('K')}`, P('roll'), 'Swipe the right side'],
-      ['Jump', K('Space'), P('jump'), 'Jump button'],
-      ['Aim a throw', `Hold ${K('J')}, let go`, `Hold ${hit}, let go`, 'Hold the right side, let go'],
-      ['Take, claim, mount', K('E'), P('pickup'), 'Take button'],
-      ['Throw a grenade', `${K('G')}, hold to aim`, `${P('grenade')}, hold to aim`, 'Bomb button, hold to aim'],
+      ['Move', `${K('W')} ${K('A')} ${K('S')} ${K('D')}`, G.settings.padStick === 'right' ? 'Right stick or D-pad' : 'Left stick or D-pad', `${attackSide() === 'right' ? 'Left' : 'Right'} thumb`],
+      ['Attack', `${K('J')} or mouse`, `${hit} or ${P('attack2')}`, `Tap the ${attackSide()} side`],
+      ['Dodge roll', `${K('Shift')} or ${K('K')}`, P('roll'), `Swipe the ${attackSide()} side`],
+      ['Jump', K('Space'), P('jump'), `${L('jump')} button`],
+      ['Strike from above', `${K('Space')}, then ${K('J')}`, `${P('jump')}, then ${hit}`, `${L('jump')}, then tap`],
+      ['Slide and strike', `${K('Shift')}, then ${K('J')}`, `${P('roll')}, then ${hit}`, 'Swipe, then tap'],
+      ['Aim a throw', `Hold ${K('J')}, let go`, `Hold ${hit}, let go`, `Hold the ${attackSide()} side, let go`],
+      ['Take, claim, mount', K('E'), P('pickup'), `${L('pickup')} button`],
+      ['Throw a grenade', `${K('G')}, hold to aim`, `${P('grenade')}, hold to aim`, `${L('grenade')} button, hold to aim`],
       ['Send a bolt back', `${K('J')} as it lands`, `${hit} as it lands`, 'Tap as it lands'],
       ['Execute the beaten', `${K('J')} beside them`, `${hit} beside them`, 'Tap beside them'],
-      ['Unleash your Wrath', K('R'), P('ult'), 'Wrath button'],
+      ['Unleash your Wrath', K('R'), P('ult'), `${L('ult')} button`],
       ['Pause and look around', K('Esc'), P('pause'), 'Pause button'],
     ];
     const tips = [
+      ['Keep a rhythm.', 'Blows struck in time make a chain, and the last is the heaviest. Each costs stamina; without it you are slow and weak.'],
+      ['Roll through blows.', 'Nothing touches you in a roll, and it breaks off your own swing. Dodge a blow cleanly and your next is a counter: free, and far harder.'],
+      ['Above and below.', 'Attack in a jump to fall on the nearest foe, or in a roll to slide past and cut them down. Guns and spears work both ways too. No shield stops either.'],
       ['Weapons wear out.', 'Blades break; guns run dry and are thrown.'],
-      ['Fall on them.', 'Jump, then attack in the air to plunge.'],
-      ['Roll through blows.', 'Nothing touches you in the middle of a roll.'],
+      ['Epic weapons', 'glow. The best rivals carry them, and each has a power of its own.'],
       ['Send bolts back.', 'With a dagger or sword, swing just as a magenta bolt reaches you: it flies back harder. One blow, well timed.'],
       ['Execute.', 'The beaten fall to one knee, or reel, with a hooked blade over them. Strike beside them: it mends you, feeds your Wrath and pays more. Left alone, they get up again.'],
       ['Or ride.', 'Climb onto the reeling beast and set it on the rest.'],
@@ -714,6 +824,15 @@ export const UI = {
 function set(key, value, fn) { if (last[key] !== value) { last[key] = value; fn(value); } }
 export function resetHudCache() { last = {}; }
 
+// the buttons on the glass, by the player's own layout (core/touchmap.js)
+function layTouch() {
+  const own = G.settings.touch.pause.label;
+  for (const b of TOUCH) if (b.id !== 'stick') layButton(b, b.id === 'pause' ? $('pause-btn') : $('tb-' + b.id));
+  $('pause-btn').innerHTML = own ? `<b>${esc(own)}</b>` : '<i></i><i></i>';
+  for (const id of ['jump', 'ult', 'pickup']) $('tb-' + id).textContent = touchLabel(id);
+  const c = D.tbGrenade.querySelector('b'); D.tbGrenade.innerHTML = esc(touchLabel('grenade')) + (c ? c.outerHTML : '');
+}
+
 // something for sale: its name over what it does, its price over how much of it is owned already
 function ware(pic, name, desc, price, level, max, cls) {
   const b = el('button', 'btn ware' + cls, `<img alt="" src="${pic}"><span class="w-name">${esc(name)}</span><span class="w-cost">${price}</span><span class="w-desc">${esc(desc)}</span>`
@@ -748,7 +867,7 @@ function setFocus(s, node, quiet) {
   if (node) { node.classList.add('focus'); if (node._focus) node._focus(); if (!quiet && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' }); }
 }
 // the line after (or before) this one in a list of settings
-const reading = (row, d) => { const L = [...row.parentElement.children]; return L[L.indexOf(row) + d]; };
+const reading = (row, d) => { const L = [...row.parentElement.children].filter((r) => !r.hidden); return L[L.indexOf(row) + d]; };
 // nearest focusable in a direction, by screen geometry
 function neighbour(list, cur, dx, dy) {
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;

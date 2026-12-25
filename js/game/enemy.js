@@ -11,9 +11,12 @@ import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { moveEntity, beyond } from './combat.js';
 import { dropLoot } from './items.js';
+import { ACCENT } from '../config.js';
+import { makeWeapon, rollEpic } from '../items/weapons.js';
 
 export const TYPES = {};
 const GRAV = 24;
+const BY_HAND = new Set(['melee', 'plunge', 'slide']);
 
 export class Enemy {
   constructor(def, x, z, o = {}) {
@@ -83,7 +86,7 @@ export class Enemy {
     if (this.proxy) return this.alive && this.proxy.alive ? this.proxy.hurt(dmg, { ...o, part: this }) : false;
     if (!this.alive || this.doomed || (this.untargetable && !o.part)) return false;
     // a beast just dazed takes little harm for a moment: time to choose between riding it and killing it
-    if (this.mountable && this.openT < 0.8 && o.src === 'melee') dmg *= 0.3;
+    if (this.mountable && this.openT < 0.8 && BY_HAND.has(o.src)) dmg *= 0.3;
     // and a champion on its knees is only ever finished by hand (or trampled from the saddle)
     if (this.boss && this.downT > 0 && !(G.player.mount && this.openT > 0.8)) {
       if (this.openT > 1 && this.t - (this.hintT2 || -9) > 1.6) { this.hintT2 = this.t; FX.text(this.x, this.y + this.height + 0.5, this.z, 'END IT WITH YOUR OWN HANDS', 'dim'); }
@@ -108,7 +111,7 @@ export class Enemy {
     if (!o.quiet) {
       const at = o.part || this;
       FX.blood(at.x, at.y + at.height * 0.55, at.z, dx, dz, o.heavy ? 12 : 7);
-      if (o.src === 'melee' || o.src === 'plunge' || o.src === 'thrown') FX.star(at.x - (dx / l) * at.r * 0.7, at.y + at.height * 0.55, at.z - (dz / l) * at.r * 0.7, Math.min(1.15, 0.42 + dmg * 0.012), 'white', { dur: o.heavy ? 0.13 : 0.09 });
+      if (BY_HAND.has(o.src) || o.src === 'thrown') FX.star(at.x - (dx / l) * at.r * 0.7, at.y + at.height * 0.55, at.z - (dz / l) * at.r * 0.7, Math.min(1.15, 0.42 + dmg * 0.012), 'white', { dur: o.heavy ? 0.13 : 0.09 });
       const m = o.part ? o.part.mul : 1;
       if (G.settings.damageNumbers) FX.tally(at, at.x, at.y + at.height + 0.3, at.z, dmg, dmg >= 40 || m > 1 ? 'crit' : m < 1 ? 'dim' : '');
     }
@@ -182,6 +185,7 @@ export class Enemy {
   // what falls from the dead: if it is a weapon, it is the one they were holding
   spill() {
     const L = this.def.loot ? this.def.loot(this) : {};
+    if (this.title && this.elite && !this.rig && !L.weapon) { L.weapon = makeWeapon('sword', 1, rollEpic(null, G.run ? G.run.epics : [])); L.prize = true; }      // an old beast has something in its belly
     if (L.weapon && this.rig) this.rig.setHeld(null);
     dropLoot(this.x, this.z, { y: this.y, ...L });
   }
@@ -262,7 +266,22 @@ export class Enemy {
     }
   }
 
+  // alight, or stilled, by an epic weapon (epic.js)
+  suffer(dt) {
+    if (this.burnT > 0) {
+      this.burnT -= dt; this.burnTick = (this.burnTick || 0) - dt;
+      const b = this.burnAt && this.burnAt.alive ? this.burnAt : this;
+      if (Math.random() < dt * 14) FX.flame(b.x + rand(-0.5, 0.5) * b.r, b.y + rand(0.2, 0.6) * b.height, b.z + rand(-0.5, 0.5) * b.r, rand(0.6, 1.1) * Math.min(1.5, 0.6 + b.r * 0.5), rand(0.3, 0.5));
+      if (this.burnTick <= 0) { this.burnTick = 0.5; this.hurt(this.burnDps * 0.5, { src: 'fire', quiet: true }); }
+    }
+    if (this.numbT > 0) {
+      this.numbT -= dt;
+      if (Math.random() < dt * 9) FX.spawn(this.x + rand(-1, 1) * this.r, this.y + rand(0.1, 1) * this.height, this.z + rand(-1, 1) * this.r, 0, rand(-0.4, 0.1), 0, 0.6, rand(0.06, 0.12), 1, 0, this.y, ACCENT.las.hot, ACCENT.las.deep);
+    }
+  }
+
   update(dt) {
+    if (this.alive && (this.burnT > 0 || this.numbT > 0)) { this.suffer(dt); if (this.numbT > 0 && !this.entering) dt *= this.boss ? 0.7 : 0.42; }
     this.t += dt;
     this.tickFlash(dt);
     this.hitT -= dt;

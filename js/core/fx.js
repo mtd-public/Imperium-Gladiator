@@ -135,7 +135,8 @@ export const FX = {
   },
 
   // ---- blade arcs: one stroke of a brush from end to end of the swing ----
-  // o: { dir (1 or -1: which way it runs), dur, opacity, inner (where the stroke begins, a share of the reach), tilt }
+  // o: { dir (1 or -1: which way it runs), dur, opacity, inner (where the stroke begins, a share of the reach), tilt,
+  //      tint (the light of an epic blade), upright (brought down from overhead instead of across) }
   slash(x, y, z, ang, radius, arc, o = {}) {
     return Arcs.add(x, y, z, radius * 1.06, ang, Math.min(arc * 1.12, 6.2), o.dir ?? 1, (o.dur ?? 0.16) * 1.35, o);
   },

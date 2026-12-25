@@ -1,9 +1,9 @@
 // Imperium Gladiator — global configuration and tuning.
 // Bump VERSION on every release; it is shown on the title screen and in Settings.
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.3.0';
 export const BUILD_DATE = '2026-12-25';
-export const BUILD_NAME = 'Dusk & Ember';
+export const BUILD_NAME = 'Rhythm and Ruin';
 
 // SHA-256 of the boot password (lower-cased, trimmed). Change with:
 //   node tools/set-password.mjs "new password"
@@ -37,7 +37,7 @@ export const PLAYER = {
   rollTime: 0.36,
   rollIFrames: 0.3,
   stamina: 100,          // spent on dodge rolls
-  rollCost: 40,
+  rollCost: 34,
   staminaRegen: 34,      // per second, after a short pause
   staminaDelay: 0.45,
   jumpVel: 9.6,
@@ -74,6 +74,9 @@ export const RAMP = {
   foe:   { pal: 'foe', from: [ACCENT.foe.hot, ACCENT.foe.core], to: ACCENT.foe.deep },
   acid:  { pal: 'acid', shape: 'drop', from: [ACCENT.acid.hot, ACCENT.acid.core], to: ACCENT.acid.deep },
   gold:  { pal: 'gold', from: [ACCENT.gold.hot, ACCENT.gold.core], to: ACCENT.gold.deep },
+  brood: { pal: 'brood', from: [ACCENT.brood.hot, ACCENT.brood.core], to: ACCENT.brood.deep },
+  boon:  { pal: 'boon', from: [ACCENT.boon.hot, ACCENT.boon.core], to: ACCENT.boon.deep },
+  vita:  { pal: 'vita', from: [ACCENT.vita.hot, ACCENT.vita.core], to: ACCENT.vita.deep },
 };
 
 // The picture without its colours (palette.js), under a light with a faint tint. Full colour is the usual look.

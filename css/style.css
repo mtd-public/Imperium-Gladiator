@@ -151,6 +151,11 @@ body[data-device="touch"] #bag-count { font-size: 1.5rem; }
    counted in the colour of its bolts, a grenade bag is marked with fire. */
 #weapon-card[data-shot="laser"] { --shot: #22e0ff; }
 #weapon-card[data-shot="bolt"] { --shot: #ffb81f; }
+#weapon-card.epic { --shot: var(--glow); }
+#weapon-card.epic #weapon-name { color: var(--glow); }
+#weapon-name em { margin-left: 0.8rem; font: 500 1.25rem var(--text); letter-spacing: 0.02em; text-transform: none; color: var(--pale); }
+body[data-device="touch"] #weapon-name em { display: none; }
+#weapon-card.epic .dur:not(.low) b { background: var(--glow); }
 #weapon-card[data-shot] { border-left-color: var(--shot, var(--bone)); }
 #weapon-card[data-shot] #weapon-meter { color: var(--shot, var(--pale)); }
 #weapon-card[data-shot] #weapon-meter i:not(.off) { background: var(--shot, var(--bone)); }
@@ -182,18 +187,49 @@ kbd.shape { font-family: system-ui, sans-serif; font-size: 1.45em; line-height: 
 #toast { --edge: var(--gold) !important; margin: 1rem auto 0; padding: 0.6rem 1.8rem 0.8rem; background: rgba(var(--shade), 0.86); width: max-content; max-width: 88vw; animation: toastIn 0.35s cubic-bezier(0.2, 0.9, 0.2, 1); }
 #toast b { display: block; font-weight: 800; font-size: 1.8rem; line-height: 1.25; color: var(--gold); }
 #toast span { font: 500 1.5rem var(--text); color: var(--pale); }
+#toast.epic { --edge: var(--glow) !important; }
+#toast.epic b { color: var(--glow); }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-1rem); } to { opacity: 1; transform: none; } }
 
 /* ---------- touch controls ---------- */
 #stick { position: fixed; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
-#stick::before { content: ''; position: absolute; left: -58px; top: -58px; width: 116px; height: 116px; border-radius: 50%; border: 3px solid rgba(239, 231, 212, 0.45); background: rgba(var(--shade), 0.3); }
-#stick-knob { position: absolute; left: -27px; top: -27px; width: 54px; height: 54px; border-radius: 50%; background: rgba(239, 231, 212, 0.84); box-shadow: 0 0 0 3px #000; }
-#touch-buttons { position: fixed; right: calc(1.4rem + var(--sar)); bottom: calc(1.8rem + var(--sab)); display: none; grid-template-columns: repeat(2, auto); gap: 1rem; justify-items: end; align-items: end; }
-body[data-device="touch"][data-state="play"] #touch-buttons, body[data-device="touch"][data-state="clear"] #touch-buttons { display: grid; }
+#stick::before { content: ''; position: absolute; left: calc(-58px * var(--k, 1)); top: calc(-58px * var(--k, 1)); width: calc(116px * var(--k, 1)); height: calc(116px * var(--k, 1)); border-radius: 50%; border: 3px solid rgba(239, 231, 212, 0.45); background: rgba(var(--shade), 0.3); }
+#stick-knob { position: absolute; left: calc(-27px * var(--k, 1)); top: calc(-27px * var(--k, 1)); width: calc(54px * var(--k, 1)); height: calc(54px * var(--k, 1)); border-radius: 50%; background: rgba(239, 231, 212, 0.84); box-shadow: 0 0 0 3px #000; }
+#touch-buttons { position: fixed; inset: 0; display: none; pointer-events: none; }        /* each lies where core/touchmap.js puts it */
+body[data-device="touch"][data-state="play"] #touch-buttons, body[data-device="touch"][data-state="clear"] #touch-buttons { display: block; }
 body.paused #touch-buttons, body.paused #stick { display: none !important; }
-.tbtn { width: 6.6rem; height: 6.6rem; border-radius: 50%; border: 0.3rem solid rgba(239, 231, 212, 0.62); background: rgba(var(--shade), 0.58); color: var(--bone); padding: 0; font-size: 1.2rem; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; text-shadow: 0 1px 0.2rem #000; touch-action: none; }
-.tbtn.big { width: 8rem; height: 8rem; font-size: 1.4rem; }
-.tbtn b { display: block; font-size: 1.9rem; line-height: 0.95; color: #ffc12e; }
+body:is([data-device="touch"], .arranging) #pause-btn.placed { position: fixed; }
+body:not([data-device="touch"], .arranging) #pause-btn { width: 4.4rem !important; height: 4.4rem !important; }
+#pause-btn b { font-weight: 800; color: var(--bone); text-transform: uppercase; }
+/* arranging them (Settings, On-screen buttons): the fight's own buttons, as they will lie; the sheet over them takes the finger */
+body.arranging #touch-buttons { display: block !important; }
+body.arranging #hud { display: block; visibility: visible; }
+body.arranging #hud > :not(#hud-tr, #hud-tl, #hud-bl), body.arranging #credits { visibility: hidden; }
+body.arranging .screen:not(.arrange) { visibility: hidden; }
+body.arranging .tbtn { opacity: 1; animation: none; }
+.screen.veil.arrange, .screen + .screen.veil.arrange { display: block; padding: 0; overflow: hidden; background: rgba(var(--shade), 0.28); touch-action: none; }
+.arrange .panel { --u: var(--frame); position: absolute; left: calc(1.4rem + var(--sal)); top: calc(1.2rem + var(--sat)); width: min(34rem, 46vw); max-width: none; max-height: calc(100% - 2.4rem - var(--sat) - var(--sab)); overflow-y: auto; margin: 0; padding: 1.2rem 1.4rem 1.4rem !important; background: rgba(var(--shade), 0.94); transition: opacity 0.15s; touch-action: pan-y; }
+.arrange.over .panel { left: auto; right: calc(1.4rem + var(--sar)); }
+.arrange.moving .panel { opacity: 0.12; }
+.arrange h2 { margin: 0; font-size: 2.4rem; }
+.arrange #arr-note { min-height: 2.6em; margin: 0.3rem 0 0.8rem; font-size: 1.35rem; line-height: 1.3; }
+.arrange .rows { gap: 0.5rem; }
+.arrange .row { min-height: 3.8rem; padding: 0.3rem 1rem; }
+.arrange .row input { width: 100%; min-width: 0; height: 3.2rem; padding: 0 0.8rem; border: 0; background: rgba(0, 0, 0, 0.4); color: var(--bone); font: 800 max(16px, 1.4rem) var(--text); text-transform: uppercase; text-align: right; border-radius: 0; }      /* 16px: or an iPhone zooms in on it */
+.arrange .row.focus input { background: rgba(0, 0, 0, 0.16); color: inherit; }
+.arrange .row input::placeholder { color: inherit; opacity: 0.55; }
+.screen .arrange .menu.foot, .arrange .panel .menu.foot { position: static; margin: 1rem 0 0.2rem; padding: 0; background: none; }
+.arrange .ghost { position: absolute; bottom: calc(5rem + var(--sab)); left: calc(6rem + var(--sal)); border-radius: 50%; border: 3px solid rgba(239, 231, 212, 0.6); background: rgba(var(--shade), 0.5); display: grid; place-items: center; font: 800 1.3rem var(--text); text-transform: uppercase; color: var(--bone); pointer-events: none; }
+.arrange .ghost.right { left: auto; right: calc(6rem + var(--sar)); }
+.arrange .mark { position: absolute; pointer-events: none; border-radius: 50%; border: 0.2rem dashed var(--gold); box-shadow: 0 0 0 0.2rem #000; }
+.arrange .grip { position: absolute; right: 14.6%; top: 14.6%; width: 2.6rem; height: 2.6rem; margin: -1.9rem; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 0.2rem #000; }
+.arrange .grip::after { content: ''; position: absolute; inset: 0.8rem; border: solid #000; border-width: 0.2rem 0.2rem 0 0; }
+@media (orientation: portrait) {
+  .arrange .panel, .arrange.over .panel { left: 1.4rem; right: 1.4rem; width: auto; }
+  .arrange.low .panel { top: auto; bottom: calc(1.4rem + var(--sab)); }
+}
+.tbtn { position: absolute; pointer-events: auto; border-radius: 50%; border: 0.3rem solid rgba(239, 231, 212, 0.62); background: rgba(var(--shade), 0.58); color: var(--bone); padding: 0; font-weight: 800; line-height: 1.1; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 0.2rem #000; touch-action: none; }
+.tbtn b { display: block; font-size: calc(1.9rem * var(--k, 1)); line-height: 0.95; color: #ffc12e; }
 .tbtn[data-type="frag"] { border-color: #ffc12e; }                    /* what is in the bag, in the colour it burns with */
 .tbtn[data-type="flame"] { border-color: #ff7d12; }
 .tbtn[data-type="sticky"] { border-color: #e22c08; }

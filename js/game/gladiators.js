@@ -8,7 +8,7 @@ import { Terrain } from '../world/terrain.js';
 import { Audio } from '../core/audio.js';
 import { makeHumanoid, WINDUP } from '../actors/humanoid.js';
 import { weaponModel } from '../items/models.js';
-import { makeWeapon } from '../items/weapons.js';
+import { makeWeapon, modelOf, rollEpic, WEAPONS } from '../items/weapons.js';
 import { Profile } from './progress.js';
 import { TYPES, stalk, nearWall } from './enemy.js';
 import { hurtPlayerArc, hurtPlayerCircle } from './combat.js';
@@ -95,7 +95,15 @@ function rangedAttack(e, o) {
 }
 
 // A weapon the gladiator has never claimed always falls with its bearer, as a trophy (see Player.take).
-const lootWeapon = (type, p) => {
+// The best of them carry something better than the rest (see EPICS), and it always falls with them.
+export function armEpic(e) {
+  const type = e.def.arms;
+  if (!type) return;
+  e.epic = rollEpic(type, G.run ? G.run.epics : []);
+  e.rig.setHeld(weaponModel(modelOf({ def: WEAPONS[type], epic: e.epic })));
+}
+const lootWeapon = (type, p, e) => {
+  if (e && e.epic) return { weapon: makeWeapon(type, rand(0.85, 1), e.epic), prize: true, trophy: !Profile.has(type) };
   const lying = G.pickups.some((q) => q.data.trophy && !q.dead && q.data.weapon.type === type);
   if (!Profile.has(type) && !lying) return { weapon: makeWeapon(type, rand(0.75, 1)), trophy: true };
   return chance(p * G.player.mods.loot) ? { weapon: makeWeapon(type, rand(0.4, 0.75)) } : {};
@@ -117,6 +125,7 @@ TYPES.swordsman = {
   // the shield turns blows from the front; heavy weapons and three quick hits break the guard
   guard(e, dmg, o) {
     if (!e.blocking || e.atk || e.stunT > 0 || o.fromX === undefined) return false;
+    if (o.way) return false;                        // over the shield, or under it
     if (o.src !== 'melee' && o.src !== 'shot' && o.src !== 'thrown' && o.src !== 'deflect') return false;
     if (Math.abs(angDiff(e.facing, Math.atan2(o.fromZ - e.z, o.fromX - e.x))) > 1.15) return false;
     Audio.play('clang');
@@ -131,7 +140,7 @@ TYPES.swordsman = {
     return true;
   },
   animate: animHumanoid,
-  loot: () => lootWeapon('sword', 0.4),
+  arms: 'sword', loot: (e) => lootWeapon('sword', 0.4, e),
 };
 
 // ---------------------------------------------------------------- axeman
@@ -147,7 +156,7 @@ TYPES.axeman = {
     }
   },
   animate: animHumanoid,
-  loot: () => lootWeapon('axe', 0.45),
+  arms: 'axe', loot: (e) => lootWeapon('axe', 0.45, e),
 };
 
 // ---------------------------------------------------------------- duelist
@@ -186,7 +195,7 @@ TYPES.duelist = {
     }
   },
   animate: animHumanoid,
-  loot: () => lootWeapon('dagger', 0.4),
+  arms: 'dagger', loot: (e) => lootWeapon('dagger', 0.4, e),
 };
 
 // ---------------------------------------------------------------- brawler: two quick fists, a boot, and a shoulder charge
@@ -247,13 +256,13 @@ TYPES.spearman = {
   id: 'spearman', name: 'Javelineer', r: 0.52, mass: 2, hp: 44, speed: 3.5, credits: 10,
   build(e) { buildHumanoid(e, 'spearman', 1.05, 'spear'); },
   ai: spearAI, animate: animHumanoid,
-  loot: () => lootWeapon('spear', 0.55),
+  arms: 'spear', loot: (e) => lootWeapon('spear', 0.55, e),
 };
 TYPES.rider = {
   id: 'rider', name: 'Widow Rider', r: 0.5, mass: 1.9, hp: 34, speed: 3.9, credits: 8,
   build(e) { buildHumanoid(e, 'rider', 1, 'spear'); },
   ai: spearAI, animate: animHumanoid,
-  loot: () => lootWeapon('spear', 0.5),
+  arms: 'spear', loot: (e) => lootWeapon('spear', 0.5, e),
 };
 
 // ---------------------------------------------------------------- gunner
@@ -273,7 +282,7 @@ TYPES.gunner = {
     }
   },
   animate: animHumanoid,
-  loot() { const w = lootWeapon('laser', 0.45); return w.weapon ? w : chance(0.3) ? { clip: true } : {}; },
+  arms: 'laser', loot(e) { const w = lootWeapon('laser', 0.45, e); return w.weapon ? w : chance(0.3) ? { clip: true } : {}; },
 };
 
 // ---------------------------------------------------------------- breacher: plate armour and a bolt gun
@@ -296,7 +305,7 @@ TYPES.breacher = {
     }
   },
   animate: animHumanoid,
-  loot() { const w = lootWeapon('boltgun', 0.35); return w.weapon ? w : chance(0.35) ? { clip: true } : {}; },
+  arms: 'boltgun', loot(e) { const w = lootWeapon('boltgun', 0.35, e); return w.weapon ? w : chance(0.35) ? { clip: true } : {}; },
 };
 
 // ---------------------------------------------------------------- firebrand: lobs pots of fire, then keeps its distance

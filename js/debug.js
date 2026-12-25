@@ -87,11 +87,11 @@ export function initDebug(Game, q) {
       return G.round.def.name;
     },
     skipIntro() { let k = 0; while (G.state === 'intro' && k++ < 600) api.step(1); return G.state; },
-    give(type) { G.player.weapon = makeWeapon(type); G.player.tune(G.player.weapon); G.player.setHeld(); },
+    give(type, epic = null) { G.player.weapon = makeWeapon(type, 1, epic); G.player.tune(G.player.weapon); G.player.setHeld(); },
     bag(type = 'frag', n = 5) { G.player.bag = { type, count: n }; },
     spawn(type, x = 0, z = -5, o = {}) { return spawnEnemy(type, x, z, o); },
     drop(kind, x, z, data) { return Pickups.spawn(kind, x, z, data); },
-    dropWeapon(type, x, z) { return Pickups.spawn('weapon', x, z, { weapon: makeWeapon(type) }); },
+    dropWeapon(type, x, z, epic = null) { return Pickups.spawn('weapon', x, z, { weapon: makeWeapon(type, 1, epic) }); },
     wrath() { G.player.ult = 100; G.player.activateUlt(); },
     credits(n = 500) { G.run.credits += n; },
     bot(on = true) { G.debug.pre = on ? bot : null; },
@@ -102,7 +102,7 @@ export function initDebug(Game, q) {
   if (q.get('type') || q.get('round')) setTimeout(() => api.startRound(q.get('type') || null, Number(q.get('round') || 1), Number(q.get('seed') || 4242)), 50);
 
   // ---- autopilot ----
-  const B = { strafe: 1, t: 0, shopT: 0, nav: null };
+  const B = { strafe: 1, t: 0, shopT: 0, nav: null, rest: false };
   // breadth-first search across the floating stones; returns the point to head for
   function voidNav(me, target) {
     const ok = (b) => b.active && b.state === 'idle' && Math.abs(b.h - b.target) < 0.3 && b.h > Terrain.base + 0.5;
@@ -183,8 +183,14 @@ export function initDebug(Game, q) {
     const lavaAhead = Terrain.flood.type === 'lava' && ahead < 0.3 && me.y > 0.3;
     if (p.grounded && (mx || mz) && (ahead < me.y - 0.8 || ahead > me.y + 0.35 || lavaAhead)) Input.jump = true;
     // fight
+    // it keeps some breath for a roll, and now and then comes at them from above or below
+    const spry = p.grounded && !p.rolling && !p.mount && foe && fd < (gun ? 8 : 3.4) && !Terrain.blocks.length;
+    if (spry && Math.random() < dt * 0.5) Input.jump = true;
+    if (spry && p.stamina > p.rollCost + 10 && Math.random() < dt * 0.4) Input.roll = true;
+    const strike = p.mount || gun || p.wrath || !p.grounded || p.rolling || p.stamina > (B.rest ? 55 : 14);
+    B.rest = !strike;
     const lob = p.weapon && (p.weapon.def.kind === 'thrown' || (p.weapon.def.ammo && p.weapon.ammo <= 0));      // held, a throw is only aimed: tap it
-    if (foe && fd < reach + 0.6) { Input.attack = true; Input.attackHeld = !lob; }
+    if (foe && fd < reach + (p.grounded && !p.rolling ? 0.6 : 3) && strike) { Input.attack = true; Input.attackHeld = !lob; }
     else if (foe && gun) { Input.attack = Math.random() < 0.2; Input.attackHeld = !lob; }
     for (const e of G.enemies) if (e.alive && e.atk && !e.atk.struck && e.atk.t > e.atk.windup - 0.18 && Math.hypot(e.x - me.x, e.z - me.z) < 4.2 && Math.random() < 0.6) Input.roll = true;
     if (p.prompt && Math.random() < 0.3 && !p.mount) Input.pickup = true;

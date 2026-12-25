@@ -10,7 +10,7 @@
 // how well the gladiator fought (see Game.enemyDefeated / Game.payout).
 
 import { G } from '../state.js';
-import { GRENADES, WEAPONS, makeWeapon, bagLabel } from '../items/weapons.js';
+import { GRENADES, WEAPONS, makeWeapon, rollEpic, modelOf, bagLabel } from '../items/weapons.js';
 import { KIT } from './kit.js';
 
 export const TRACKS = [
@@ -42,6 +42,9 @@ export const BOONS = [
   { id: 'wrathful', name: 'Wrathful', desc: 'Wrath builds 35% faster and burns 3 seconds longer.', apply(p) { p.mods.ultGain *= 1.35; p.mods.ultTime += 3; } },
   { id: 'thorns', name: 'Barbed Harness', desc: 'Whoever strikes you up close takes 8 damage.', apply(p) { p.mods.thorns += 8; } },
   { id: 'reach', name: 'Long Reach', desc: 'Melee blows reach 20% further.', apply(p) { p.mods.reach *= 1.2; } },
+  { id: 'skyfall', name: 'Skyfall', desc: 'Attacks from a jump hit 40% harder.', apply(p) { p.mods.high *= 1.4; } },
+  { id: 'lowroad', name: 'The Low Road', desc: 'Slide attacks hit 35% harder and cost half the stamina.', apply(p) { p.mods.low *= 1.35; p.mods.lowCost *= 0.5; } },
+  { id: 'cadence', name: 'Cadence', desc: 'The last blow of every chain hits 35% harder.', apply(p) { p.mods.fin *= 1.35; } },
   { id: 'scavenger', name: 'Scavenger', desc: 'The fallen drop their weapons far more often.', apply(p) { p.mods.loot *= 1.7; } },
 ];
 
@@ -59,10 +62,12 @@ export function rollSupplies(rng, run) {
   const gType = rng.pick(Object.keys(GRENADES));
   const wType = rng.pick(['sword', 'axe', 'dagger', 'spear', 'laser', 'boltgun']);
   const bag = { type: gType, count: 3 + p.mods.grenadeBonus };
+  // now and then the armourer has something better under the counter; by the fourth visit for certain, if none has been seen
+  const E = run.round >= 2 && (rng.chance(0.35) || (run.round >= 4 && !run.epics.length)) ? rollEpic(wType, run.epics, rng) : null;
   return [
     {
       id: 'reinforce', name: 'Reinforce weapon', cost: 25 + run.reinforced * 10,
-      note() { const w = p.weapon; return !w ? 'You carry nothing' : w.maxDur ? `${w.def.name}: ${w.dur}/${w.maxDur} → ${Math.round(w.maxDur * 1.25)}` : `${w.def.name}: ${w.ammo}/${w.maxAmmo} → ${Math.round(w.maxAmmo * 1.25)}`; },
+      note() { const w = p.weapon; return !w ? 'You carry nothing' : w.maxDur ? `${w.name}: ${w.dur}/${w.maxDur} → ${Math.round(w.maxDur * 1.25)}` : `${w.name}: ${w.ammo}/${w.maxAmmo} → ${Math.round(w.maxAmmo * 1.25)}`; },
       can: () => !!p.weapon,
       buy() {
         const w = p.weapon;
@@ -87,10 +92,10 @@ export function rollSupplies(rng, run) {
       },
     },
     {
-      id: 'fresh', name: 'Fresh ' + WEAPONS[wType].name, model: WEAPONS[wType].model, cost: 45,
-      note: () => (p.weapon ? 'Replaces your ' + p.weapon.def.name : WEAPONS[wType].kind === 'gun' ? 'Full clip' : 'Unworn'),
+      id: 'fresh', name: E ? E.name : 'Fresh ' + WEAPONS[wType].name, model: modelOf({ def: WEAPONS[wType], epic: E }), epic: E, cost: E ? 85 + 7 * run.round : 45,
+      note: () => (E ? E.desc : p.weapon ? 'Replaces your ' + p.weapon.name : WEAPONS[wType].kind === 'gun' ? 'Full clip' : 'Unworn'),
       can: () => true, sold: false,
-      buy() { p.weapon = makeWeapon(wType, 1); p.tune(p.weapon); p.setHeld(); this.sold = true; },
+      buy() { p.weapon = makeWeapon(wType, 1, E); p.tune(p.weapon); p.setHeld(); if (E && !run.epics.includes(E.id)) run.epics.push(E.id); this.sold = true; },
     },
   ];
 }

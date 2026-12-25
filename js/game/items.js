@@ -10,8 +10,9 @@ import { Marks, BED, POOL } from '../core/sprites.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { weaponModel } from '../items/models.js';
-import { WEAPONS, GRENADES, makeWeapon } from '../items/weapons.js';
+import { WEAPONS, GRENADES, makeWeapon, modelOf } from '../items/weapons.js';
 import { beyond, edge, explode, hitEnemiesInCircle, nearestEnemy } from './combat.js';
+import { Epic, shimmer } from './epic.js';
 
 // ------------------------------------------------------------------ projectiles
 const slugGeo = new Geo({ dye: 'iron' }).box(0.2, 0.2, 0.6, { v: 0.4 }).build();
@@ -54,6 +55,12 @@ export function shotLook(kind, owner = 'enemy') {
   if (kind !== 'laser' && kind !== 'bolt') return null;
   return owner !== 'player' ? SHOT.foe : kind === 'laser' ? SHOT.las : SHOT.bolt;
 }
+// An epic gun's shots fly in the colour of its modifier.
+export function tinted(look, E) {
+  const key = look.id + ':' + E.pal;
+  return (TINTS[key] ||= { ...look, id: E.pal, acc: E.acc, ramp: RAMP[E.pal], halo0: null });
+}
+const TINTS = {};
 // The flash at the mouth of a gun: a star, a jet of flame along the barrel, a spit of sparks in the shot's
 // colour, and the light of it on whoever stands near.
 export function muzzleFlash(x, y, z, ang, look, n = 4) {
@@ -70,7 +77,7 @@ export function muzzleFlash(x, y, z, ang, look, n = 4) {
 // A coloured shot's body, and the halo and light of its own colour that ride with it (not parented: the mesh turns, a
 // halo must not). Called again when a shot changes sides, since its colour says whose it is.
 function dress(p) {
-  const L = p.look = shotLook(p.kind, p.owner);
+  const plain = shotLook(p.kind, p.owner), L = p.look = plain && p.epic && p.owner === 'player' ? tinted(plain, p.epic) : plain;
   if (!L) return;
   if (p.mesh) gfx.scene.remove(p.mesh);
   dropHalo(p);
@@ -80,13 +87,14 @@ function dress(p) {
   p.lamp = FX.light(p.x, p.y, p.z, { color: L.acc.core, r: 3.4, power: 0.9 });
   gfx.scene.add(p.mesh, p.halo);
 }
-// o: { kind, x, y, z, ang, speed, vy, owner, from (who fired it), dmg, pierce, grav, life, kb, stun, weapon, r, slow, pool }
+// o: { kind, x, y, z, ang, speed, vy, owner, from (who fired it), dmg, pierce, grav, life, kb, stun, weapon, r, slow, pool,
+//      way ('above' or 'below'), epic (an entry of EPICS), shard (a half of a bolt that broke), splash (radius of the burst where it strikes), but (whom it cannot hit) }
 export function spawnProjectile(o) {
   let mesh = null;
   const k = o.kind, look = shotLook(k, o.owner || 'enemy');
   if (!look) {
-    if (k === 'spear') mesh = weaponModel('spear');
-    else if (k === 'thrown') mesh = weaponModel(o.weapon ? o.weapon.def.model : 'laser') || new THREE.Mesh(slugGeo, MAT.toon);
+    if (k === 'spear') mesh = weaponModel(o.weapon ? modelOf(o.weapon) : 'spear');
+    else if (k === 'thrown') mesh = weaponModel(o.weapon ? modelOf(o.weapon) : 'laser') || new THREE.Mesh(slugGeo, MAT.toon);
     else if (k === 'web') { mesh = new THREE.Mesh(blobGeo, MAT.white); mesh.scale.setScalar(0.8); }
     else { mesh = new THREE.Mesh(blobGeo, MAT.black); mesh.scale.setScalar(o.size ?? 1); }
     mesh.userData.sharedGeo = true;
@@ -99,7 +107,9 @@ export function spawnProjectile(o) {
     kb: o.kb ?? 4, stun: o.stun ?? 0, weapon: o.weapon || null, r: o.r ?? 0.35, slow: o.slow || 0, pool: o.pool || 0,
     mesh, hit: new Set(), spin: k === 'thrown' ? rand(14, 20) : 0, t: 0, dead: false, src: o.src || 'shot', onLand: o.onLand || null,
     look: null, halo: null, lamp: null, seed: rand(0, 40), from: o.from || null, mark: null,
+    way: o.way || null, epic: o.epic || null, shard: !!o.shard, splash: o.splash || 0, back: false, prey: null,
   };
+  if (o.but) p.hit.add(o.but);
   dress(p);
   if (k === 'spit') { p.mesh.scale.setScalar(o.size ?? 1); p.mesh.visible = false; }          // drawn as a wobbling glob instead (updateProjectiles)
   place(p);
@@ -157,13 +167,48 @@ function killProjectile(p, landed) {
   if (p.onLand && landed) p.onLand(p);
   if (p.kind === 'spear' && p.weapon) {
     // the spear survives a few throws, then lies where it fell
-    p.weapon.dur -= 1;
+    if (!p.back) p.weapon.dur -= 1;
     if (p.weapon.dur > 0) Pickups.spawn('weapon', p.x, p.z, { weapon: p.weapon });
     else { FX.debris(p.x, p.y, p.z, 6, [0.3, 0.9]); Audio.play('break'); }
   } else if (p.kind === 'spear' && p.owner === 'enemy' && landed && Math.random() < 0.3) {
     Pickups.spawn('weapon', p.x, p.z, { weapon: makeWeapon('spear', 0.5) });
-  } else if (p.kind === 'thrown') { FX.debris(p.x, p.y, p.z, 5, [0.2, 0.7]); Audio.play('clang'); }
+  } else if (p.kind === 'thrown') {
+    Audio.play('clang');
+    const w = p.weapon;
+    // an epic gun is not so easily broken: it lies there with some of its clip back, less each time
+    if (w && w.epic && Terrain.heightAt(p.x, p.z) > -3 && (w.maxAmmo = Math.floor(w.maxAmmo * 0.7)) >= 3) { w.ammo = w.maxAmmo; Pickups.spawn('weapon', p.x, p.z, { weapon: w }); }
+    else FX.debris(p.x, p.y, p.z, 5, [0.2, 0.7]);
+  }
   if (p.pool) FirePools.add(p.x, p.z, p.pool, 4, p.owner, 'acid');
+}
+
+// a slug fired down from the air bursts where it strikes, and stings whoever stands about
+function spatter(p, e) {
+  const y = Terrain.heightAt(p.x, p.z), L = p.look;
+  hitEnemiesInCircle(p.x, p.z, p.splash, p.dmg * 0.4, { kb: 6, stun: 0.2, src: 'shot', way: p.way, skip: e ? new Set([e, e.proxy || e]) : null });
+  FX.ring(p.x, p.z, 0.3, p.splash, 0.24, { y, color: L.acc.core }); FX.dust(p.x, p.z, 7, y + 0.1, 3.5); FX.debris(p.x, y + 0.2, p.z, 4, [0.2, 0.6]); FX.shake(0.25);
+}
+// A shot of the gladiator's has struck something (e), or come down. What its make adds to that:
+function strikes(p, e) {
+  if (p.splash) spatter(p, e);
+  const turn = p.epic && !p.back && Epic.shot(p, e);
+  if (turn) for (const a of turn) spawnProjectile({ kind: p.kind, x: p.x, y: Math.max(p.y, Terrain.heightAt(p.x, p.z) + 0.6), z: p.z, ang: Math.atan2(p.vz, p.vx) + a, speed: Math.max(20, Math.hypot(p.vx, p.vz)), owner: 'player', dmg: p.dmg * 0.6, kb: p.kb, src: p.src, way: p.way, epic: p.epic, shard: true, but: e.proxy || e, life: 1 });
+}
+// Homeward: when its flight is over it comes back to the hand that threw it, through whoever is between.
+function turnBack(p) {
+  p.back = true; p.life = 4; p.grav = 0; p.pierce = 99; p.hit.clear(); p.dmg *= 0.6; p.stun = 0.2;
+  p.weapon.dur -= 1;
+  FX.star(p.x, p.y, p.z, 0.8, p.epic.pal, { dur: 0.12 }); Audio.play('return');
+}
+function comeBack(p, dt) {
+  const pl = G.player, dx = pl.x - p.x, dy = pl.y + 1.2 - p.y, dz = pl.z - p.z, d = Math.hypot(dx, dy, dz) || 1, sp = 30;
+  if (d < sp * dt + 0.7) {
+    if (p.weapon.dur > 0 && pl.catchBack(p.weapon)) { p.weapon = null; p.kind = 'caught'; }
+    p.x = pl.x; p.z = pl.z; p.y = pl.y + 1;
+    killProjectile(p, false); return true;
+  }
+  p.vx = (dx / d) * sp; p.vy = (dy / d) * sp; p.vz = (dz / d) * sp;
+  return false;
 }
 
 // does a player's shot at (x,y,z) with radius r touch this foe?
@@ -193,6 +238,8 @@ export function updateProjectiles(dt) {
   for (const p of list) {
     if (p.dead) continue;
     p.t += dt; p.life -= dt;
+    if (p.back && comeBack(p, dt)) continue;
+    if (p.epic && p.epic.mod === 'seek') Epic.steer(p, dt);
     if (p.grav) p.vy -= p.grav * dt;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     const L = p.look;
@@ -208,16 +255,24 @@ export function updateProjectiles(dt) {
       if (p.kind === 'spit') FX.glob(p.x, p.y, p.z, 0.42 * p.mesh.scale.x, 'acid', p.seed + p.t * 0.4);
       p.lamp.x = p.x; p.lamp.y = p.y + 0.3; p.lamp.z = p.z;
     }
-    const gy = Terrain.heightAt(p.x, p.z);
-    if (p.life <= 0) { killProjectile(p, false); continue; }
-    if (beyond(p.x, p.z, 0.2) > 0) {
+    if (p.epic && !L && dt > 0) {        // an epic spear draws its light behind it
+      FX.tail(p.x, p.y, p.z, p.vx, p.vy, p.vz, 2.6, 0.32, p.epic.pal, p.seed);
+      shimmer(p.epic, p.x, p.y, p.z, dt * 3);
+    }
+    const gy = Terrain.heightAt(p.x, p.z), homes = p.epic && p.epic.mod === 'return' && p.weapon && p.weapon.dur > 1 && !p.back;
+    if (p.life <= 0) { if (homes) { turnBack(p); continue; } killProjectile(p, false); continue; }
+    if (beyond(p.x, p.z, 0.2) > 0 && !p.back) {
+      if (homes) { turnBack(p); continue; }
+      if (p.owner === 'player') strikes(p, null);
       // steel strikes sparks from the wall; a web is only a soft grey puff
       if (p.kind === 'web') for (let i = 0; i < 3; i++) FX.smoke(p.x, p.y, p.z, 0.26, 0.4, { pal: 'white', vx: rand(-2, 2), vz: rand(-2, 2), h: 1 });
       else if (!L) FX.sparks(p.x, p.y, p.z, 4);
       killProjectile(p, true); continue;
     }
-    if (p.y <= gy + 0.08) {
+    if (p.y <= gy + 0.08 && !p.back) {
       p.y = gy + 0.08;
+      if (homes && gy > -3) { turnBack(p); continue; }
+      if (p.owner === 'player') strikes(p, null);
       if (p.kind !== 'laser' && p.kind !== 'bolt') Audio.play('thunk');
       FX.dust(p.x, p.z, 3, gy + 0.1);
       killProjectile(p, true); continue;
@@ -229,8 +284,9 @@ export function updateProjectiles(dt) {
         if (!e.alive || e.untargetable || p.hit.has(e) || (e.proxy && p.hit.has(e.proxy))) continue;
         if (!touches(e, p.x, p.y, p.z, p.r)) continue;
         p.hit.add(e); if (e.proxy) p.hit.add(e.proxy);
-        e.hurt(p.dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, stun: p.stun, src: p.src });
-        if (p.pierce-- <= 0) { killProjectile(p, true); break; }
+        e.hurt(p.dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, stun: p.stun, src: p.src, way: p.way });
+        if (p.owner === 'player') strikes(p, e);
+        if (p.pierce-- <= 0) { if (homes) { turnBack(p); break; } killProjectile(p, true); break; }
         shotImpact(p, 3);   // punched straight through: mark the hit and fly on
       }
     } else if (pl && pl.alive) {
@@ -246,6 +302,7 @@ export function updateProjectiles(dt) {
   for (let i = list.length - 1; i >= 0; i--) if (list[i].dead) list.splice(i, 1);
 }
 export function clearProjectiles() {
+  for (const p of G.projectiles) if (p.kind === 'spear' && p.weapon && p.epic && p.weapon.dur > 0) G.player.catchBack(p.weapon);        // an epic spear still in the air when the round ends
   for (const p of G.projectiles) { gfx.scene.remove(p.mesh); dropHalo(p); }
   G.projectiles.length = 0;
 }
@@ -436,7 +493,7 @@ export const Pickups = {
   // A trophy is an unclaimed weapon where its bearer fell: it stands in a shaft of light until it is claimed.
   spawn(kind, x, z, data = {}, o = {}) {
     const grp = new THREE.Group();
-    const model = weaponModel(kind === 'weapon' ? data.weapon.def.model : kind === 'bag' ? GRENADES[data.type].model : MODEL[kind]);
+    const model = weaponModel(kind === 'weapon' ? modelOf(data.weapon) : kind === 'bag' ? GRENADES[data.type].model : MODEL[kind]);
     const inner = new THREE.Group();
     if (kind === 'weapon') { model.rotation.x = -Math.PI / 2; model.position.y = data.weapon.type === 'spear' ? 0.9 : 0.25; inner.rotation.z = 0.35; }
     if (kind === 'bag') { const sack = weaponModel('bag'); sack.scale.setScalar(1.5); inner.add(sack); model.position.set(0.12, 0.44, 0.1); model.scale.setScalar(1.15); }
@@ -444,14 +501,14 @@ export const Pickups = {
     inner.add(model);
     grp.add(inner);
     // everything that lies there to be taken is ringed in the same sea-green; what is won, a trophy or credits, in gold
-    const shine = [], lit = (m, hex) => { shine.push(m.material, hex); return m; }, A = data.trophy || kind === 'credit' ? ACCENT.gold : ACCENT.boon;
+    const shine = [], lit = (m, hex) => { shine.push(m.material, hex); return m; }, E = kind === 'weapon' && data.weapon.epic, A = data.trophy || kind === 'credit' ? ACCENT.gold : E ? E.acc : ACCENT.boon;
     const ring = lit(new THREE.Mesh(ringGeo, MAT.tele(0.7)), A.core); ring.userData.sharedGeo = true; ring.renderOrder = 2;
     const s = kind === 'relic' ? 1.7 : kind === 'credit' ? 0.7 : 1.15;
     ring.scale.set(s, 1, s);
     grp.add(ring);
     const halo = (size, hex) => { const m = lit(glowSprite(size, 0.5, 0xffffff, false), hex); m.material.userData.halo = true; m.position.y = 0.9; return m; };
     if (kind === 'relic' || kind === 'vial') grp.add(halo(kind === 'relic' ? 3.4 : 1.8, kind === 'vial' ? ACCENT.vita.mid : A.mid));
-    if (data.trophy) {
+    if (data.trophy || E) {
       const shaft = lit(glowSprite(1, 0.55), A.hot);
       shaft.scale.set(1.5, 9, 1); shaft.position.y = 3.2;
       grp.add(halo(3.6, A.mid), shaft); ring.scale.set(2.1, 1, 2.1);
@@ -513,6 +570,7 @@ export const Pickups = {
     return best;
   },
   // an unclaimed weapon still waiting on the ground
+  prize() { return G.pickups.find((p) => p.data.prize && !p.dead) || null; },      // an epic weapon nobody has picked up yet
   trophy() { return G.pickups.find((p) => p.data.trophy && !p.dead) || null; },
   clear(keep) {
     for (const p of G.pickups) { if (keep && keep(p)) continue; disposeTree(p.grp); p.dead = true; }
@@ -529,7 +587,7 @@ export function dropLoot(x, z, o = {}) {
     if (dry(x, z)) return [x, z];
     const b = Terrain.nearestSafe(x, z), c = b && Terrain.centreOf(b); return c ? [c.x, c.z] : [x, z];          // over the lava nobody would see its ring
   };
-  if (o.weapon) { const [px, pz] = at(); Pickups.spawn('weapon', px, pz, { weapon: o.weapon, trophy: !!o.trophy }, { from }); }
+  if (o.weapon) { const [px, pz] = at(); Pickups.spawn('weapon', px, pz, { weapon: o.weapon, trophy: !!o.trophy, prize: !!o.prize }, { from }); }
   if (o.vial) { const [px, pz] = at(); Pickups.spawn('vial', px, pz, {}, { from }); }
   if (o.bag) { const [px, pz] = at(); Pickups.spawn('bag', px, pz, o.bag, { from }); }
   if (o.clip) { const [px, pz] = at(); Pickups.spawn('clip', px, pz, {}, { from }); }

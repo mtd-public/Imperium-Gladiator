@@ -4,18 +4,19 @@ import { THREE, gfx, MAT, hue, screenToWorldDir, disposeTree } from '../core/gfx
 import { G } from '../state.js';
 import { PLAYER, FAR_ANG, ACCENT } from '../config.js';
 import { Input, rumble, glyph } from '../core/input.js';
-import { clamp01, damp, angDamp, angDiff, rand, TAU } from '../core/util.js';
+import { clamp, clamp01, damp, angDamp, angDiff, rand, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { makeHumanoid } from '../actors/humanoid.js';
 import { playerLook } from './kit.js';
 import { weaponModel } from '../items/models.js';
-import { WEAPONS, GRENADES, makeWeapon, bagLabel } from '../items/weapons.js';
+import { WEAPONS, GRENADES, makeWeapon, modelOf, bagLabel } from '../items/weapons.js';
 import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
-import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle } from './combat.js';
-import { spawnProjectile, returnShot, throwGrenade, Pickups, shotLook, muzzleFlash, traceShot, traceGrenade } from './items.js';
+import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle, hitOne, beyond } from './combat.js';
+import { spawnProjectile, returnShot, throwGrenade, Pickups, shotLook, tinted, muzzleFlash, traceShot, traceGrenade } from './items.js';
 import { AimLine } from './aim.js';
+import { Epic, shimmer } from './epic.js';
 import { victimNear, beginExecution, tickExecution } from './execute.js';
 import { Profile, CLAIM_LAURELS } from './progress.js';
 
@@ -27,16 +28,25 @@ export const BASE_MODS = {
   hp: 0, stamina: 0, staminaRegen: 1, power: 1, armor: 1, dura: 1,
   // boons
   melee: 1, ranged: 1, speed: 1, rollCost: 1, lifesteal: 0, durSave: 0, grenadeBonus: 0, blast: 1, credits: 1, loot: 1,
-  ultGain: 1, fist: 1, secondWind: 0, beast: 1, ultTime: 0, thorns: 0, reach: 1,
+  ultGain: 1, fist: 1, secondWind: 0, beast: 1, ultTime: 0, thorns: 0, reach: 1, high: 1, low: 1, lowCost: 1, fin: 1,
   // the store
   oath: 0,
 };
 const ULT_TIME = 9;
 // A gun with an empty clip is a thing to throw.
-const TOSS = { ...WEAPONS.spear, name: 'Empty gun', kind: 'toss', time: 0.32, pierce: 0 };
+const TOSS = { ...WEAPONS.spear, name: 'Empty gun', kind: 'toss', time: 0.32, pierce: 0, stam: 7, rest: 0 };
 const COCKED = 0.45;                  // how far into the throwing motion the arm is fully drawn back
 const TAP = 0.12;                     // a grenade button held longer than this is being aimed
 const REST = 0.32;                    // how long a blade must have been still before a blow can turn a bolt back
+// The rhythm of a fight. Every blow of the hand costs breath (stamina); struck without it, it is slow and weak. Blows that
+// follow one another close enough make a chain, whose last is the heaviest and is paid for with a moment's rest. A roll
+// breaks off anything. After a clean dodge the next attack is a counter: free, and half as hard again.
+const BEAT = 0.42;                    // how long after a blow the next one still belongs to its chain
+const WINDED = { slow: 1.6, weak: 0.55 };
+const COUNTER = { for: 1.4, mul: 1.6, breath: 22 };
+// Where an attack comes from. High enough off the ground it falls on them from above; during a roll, or a moment after one,
+// the roll becomes a slide and it goes in from below.
+const HIGH = 0.55, AFTER_ROLL = 0.17, HANG = 0.12, SLIDE = 0.44, SLIDE_SPEED = 12.6;
 
 export class Player {
   constructor() {
@@ -69,6 +79,8 @@ export class Player {
     this.kx = 0; this.kz = 0; this.iT = 1.2; this.hurtT = 0; this.slowT = 0; this.gasT = 0; this.lavaT = 0; this.inGas = false;
     this.rolling = null; this.stamina = this.maxStamina; this.stamT = 0; this.stamFlash = 0;
     this.atk = null; this.queued = false; this.combo = 0; this.plunge = false; this.fireT = 0;
+    this.chain = 0; this.chainT = 0; this.counterT = 0; this.windT = 0; this.stormT = 0;      // the rhythm of blows (startAttack)
+    this.dive = null; this.lowT = 0; this.lowX = 0; this.lowZ = 0; this.shotT = 9; this.floatT = 0; this.floatLeft = 0      // falling, sliding and firing from either
     this.parryT = 0; this.restT = 9; this.earlyT = 0; this.saidT = 0;        // turning bolts back (parries, deflect)
     this.exec = null;                 // an execution under way (execute.js)
     this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z;
@@ -112,7 +124,7 @@ export class Player {
 
   setHeld() {
     const w = this.weapon;
-    this.rig.setHeld(w && w.def.model ? weaponModel(w.def.model) : null);
+    this.rig.setHeld(w && w.def.model ? weaponModel(modelOf(w)) : null);
     this.root.traverse((m) => { if (m.material === MAT.toon) m.material = MAT.own; });       // Wrath turns the world, not them
     this.rig.anim.armed = !!w;
     this.rig.anim.twoHand = !!(w && w.def.heavy);
@@ -128,7 +140,8 @@ export class Player {
       return;
     }
     this.iT -= dt; this.hurtT -= dt; this.slowT -= dt; this.dodgeT -= dt; this.dodgedT -= dt; this.fireT -= dt; this.jumpBuf -= dt;
-    this.stamT -= dt; this.stamFlash -= dt; this.raiseT -= dt;
+    this.stamT -= dt; this.stamFlash -= dt; this.raiseT -= dt; this.counterT -= dt; this.windT -= dt; this.lowT -= dt; this.shotT += dt; this.floatT -= dt;
+    if (!this.atk) this.chainT -= dt;
     if (this.stamT <= 0 && this.stamina < this.maxStamina) this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER.staminaRegen * this.mods.staminaRegen * dt);
     this.updateWrath(dt);
     this.poise(dt);
@@ -144,23 +157,25 @@ export class Player {
     if (Input.jump) this.jumpBuf = 0.12;
 
     // ---- roll ----
-    if (Input.roll && !this.rolling) {
+    if (Input.roll && (!this.rolling || (this.rolling.slide && this.rolling.t > 0.2))) {
       if (this.wrath || this.stamina >= this.rollCost) {
         let dx, dz;
         if (Input.rollDir) { const d = screenToWorldDir(Input.rollDir.x, Input.rollDir.y); dx = d.x; dz = d.z; }
         else if (ml > 0.2) { dx = mv.x / ml; dz = mv.z / ml; }
         else { dx = Math.cos(this.facing); dz = Math.sin(this.facing); }
         const l = Math.hypot(dx, dz) || 1;
-        this.rolling = { t: 0, dx: dx / l, dz: dz / l };
+        this.rolling = { t: 0, dur: PLAYER.rollTime, dx: dx / l, dz: dz / l, slide: null };
         if (!this.wrath) { this.stamina -= this.rollCost; this.stamT = PLAYER.staminaDelay; }
         this.iT = Math.max(this.iT, PLAYER.rollIFrames); this.dodgeT = PLAYER.rollIFrames;
-        this.atk = null; this.queued = false; this.plunge = false; this.bagAim = 0;
+        if (!this.weapon || this.weapon.def.kind === 'melee') this.fireT = 0;            // a roll breaks off a blow, and the rest after one
+        this.atk = null; this.queued = false; this.plunge = false; this.dive = null; this.bagAim = 0; this.lowT = 0;
         this.facing = Math.atan2(dz, dx);
         Audio.play('roll'); FX.dust(this.x, this.z, 5, this.y + 0.1);
       } else { Audio.play('deny'); this.stamFlash = 0.35; }   // too winded to roll
     }
     // ---- jump ----
-    if (this.jumpBuf > 0 && (this.grounded || this.airT < 0.1) && !this.rolling && this.vy <= 0.1) {
+    if (this.jumpBuf > 0 && (this.grounded || this.airT < 0.1) && (!this.rolling || (this.rolling.slide && this.rolling.t > 0.16)) && this.vy <= 0.1) {
+      if (this.rolling || (this.atk && this.atk.hit && this.atk.def.kind === 'melee')) { this.rolling = null; this.atk = null; }                    // up out of a slide, or a blow that has landed
       this.vy = PLAYER.jumpVel; this.grounded = false; this.jumpBuf = 0; this.airT = 1;
       Audio.play('jump'); FX.dust(this.x, this.z, 4, this.y + 0.1);
     }
@@ -169,14 +184,17 @@ export class Player {
     this.tips(dt);
 
     // ---- attack ----
-    if (Input.attack && this.atk && this.atk.t > this.atk.dur * 0.45) this.queued = true;
+    const armed = this.weapon, trigger = armed && armed.def.kind === 'gun' && armed.ammo > 0;
+    if (Input.attack && (this.atk ? this.atk.t > this.atk.dur * 0.35 : this.fireT > 0 || (this.rolling && this.rolling.t < 0.05))) this.queued = true;
     // beside someone beaten, a blow is an execution: at once, or as soon as the swing in progress has landed
     const press = Input.attack || this.queued;
     if ((press || (Input.attackHeld && (!this.weapon || this.weapon.def.kind === 'melee'))) && (!this.atk || this.atk.hit)) {
       const v = victimNear(this, press, ml > 0.3 ? Math.atan2(mv.z, mv.x) : null);
       if (v && beginExecution(this, v)) { tickExecution(this, 0); return; }
     }
-    if (!this.atk && !this.rolling && (Input.attack || this.queued || (Input.attackHeld && this.fireT <= 0))) this.startAttack(mv, ml, Input.attack || this.queued);
+    // out of a roll: any fresh press, or a trigger that is still held. Only a gun goes on firing for as long as the slide lasts
+    const ro0 = this.rolling, open = !ro0 || (ro0.slide ? trigger : ro0.t >= 0.05 && (press || trigger));
+    if (!this.atk && this.fireT <= 0 && open && (press || Input.attackHeld)) this.startAttack(mv, ml, press);
     if (this.atk) this.tickAttack(dt, mv, ml);
     const readied = this.bagAim > TAP || !!(this.atk && this.atk.held > 0);      // walking slowly behind an aimed throw
 
@@ -186,14 +204,32 @@ export class Player {
     if (this.rolling) {
       const ro = this.rolling;
       ro.t += dt;
-      const k = 1 - 0.55 * (ro.t / PLAYER.rollTime);
-      vx = ro.dx * PLAYER.rollSpeed * k; vz = ro.dz * PLAYER.rollSpeed * k;
-      if (ro.t >= PLAYER.rollTime) this.rolling = null;
+      if (ro.slide) {
+        const k = SLIDE_SPEED * (1 - 0.72 * (ro.t / ro.dur));
+        vx = ro.dx * k; vz = ro.dz * k;
+        if (this.grounded && dt > 0 && Math.random() < dt * 34) FX.dust(this.x - ro.dx * 0.5, this.z - ro.dz * 0.5, 1, this.y + 0.05, 1.4);
+        this.tickSlide(dt);
+      } else {
+        const k = 1 - 0.55 * (ro.t / ro.dur);
+        vx = ro.dx * PLAYER.rollSpeed * k; vz = ro.dz * PLAYER.rollSpeed * k;
+      }
+      if (ro.t >= ro.dur) {
+        this.rolling = null;
+        if (ro.slide) { if (this.atk && this.atk.def.kind === 'melee') { this.atk = null; this.fireT = 0.1; } }
+        else { this.lowT = AFTER_ROLL; this.lowX = ro.dx; this.lowZ = ro.dz; }
+      }
+    } else if (this.plunge && this.dive) {
+      // towards whoever is below, or a little way on
+      const D = this.dive, gx = D.x - this.x, gz = D.z - this.z, d = Math.hypot(gx, gz), v = Math.min(14, d * 11);
+      D.t += dt;
+      if (d > 0.02) { vx = (gx / d) * v; vz = (gz / d) * v; }
     } else {
-      const k = readied ? 0.42 : this.atk ? (this.atk.def.kind === 'gun' ? 0.6 : this.atk.def.heavy ? 0.2 : 0.38) : 1;
+      const a = this.atk;
+      const k = readied ? 0.42 : !a ? 1 : a.def.kind === 'gun' ? 0.6 : a.landed ? 0.12 : a.def.heavy ? (a.hit ? 0.45 : 0.18) : a.hit ? 0.6 : 0.3;
       vx = mv.x * speed * k; vz = mv.z * speed * k;
-      if (ml > 0.12 && !this.atk && !readied) this.facing = angDamp(this.facing, Math.atan2(mv.z, mv.x), 20, dt);
-      if (this.atk && this.atk.lunge > 0) { vx += Math.cos(this.facing) * this.atk.lunge; vz += Math.sin(this.facing) * this.atk.lunge; this.atk.lunge = Math.max(0, this.atk.lunge - dt * 22); }
+      if (ml > 0.12 && !a && !readied) this.facing = angDamp(this.facing, Math.atan2(mv.z, mv.x), 20, dt);
+      else if (a && !a.hit && a.target && a.target.alive && a.def.kind === 'melee') this.facing = angDamp(this.facing, Math.atan2(a.target.z - this.z, a.target.x - this.x), 9, dt);      // a swing follows whoever it was meant for
+      if (a && a.lunge > 0) { vx += Math.cos(this.facing) * a.lunge; vz += Math.sin(this.facing) * a.lunge; a.lunge = Math.max(0, a.lunge - dt * 22); }
     }
     this.kx = damp(this.kx, 0, 9, dt); this.kz = damp(this.kz, 0, 9, dt);
     const px = this.x, pz = this.z;
@@ -205,8 +241,17 @@ export class Player {
 
     // ---- animate ----
     A.moving = damp(A.moving, this.grounded && !this.rolling ? clamp01(this.speedNow / 5) : 0, 14, dt);
-    if (this.rolling) { A.action = 'roll'; A.u = this.rolling.t / PLAYER.rollTime; }
-    else if (this.atk) { A.action = this.plunge ? 'plunge' : this.atk.def.anim; A.u = this.atk.t / this.atk.dur; A.variant = this.atk.variant; }
+    A.kick = this.shotT * 3;
+    const R = this.rolling, a = this.atk;
+    if (R && R.slide) {
+      A.action = R.slide; A.u = R.t / R.dur;
+      A.variant = R.slide === 'slideShot' ? (Math.abs(angDiff(this.facing, Math.atan2(R.dz, R.dx))) < 0.95 ? 1 : -1) : a ? a.variant : 1;
+    } else if (R) { A.action = 'roll'; A.u = R.t / R.dur; }
+    else if (a) {
+      A.action = a.def.anim; A.variant = a.variant; A.pitch = a.pitch ?? 0.15;
+      A.u = this.plunge ? Math.min(0.58, (this.dive.t / HANG) * 0.4) : a.landed ? 0.67 + 0.33 * (a.t / a.dur) : a.t / a.dur;
+    }
+    else if (!this.grounded && this.shotT < 0.32) A.action = 'airShot';
     else if (!this.grounded) { A.action = 'jump'; A.u = Math.max(-1, Math.min(1, -this.vy / 8)); }
     else if (this.hurtT > 0.45) A.action = 'hit';
     else if (this.bagAim > TAP) { A.action = 'throw'; A.u = COCKED; }
@@ -214,6 +259,7 @@ export class Player {
     else A.action = this.weapon && this.weapon.def.kind === 'gun' && Input.attackHeld ? 'aim' : 'idle';
     if (this.grounded && A.moving > 0.5) { this.stepT -= dt * this.speedNow; if (this.stepT <= 0) { this.stepT = 2.1; Audio.play('step'); } }
     this.sync(dt);
+    if (this.weapon && this.weapon.epic && dt > 0) { const h = this.handPos(); shimmer(this.weapon.epic, h.x, h.y - (R && R.slide ? 0.8 : 0), h.z, dt); }
     this.showAim(mv, ml);
   }
 
@@ -225,13 +271,14 @@ export class Player {
     }
     if (!this.grounded) {
       this.airT += dt;
-      this.vy -= PLAYER.gravity * dt * (this.plunge ? 2.4 : 1);
+      const D = this.plunge && this.dive;
+      this.vy -= PLAYER.gravity * dt * (D ? (D.t < HANG ? 0.35 : 3.3) : this.floatT > 0 && this.vy < 1 ? 0.3 : 1);
       this.y += this.vy * dt;
       if (this.y <= gy && this.vy <= 0) {
         this.y = gy; this.grounded = true;
         if (this.vy < -5) { Audio.play('land'); FX.dust(this.x, this.z, 5, gy + 0.1); }
-        this.vy = 0;
-        if (this.plunge) this.landPlunge();
+        this.vy = 0; this.floatLeft = 0.6; this.floatT = 0;
+        if (this.plunge) this.landDive();
       }
     }
     this.onBlock = this.grounded ? Terrain.blockAt(this.x, this.z) : null;
@@ -274,7 +321,7 @@ export class Player {
     const b = Terrain.nearestSafe(this.safeX ?? this.x, this.safeZ ?? this.z);
     const c = b ? Terrain.centreOf(b) : { x: 0, z: 0 };
     this.x = c.x; this.z = c.z; this.y = (b ? b.h : Terrain.heightAt(0, 0)) + 0.2; this.vy = 0; this.grounded = false;
-    this.kx = this.kz = 0; this.iT = 1.6; this.rolling = null; this.atk = null;
+    this.kx = this.kz = 0; this.iT = 1.6; this.rolling = null; this.atk = null; this.plunge = false; this.dive = null;
     FX.ring(this.x, this.z, 0.3, 2.2, 0.4, { y: this.y });
     if (live) FX.text(this.x, this.y + 2.2, this.z, '-18', 'hurt');
   }
@@ -323,36 +370,70 @@ export class Player {
       return;
     }
     const w = this.weapon, d = w && w.def;
-    if (!w || d.kind === 'melee' || this.mount || this.rolling || this.plunge) return;
+    const slide = this.rolling && this.rolling.slide, way = slide ? 'below' : !this.grounded && this.y - Terrain.heightAt(this.x, this.z) > HIGH ? 'above' : null;
+    if (!w || d.kind === 'melee' || this.mount || (this.rolling && !slide) || this.plunge) return;
     if (d.kind === 'gun' && w.ammo > 0) {
-      const s = this.sight(24, 0.5, mv, ml), c = shotLook(d.proj, 'player').acc;
-      AimLine.show({ kind: 'gun', path: traceShot(this.gunShot(d, s.ang)), hue: c.core, hot: c.hot, strong: Input.attackHeld || !!this.atk });
+      const s = this.sight(24, slide ? Math.PI : 0.5, mv, ml), c = w.epic ? w.epic.acc : shotLook(d.proj, 'player').acc;
+      AimLine.show({ kind: 'gun', path: traceShot(this.gunShot(way ? { ...d, ...(way === 'above' ? d.air : d.slide) } : d, s.ang, s.e, way)), hue: c.core, hot: c.hot, strong: Input.attackHeld || !!this.atk });
     } else {
-      const s = this.throwSight(mv, ml);
-      AimLine.show({ kind: 'throw', path: traceShot(this.throwShot(s.ang, s.e)), hue: hue(0xfff0d2), hot: 0xffffff, strong: !!(this.atk && this.atk.held > 0) });
+      const s = this.throwSight(mv, ml), gun = d.kind === 'gun';
+      AimLine.show({ kind: 'throw', path: traceShot(this.throwShot(s.ang, s.e, gun ? TOSS : way ? { ...d, ...(way === 'above' ? d.air : d.slide) } : d, way)), hue: hue(0xfff0d2), hot: 0xffffff, strong: !!(this.atk && this.atk.held > 0) });
     }
   }
 
+  // ---- striking ----
+  // Which blow is it to be? On the ground, the next of the weapon's chain; from high enough up, its falling blow; out of a
+  // roll, its sliding one (WEAPONS says what each of them is). `fresh`: the button was pressed for it, not only held down.
   startAttack(mv, ml, fresh = true) {
-    const w = this.weapon, spent = w && w.def.kind === 'gun' && w.ammo <= 0, def = !w ? WEAPONS.fists : spent ? TOSS : w.def;
+    const w = this.weapon, spent = w && w.def.kind === 'gun' && w.ammo <= 0, base = !w ? WEAPONS.fists : spent ? TOSS : w.def, melee = base.kind === 'melee';
+    const up = this.y - Terrain.heightAt(this.x, this.z), high = !this.grounded && up > HIGH, ro = this.rolling;
     this.queued = false; this.bagAim = 0;
-    const melee = def.kind === 'melee';
-    const target = this.aim(melee ? def.range * this.mods.reach + 2.6 : 24, melee ? 1.35 : 0.5, mv, ml);
-    const spd = this.wrath ? 1.3 : 1;
-    // `waits`: how long a throw may be held back to aim. A clip that ran dry under a held trigger goes by itself.
-    this.atk = { def, t: 0, dur: def.time / spd, hit: false, variant: this.combo++ % 2 ? -1 : 1, lunge: 0, target, held: 0, waits: def.kind === 'thrown' || (def.kind === 'toss' && fresh) ? Infinity : def.kind === 'toss' ? 0.4 : 0 };
-    if (def.kind === 'gun') { this.atk.dur = Math.max(0.12, def.time * 0.8 / spd); this.fireT = def.time / spd; }
+    if (!this.grounded && !high && this.vy > 2) { this.queued = fresh; return; }              // pressed as they leave the ground: it will come from above
+    if (high && !fresh && melee) return;                                                     // nobody dives by leaning on the button
+    const way = high ? 'above' : this.grounded && (ro || (this.lowT > 0 && fresh)) ? 'below' : null, set = way === 'above' ? base.air : way === 'below' ? base.slide : null;
+    const chain = !set && base.chain, k = chain && this.chainT > 0 ? this.chain % chain.length : 0, M = { ...base, ...(set || (chain && chain[k])) };
+    this.chain = chain ? k + 1 : 0; this.chainT = 0;
+
+    // what it costs, and what a well-timed dodge has earned
+    const free = this.wrath || this.counterT > 0, spd = this.wrath ? 1.3 : 1;
+    if (this.counterT > 0) { M.counter = true; this.counterT = 0; FX.flare(this.x, this.y + 1.2, this.z, { size: 2.6, grow: 1.6, dur: 0.18, color: hue(ACCENT.gold.hot), opacity: 0.5 }); }
     if (melee) {
-      Audio.play(def.sound, 0.9 + Math.random() * 0.25);
-      if (!this.grounded && this.y - Terrain.heightAt(this.x, this.z) > 0.7) { this.plunge = true; this.vy = Math.min(this.vy, -3); this.atk.dur = 5; }
-      else if (ml > 0.2 || target) this.atk.lunge = def.lunge;
+      const cost = M.stam * (way === 'below' ? this.mods.lowCost : 1);
+      if (!free && this.stamina < cost) this.winded(M);
+      if (!free) this.stamina = Math.max(0, this.stamina - cost);
+      this.stamT = Math.max(this.stamT, M.time / spd + 0.2);
     }
+    // whom it is meant for
+    const near = way === 'above' ? 4.8 : way === 'below' ? 5 : M.range * this.mods.reach + 2.6;
+    const target = this.aim(melee ? near : 24, way === 'below' && !melee ? Math.PI : melee ? (way ? 1.1 : 1.35) : 0.5, mv, ml);
+    const T = M.time / spd;
+    // `waits`: how long a throw may be held back to aim. A clip that ran dry under a held trigger goes by itself.
+    const a = this.atk = { def: M, t: 0, dur: T, hit: false, way, variant: M.v ?? (this.combo++ % 2 ? -1 : 1), lunge: 0, target, held: 0, waits: way ? 0 : M.kind === 'thrown' || (M.kind === 'toss' && fresh) ? Infinity : M.kind === 'toss' ? 0.4 : 0 };
+    if (M.kind === 'gun') { a.dur = Math.max(0.12, T * 0.8); this.fireT = T; }
+    if (way === 'below') this.slideInto(M, target);
+    if (way === 'above') {
+      if (ro) this.rolling = null;
+      if (melee) { this.plunge = true; this.dive = { t: 0, x: this.x, z: this.z, fell: false }; a.dur = 5; this.vy = Math.max(this.vy, 1.6); this.markDive(mv, ml); }
+      else this.hover();
+    } else if (melee && !way && (ml > 0.2 || target)) a.lunge = M.lunge;
+    if (melee) Audio.play(way === 'above' ? 'whoosh' : M.sound);
+  }
+  // out of breath: the blow comes late and lands weakly, and the rhythm is lost
+  winded(M) {
+    M.time *= WINDED.slow; M.weak = true; M.lunge = (M.lunge || 0) * 0.5; this.chain = 0; this.stamFlash = 0.35;
+    if (this.windT <= 0) { this.windT = 2.5; FX.text(this.x, this.y + 2.4, this.z, 'WINDED', 'dim'); Audio.play('deny'); this.teach('wind', 'roll', 'Out of stamina: step back and breathe'); }
   }
 
   tickAttack(dt, mv, ml) {
     const a = this.atk, def = a.def;
     a.t += dt;
-    if (this.plunge) return; // resolved on landing
+    if (this.plunge) {               // hanging, then falling: resolved on landing
+      const D = this.dive;
+      if (D.t < HANG + 0.04) this.markDive(mv, ml);
+      if (D.t >= HANG && !D.fell) { D.fell = true; this.vy = Math.min(this.vy, -13); Audio.play(def.sound); }
+      return;
+    }
+    if (a.landed) { if (a.t >= a.dur) this.atk = null; return; }
     if (!a.hit && a.waits > a.held && Input.attackHeld && a.t >= a.dur * COCKED) {
       // a throw is held, arm drawn back, for as long as the button is; the stick turns the aim
       a.t = a.dur * COCKED; a.held += dt;
@@ -360,32 +441,122 @@ export class Player {
       return;
     }
     if (!a.hit && a.t >= a.dur * (def.hitAt ?? 0.15)) {
-      a.hit = true;
-      if (def.kind === 'melee') this.strike(def);
-      else if (def.kind === 'gun') this.shoot(def);
-      else if (def.kind !== 'none') this.hurl(mv, ml);
+      if (def.kind === 'melee') { if (a.way !== 'below') { a.hit = true; this.blow(def); } }         // a slide strikes all the way along: tickSlide
+      else {
+        a.hit = true;
+        if (def.kind === 'gun') this.shoot(def, a);
+        else if (def.kind !== 'none') this.hurl(mv, ml, a);
+      }
     }
-    if (a.t >= a.dur) this.atk = null;
+    if (a.t >= a.dur) {
+      this.atk = null;
+      if (def.kind !== 'gun') this.fireT = Math.max(this.fireT, (def.rest || 0) * (this.wrath ? 0.4 : 1));
+      if (def.fin) this.chain = 0; else this.chainT = BEAT;
+    }
   }
 
   dmgMul(kind) { return (kind === 'melee' ? this.mods.melee : this.mods.ranged) * this.mods.power * (this.wrath ? 2 : 1); }
+  // what a blow or shot of this make is worth, wherever it comes from
+  worth(M, way, kind = 'melee') {
+    return M.dmg * (M.mul ?? 1) * this.dmgMul(kind) * (M.weak ? WINDED.weak : 1) * (M.counter ? COUNTER.mul : 1) * (way === 'above' ? this.mods.high : way === 'below' ? this.mods.low : M.fin ? this.mods.fin : 1);
+  }
 
-  strike(def, o = {}) {
-    const f = this.facing, range = (o.range ?? def.range) * this.mods.reach, arc = o.arc ?? def.arc;
-    const base = def.dmg * this.dmgMul('melee') * (def === WEAPONS.fists ? this.mods.fist : 1) * (o.mul ?? 1);
+  // One blow of the hand lands. M: the weapon, with whatever this blow changes laid over it.
+  // o: { way, skip (whom a slide has struck already), k (a share of the weight), x, z, ang (struck from elsewhere: an echo), ghost }
+  blow(M, o = {}) {
+    const way = o.way, bare = M.name === WEAPONS.fists.name, w = this.weapon, E = w && w.epic, f = o.ang ?? this.facing, c = Math.cos(f), s = Math.sin(f), x = o.x ?? this.x, z = o.z ?? this.z, y = this.y;
+    const reach = this.mods.reach, big = !!(M.fin || way), base = this.worth(M, way) * (bare ? this.mods.fist : 1) * (o.k ?? 1);
+    const H = { kb: M.kb * (bare ? this.mods.fist : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip };
+    const cx = x + c * (M.ahead || 0), cz = z + s * (M.ahead || 0), R = (M.r || 0) * reach, range = M.range * reach;
     let stabbed = false;
-    const hits = hitEnemiesInArc(this.x, this.z, f, range, arc, (e) => {
-      if (def.backstab && e.facing !== undefined && Math.abs(angDiff(e.facing, f)) < 1.0) { stabbed = true; return base * def.backstab; }
-      return base;
-    }, { kb: def.kb * (def === WEAPONS.fists ? this.mods.fist : 1), y: this.y, src: 'melee', heavy: def.heavy, stun: def.heavy ? 0.35 : 0 });
-    FX.slash(this.x + Math.cos(f) * 0.3, this.y + 1.05, this.z + Math.sin(f) * 0.3, f, range, arc, { dir: this.atk ? this.atk.variant : 1, dur: def.heavy ? 0.22 : 0.15 });
+    const worth = (e) => {
+      if (!M.backstab || e.facing === undefined || way === 'above' || Math.abs(angDiff(e.facing, f)) >= 1.0) return base;
+      stabbed = true; return base * (M.mul > 1 ? 1 + (M.backstab - 1) * 0.5 : M.backstab);      // the great blows gain less by it
+    };
+    const hits = M.one ? hitOne(cx, cz, R, base, { fromX: x, fromZ: z, ...H }) : M.r ? hitEnemiesInCircle(cx, cz, R, worth, { fromX: x, fromZ: z, ...H }) : hitEnemiesInArc(x, z, f, range, M.arc, worth, H);
+    if (way !== 'below') this.showBlow(M, { x, z, f, c, s, cx, cz, R, range, way, tint: E ? E.acc.core : undefined, ghost: o.ghost });
+    if (o.ghost) { if (hits.length) Audio.play('hit'); return hits; }
     if (hits.length) {
-      Audio.play(def.hit || 'hit');
-      FX.impact(def.heavy ? 1.5 : def === WEAPONS.fists ? 0.6 : 1);
-      if (stabbed) FX.text(this.x, this.y + 2.4, this.z, 'BACKSTAB', 'word');
-      this.wear(1);
+      Audio.play(M.hit || 'hit');
+      FX.impact(M.heavy ? 1.5 : big ? 1.3 : bare ? 0.6 : 1);
+      if (stabbed) FX.text(x, y + 2.4, z, 'BACKSTAB', 'word');
+      if (M.counter) { FX.text(x, y + 3, z, 'COUNTER', 'word gold'); Crowd.cheer(0.2); G.slowmo = Math.max(G.slowmo, 0.12); this.addUlt(5); if (G.round) G.round.perf.counters = (G.round.perf.counters || 0) + 1; }
+      if (big) rumble(0.5, 0.7, 110);
     }
+    if (E && (way !== 'below' || hits.length)) Epic.struck(this, E, hits, { dmg: base, ang: f, big, down: M.fin || way === 'above', x: cx, z: cz, again: way === 'below' ? null : (k) => this.alive && this.blow(M, { way, k, x, z, ang: f, ghost: true }) });
+    if (hits.length && !(o.skip && o.skip.worn)) { if (o.skip) o.skip.worn = true; this.wear(1); }        // a slide wears the blade once, however many it passes
     return hits;
+  }
+  // the look of it
+  showBlow(M, b) {
+    const y = this.y, dir = this.atk ? this.atk.variant : 1, tint = b.tint, opacity = b.ghost ? 0.5 : 1, heavy = M.heavy;
+    if (b.way === 'above') {
+      const R = b.R || 2;
+      if (M.range && !M.r) FX.slash(b.x + b.c * 0.2, y + 0.2, b.z + b.s * 0.2, b.f, b.range * 1.05, 2.5, { upright: true, dur: 0.24, tint, opacity });
+      FX.ring(b.cx, b.cz, 0.3, R, 0.26, { y, color: tint }); FX.dust(b.x, b.z, heavy ? 16 : 8, y + 0.1, heavy ? 6 : 4);
+      if (heavy || M.name === WEAPONS.fists.name) { FX.debris(b.x + b.c * 0.5, y + 0.2, b.z + b.s * 0.5, heavy ? 10 : 5, [0.2, 0.7]); FX.scorch(b.x + b.c * 0.4, y, b.z + b.s * 0.4, heavy ? 1.5 : 0.8, { dur: 3, heat: 0.01 }); }
+      FX.shake(heavy ? 0.7 : 0.4); Audio.play('heavyHit');
+    } else if (M.upright) {
+      FX.slash(b.x + b.c * 0.35, y + 0.25, b.z + b.s * 0.35, b.f, b.range * 1.05, 2.7, { upright: true, dur: heavy ? 0.28 : 0.22, tint, opacity });
+      if (M.r) { FX.ring(b.cx, b.cz, 0.3, b.R, 0.26, { y, color: tint }); FX.debris(b.cx, y + 0.2, b.cz, 9, [0.2, 0.7]); FX.dust(b.cx, b.cz, 12, y + 0.1, 5); FX.scorch(b.cx, y, b.cz, 1.3, { dur: 3, heat: 0.01 }); FX.shake(0.55); Audio.play('heavyHit'); }
+      else FX.dust(b.x + b.c * 1.8, b.z + b.s * 1.8, 5, y + 0.1, 3);
+    } else FX.slash(b.x + b.c * 0.3, y + 1.05, b.z + b.s * 0.3, b.f, b.range, M.arc, { dir, dur: heavy ? 0.22 : M.fin ? 0.2 : 0.15, tint, opacity });
+  }
+
+  // ---- from above ----
+  // Where a falling blow is to come down: beside whoever it is meant for, or a little way on. Never into the void or the lava.
+  markDive(mv, ml) {
+    const D = this.dive, e = this.atk.target, R = this.atk.def;
+    let ang = this.facing, d = ml > 0.2 ? 2 : 1;
+    if (e && e.alive && !e.untargetable) { ang = Math.atan2(e.z - this.z, e.x - this.x); d = Math.max(0, Math.hypot(e.x - this.x, e.z - this.z) - (R.one ? 0.2 : R.r ? e.r + 0.5 : e.r + 1.1)); this.facing = ang; }
+    d = Math.min(d, 5);
+    for (; d > 0; d -= 0.5) {
+      const x = this.x + Math.cos(ang) * d, z = this.z + Math.sin(ang) * d, gy = Terrain.heightAt(x, z);
+      if (beyond(x, z, this.r + 0.15) <= 0 && gy > this.y - 4 && gy < this.y + 0.2 && Terrain.dangerAt(x, z, gy) !== 'lava') break;
+    }
+    d = Math.max(0, d);
+    D.x = this.x + Math.cos(ang) * d; D.z = this.z + Math.sin(ang) * d;
+  }
+  landDive() {
+    const a = this.atk;
+    this.plunge = false; this.dive = null;
+    if (!a) return;
+    Object.assign(a, { hit: true, landed: true, t: 0, dur: a.def.heavy ? 0.34 : 0.24 });
+    this.iT = Math.max(this.iT, 0.12); this.fireT = 0; this.vy = 0;
+    this.rig.anim.snap = true;                  // the blade is down in the same instant
+    this.blow(a.def, { way: 'above' });
+  }
+  // a shot loosed in the air holds the gladiator up a moment, for a while
+  hover() { if (this.floatLeft > 0) { this.floatT = 0.2; this.floatLeft -= 0.2; if (this.vy < 0) this.vy *= 0.25; } }
+
+  // ---- from below ----
+  slideInto(M, target) {
+    let ro = this.rolling;
+    if (ro && ro.slide) { ro.slide = M.anim; return; }               // a gun fired again on the way
+    let ang = ro ? Math.atan2(ro.dz, ro.dx) : Math.atan2(this.lowZ, this.lowX);
+    if (M.kind === 'melee' && target) ang += clamp(angDiff(ang, Math.atan2(target.z - this.z, target.x - this.x)), -0.6, 0.6);
+    ro = this.rolling = { t: 0, dur: SLIDE, dx: Math.cos(ang), dz: Math.sin(ang), slide: M.anim, struck: new Set(), swept: 0 };
+    this.lowT = 0; this.iT = Math.max(this.iT, 0.16);
+    if (M.kind === 'melee') { this.facing = ang; this.atk.dur = SLIDE; }
+    FX.dust(this.x, this.z, 5, this.y + 0.1, 3); Audio.play('slide');
+  }
+  // a blow carried along the ground strikes everyone it passes, once
+  tickSlide(dt) {
+    const ro = this.rolling, a = this.atk, M = a && a.def;
+    if (!a || M.kind !== 'melee' || a.way !== 'below') return;
+    if (M.spin) this.facing += dt * 17;
+    const k = ro.t / ro.dur;
+    if (k < 0.08 || k > 0.86) return;
+    if (k >= ro.swept) {              // the stroke itself: one low cut, or a turning one
+      ro.swept += M.spin ? 0.2 : 0.55;
+      const E = this.weapon && this.weapon.epic, tint = E ? E.acc.core : undefined;
+      if (M.name === WEAPONS.fists.name) FX.dust(this.x + ro.dx * 0.8, this.z + ro.dz * 0.8, 6, this.y + 0.1, 3);
+      else FX.slash(this.x, this.y + 0.38, this.z, M.spin ? this.facing : Math.atan2(ro.dz, ro.dx), M.r * this.mods.reach, M.spin ? 3.4 : 3, { dir: a.variant, dur: M.spin ? 0.2 : 0.24, tint });
+    }
+    a.hit = true;
+    const f = this.facing; this.facing = Math.atan2(ro.dz, ro.dx);
+    for (const e of this.blow(M, { way: 'below', skip: ro.struck })) { ro.struck.add(e); if (e.proxy) ro.struck.add(e.proxy); }
+    this.facing = f;
   }
 
   // ---- turning bolts back ----
@@ -414,7 +585,7 @@ export class Player {
     returnShot(p, p.dmg * 2.2 * this.dmgMul('melee'));
     this.parryT = Math.max(this.parryT, 0.24); this.earlyT = 0; this.restT = 9;       // the rest of a volley goes the same way, and the next blow may be timed afresh
     // the blade is there to meet it: the swing under way leaps to its mark, or one is made for show
-    if (!this.atk || this.atk.hit) this.atk = { def, t: 0, dur: def.time, hit: true, variant: this.combo++ % 2 ? -1 : 1, lunge: 0, target: null, held: 0, waits: 0 };
+    if (!this.atk || this.atk.hit) this.atk = { def, t: 0, dur: def.time, hit: true, way: null, variant: this.combo++ % 2 ? -1 : 1, lunge: 0, target: null, held: 0, waits: 0 };
     this.atk.t = Math.max(this.atk.t, this.atk.dur * def.hitAt * 0.95);
     const back = Math.atan2(p.vz, p.vx);
     FX.slash(this.x + c * 0.2, this.y + 1.15, this.z + s * 0.2, f, Math.min(1.9, def.range), 2.0, { dir: this.atk.variant });
@@ -432,25 +603,13 @@ export class Player {
     this.wear(1);
   }
 
-  landPlunge() {
-    const def = this.atk ? this.atk.def : WEAPONS.fists;
-    this.plunge = false;
-    const r = 2.5 * this.mods.reach;
-    const dmg = def.dmg * 1.35 * this.dmgMul('melee') * (def === WEAPONS.fists ? this.mods.fist : 1);
-    const hits = hitEnemiesInCircle(this.x, this.z, r, dmg, { kb: 9, src: 'plunge', stun: 0.4, y: this.y, heavy: true });
-    FX.ring(this.x, this.z, 0.4, r, 0.3, { y: this.y }); FX.dust(this.x, this.z, 10, this.y + 0.1, 5);
-    FX.shake(0.5); Audio.play('heavyHit');
-    if (hits.length) { FX.impact(1.4); this.wear(1); }
-    if (this.atk) { this.atk.t = this.atk.dur = 0.22; this.atk.hit = true; this.atk.t = 0; }
-  }
-
   wear(n) {
     const w = this.weapon;
     if (!w || !w.maxDur || this.wrath) return;
     if (this.mods.durSave > 0 && Math.random() < this.mods.durSave) return;
     w.dur -= n;
     if (w.dur <= 0) {
-      FX.text(this.x, this.y + 2.3, this.z, w.def.name.toUpperCase() + ' BROKE', 'dim');
+      FX.text(this.x, this.y + 2.3, this.z, w.name.toUpperCase() + ' BROKE', 'dim');
       FX.debris(this.x + Math.cos(this.facing), this.y + 1.1, this.z + Math.sin(this.facing), 9, [0.5, 1]);
       Audio.play('break');
       this.weapon = null; this.setHeld();
@@ -459,40 +618,73 @@ export class Player {
 
   handPos(ang = this.facing) { return { x: this.x + Math.cos(ang) * 0.7, y: this.y + 1.25, z: this.z + Math.sin(ang) * 0.7 }; }
 
-  gunShot(def, ang) {
-    const h = this.handPos(ang);
-    return { kind: def.proj, x: h.x, y: h.y, z: h.z, ang, speed: def.speed, owner: 'player', dmg: def.dmg * this.dmgMul('ranged'), pierce: def.pierce || 0, kb: def.kb ?? 2, src: 'shot' };
+  // A shot, as spawnProjectile takes it. From the air it goes down at its mark, or into the ground a little way ahead.
+  gunShot(def, ang, e = null, way = null) {
+    const h = this.handPos(ang), E = this.weapon && this.weapon.epic, o = { kind: def.proj, x: h.x, y: h.y, z: h.z, ang, speed: def.speed, owner: 'player', dmg: this.worth(def, way, 'ranged'), pierce: def.pierce || 0, kb: def.kb ?? 2, stun: def.stun || 0, src: 'shot', way, epic: E, splash: def.splash || 0 };
+    if (way === 'above') {
+      const d = e ? Math.max(0.6, Math.hypot(e.x - h.x, e.z - h.z)) : 6, ty = e ? e.y + (e.height || 2) * 0.5 : Terrain.heightAt(this.x, this.z) + 0.2, k = Math.hypot(d, h.y - ty);
+      o.vy = ((ty - h.y) / k) * def.speed; o.speed = (d / k) * def.speed;                  // as fast as ever, whichever way it points
+    } else if (way === 'below') o.y -= 0.55;
+    return o;
   }
-  shoot(def) {
+  shoot(def, a) {
     const w = this.weapon;
     if (!w) return;
-    w.ammo--;
-    const o = this.gunShot(def, this.facing + rand(-0.015, 0.015));
+    const way = a.way, ang = this.facing + rand(-0.015, 0.015);
+    w.ammo--; this.shotT = 0;
+    const e = a.target && a.target.alive ? a.target : null, o = this.gunShot(def, ang, e, way);
+    a.pitch = this.rig.anim.pitch = way === 'above' ? Math.atan2(-o.vy, o.speed) : 0;
     spawnProjectile(o);
-    muzzleFlash(o.x, o.y, o.z, this.facing, shotLook(def.proj, 'player'), def.proj === 'bolt' ? 7 : 4);
+    muzzleFlash(o.x, o.y, o.z, this.facing, o.epic ? tinted(shotLook(def.proj, 'player'), o.epic) : shotLook(def.proj, 'player'), def.proj === 'bolt' ? 7 : 4);
     Audio.play(def.sound);
-    if (def.proj === 'bolt') { FX.shake(0.18); this.kx -= Math.cos(this.facing) * 2.5; this.kz -= Math.sin(this.facing) * 2.5; rumble(0.5, 0.3, 80); }
+    if (def.proj === 'bolt') {
+      FX.shake(0.18); rumble(0.5, 0.3, 80);
+      if (way === 'above') { if (this.floatLeft > 0) { this.floatLeft -= 0.2; this.vy = Math.max(this.vy, def.kick); } }
+      else if (!way) { this.kx -= Math.cos(this.facing) * 2.5; this.kz -= Math.sin(this.facing) * 2.5; }
+    }
     if (w.ammo <= 0) FX.text(this.x, this.y + 2.3, this.z, 'EMPTY', 'dim');
   }
 
   // A spear, or a gun with nothing left in it, thrown from the shoulder.
   throwSight(mv, ml) { return this.weapon && this.weapon.def.kind === 'gun' ? this.sight(20, 0.6, mv, ml) : this.sight(24, 0.5, mv, ml); }
-  throwShot(ang, target) {
-    const w = this.weapon, h = this.handPos(ang), dmg = this.dmgMul('ranged');
-    if (w.def.kind === 'gun') return { kind: 'thrown', x: h.x, y: h.y, z: h.z, ang, speed: 24, vy: 1.5, grav: 9, owner: 'player', dmg: 24 * dmg, kb: 7, stun: 0.7, weapon: w, src: 'thrown', life: 2 };
-    let vy = 0.6;
-    if (target) vy = ((target.y + (target.height || 2) * 0.5) - h.y) / Math.max(0.15, Math.hypot(target.x - h.x, target.z - h.z) / w.def.speed) + 1.2;
-    return { kind: 'spear', x: h.x, y: h.y + 0.3, z: h.z, ang, speed: w.def.speed, vy, grav: 7, owner: 'player', dmg: w.def.dmg * dmg, pierce: w.def.pierce, kb: 8, stun: 0.3, weapon: w, src: 'spear', life: 3 };
+  throwShot(ang, target, M = this.weapon.def, way = null) {
+    const w = this.weapon, h = this.handPos(ang), gun = w.def.kind === 'gun', E = w.epic;
+    if (gun) return { kind: 'thrown', x: h.x, y: h.y, z: h.z, ang, speed: 24, vy: way === 'above' ? -6 : 1.5, grav: 9, owner: 'player', dmg: 24 * this.worth({ ...M, dmg: 1 }, way, 'ranged'), kb: 7, stun: 0.7, weapon: w, src: 'thrown', way, life: 2 };
+    const o = { kind: 'spear', x: h.x, y: h.y + (way === 'below' ? -0.5 : 0.3), z: h.z, ang, speed: M.speed, vy: way === 'below' ? 0.4 : 0.6, grav: way ? 3 : 7, owner: 'player', dmg: this.worth(M, way, 'ranged'), pierce: M.pierce, kb: 8, stun: M.stun ?? 0.3, weapon: w, src: 'spear', way, epic: E, life: 3 };
+    if (way === 'above') {           // straight down their throat, or into the ground ahead
+      const d = target ? Math.max(0.5, Math.hypot(target.x - h.x, target.z - h.z)) : 5, ty = target ? target.y + (target.height || 2) * 0.45 : Terrain.heightAt(this.x, this.z), k = Math.hypot(d, o.y - ty);
+      o.vy = ((ty - o.y) / k) * M.speed; o.speed = (d / k) * M.speed;
+    } else if (target) o.vy = ((target.y + (target.height || 2) * 0.5) - h.y) / Math.max(0.15, Math.hypot(target.x - h.x, target.z - h.z) / M.speed) + (way ? 0.4 : 1.2);
+    return o;
   }
-  hurl(mv, ml) {
-    const w = this.weapon;
+  hurl(mv, ml, a) {
+    const w = this.weapon, M = a.def;
     if (!w) return;
-    const s = this.throwSight(mv, ml);
+    const s = a.way ? { e: a.target && a.target.alive ? a.target : null, ang: this.facing } : this.throwSight(mv, ml), free = this.wrath || M.counter;
+    if (!free) { if (this.stamina < M.stam) M.weak = true; this.stamina = Math.max(0, this.stamina - M.stam); this.stamT = Math.max(this.stamT, 0.45); }
     this.facing = s.ang;
-    spawnProjectile(this.throwShot(s.ang, s.e));
+    const o = this.throwShot(s.ang, s.e, M, a.way);
+    a.pitch = this.rig.anim.pitch = a.way === 'above' ? Math.atan2(-o.vy, o.speed) : 0;
+    spawnProjectile(o);
     if (w.def.kind === 'gun') FX.text(this.x, this.y + 2.3, this.z, 'THROWN', 'dim');
     Audio.play('throw');
     this.weapon = null; this.setHeld();
+  }
+  // an epic weapon comes to hand: say what it is, and what it does
+  drawEpic(w) {
+    const A = w.epic.acc;
+    FX.ring(this.x, this.z, 0.3, 3.2, 0.4, { y: this.y, color: A.core }); FX.flare(this.x, this.y + 1.4, this.z, { size: 3, grow: 1.6, dur: 0.3, color: A.core, opacity: 0.6 });
+    FX.light(this.x, this.y + 1.5, this.z, { color: A.core, r: 6, power: 2, dur: 0.4 }); Audio.play('epic'); Crowd.cheer(0.5);
+    if (G.run && !G.run.epics.includes(w.epic.id)) G.run.epics.push(w.epic.id);
+    G.game.epicTaken(w);
+  }
+  // a spear that flies back of its own accord (Homeward) is in the hand again
+  catchBack(w) {
+    if (this.weapon || !this.alive) return false;
+    this.weapon = w; this.setHeld(); this.shotT = 9;
+    const h = this.handPos();
+    FX.star(h.x, h.y, h.z, 0.8, w.epic ? w.epic.pal : 'white', { dur: 0.1 }); Audio.play('pickup');
+    return true;
   }
 
   // Grenades: press to ready one, let go to throw it. Rolling puts it away again.
@@ -545,8 +737,8 @@ export class Player {
     if (!p) return;
     if (p.kind === 'weapon') {
       const w = p.data.weapon;
-      if (p.data.trophy) this.prompt = { act: 'pickup', key: glyph('pickup'), text: 'Claim the ' + w.def.name, short: 'Claim' };
-      else this.prompt = { act: 'pickup', key: glyph('pickup'), text: (this.weapon ? 'Swap for ' : 'Take ') + w.def.name + (w.maxDur ? ` ${w.dur}/${w.maxDur}` : w.maxAmmo ? ` ${w.ammo}/${w.maxAmmo}` : '') };
+      if (p.data.trophy) this.prompt = { act: 'pickup', key: glyph('pickup'), text: 'Claim ' + (w.epic ? '' : 'the ') + w.name, short: 'Claim' };
+      else this.prompt = { act: 'pickup', key: glyph('pickup'), text: (this.weapon ? 'Swap for ' : 'Take ') + w.name + (w.maxDur ? ` ${w.dur}/${w.maxDur}` : w.maxAmmo ? ` ${w.ammo}/${w.maxAmmo}` : '') };
     } else this.prompt = { act: 'pickup', key: glyph('pickup'), text: 'Swap for ' + bagLabel(p.data) };
     if (Input.pickup) { this.take(p); p.dead = true; }
   }
@@ -585,7 +777,8 @@ export class Player {
       this.tune(this.weapon);
       this.setHeld(); this.atk = null;
       if (p.data.trophy && Profile.claim(this.weapon.type)) this.claimed(this.weapon);
-      else FX.text(this.x, this.y + 2.3, this.z, this.weapon.def.name.toUpperCase(), 'dim');
+      else if (!this.weapon.epic) FX.text(this.x, this.y + 2.3, this.z, this.weapon.name.toUpperCase(), 'dim');
+      if (this.weapon.epic) this.drawEpic(this.weapon);
     } else if (p.kind === 'bag') {
       const d = p.data, extra = this.mods.grenadeBonus;
       if (this.bag && this.bag.type === d.type) this.bag.count += d.count + extra;
@@ -623,7 +816,7 @@ export class Player {
   // ---------------------------------------------------------------- riding
   mountBeast(e) {
     e.tame(this);
-    this.mount = e; this.atk = null; this.rolling = null; this.plunge = false; this.queued = false; this.inGas = false;
+    this.mount = e; this.atk = null; this.rolling = null; this.plunge = false; this.dive = null; this.queued = false; this.inGas = false;
     this.iT = Math.max(this.iT, 0.8);
     FX.ring(e.x, e.z, 0.5, 4, 0.4, { y: e.y }); FX.text(e.x, e.y + e.height + 1.4, e.z, 'TAMED', 'word');
     Audio.play('mount'); Crowd.cheer(0.7); Crowd.wave();
@@ -702,6 +895,8 @@ export class Player {
       if (this.dodgeT > 0 && this.dodgedT <= 0) { // rolled clean through an attack; one roll counts once
         this.dodgedT = 0.4;
         FX.text(this.x, this.y + 2.4, this.z, 'DODGE', 'word'); this.addUlt(6); Crowd.cheer(0.18);
+        this.counterT = COUNTER.for; this.stamina = Math.min(this.maxStamina, this.stamina + COUNTER.breath);       // time to answer it
+        this.teach('counter', 'attack', 'Strike now: a counter hits far harder');
         if (G.round) G.round.perf.dodges++;
         G.slowmo = Math.max(G.slowmo, 0.18);
       }
@@ -723,7 +918,7 @@ export class Player {
       FX.blood(this.x, this.y + 1.1, this.z, this.x - (o.fromX ?? this.x), this.z - (o.fromZ ?? this.z), 10);
       FX.shake(0.5); FX.hitstop(0.06); FX.flash(0.12, BURNS.has(o.src) ? '#ffb347' : '#fff'); rumble(0.9, 0.7, 200);
       Audio.play('hurt'); Crowd.gasp(this.hp < this.maxHp * 0.3 ? 1 : 0.5);
-      this.atk = this.plunge ? this.atk : null; this.queued = false;
+      this.atk = this.plunge ? this.atk : null; this.queued = false; this.chain = 0; this.chainT = 0; this.counterT = 0;
     }
     if (G.settings.damageNumbers) FX.text(this.x, this.y + 2.2, this.z, '-' + dmg, 'hurt');
     this.addUlt(dmg * 0.22);

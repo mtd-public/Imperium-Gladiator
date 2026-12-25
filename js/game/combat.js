@@ -135,7 +135,8 @@ export function hitEnemiesInCircle(x, z, r, dmg, o = {}) {
   const out = [], hit = [];
   let parts = null;
   for (const e of G.enemies) {
-    if (!e.alive || e.untargetable) continue;
+    if (!e.alive || e.untargetable || (o.skip && (o.skip.has(e) || (e.proxy && o.skip.has(e.proxy))))) continue;
+    if (o.y !== undefined && Math.abs((e.y || 0) - o.y) > 2.4 + (e.tall || 0)) continue;
     const d = Math.hypot(e.x - x, e.z - z);
     if (d - e.r > r) continue;
     if (e.proxy || e.multi) bestPart(parts || (parts = new Map()), e, d); else hit.push([e, d]);
@@ -143,9 +144,20 @@ export function hitEnemiesInCircle(x, z, r, dmg, o = {}) {
   if (parts) for (const q of parts.values()) hit.push([q.e, q.d]);
   for (const [e, d] of hit) {
     const fall = o.falloff ? 1 - 0.55 * Math.min(1, d / r) : 1;
-    if (e.hurt(dmg * fall, { fromX: x, fromZ: z, ...o })) out.push(e);
+    if (e.hurt((typeof dmg === 'function' ? dmg(e) : dmg) * fall, { fromX: x, fromZ: z, ...o })) out.push(e);
   }
   return out;
+}
+
+// One blow at one body: of those within reach, the nearest, and of the parts of something larger the most vulnerable.
+export function hitOne(x, z, r, dmg, o = {}) {
+  let best = null, bs = 1e9;
+  for (const e of G.enemies) {
+    if (!e.alive || e.untargetable || (o.y !== undefined && Math.abs((e.y || 0) - o.y) > 2.4 + (e.tall || 0))) continue;
+    const d = Math.hypot(e.x - x, e.z - z) - e.r, s = d - ((e.mul || 1) - 1) * 3;
+    if (d <= r && s < bs) { bs = s; best = e; }
+  }
+  return best && best.hurt(dmg, { fromX: x, fromZ: z, ...o }) ? [best] : [];
 }
 
 // Damage the player if inside a circle. o.ground: only when near the ground (can be jumped).

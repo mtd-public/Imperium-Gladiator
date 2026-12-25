@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.3.0 "Rhythm and Ruin", 25 December 2026
+
+Fights have a rhythm, more directions to come from, and weapons worth fighting for.
+
+**Pacing**
+- Every blow costs stamina. Blows struck in time make a chain of three or four, each weapon with its own, and the
+  last blow is the heaviest. With no stamina left the gladiator swings slowly and weakly.
+- A dodge roll breaks off a swing at any moment. Dodge a blow cleanly and the next attack is a counter: free, and
+  60% harder.
+
+**From above and from below**
+- Attack in the middle of a jump and the gladiator falls on the nearest foe, with a move for each weapon. Spears and
+  guns go straight down from the air.
+- Attack during a roll and it becomes a slide that cuts whoever stands in the way. Guns keep firing on the slide,
+  backwards too, and spears are thrown from it.
+- No shield stops either.
+
+**Epic weapons**
+- Twelve of them, two for each weapon, each with a look and a power of its own: Emberglass burns, Homeward flies back
+  to the hand, the Swarm's bolts hunt.
+- Named rivals carry one and drop it. The sand, the crowd and the armourer sometimes have one, and every run brings
+  at least one.
+- Three new boons: Skyfall, the Low Road and Cadence.
+
+**On-screen buttons**
+- Settings, On-screen buttons: drag any button to move it, resize it with its handle or a pinch, and give it another
+  label. The stick can be resized, and can change sides, and then the buttons follow to the other thumb.
+
 ## 1.2.1 "Dusk & Ember", 25 December 2026
 
 - The screen stays on while someone plays, with a gamepad too, and is allowed to sleep once the game is left alone

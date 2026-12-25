@@ -19,6 +19,7 @@ import './gladiators.js';
 import './beasts.js';
 import './bosses.js';
 import { separate } from './combat.js';
+import { Epic } from './epic.js';
 import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups } from './items.js';
 import { AimLine } from './aim.js';
 import { Plate } from './execute.js';
@@ -27,7 +28,7 @@ import { TitleView } from '../world/titleview.js';
 import { planRun, makeRound, beginRound, updateRound, endRound } from './rounds.js';
 import { TRACKS, rollBoons, rollSupplies } from './upgrades.js';
 import { Profile, STORE, laurelsFor } from './progress.js';
-import { makeWeapon, GRENADES } from '../items/weapons.js';
+import { makeWeapon, rollEpic, GRENADES } from '../items/weapons.js';
 import { UI, resetHudCache } from '../ui/ui.js';
 
 const UP = { x: Math.cos(FAR_ANG), z: Math.sin(FAR_ANG) };   // up-screen on the ground
@@ -118,7 +119,7 @@ export const Game = {
     const s = seed ?? ((Math.random() * 2 ** 31) | 0);
     G.run = {
       seed: s, rng: makeRng(s ^ 0x9e3779b9), rounds: planRun(s), round: 0, boons: [], boonNames: [], boonChoices: 3, reinforced: 0,
-      credits: 0, earned: 0, levels: { health: 0, stamina: 0, weapon: 0, armor: 0, durability: 0 }, lastPay: null,
+      epics: [], credits: 0, earned: 0, levels: { health: 0, stamina: 0, weapon: 0, armor: 0, durability: 0 }, lastPay: null,
       laurels: 0, claims: [],
       stats: { kills: 0, executions: 0, dealt: 0, taken: 0, time: 0, mounts: 0, deflects: 0 },
     };
@@ -140,7 +141,7 @@ export const Game = {
     if (G.round) endRound(G.round);
     const m = G.player.mount;                               // a ridden beast is in no list: it goes with its rider
     if (m) { G.player.mount = null; m.dispose(); }
-    clearEnemies(); clearProjectiles(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
+    clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
     Terrain.clear();
     if (Terrain.mode === 'void' || G.arena.floorTarget !== 0) Terrain.dropFloor(false);
     FX.reset(); Plate.clear(); G.player.exec = null;
@@ -248,9 +249,9 @@ export const Game = {
     if (o.src === 'execute') { mul += 0.6; tag = 'EXECUTED'; perf.flair++; }
     else if (o.src === 'hazard' || o.fell) { mul += 0.5; tag = 'CUNNING'; perf.flair++; }
     else if (p.mount) { mul += 0.25; tag = 'TRAMPLED'; perf.flair++; }
-    else if (o.src === 'plunge') { mul += 0.3; tag = 'FROM ABOVE'; perf.flair++; }
-    else if (o.src === 'spear' || o.src === 'thrown') { mul += 0.3; tag = 'SKEWERED'; perf.flair++; }
     else if (o.src === 'deflect') { mul += 0.5; tag = 'RETURNED'; perf.flair++; }
+    else if (o.way) { mul += 0.3; tag = o.way === 'above' ? 'FROM ABOVE' : 'FROM BELOW'; perf.flair++; }
+    else if (o.src === 'spear' || o.src === 'thrown') { mul += 0.3; tag = 'SKEWERED'; perf.flair++; }
     else if (p.wrath) { mul += 0.2; tag = 'WRATH'; }
     if (!tag && perf.streak >= 2) tag = 'STREAK ×' + (perf.streak + 1);
     perf.streak++;
@@ -262,7 +263,7 @@ export const Game = {
     const p = G.player, perf = rd.perf;
     const vit = 1 - clamp01(perf.taken / (p.maxHp * 0.8));
     const speed = rd.par > 0 ? clamp01(1.5 - rd.t / rd.par) : 1;
-    const flair = Math.min(25, perf.flair * 5 + perf.dodges * 2.5 + perf.deflects * 2.5);
+    const flair = Math.min(25, perf.flair * 5 + perf.dodges * 2.5 + perf.deflects * 2.5 + (perf.counters || 0) * 2.5);
     const score = Math.round(45 * vit + 30 * speed + flair);
     const grade = score >= 85 ? 'S' : score >= 68 ? 'A' : score >= 50 ? 'B' : score >= 32 ? 'C' : 'D';
     const base = 18 + 5 * rd.i + (rd.def.boss ? 120 : 0);
@@ -271,6 +272,7 @@ export const Game = {
     return { grade, score, amount, fromKills, time: rd.t, taken: Math.round(perf.taken), kills: perf.kills, dodges: perf.dodges, deflects: perf.deflects, flair: perf.flair, untouched: perf.taken === 0 };
   },
   weaponClaimed(w) { UI.toast(w.def.name + ' claimed', 'From now on a run can begin with it'); },
+  epicTaken(w) { UI.toast(w.name, w.epic.desc, w.epic); },
   setWrath(on) { UI.setWrath(on); if (on) Crowd.cheer(1); },
 
   togglePause() { if (G.state === 'play' || G.paused) this.setPaused(!G.paused); },
@@ -329,9 +331,10 @@ export const Game = {
         for (const k of G.pickups) if (k.kind === 'credit' && k.hop >= 1) { const dx = p.x - k.x, dz = p.z - k.z, d = Math.hypot(dx, dz) || 1; k.x += (dx / d) * 22 * dt; k.z += (dz / d) * 22 * dt; k.life = Math.max(k.life, 1); }
         // a weapon not yet claimed holds the gate open a while: walk over and take it
         const trophy = Pickups.trophy();
-        if (trophy && this.stateT > 0.8) G.round.objective = 'Claim the ' + trophy.data.weapon.def.name;
+        if (trophy && this.stateT > 0.8) G.round.objective = 'Claim ' + (trophy.data.weapon.epic ? '' : 'the ') + trophy.data.weapon.name;
         else if (!trophy && G.round.objective.startsWith('Claim')) G.round.objective = 'Round survived';
-        if (this.stateT > (trophy ? 16 : 3) && p.raiseT <= 0) { if (G.run.round >= RUN_LENGTH) { this.standDown(); this.setState('victory'); this.finishRun(true); } else this.openArmory(); }
+        else if (!trophy && Pickups.prize()) G.round.objective = Pickups.prize().data.weapon.name + ' lies in the sand';
+        if (this.stateT > (trophy ? 16 : Pickups.prize() ? 8 : 3) && p.raiseT <= 0) { if (G.run.round >= RUN_LENGTH) { this.standDown(); this.setState('victory'); this.finishRun(true); } else this.openArmory(); }
       } else if (s === 'dead') {
         p.update(dt);
         if (this.stateT > 2.4 && !UI.open) this.finishRun(false);
@@ -344,7 +347,7 @@ export const Game = {
       if (s !== 'intro') {
         updateEnemies(dt);
         if (s === 'play') separate();
-        updateProjectiles(dt); updateGrenades(dt); FirePools.update(dt); Hazards.update(dt);
+        updateProjectiles(dt); updateGrenades(dt); Epic.update(dt); FirePools.update(dt); Hazards.update(dt);
       }
       Pickups.update(dt);
       Terrain.update(dt);
@@ -436,7 +439,7 @@ export const Game = {
     else if (G.round.noArms) Pickups.spawn('credit', x, z, { n: 12 }, src);          // no weapons may be thrown into a fist fight
     else if (w && w.maxAmmo && w.ammo < w.maxAmmo * 0.5) Pickups.spawn('clip', x, z, {}, src);
     else if (!p.bag || Math.random() < 0.5) Pickups.spawn('bag', x, z, { type: p.bag ? p.bag.type : pick(Object.keys(GRENADES)), count: 2 }, src);
-    else Pickups.spawn('weapon', x, z, { weapon: makeWeapon(pick(['sword', 'axe', 'spear', 'laser', 'boltgun']), 0.8) }, src);
+    else { const t = pick(['sword', 'axe', 'spear', 'laser', 'boltgun']), E = G.round.i > 2 && Math.random() < 0.3 ? rollEpic(t, G.run.epics) : null; Pickups.spawn('weapon', x, z, { weapon: makeWeapon(t, E ? 1 : 0.8, E), prize: !!E }, src); }
     FX.text(p.x, p.y + 3, p.z, 'A GIFT FROM THE STANDS', 'dim');
   },
 };

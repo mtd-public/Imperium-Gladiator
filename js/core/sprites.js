@@ -43,7 +43,7 @@ function noiseTexture() {
 const four = (a) => [a.deep, a.mid, a.core, a.hot];
 const PALS = {
   fire: four(ACCENT.fire), las: four(ACCENT.las), bolt: four(ACCENT.bolt), foe: four(ACCENT.foe), acid: four(ACCENT.acid),
-  gold: four(ACCENT.gold),
+  gold: four(ACCENT.gold), brood: four(ACCENT.brood), boon: four(ACCENT.boon), vita: four(ACCENT.vita),
   smoke: [0x0c0c0e, 0x25252a, 0x47474f, 0x787882],
   dust: [0x4a4a4f, 0x77777d, 0xa0a0a6, 0xc8c8ce],
   white: [0x9b9ba0, 0xe4e4e8, 0xffffff, 0xffffff],
@@ -557,15 +557,20 @@ const ARC_VERT = /* glsl */`
 attribute vec4 aPos;              // centre, reach
 attribute vec4 aDat;              // direction, width of the arc, which way it runs, age 0..1
 attribute vec4 aExt;              // opacity (below zero: a foe's), seed, inner edge (share of the reach), tilt
-varying vec2 vU; flat varying vec4 vDat; flat varying vec4 vExt; flat varying float vR;
+attribute vec4 aTnt;              // a light of its own (black: none), and whether it stands upright
+varying vec2 vU; flat varying vec4 vDat; flat varying vec4 vExt; flat varying float vR; flat varying vec3 vTnt;
 void main() {
-  vU = position.xy; vDat = aDat; vExt = aExt; vR = aPos.w;
-  float a = aDat.x + aDat.z * (position.x - 0.5) * aDat.y, r = aPos.w * mix(aExt.z, 1.0, position.y);
+  vU = position.xy; vDat = aDat; vExt = aExt; vR = aPos.w; vTnt = aTnt.rgb;
+  float r = aPos.w * mix(aExt.z, 1.0, position.y), a = aDat.x + aDat.z * (position.x - 0.5) * aDat.y;
   vec3 p = aPos.xyz + vec3(cos(a) * r, (position.x - 0.5) * aExt.w * r, sin(a) * r);
+  if (aTnt.w > 0.5) {               // a blow brought down: it runs from overhead to the ground in front
+    float b = 0.5 * aDat.y - position.x * aDat.y + 0.35;
+    p = aPos.xyz + vec3(cos(aDat.x) * cos(b) * r, sin(b) * r, sin(aDat.x) * cos(b) * r);
+  }
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 const ARC_FRAG = /* glsl */`${HEAD}
-varying vec2 vU; flat varying vec4 vDat; flat varying vec4 vExt; flat varying float vR;
+varying vec2 vU; flat varying vec4 vDat; flat varying vec4 vExt; flat varying float vR; flat varying vec3 vTnt;
 void main() {
   float k = vDat.w, u = vU.x, v = vU.y;
   float head = min(1.0, 0.3 + k * 3.4), tail = smoothstep(0.2, 1.0, k) * 0.98;            // drawn in a flash, then eaten from behind
@@ -579,24 +584,27 @@ void main() {
   float ink = ramp(-0.05 / (vR * (1.0 - vExt.z)), f) * ramp(0.955, v);
   float a = max(body, ink * 0.9) * abs(vExt.x);
   if (a < 0.02) discard;
-  gl_FragColor = vec4(mix(vExt.x < 0.0 ? mix(uWarn, uHatch, 0.45) : uWarn, uInk, ink), a);
+  vec3 col = vExt.x < 0.0 ? mix(uWarn, uHatch, 0.45) : uWarn;
+  if (dot(vTnt, vec3(1.0)) > 0.0) { col = mix(vTnt, uWarn, ramp(0.62, v - inner * 0.4)); ink *= 0.5; }      // lit along its edge
+  gl_FragColor = vec4(mix(col, uInk, ink), a);
   #include <colorspace_fragment>
 }`;
 export const Arcs = {
   add(x, y, z, reach, ang, arc, dir, dur, o = {}) {
     if (A.list.length >= MAXA) A.list.shift();
-    const a = { x, y, z, r: reach, ang, arc, dir, t: 0, dur, op: (o.opacity ?? 1) * (o.foe ? -1 : 1), seed: seedOf(), inner: o.inner ?? 0.42, tilt: o.tilt ?? 0 };
+    const a = { x, y, z, r: reach, ang, arc, dir, t: 0, dur, op: (o.opacity ?? 1) * (o.foe ? -1 : 1), seed: seedOf(), inner: o.inner ?? 0.42, tilt: o.tilt ?? 0, c: o.tint === undefined ? null : tint(o.tint), up: o.upright ? 1 : 0 };
     A.list.push(a);
     return a;
   },
   update(dt) {
-    const l = A.list, [p, d, e] = A.set.a;
+    const l = A.list, [p, d, e, n] = A.set.a;
     for (let i = l.length - 1; i >= 0; i--) if ((l[i].t += dt) >= l[i].dur) l.splice(i, 1);
     l.forEach((s, i) => {
       const q = i * 4;
       p[q] = s.x; p[q + 1] = s.y; p[q + 2] = s.z; p[q + 3] = s.r;
       d[q] = s.ang; d[q + 1] = s.arc; d[q + 2] = s.dir; d[q + 3] = s.t / s.dur;
       e[q] = s.op; e[q + 1] = s.seed; e[q + 2] = s.inner; e[q + 3] = s.tilt;
+      n[q] = s.c ? s.c.r : 0; n[q + 1] = s.c ? s.c.g : 0; n[q + 2] = s.c ? s.c.b : 0; n[q + 3] = s.up;
     });
     A.set.send(l.length);
   },
@@ -692,7 +700,7 @@ export function initSprites() {
   B.set = instanced(MAXB + ONCE, ['aPos', 'aDat', 'aExt'], SQUARE, BLOB_VERT, BLOB_FRAG, OPAQUE, 3);
   P.set = instanced(MAXP, ['aPos', 'aDir', 'aCol'], SQUARE, BIT_VERT, BIT_FRAG, OPAQUE, 3);
   W.set = instanced(MAXW, ['aPos', 'aDat', 'aExt'], SQUARE, WARN_VERT, WARN_FRAG, OVERLAY, 2.5);
-  A.set = instanced(MAXA, ['aPos', 'aDat', 'aExt'], [strip, ix], ARC_VERT, ARC_FRAG, OVERLAY, 6);
+  A.set = instanced(MAXA, ['aPos', 'aDat', 'aExt', 'aTnt'], [strip, ix], ARC_VERT, ARC_FRAG, OVERLAY, 6);
   for (const q of [M, B, P, W, A]) gfx.scene.add(q.set.mesh);
 }
 // While the game is held (dt 0), so is the picture.

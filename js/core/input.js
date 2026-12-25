@@ -16,6 +16,7 @@
 import { clamp } from './util.js';
 import { G } from '../state.js';
 import { buttonName, padUse } from './padmap.js';
+import { touchLabel } from './touchmap.js';
 
 export const Input = {
   device: 'kbm',                 // last device used: 'kbm' | 'touch' | 'pad'
@@ -93,7 +94,8 @@ const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0, el: null, knob: null };
 const gesture = { id: null, sx: 0, sy: 0, x: 0, y: 0, t0: 0, decided: null, ax: 0, ay: 0, at: 0, rolledAt: -1e9 };
 const pointers = new Map(); // free-look pointers
 let pinchDist = 0;
-const STICK_R = 58, SWIPE_PX = 34, SWIPE_MS = 220, TAP_MS = 85;
+const stickR = () => 58 * G.settings.touch.stick.s;
+const SWIPE_PX = 34, SWIPE_MS = 220, TAP_MS = 85;
 
 function onPointerDown(e) {
   const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
@@ -112,8 +114,8 @@ function onPointerDown(e) {
     if (e.button === 2) edge.roll = true;
     return;
   }
-  const w = window.innerWidth;
-  if (e.clientX < w * 0.45 && stick.id === null) {
+  const w = window.innerWidth, inset = G.settings.touch.stick.side === 'right' ? w - e.clientX : e.clientX;
+  if (inset < w * 0.45 && stick.id === null) {
     stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = 0; stick.y = 0;
     showStick(true);
   } else if (gesture.id === null) {
@@ -136,7 +138,7 @@ function onPointerMove(e) {
   }
   if (e.pointerId === stick.id) {
     let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
-    const d = Math.hypot(dx, dy);
+    const d = Math.hypot(dx, dy), STICK_R = stickR();
     if (d > STICK_R) { // drag the base along so the thumb never runs out of travel
       stick.ox += (dx / d) * (d - STICK_R); stick.oy += (dy / d) * (d - STICK_R);
       dx = e.clientX - stick.ox; dy = e.clientY - stick.oy;
@@ -177,7 +179,9 @@ function showStick(on) {
   stick.el.style.opacity = on ? '1' : '0';
   if (on) {
     stick.el.style.transform = `translate(${stick.ox}px, ${stick.oy}px)`;
-    stick.knob.style.transform = `translate(${stick.x * STICK_R * 0.8}px, ${-stick.y * STICK_R * 0.8}px)`;
+    const r = stickR() * 0.8;
+    stick.el.style.setProperty('--k', G.settings.touch.stick.s);
+    stick.knob.style.transform = `translate(${stick.x * r}px, ${-stick.y * r}px)`;
   }
 }
 
@@ -359,6 +363,6 @@ export const padButton = (i) => buttonName(i, Input.padName, Input.padStandard);
 export const padGlyph = (action) => padButton(action === 'confirm' ? 0 : action === 'back' ? 1 : G.settings.pad[action]);
 const GLYPH = {
   kbm: { attack: 'J', jump: 'SPACE', roll: 'SHIFT', pickup: 'E', grenade: 'G', ult: 'R', pause: 'ESC', confirm: 'ENTER', back: 'ESC' },
-  touch: { attack: 'TAP', jump: 'JUMP', roll: 'SWIPE', pickup: 'TAKE', grenade: 'BOMB', ult: 'WRATH', pause: 'II', confirm: 'TAP', back: 'BACK' },
+  touch: { attack: 'TAP', roll: 'SWIPE', confirm: 'TAP', back: 'BACK' },        // the rest are buttons, and say what the player has them say
 };
-export const glyph = (action) => (Input.device === 'pad' ? padGlyph(action) : (GLYPH[Input.device] || GLYPH.kbm)[action]) || '';
+export const glyph = (action) => (Input.device === 'pad' ? padGlyph(action) : Input.device === 'touch' && G.settings.touch[action] ? touchLabel(action).toUpperCase() : (GLYPH[Input.device] || GLYPH.kbm)[action]) || '';

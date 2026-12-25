@@ -46,7 +46,8 @@ can get past it. For real protection, put the page behind a login on the host.
 | Pause | Start | II | Esc |
 
 While paused, pan with the right stick, a drag, or W A S D, and zoom with LT and RT, a pinch, or the
-mouse wheel. Every gamepad button and the stick can be changed under **Settings, Gamepad buttons**.
+mouse wheel. Every gamepad button and the stick can be changed under **Settings, Gamepad buttons**; on a phone or
+tablet, **Settings, On-screen buttons** moves, resizes and renames the buttons on the glass.
 
 The game is drawn as pixel art in muted colour, so that fire, shots and glowing eyes are the brightest
 things in it. **Settings, Colour** shows it in black and white instead, where only those keep their colour.
@@ -54,7 +55,10 @@ things in it. **Settings, Colour** shows it in black and white instead, where on
 makes everything lighter or darker.
 
 - **Aim a throw:** hold attack with a spear or an empty gun, and let go to throw.
-- **Plunge:** attack in the air.
+- **Keep a rhythm:** every blow costs stamina. Blows struck in time make a chain, and the last of it is the heaviest.
+- **From above:** attack in a jump to come down on the nearest foe. Spears and guns fire down from the air.
+- **From below:** attack during a roll to slide past and cut whoever is in the way, or to keep firing on the slide.
+- **Counter:** dodge a blow cleanly, and the next attack is free and hits far harder.
 - **Send a bolt back:** with a dagger or sword in hand, attack just as a magenta bolt reaches you. One
   well-timed blow does it; hammering or holding the button does not. Spears, webs and acid cannot be
   turned.
@@ -70,7 +74,8 @@ makes everything lighter or darker.
 3. **Spend credits between rounds** on vitality, stamina, weapon, armour and durability, on repairs and
    supplies, and take one free boon. Credits are paid for every foe and every round, more for clean,
    fast and stylish fighting. They last for the run.
-4. **Face a boss** in round ten: the Devourer or the Imperator's Hand.
+4. **Look out for epic weapons**, which glow: the best rivals carry one, and each has a power of its own.
+5. **Face a boss** in round ten: the Devourer or the Imperator's Hand.
 
 Laurels outlive the run. Spend them in the **Store** on the title screen, on upgrades that are kept.
 
@@ -93,7 +98,7 @@ screen.
 |---|---|
 | `js/config.js` | Version, password hash, sizes, the gladiator's base numbers, the colours of fire and shots |
 | `js/palette.js` | The colours of everything else: one ramp for each material, and the moods of the rounds |
-| `js/items/weapons.js` | Weapons and grenades |
+| `js/items/weapons.js`, `js/game/epic.js` | Weapons, their moves, the epic ones and what they do; grenades |
 | `js/game/roundlist.js` | The forty rounds and the two bosses |
 | `js/game/gladiators.js`, `beasts.js`, `bosses.js` | Enemies: looks, numbers, behaviour |
 | `js/game/upgrades.js`, `progress.js` | Armory, boons, store |

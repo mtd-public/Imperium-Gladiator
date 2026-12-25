@@ -46,12 +46,13 @@ TO PLAY ON A COMPUTER
 2. Double-click index.html. It opens in your browser: Chrome, Edge, Firefox or Safari.
 3. ${word}
 
-It needs no connection and installs nothing. Progress is saved in that browser, for this folder.
+It needs no connection and installs nothing. Progress is saved in that browser.
 
 ON A PHONE OR TABLET
-A phone cannot open the folder by itself. Put everything in it on a web host with an https
-address (as an HTML game on itch.io, for instance: upload this zip as it is), open that address
-on the phone, and choose Add to Home Screen. From then on it plays without a connection.
+A phone cannot open the folder by itself. Put everything in it on your own web space with an
+https address, open that address on the phone, and choose Add to Home Screen. From then on it
+plays without a connection. (Sites that show a game in a frame, such as itch.io, take this zip
+as it is, but there it plays only online.)
 
 CONTROLS             Keyboard and mouse     Gamepad        Touch
 Move                 W A S D or arrows      Left stick     Left thumb

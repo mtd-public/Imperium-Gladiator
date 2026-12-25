@@ -19,14 +19,14 @@ const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _d = new THREE.Vector3
 
 // What they wear (dyes of palette.js), the commonest first.
 const CLOTH = ['tyrian', 'tyrian', 'indigo', 'indigo', 'rag', 'rag', 'slate', 'rust', 'shark'];
-// Three silhouettes: hooded penitent, gaunt noble in a crooked hat, squat brute.
+// Three silhouettes: a mourner in a slack cowl, gaunt noble in a crooked hat, squat brute.
 const SHOULDER = [[0.2, 0.86], [0.15, 0.95], [0.27, 0.7]];
 function bodyGeo(kind) {
   const g = new Geo({ dye: 'each' });
   if (kind === 0) {
     g.cyl(0.13, 0.31, 0.95, 6, { p: [0, 0.475, 0], v: [0.12, 0.3] });
     g.sph(0.2, 6, 4, { p: [0, 1.06, -0.03], v: 0.24 });
-    g.cone(0.17, 0.5, 5, { p: [0, 1.36, -0.1], r: [-0.35, 0, 0], v: 0.24 });
+    g.sweep([[0.02, 1.16, -0.05], [0.12, 1.3, -0.07], [0.27, 1.3, -0.08], [0.36, 1.17, -0.06], [0.3, 1.07, -0.04]], (t) => 0.13 * (1 - t) + 0.03, { sides: 4, v: 0.24 });     // the slack of the cowl, hanging to one side
     g.sph(0.13, 5, 4, { p: [0, 1.04, 0.1], v: 0.62, dye: 'pallor' });
     for (const s of [-1, 1]) g.box(0.045, 0.06, 0.03, { p: [s * 0.05, 1.06, 0.215], v: 0, dye: 'ink' });
   } else if (kind === 1) {

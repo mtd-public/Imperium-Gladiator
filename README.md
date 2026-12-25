@@ -15,7 +15,13 @@ python3 -m http.server 8000
 ```
 
 Then open <http://localhost:8000>. Opening `index.html` straight from disk does not work, because
-browsers refuse to load JavaScript modules that way.
+browsers refuse to load JavaScript modules that way. For a copy that does open with a double-click, pack one:
+
+```bash
+node tools/zip.mjs
+```
+
+This writes `imperium-gladiator-<version>.zip`, to hand on or to upload to a web host as it is.
 
 **The password is `imperium`.** To change it:
 

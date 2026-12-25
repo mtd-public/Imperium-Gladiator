@@ -523,7 +523,12 @@ export const Pickups = {
 // A weapon / supply scatter used by rounds and dying enemies. (Credits are paid directly, not dropped.)
 export function dropLoot(x, z, o = {}) {
   const from = { x, y: (o.y ?? 0) + 1, z };
-  const at = () => { const a = Math.random() * TAU, d = rand(0.8, 1.8); return [x + Math.cos(a) * d, z + Math.sin(a) * d]; };
+  const lava = Terrain.flood.type === 'lava', dry = (px, pz) => !lava || Terrain.heightAt(px, pz) >= 0.3;
+  const at = () => {
+    for (let k = 0; k < 9; k++) { const a = Math.random() * TAU, d = rand(0.8, 1.8), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (dry(px, pz)) return [px, pz]; }
+    if (dry(x, z)) return [x, z];
+    const b = Terrain.nearestSafe(x, z), c = b && Terrain.centreOf(b); return c ? [c.x, c.z] : [x, z];          // over the lava nobody would see its ring
+  };
   if (o.weapon) { const [px, pz] = at(); Pickups.spawn('weapon', px, pz, { weapon: o.weapon, trophy: !!o.trophy }, { from }); }
   if (o.vial) { const [px, pz] = at(); Pickups.spawn('vial', px, pz, {}, { from }); }
   if (o.bag) { const [px, pz] = at(); Pickups.spawn('bag', px, pz, o.bag, { from }); }

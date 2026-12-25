@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 "Dusk & Ember", 23 December 2026
+## 1.2.0 "Dusk & Ember", 25 December 2026
 
 The game is in colour, under a new name plate, and the spiders are no longer of this world.
 
@@ -18,7 +18,8 @@ The game is in colour, under a new name plate, and the spiders are no longer of 
 - The spiders are now Widows: a cage of ribs on eight arms that end in hands, a cracked mask that splits open, and
   a lit belly in which their young are asleep.
 - One great eye is drawn across the floor of the pit. The black spires are heavier, and the moon stands behind them.
-- Rivals wear one cloth for each trade, so an executioner can be told from a gunner at a glance. The Imperator's
+- Rivals wear one cloth for each trade, so an executioner can be told from a gunner at a glance. Knife fighters
+  hide behind a painted mask and a fool's cowl, and firebrands burn candles on their hats. The Imperator's
   Hand stands over twice the gladiator's height.
 - Everyone has a patch of shade under them, which shows how high they are and where a jump comes down. Raised
   stones have a pale edge all the way round.
@@ -43,6 +44,12 @@ The game is in colour, under a new name plate, and the spiders are no longer of 
 - On an upright phone a foe with a bolt gun could wait outside the picture for ten seconds.
 - A fall in the void could end on a turret's stone.
 - A finger that scrolled Settings past a volume line changed the volume.
+- In a low window the top of the armory could hang out of reach. On a small phone held sideways, four boons to
+  choose from pushed the prices out of the picture.
+- What foes dropped on the lava islands could land in the lava, where its ring was hidden.
+
+**For handing on**
+- `node tools/zip.mjs` packs a build that opens with a double-click.
 
 ## 1.1.4, 23 December 2026
 

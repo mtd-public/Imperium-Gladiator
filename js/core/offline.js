@@ -27,7 +27,7 @@ export const Offline = {
   },
 
   async begin() {
-    const sw = attempt(() => window.isSecureContext && window.top === window && navigator.serviceWorker, null);
+    const sw = attempt(() => location.protocol !== 'file:' && window.isSecureContext && window.top === window && navigator.serviceWorker, null);        // a folder on a disk is offline as it is
     if (!sw) return;
     const set = (o) => { Object.assign(this, o); this.onChange(); };
     if (this.state === 'off') {

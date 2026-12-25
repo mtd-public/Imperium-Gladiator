@@ -25,7 +25,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 const stack = [];          // open screens, top last: { name, node, onBack, focusables(), focus }
 let D = null;              // cached HUD nodes
-let bannerT = 0, toastT = 0, last = {};
+let bannerT = 0, toastT = 0, last = {}, hushed = '', hushT = 0;
 const CALM = 600;
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 10;      // 1 in a small window; the display grows with a large one (css/style.css)
 
@@ -228,7 +228,7 @@ export const UI = {
         </div>
       </div>
       </div>
-      <div class="version"><button type="button" class="link small" data-a="install" hidden><i class="plus"></i>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button><span>Version ${VERSION} · ${esc(BUILD_NAME)}</span><span data-offline></span></div>
+      <div class="version"><button type="button" class="link small" data-a="install" hidden><i class="plus"></i>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button><span>Version ${VERSION} · ${esc(BUILD_NAME)}</span><span data-offline></span><span data-hush>${hushed}</span></div>
     </div>`;
     wire(n, { play: () => UI.actions.play(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
     UI.push('title', n, { focus: n.querySelector('[data-a="play"]') });
@@ -258,6 +258,20 @@ export const UI = {
       if (s.name === 'title') { show('install', Offline.possible && !Offline.installed); show('update', Offline.update); UI.wordmark(); }
       if (s.name === 'install') show('go', Offline.offered);
     }
+  },
+
+  // Browsers let a page be heard only once it has been touched, and a gamepad does not touch it: say so, for as long as it is true.
+  hush() {
+    const t = performance.now();
+    if (t < hushT) return;
+    hushT = t + 800;
+    const mute = Input.device === 'pad' && G.settings.master > 0, hand = navigator.userActivation;
+    if (mute && Audio.asleep && (!hand || hand.hasBeenActive)) Audio.unlock();
+    const line = mute && Audio.asleep ? (Offline.phone ? 'Touch the screen once for sound' : 'Click once for sound') : '';
+    if (line === hushed) return;
+    hushed = line;
+    for (const q of document.querySelectorAll('[data-hush]')) q.textContent = line;
+    if (UI.top === 'title') UI.wordmark();
   },
 
   // ---- onto the Home Screen ----
@@ -359,7 +373,7 @@ export const UI = {
       : Input.device === 'touch' ? 'Drag to pan · pinch to zoom' : 'Drag or WASD to pan · wheel or + / − to zoom';
     n.innerHTML = `<div class="panel pause-panel">
       <h2>Paused — Round ${roman(G.round ? G.round.i : 1)}</h2>
-      <p>${hint}</p>
+      <p>${hint}</p><p data-hush>${hushed}</p>
       <div class="menu inline">
         <button type="button" class="btn small primary" data-a="resume">Resume</button>
         <button type="button" class="btn small" data-a="recentre">Recentre</button>

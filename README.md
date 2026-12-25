@@ -23,7 +23,7 @@ node tools/zip.mjs
 
 This writes `imperium-gladiator-<version>.zip`, to hand on or to upload to a web host as it is.
 
-**The password is `imperium`.** To change it:
+The game asks for a password. To change it:
 
 ```bash
 node tools/set-password.mjs "new password"

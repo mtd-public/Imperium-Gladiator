@@ -5,6 +5,7 @@ import { initGfx, applyPigment, render, resize } from './core/gfx.js';
 import { Pixels } from './core/pixels.js';
 import { initInput, pollInput, endFrame } from './core/input.js';
 import { Audio } from './core/audio.js';
+import { Awake } from './core/awake.js';
 import { Game } from './game/game.js';
 import { Profile } from './game/progress.js';
 import { warmUp } from './game/warm.js';
@@ -26,10 +27,13 @@ export async function start(report) {
   Offline.onChange = () => UI.offline();
   Offline.begin();
 
-  document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') Game.setPaused(true); });
-  const unlock = () => Audio.unlock();
-  window.addEventListener('pointerdown', unlock);
-  window.addEventListener('keydown', unlock);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) Audio.unlock();
+    else if (G.state === 'play') Game.setPaused(true);
+  });
+  // sound and a lit screen are given only to a hand: some browsers count it when it comes down, others when it lifts
+  const hand = (e) => { Audio.unlock(e); Awake.tick(true); };
+  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, hand);
 
   const q = new URLSearchParams(location.search);
   if (q.has('debug')) (await import('./debug.js')).initDebug(Game, q);
@@ -44,6 +48,7 @@ export async function start(report) {
     pollInput(realDt);
     if (G.debug && G.debug.pre) G.debug.pre(realDt);
     Game.update(realDt);
+    Awake.tick(); UI.hush();
     render();
     endFrame();
   };

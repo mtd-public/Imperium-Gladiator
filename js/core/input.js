@@ -19,6 +19,7 @@ import { buttonName, padUse } from './padmap.js';
 
 export const Input = {
   device: 'kbm',                 // last device used: 'kbm' | 'touch' | 'pad'
+  used: 0,                       // and when, on the page's clock
   move: { x: 0, y: 0 },          // screen space: x right, y up
   attackHeld: false, grenadeHeld: false,
   attack: false, roll: false, rollDir: null, jump: false, pickup: false, grenade: false, ult: false, pause: false,
@@ -42,6 +43,7 @@ let kbAttack = false, mouseAttack = false, padAttack = false, touchAttack = fals
 let kbBomb = false, padBomb = false, touchBomb = false;
 
 function setDevice(d) {
+  Input.used = performance.now();
   if (Input.device !== d) {
     Input.device = d;
     document.body.dataset.device = d;

@@ -1,11 +1,13 @@
 // Procedural audio: every sound is synthesised with WebAudio — no asset files.
-// Call Audio.unlock() from a user gesture before anything can play.
+// Call Audio.unlock() from a user gesture before anything can play, and whenever one comes: phones stop the sound at will.
 
 import { G } from '../state.js';
 import { rand } from './util.js';
 
 let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
 let ambient = null;
+let clock = -1, moved = 0;                       // the sound's own clock, and when it last moved
+let tried = 0, fails = 0, restarts = 0;
 
 function ensure() {
   if (ctx) return true;
@@ -23,8 +25,18 @@ function ensure() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const mine = ctx;       // a call or an alarm is over: go on by yourself, if the phone lets you
+  ctx.onstatechange = () => { if (ctx === mine && ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) ctx.resume().catch(() => {}); };
   Audio.applyVolumes();
   return true;
+}
+// Begin again with a new sound engine: one that a phone has cut off can stay dumb for good.
+function restart() {
+  const had = !!ambient;
+  ctx.close().catch(() => {});
+  ctx = ambient = null; clock = -1; moved = performance.now();
+  for (const k in lastPlayed) delete lastPlayed[k];
+  if (ensure() && had) Audio.startAmbient();
 }
 
 // one enveloped oscillator
@@ -119,9 +131,18 @@ const SOUNDS = {
 const lastPlayed = {};
 
 export const Audio = {
-  unlock() {
+  // nothing can be heard: not allowed yet, stopped by a call or another app ("interrupted"), or "running" with its clock standing still
+  get asleep() { return !ctx || ctx.state !== 'running' || performance.now() - moved > 1500; },
+  unlock(e) {
     if (!ensure()) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (!this.asleep) { fails = restarts = 0; return; }
+    const now = performance.now();
+    if (e && e.isTrusted && e.type !== 'pointerdown' && now - tried > 600) {      // a hand asked for it, more than once
+      tried = now;
+      if (++fails > 2 && restarts < 3) { fails = 0; restarts++; restart(); if (!ctx) return; }
+    }
+    const c = ctx, go = () => c.resume();
+    (c.state === 'running' ? c.suspend().then(go) : go()).catch(() => {});
   },
   applyVolumes() {
     if (!ctx) return;
@@ -163,6 +184,7 @@ export const Audio = {
   },
   // called every frame: schedules choir chords and follows crowd excitement
   tick(realDt, excitement = 0, tense = 0) {
+    if (!ctx || ctx.state !== 'running' || ctx.currentTime !== clock) { moved = performance.now(); clock = ctx ? ctx.currentTime : -1; }
     if (!ctx || !ambient || ctx.state !== 'running') return;
     ambient.crowd.gain.setTargetAtTime(0.045 + excitement * 0.16, ctx.currentTime, 0.2);
     ambient.timer -= realDt;

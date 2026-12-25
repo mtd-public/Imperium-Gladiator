@@ -1,14 +1,14 @@
 // Imperium Gladiator — global configuration and tuning.
 // Bump VERSION on every release; it is shown on the title screen and in Settings.
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 export const BUILD_DATE = '2026-12-25';
 export const BUILD_NAME = 'Dusk & Ember';
 
 // SHA-256 of the boot password (lower-cased, trimmed). Change with:
 //   node tools/set-password.mjs "new password"
 // This is a client-side gate: it keeps casual visitors out, it is not real security.
-export const PASS_HASH = '5aabe6e0fc76d252fa6cf1ddbbe79298da4914af6b576d46d140c616abdcd878';
+export const PASS_HASH = 'c3fe382906e96ea2a02742a9ccaa05ae30632f62bfcb630787cebde0edc50f85';
 
 export const TAU = Math.PI * 2;
 

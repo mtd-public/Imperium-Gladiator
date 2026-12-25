@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 "Dusk & Ember", 25 December 2026
+
+- The screen stays on while someone plays, with a gamepad too, and is allowed to sleep once the game is left alone
+- Sound comes back by itself after a call, an alarm or another app, or at the next touch where a phone insists on one
+- With only a gamepad in hand, the title and the pause menu say when the browser is waiting for a touch before it
+  lets the game be heard
+- A new password. The README and the zip's read-me no longer give it.
+
 ## 1.2.0 "Dusk & Ember", 25 December 2026
 
 The game is in colour, under a new name plate, and the spiders are no longer of this world.

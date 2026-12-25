@@ -38,13 +38,12 @@ for (const f of list) sum.update(f + '\0').update(files.get(f));
 const sw = String(read('sw.js')).replace(/const STAMP = [\s\S]*?\n\/\/ end/, () => `const STAMP = '${sum.digest('hex').slice(0, 12)}';\nconst FILES = [\n${list.map((f) => `  './${f}',`).join('\n')}\n];\n// end`);
 files.set('sw.js', Buffer.from(sw));
 
-const word = createHash('sha256').update('imperium').digest('hex') === get('PASS_HASH') ? 'The password is: imperium' : 'It asks for a password.';
 files.set('READ ME.txt', Buffer.from(`IMPERIUM GLADIATOR  ${version} "${get('BUILD_NAME')}"
 
 TO PLAY ON A COMPUTER
 1. Unpack the whole zip. Do not open the game from inside it.
 2. Double-click index.html. It opens in your browser: Chrome, Edge, Firefox or Safari.
-3. ${word}
+3. It asks for a password. Whoever gave you this zip knows it.
 
 It needs no connection and installs nothing. Progress is saved in that browser.
 

@@ -248,7 +248,8 @@ body.paused #touch-buttons, body.paused #stick { display: none !important; }
 .btn.update { --edge: var(--gold); color: var(--gold); }
 .btn.update.focus { color: var(--on-key); }
 .version { margin-top: 1.4rem; font: 500 1.4rem/1.4 var(--text); color: var(--mid); text-align: center; }
-.version [data-offline]:empty { display: none; }
+.version [data-offline]:empty, [data-hush]:empty { display: none; }
+.version [data-hush], .panel p[data-hush] { color: var(--gold); }
 /* a line of text that can be chosen: no box, a diamond beside it */
 .link { position: relative; min-height: 4.6rem; padding: 0 0.2rem; background: none; border: 0; color: var(--bone); font-weight: 800; font-size: 2rem; letter-spacing: 0.03em; text-align: left; white-space: nowrap; cursor: pointer; outline: none; text-shadow: 0 1px 0.2rem #000; }
 .link::before { content: ''; position: absolute; left: -1.9rem; top: 50%; width: 0.9rem; height: 0.9rem; margin-top: -0.4rem; background: var(--gold); transform: rotate(45deg) scale(0); transition: transform 0.12s; }

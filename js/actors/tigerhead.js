@@ -137,7 +137,7 @@ export function tigerHead(g, I, B) {
       }
       for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) g.octa(0.011, { p: on(0.74 + k * 0.034, 6 - r * 17 - k * 3, 0.002), v: DARK, ink: 0, sm: false });
       // the ruff: layered blades of fur, sweeping back from the cheek to the throat
-      const tuft = (z, d, dir, L, r, v, curl = 0.14) => {
+      const tuft = (z, d, dir, L, r, v, curl = 0.02) => {
         const p = on(z, d, -0.03), l = Math.hypot(...dir), u = dir.map((q) => (q / l) * L);
         g.sweep([p, [p[0] + s * u[0] * 0.35, p[1] + u[1] * 0.4, p[2] + u[2] * 0.3], [p[0] + s * u[0] * 0.72, p[1] + u[1] * 0.75, p[2] + u[2] * 0.68], [p[0] + s * u[0], p[1] + u[1] + curl * L, p[2] + u[2]]],
           (t) => r * (1 - t) * (0.75 + 0.9 * t) + 0.004, { sides: 5, flat: [1, 0.42], up: [0, 1, 0], v, sm: false, ink: 0.8 });

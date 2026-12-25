@@ -7,7 +7,7 @@
   --boss: #8a70c4; --boss-lit: #cfbef2; --ember: #ffc96b;
   --key: #f3e6c4; --on-key: #17120c;            /* what is chosen: a plate of old ivory */
   --line: #5d5369; --shade: 9, 6, 15; --lag: #ffd9c4;
-  --display: 'Imperium Thorn', 'Cinzel', Georgia, serif;      /* names of things that matter */
+  --display: 'Federo', 'Cinzel', Georgia, serif;      /* names of things that matter */
   --caps: 'Cinzel', 'Trajan Pro', Georgia, serif;             /* labels, buttons, numbers */
   --text: 'Alegreya', Georgia, 'Times New Roman', serif;      /* sentences */
   --frame: 2px;                                 /* how thick a drawn line is */
@@ -353,9 +353,9 @@ body.arranging .tbtn { opacity: 1; animation: none; }
 .controls div { display: flex; align-items: center; justify-content: space-between; gap: 1.4rem; min-height: 3.8rem; border-bottom: 1px solid rgba(255, 255, 255, 0.09); font-size: 1.4rem; font-weight: 800; }
 .controls div > span:first-child { color: var(--pale); }
 .controls div > span:last-child { text-align: right; font: 500 1.6rem/1.25 var(--text); color: var(--bone); }
-.tips { columns: 3; column-gap: 3rem; margin-top: 1.6rem; }
+.tips { columns: 3; column-gap: 3rem; margin-top: 0.9rem; }
 @media (max-width: 1100px) { .controls { grid-template-columns: 1fr 1fr; } .tips { columns: 2; } }
-.panel .tips p { break-inside: avoid; margin: 0 0 1.1rem; text-align: left; }
+.panel .tips p { break-inside: avoid; margin: 0 0 0.75rem; text-align: left; }
 .tips b { color: var(--gold) !important; }
 
 /* what can be bought: the name over what it does, the price over how much of it is owned */

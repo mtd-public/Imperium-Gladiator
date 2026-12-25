@@ -5,7 +5,7 @@
 import { THREE, Geo, MAT, gfx, cam, setDim, setMood, updateLights, updateCamera, glowSprite, hue, faded } from '../core/gfx.js';
 import { Pixels } from '../core/pixels.js';
 import { CAM, FAR_ANG } from '../config.js';
-import { clamp01, makeRng, smooth, TAU } from '../core/util.js';
+import { clamp01, smooth, TAU } from '../core/util.js';
 import { Profile } from '../game/progress.js';
 
 const S2 = Math.SQRT1_2, UP_Y = Math.sqrt(2 / 3), UP_G = 1 / Math.sqrt(3);      // what a metre of height, and one of ground, is worth on the screen
@@ -36,17 +36,12 @@ function makeBeam() {
   return m;
 }
 
-// What they stand on: a black outcrop, level on top, with crooked thorns about its rim that lean in toward them.
+// What they stand on: a round platform of black chrome in three steps, a line of gold let into the top one.
 function makeRock() {
-  const g = new Geo({ dye: 'spire' }), rng = makeRng(23), n = 15, R = 15.5;
-  const edge = (a, k = 1) => R * k * (1 + 0.16 * Math.sin(a * 3 + 1.1) + 0.1 * Math.sin(a * 5 + 2.6) + 0.05 * Math.sin(a * 9));
-  g.shell((u, a) => { const k = u < 1 ? u : 1 - (u - 1) * 0.3, y = u < 1 ? 0.5 * Math.sin(a * 4 + u * 7) * u * u : -(u - 1) * 13; return [Math.cos(-a) * edge(a, k), y, Math.sin(-a) * edge(a, k)]; }, [3, 2, 1.3, 1.02, 1, 0.7, 0.4, 0.02], n * 2, { v: [0.02, 0.09] });
-  for (let i = 0; i < 17; i++) {
-    const a = (i / 17) * TAU + rng.range(-0.12, 0.12), k = rng.range(0.86, 1.0), x = Math.cos(a) * edge(-a, k), z = Math.sin(a) * edge(-a, k), front = (x + z) / 28;
-    const h = rng.range(3, 7.5) * (front > 0.35 ? 0.45 : 1), pts = [];
-    for (let j = 0; j <= 7; j++) { const q = j / 7, bend = q * q * h * 0.42; pts.push([x - Math.cos(a) * bend, q * h - q * q * q * h * 0.16, z - Math.sin(a) * bend]); }
-    g.sweep(pts, (q) => (0.62 + h * 0.07) * (1 - q) ** 1.1 + 0.03, { sides: 5, v: [0.02, 0.12] });
-  }
+  const g = new Geo({ dye: 'spire' });
+  for (const [r, y, h] of [[13.2, -0.35, 0.7], [15.4, -1.2, 1.0], [18.4, -2.6, 1.8]]) { g.cyl(r, r, h, 48, { p: [0, y, 0], v: [0.03, 0.12] }); g.cyl(r + 0.02, r + 0.02, 0.12, 48, { p: [0, y + h / 2 - 0.05, 0], v: 0.24 }); }
+  for (const [r, w, v, dye] of [[11.6, 0.13, 0.34, 'brass'], [10.9, 0.05, 0.2, 'spire'], [6.2, 0.07, 0.3, 'brass']]) g.torus(r, w, 4, 56, { p: [0, 0.0, 0], r: [Math.PI / 2, 0, 0], v, dye });
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; g.box(0.16, 0.05, 4.2, { p: [Math.sin(a) * 8.6, 0.01, Math.cos(a) * 8.6], r: [0, a, 0], v: 0.13 }); }
   return g.mesh(MAT.toon, false);
 }
 
@@ -82,7 +77,7 @@ export const TitleView = {
     this.dress(p);
     beam.visible = rock.visible = pool.visible = true;
     gfx.big = SIZE; Pixels.both = 0.3;
-    setMood('moon'); setDim(0.5); gfx.dim = 0.503;      // at once: the next frame settles it
+    setMood('dusk'); setDim(0.5); gfx.dim = 0.503;      // at once: the next frame settles it
   },
   leave(p) {
     if (!this.on) return;

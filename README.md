@@ -1,6 +1,6 @@
 # Imperium Gladiator
 
-A gothic space gladiator game for phones, tablets and computers. Ten random rounds in the pit, a boss at
+A space gladiator game for phones, tablets and computers. Ten random rounds in the pit, a boss at
 the end, and a gladiator who starts with bare fists and no armour, all under one enormous Eye.
 
 It is a plain web page: no build step, no server code, no outside requests. Three.js and the fonts are
@@ -102,7 +102,7 @@ screen.
 | `js/game/roundlist.js` | The forty rounds and the two bosses |
 | `js/game/gladiators.js`, `beasts.js`, `bosses.js` | Enemies: looks, numbers, behaviour |
 | `js/game/upgrades.js`, `progress.js` | Armory, boons, store |
-| `js/world/` | The arena, the crowd, the ground |
+| `js/world/` | The arena, the crowd, the ground, the desert and its sky |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |
 | `css/style.css` | Menus and the display over the arena |
 
@@ -125,6 +125,6 @@ For testing, `index.html?debug` puts a small toolkit in the browser's console as
 
 ## Licences
 
-Three.js is under the MIT licence (`vendor/three.LICENSE`). The lettering, Imperium Thorn, is made
-from Metal Mania; with Cinzel and Alegreya it is under the SIL Open Font License (`vendor/fonts.LICENSE`). All models, effects, sounds and music are made in
-code, for this game.
+Three.js is under the MIT licence (`vendor/three.LICENSE`). The typefaces Federo (from which the
+title lettering is set), Cinzel and Alegreya are under the SIL Open Font License (`vendor/fonts.LICENSE`). All models,
+effects, sounds and music are made in code, for this game.

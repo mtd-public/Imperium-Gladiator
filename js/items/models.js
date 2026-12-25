@@ -67,12 +67,13 @@ const BUILDERS = {
     for (const z of [0.0, 0.14]) g.cyl(0.032, 0.032, 0.03, 6, { p: [0, 0, z], r: X90, v: 0.14, ink: 0, dye: 'leather' });                  // grip binding
     g.cone(0.04, 0.16, 4, { p: [0, 0, -0.83], r: [-Math.PI / 2, 0, 0], v: 0.6 });
   },
-  // Guns are not tools here but creatures: a snout of ringed horn grown out of a lit gland, and a curled tail to hold
+  // Guns are not tools here but creatures: a snout of ringed horn grown out of a lit gland, and a ribbed stock to hold
   // it by. The gland glows in the colour of what it spits: the gladiator's own in their hand (and on the sand, waiting
   // to be taken), magenta in the hands of the Imperium.
   laser(g, acc = ACCENT.las, [body, fit, grip] = ['iron', 'bone', 'husk']) {
     g.dye = fit;
-    g.sweep([[0, 0.05, 0.12], [0, -0.03, 0.03], [0, -0.13, 0.0], [0, -0.23, -0.05], [0, -0.27, -0.14], [0, -0.21, -0.2], [0, -0.16, -0.15]], (t) => 0.05 * (1 - t) ** 0.7 + 0.011, { sides: 6, v: [0.4, 0.22], dye: grip });
+    g.sweep([[0, 0.05, 0.12], [0, -0.04, 0.03], [0, -0.15, -0.01], [0, -0.27, -0.06]], (t) => 0.046 - 0.01 * t, { sides: 6, v: [0.4, 0.22], dye: grip, capB: true });
+    g.sweep([[0, 0.05, 0.02], [0, 0.06, -0.12], [0, 0.03, -0.26]], (t) => 0.036 + 0.026 * t, { sides: 6, v: [0.36, 0.22], dye: grip, capB: true });
     g.loft([[0, 0.05, 0.0, 0.03], [0, 0.055, 0.08, 0.072], [0, 0.055, 0.24, 0.068], [0, 0.05, 0.42, 0.04], [0, 0.05, 0.72, 0.024], [0, 0.05, 0.81, 0.034], [0, 0.05, 0.88, 0.078]], { n: 16, sides: 8, v: 0.42, dye: body, capA: true, capB: true });
     for (let k = 0; k < 4; k++) g.torus(0.047 - k * 0.006, 0.013, 4, 8, { p: [0, 0.05, 0.43 + k * 0.09], v: 0.8, ink: 0.5 });
     g.sph(0.07, 8, 6, { p: [0, 0.13, 0.15], s: [0.86, 0.9, 1.7], c: acc.core, ink: 0.6 });                  // the gland
@@ -86,7 +87,7 @@ const BUILDERS = {
   boltgun(g, A = ACCENT.bolt, [body, fit, grip] = ['iron', 'brass', 'husk']) {
     g.dye = fit;
     g.sweep([[0, 0.02, 0.14], [0, -0.09, 0.05], [0, -0.2, 0.02], [0, -0.28, -0.03]], (t) => 0.056 * (1 - t) ** 0.6 + 0.013, { sides: 6, v: [0.4, 0.22], dye: grip });
-    g.sweep([[0, 0.05, 0.06], [0, 0.09, -0.1], [0, 0.06, -0.24], [0, -0.05, -0.32], [0, -0.16, -0.28], [0, -0.17, -0.18], [0, -0.1, -0.15], [0, -0.06, -0.2]], (t, i) => (0.088 * (1 - t) ** 0.7 + 0.014) * (i % 2 ? 1.1 : 0.94), { sides: 7, v: [0.5, 0.26], dye: grip });   // rolled up behind like a ram's horn
+    g.sweep([[0, 0.05, 0.04], [0, 0.07, -0.08], [0, 0.06, -0.2], [0, 0.02, -0.32], [0, -0.01, -0.4]], (t, i) => (0.062 + 0.04 * t) * (i % 2 ? 1.12 : 0.92), { sides: 7, v: [0.46, 0.26], dye: grip, capB: true });      // a ribbed stock, butted against the shoulder
     g.loft([[0, 0.05, 0.0, 0.06], [0, 0.05, 0.12, 0.112], [0, 0.05, 0.32, 0.116], [0, 0.055, 0.5, 0.078], [0, 0.06, 0.66, 0.058], [0, 0.06, 0.78, 0.074], [0, 0.06, 0.92, 0.155]], { n: 18, sides: 9, v: 0.32, dye: body, capA: true, capB: true });
     for (let k = 0; k < 4; k++) g.torus(0.118 - Math.max(0, k - 2) * 0.02, 0.016, 4, 10, { p: [0, 0.05, 0.12 + k * 0.105], v: 0.72, ink: 0.5 });       // ribs
     g.torus(0.15, 0.022, 4, 12, { p: [0, 0.06, 0.925], v: 0.85 });
@@ -111,10 +112,9 @@ const BUILDERS = {
   shield(g) { // worn on the forearm, face along +X
     g.dye = 'brass';
     g.cyl(0.43, 0.43, 0.05, 12, { r: [0, 0, Math.PI / 2], s: [1, 1, 1], v: 0.6 });                      // the rim
-    g.cyl(0.37, 0.39, 0.04, 12, { p: [0.03, 0, 0], r: [0, 0, -Math.PI / 2], v: 0.24, ink: 0, dye: 'indigo' });       // the dished face, with a spiral painted on it
-    const coil = [];
-    for (let i = 0; i <= 26; i++) { const a = 0.6 + i * 0.4, r = 0.13 + 0.215 * (i / 26); coil.push([0.054, Math.cos(a) * r, Math.sin(a) * r]); }
-    g.sweep(coil, (t) => 0.014 + 0.017 * t, { sides: 4, v: 0.8, ink: 0, dye: 'bone' });
+    g.cyl(0.37, 0.39, 0.04, 12, { p: [0.03, 0, 0], r: [0, 0, -Math.PI / 2], v: 0.24, ink: 0, dye: 'indigo' });       // the dished face, with rings let into it, one inside the other
+    for (const [r, w, v] of [[0.32, 0.017, 0.8], [0.235, 0.013, 0.62]]) g.torus(r, w, 4, 20, { p: [0.054, 0, 0], r: [0, Math.PI / 2, 0], v, ink: 0, dye: 'bone' });
+    for (let k = 0; k < 8; k++) { const a = (k + 0.5) * Math.PI / 4, c = Math.cos(a), q = Math.sin(a); g.seg([0.056, c * 0.13, q * 0.13], [0.056, c * 0.22, q * 0.22], 0.014, 0.014, 4, { v: 0.7, ink: 0, dye: 'brass' }); }
     g.sph(0.12, 7, 5, { p: [0.05, 0, 0], s: [0.8, 1, 1], v: 0.85 });                                    // the boss
     g.cone(0.05, 0.2, 4, { p: [0.17, 0, 0], r: [0, 0, -Math.PI / 2], v: 0.9 });                         // and its spike
   },

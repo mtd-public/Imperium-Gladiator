@@ -1,8 +1,8 @@
 // The colours of the world.
 //
 // Everything is modelled in greys. A dye is a hand-mixed ramp that says which colour each grey becomes once
-// the light has fallen on it, from the deepest shadow (0) to the brightest light (100): shadows lean to violet,
-// lights to old ivory. gfx.js looks every pixel up in the ramp of its surface as the very last step, so the
+// the light has fallen on it, from the deepest shadow (0) to the brightest light (100): shadows lean to a deep
+// blue-green, lights to apricot and cream, as in a desert at the end of the day. gfx.js looks every pixel up in the ramp of its surface as the very last step, so the
 // picture can be shown in black and white at any moment: it is there, underneath.
 //
 // The rule that holds it together: the world is muted, and nothing in it is as saturated as a fire, a shot,
@@ -10,51 +10,51 @@
 
 // name: { grey in per cent: colour }. The first two are fixed: the line round a figure, and whatever was given no dye.
 export const DYES = {
-  ink:     { 0: 0x07040d, 30: 0x3b3350, 100: 0xe9e2ea },
-  slate:   { 0: 0x09070f, 12: 0x211c2d, 24: 0x413a4e, 36: 0x60596b, 48: 0x7e7888, 60: 0x9e96a4, 74: 0xc5bac3, 88: 0xecddd8, 100: 0xfff6e7 },
+  ink:     { 0: 0x05060c, 30: 0x2a3444, 100: 0xe8ebe2 },
+  slate:   { 0: 0x07080f, 12: 0x1a202c, 24: 0x343f4c, 36: 0x52606a, 48: 0x728085, 60: 0x939f9d, 74: 0xbcc2b4, 88: 0xe7dfca, 100: 0xfff6e2 },
 
   // ---- the arena ----
-  stone:   { 0: 0x080710, 9: 0x201e34, 18: 0x3c3c59, 32: 0x565c76, 45: 0x707c93, 60: 0x8e9ea7, 78: 0xbecabf, 100: 0xf8f5de },
-  sand:    { 0: 0x0a0710, 12: 0x241b2d, 24: 0x493a4b, 36: 0x705a57, 48: 0x967a63, 60: 0xb69a7a, 74: 0xd5bd97, 88: 0xf0dfb9, 100: 0xfff7da },                 // warm, but rose rather than yellow: skin, brass and torchlight must not sink into it
-  wall:    { 0: 0x090711, 12: 0x1f1c2f, 24: 0x3e3a53, 36: 0x5b5972, 48: 0x78798e, 60: 0x9599a7, 74: 0xb4bfbf, 88: 0xe1e2d1, 100: 0xfcf8df },
-  stand:   { 0: 0x0a070f, 12: 0x231b2c, 24: 0x44394e, 36: 0x63586b, 48: 0x837686, 60: 0xa295a1, 74: 0xcab9b6, 88: 0xeadfd0, 100: 0xfef7e1 },
-  spire:   { 0: 0x05040b, 6: 0x0d0b18, 12: 0x1b1a2e, 24: 0x363a54, 36: 0x4f5c76, 48: 0x6a7f92, 60: 0x86a0a9, 74: 0xaac4c0, 88: 0xd6e5d2, 100: 0xf7f9df },
-  basalt:  { 0: 0x060409, 11: 0x261b24, 22: 0x43353e, 34: 0x5e4d56, 48: 0x786869, 74: 0xaa9993, 100: 0xe8dccf },                                               // burnt rock: no orange of its own, the lava throws that
-  bone:    { 0: 0x0a070f, 12: 0x241b2a, 24: 0x463949, 36: 0x695761, 48: 0x897673, 60: 0xa69786, 74: 0xc8bca0, 88: 0xebe0c0, 100: 0xfef7dc },
-  chalk:   { 0: 0x09070f, 12: 0x1f1c2c, 24: 0x3f3b51, 36: 0x5f5c75, 48: 0x7d7b94, 60: 0x9a9cb2, 74: 0xbcbdcd, 88: 0xe0e1e6, 100: 0xf9f7f2 },                 // the bone the Imperium wears: cold, so that ivory is the gladiator's
-  brass:   { 0: 0x0c060e, 12: 0x2b1821, 24: 0x543534, 36: 0x785641, 48: 0x967750, 60: 0xb19763, 74: 0xd1bb83, 88: 0xefe0ad, 100: 0xfff8d5 },
-  iron:    { 0: 0x07060f, 12: 0x181a2c, 26: 0x343c54, 42: 0x5a687e, 60: 0x8c9dab, 80: 0xc6d2d2, 100: 0xfaffff },
-  husk:    { 0: 0x0a060e, 12: 0x241a29, 24: 0x46323f, 36: 0x694e55, 48: 0x8a6c68, 60: 0xa98d7c, 74: 0xcab396, 88: 0xe8d9b8, 100: 0xfbf3d6 },
-  rust:    { 0: 0x0d060d, 12: 0x2b1923, 24: 0x543537, 36: 0x79524a, 48: 0x9c715e, 60: 0xba9176, 74: 0xd7b798, 88: 0xf0dec1, 100: 0xfff7de },
-  wood:    { 0: 0x0c060e, 12: 0x291a24, 24: 0x4e373a, 36: 0x70564d, 48: 0x907562, 60: 0xae9579, 74: 0xd0ba96, 88: 0xede0bf, 100: 0xfff7dc },
-  window:  { 0: 0x1a0f1a, 40: 0x7c5440, 70: 0xcf9f5a, 100: 0xffe09c },
-  eyeball: { 0: 0x0b060f, 12: 0x251b29, 24: 0x4a3846, 36: 0x6d565b, 48: 0x8d756d, 60: 0xa89684, 74: 0xc8bca0, 88: 0xeae1c0, 100: 0xfff7d9 },
-  iris:    { 0: 0x090615, 12: 0x20193f, 24: 0x3f3470, 36: 0x5f50a0, 48: 0x806cca, 60: 0x9a86e6, 74: 0xb3a0f8, 88: 0xc5b5ff, 100: 0xd2c4ff },
-  gaze:    { 0: 0x090a24, 25: 0x1d2268, 55: 0x3d48b4, 80: 0x6b78e6, 100: 0xb9c4ff },                                                // the iris of the Eye: a cold blue-violet, bluer than the light in the Widow
-  planet:  { 0: 0x0a0611, 12: 0x241a31, 24: 0x463754, 36: 0x6a5471, 48: 0x8c7389, 60: 0xaf919e, 74: 0xd5b6b3, 88: 0xf4dcca, 100: 0xfff7df },
+  stone:   { 0: 0x060a12, 9: 0x142430, 18: 0x274350, 32: 0x41636b, 45: 0x608482, 60: 0x88a699, 78: 0xc0cfb0, 100: 0xfbf4d6 },
+  sand:    { 0: 0x090b14, 12: 0x1c2234, 24: 0x3f3c4d, 36: 0x80604f, 48: 0xae845f, 60: 0xd0a676, 74: 0xe8c890, 88: 0xf7e3b8, 100: 0xfff8dc },                 // warm, but rose rather than yellow: skin, brass and torchlight must not sink into it
+  wall:    { 0: 0x05080b, 12: 0x121d20, 24: 0x263a39, 36: 0x425852, 48: 0x657968, 60: 0x8c987c, 74: 0xb9ba95, 88: 0xe3dcb3, 100: 0xfef5d6 },
+  stand:   { 0: 0x090a10, 12: 0x1b1e29, 24: 0x39363f, 36: 0x5d504f, 48: 0x847060, 60: 0xaa9174, 74: 0xcdb48f, 88: 0xecd8b2, 100: 0xfff5da },
+  spire:   { 0: 0x03050a, 6: 0x07111b, 12: 0x0f202e, 24: 0x203b4a, 36: 0x365a69, 48: 0x557d86, 60: 0x7aa09b, 74: 0xa9c6b1, 88: 0xdde6c4, 100: 0xfff6dc },
+  basalt:  { 0: 0x060509, 11: 0x231c26, 22: 0x3e343e, 34: 0x5a4c55, 48: 0x756767, 74: 0xa99992, 100: 0xe8dccf },                                               // burnt rock: no orange of its own, the lava throws that
+  bone:    { 0: 0x080a10, 12: 0x1f202b, 24: 0x403d47, 36: 0x64595c, 48: 0x877769, 60: 0xa7977c, 74: 0xcbbd97, 88: 0xeee0ba, 100: 0xfff7dc },
+  chalk:   { 0: 0x07090f, 12: 0x1a212c, 24: 0x384350, 36: 0x586670, 48: 0x788689, 60: 0x99a5a2, 74: 0xbdc5bb, 88: 0xe2e4d8, 100: 0xfaf7ec },                 // the bone the Imperium wears: cold, so that ivory is the gladiator's
+  brass:   { 0: 0x0b080c, 12: 0x2a1d1e, 24: 0x533b28, 36: 0x7e5c34, 48: 0xa47c43, 60: 0xc39c58, 74: 0xe0c17c, 88: 0xf6e4ad, 100: 0xfffbdb },
+  iron:    { 0: 0x060810, 12: 0x15202d, 26: 0x2f4353, 42: 0x556e7b, 60: 0x88a0a7, 80: 0xc4d3cd, 100: 0xfafff8 },
+  husk:    { 0: 0x07070c, 12: 0x1a1d2b, 24: 0x31374b, 36: 0x575264, 48: 0x7d6e75, 60: 0x9a8f8f, 74: 0xcab396, 88: 0xe8d9b8, 100: 0xfbf3d6 },
+  rust:    { 0: 0x0a070d, 12: 0x231b26, 24: 0x453843, 36: 0x6d5456, 48: 0x947368, 60: 0xb09382, 74: 0xd7b798, 88: 0xf0dec1, 100: 0xfff7de },
+  wood:    { 0: 0x08070d, 12: 0x1c1d29, 24: 0x363c4e, 36: 0x5d5962, 48: 0x837773, 60: 0x9f978e, 74: 0xd0ba96, 88: 0xede0bf, 100: 0xfff7dc },
+  window:  { 0: 0x141016, 40: 0x7c5440, 70: 0xcf9f5a, 100: 0xffe09c },
+  eyeball: { 0: 0x040714, 12: 0x0a1534, 24: 0x122a62, 36: 0x1b428c, 48: 0x285cb0, 60: 0x3d78cc, 74: 0x6a9ee2, 88: 0xa6cbf4, 100: 0xe6f6ff },
+  iris:    { 0: 0x050a16, 12: 0x0f2340, 24: 0x1b4270, 36: 0x2b63a0, 48: 0x4084c4, 60: 0x5ea2dc, 74: 0x88c2ee, 88: 0xb8defa, 100: 0xe4f6ff },
+  gaze:    { 0: 0x040a1e, 25: 0x0e3470, 55: 0x2f7fc8, 80: 0x7cc4f0, 100: 0xdcf6ff },                                                // the iris of the Eye: a cold blue-violet, bluer than the light in the Widow
+  planet:  { 0: 0x07111c, 12: 0x15303f, 24: 0x2c5560, 36: 0x4f7c80, 48: 0x82a294, 60: 0xb9bf9c, 74: 0xe6cfa0, 88: 0xf8e4b8, 100: 0xfff8de },
 
   // ---- flesh and dress. The first three belong to the gladiator, and to nobody else in the world ----
-  tan:     { 0: 0x10050b, 12: 0x331821, 24: 0x633638, 36: 0x91574b, 48: 0xba795f, 60: 0xd89b75, 74: 0xedc098, 88: 0xfae2c0, 100: 0xfff7de },
+  tan:     { 0: 0x0c060b, 12: 0x281b25, 24: 0x4f3a45, 36: 0x815a59, 48: 0xaf7b6a, 60: 0xcc9d83, 74: 0xedc098, 88: 0xfae2c0, 100: 0xfff7de },
   hero:    { 0: 0x02090f, 12: 0x031922, 24: 0x062e38, 36: 0x08444d, 48: 0x0e5c62, 60: 0x1a7577, 74: 0x2b908e, 88: 0x4aaaa3, 100: 0x74bfb4 },                 // darker than its greys, so that his white cloth comes out turquoise and not mint
-  hair:    { 0: 0x0d060c, 12: 0x281b22, 24: 0x4d383a, 36: 0x6f564e, 48: 0x907564, 60: 0xaf947d, 74: 0xd0b99c, 88: 0xeedfc2, 100: 0xfff7de },
-  skin:    { 0: 0x0f070e, 12: 0x2c1a26, 24: 0x533a44, 36: 0x795a5e, 48: 0x9b7b76, 60: 0xb99b8d, 74: 0xd6bda8, 88: 0xefdfc8, 100: 0xfef6e0 },
-  pallor:  { 0: 0x0a070f, 12: 0x211c2c, 24: 0x413a4d, 36: 0x61586a, 48: 0x827783, 60: 0xa39699, 74: 0xc6bbb2, 88: 0xe9e0ce, 100: 0xfef7e1 },
-  leather: { 0: 0x0e060c, 12: 0x2b1922, 24: 0x523637, 36: 0x75544a, 48: 0x96735e, 60: 0xb49377, 74: 0xd3b999, 88: 0xefdfc2, 100: 0xfff7de },
+  hair:    { 0: 0x08070c, 12: 0x1b1e29, 24: 0x363d4e, 36: 0x5c5963, 48: 0x837774, 60: 0xa09691, 74: 0xd0b99c, 88: 0xeedfc2, 100: 0xfff7de },
+  skin:    { 0: 0x0c080e, 12: 0x241c29, 24: 0x453d4d, 36: 0x6e5c68, 48: 0x937c7e, 60: 0xb09d98, 74: 0xd6bda8, 88: 0xefdfc8, 100: 0xfef6e0 },
+  pallor:  { 0: 0x07080d, 12: 0x191e2d, 24: 0x313e56, 36: 0x545b75, 48: 0x78798d, 60: 0x9698a8, 74: 0xc6bbb2, 88: 0xe9e0ce, 100: 0xfef7e1 },
+  leather: { 0: 0x0b070c, 12: 0x231b25, 24: 0x433943, 36: 0x6a5656, 48: 0x8e7468, 60: 0xab9483, 74: 0xd3b999, 88: 0xefdfc2, 100: 0xfff7de },
   crimson: { 0: 0x13040b, 12: 0x3c0d1e, 24: 0x6e2235, 36: 0x9c3b48, 48: 0xc15b5c, 60: 0xdb8174, 74: 0xeeae96, 88: 0xfddabe, 100: 0xfff7de },
   tyrian:  { 0: 0x0b0611, 12: 0x251933, 24: 0x48325c, 36: 0x6b4e82, 48: 0x8b6ca0, 60: 0xab8db8, 74: 0xceb3cf, 88: 0xf4dbdd, 100: 0xfff6e3 },
-  indigo:  { 0: 0x060810, 12: 0x191d32, 24: 0x343c59, 36: 0x4f5b7c, 48: 0x6b7b9a, 60: 0x899ab4, 74: 0xaebfce, 88: 0xd5e4e2, 100: 0xf7f8e8 },
-  verdigris: { 0: 0x060a12, 12: 0x12212b, 26: 0x2a4450, 42: 0x4d6a72, 58: 0x7b9696, 76: 0xb0c4b6, 100: 0xeff4da },
-  rag:     { 0: 0x0a070d, 12: 0x231c27, 24: 0x463943, 36: 0x6a5856, 48: 0x887869, 60: 0xa59781, 74: 0xc8bc9f, 88: 0xeae0c2, 100: 0xfef7de },
+  indigo:  { 0: 0x06080e, 12: 0x161e2f, 24: 0x2c3e5a, 36: 0x485d80, 48: 0x667ca0, 60: 0x819bbe, 74: 0xaebfce, 88: 0xd5e4e2, 100: 0xf7f8e8 },
+  verdigris: { 0: 0x060a10, 12: 0x13202d, 26: 0x2a4455, 42: 0x4b6a79, 58: 0x7596a3, 76: 0xb0c4b6, 100: 0xeff4da },
+  rag:     { 0: 0x07080c, 12: 0x1a1e2b, 24: 0x333d52, 36: 0x595b68, 48: 0x7d7a79, 60: 0x989995, 74: 0xc8bc9f, 88: 0xeae0c2, 100: 0xfef7de },
 
   // ---- the beasts ----
-  tiger:   { 0: 0x08050f, 10: 0x1b1330, 22: 0x3a3057, 36: 0x625a82, 52: 0x9089a6, 68: 0xbdb6bf, 84: 0xe2dccb, 100: 0xfffae4 },
-  gum:     { 0: 0x11050a, 12: 0x321620, 24: 0x5f2d39, 36: 0x8a4850, 48: 0xae6767, 60: 0xcb877e, 74: 0xe5b19f, 88: 0xf8dbc5, 100: 0xfff7df },
-  shark:   { 0: 0x050812, 10: 0x0e1728, 22: 0x223448, 36: 0x415768, 52: 0x6d8290, 68: 0xa3aeb0, 84: 0xd3d5c6, 100: 0xf8f6e2 },
-  pearl:   { 0: 0x07050f, 8: 0x130f2a, 18: 0x2a2352, 30: 0x4c437c, 45: 0x71709e, 60: 0x94a5b6, 74: 0xc3cdc4, 88: 0xf0e6d8, 100: 0xfffaf0 },      // grey-violet, then green, then cream: what mother-of-pearl does
-  porcelain: { 0: 0x120a1c, 20: 0x3e3056, 40: 0x7a6a8c, 60: 0xb9a9b4, 80: 0xecdcd2, 100: 0xfffaf0 },
-  worm:    { 0: 0x0a070f, 12: 0x241b2c, 24: 0x47394a, 36: 0x6a5760, 48: 0x8b776f, 60: 0xaa9880, 74: 0xccbd9a, 88: 0xecdfbc, 100: 0xfffbdd },
-  abyss:   { 0: 0x05040f, 5: 0x0f0c28, 12: 0x1c1c42, 24: 0x363a72, 42: 0x5a68a4, 64: 0x94aac4, 100: 0xeef4ea },
-  maw:     { 0: 0x10050d, 6: 0x3c0f24, 14: 0x651c36, 30: 0x984052, 48: 0xbd6670, 62: 0xd58c86, 80: 0xefbaa6, 100: 0xffe8d2 },
+  tiger:   { 0: 0x06060c, 10: 0x131627, 22: 0x2b3552, 36: 0x5a5568, 52: 0x927a74, 68: 0xcba383, 84: 0xecd2a6, 100: 0xfff6da },
+  gum:     { 0: 0x0d060b, 12: 0x271924, 24: 0x4b3242, 36: 0x7a4c5a, 48: 0xa3696f, 60: 0xbf8989, 74: 0xe5b19f, 88: 0xf8dbc5, 100: 0xfff7df },
+  shark:   { 0: 0x05080e, 10: 0x0e1724, 22: 0x213449, 36: 0x3d5770, 52: 0x688399, 68: 0xa3aeb0, 84: 0xd3d5c6, 100: 0xf8f6e2 },
+  pearl:   { 0: 0x05060b, 8: 0x0e1120, 18: 0x202744, 30: 0x424777, 45: 0x6972a1, 60: 0x8ca6c2, 74: 0xc3cdc4, 88: 0xf0e6d8, 100: 0xfffaf0 },      // grey-violet, then green, then cream: what mother-of-pearl does
+  porcelain: { 0: 0x0c0c17, 20: 0x2d3552, 40: 0x706c91, 60: 0xabacc4, 80: 0xecdcd2, 100: 0xfffaf0 },
+  worm:    { 0: 0x07080d, 12: 0x1a1e2d, 24: 0x343e55, 36: 0x595a6f, 48: 0x7f797d, 60: 0x9c9a94, 74: 0xccbd9a, 88: 0xecdfbc, 100: 0xfffbdd },
+  abyss:   { 0: 0x04050a, 5: 0x0c0e1d, 12: 0x171f36, 24: 0x2d3e64, 42: 0x5669a3, 64: 0x94aac4, 100: 0xeef4ea },
+  maw:     { 0: 0x0c060d, 6: 0x2d1325, 14: 0x4d233b, 30: 0x85455b, 48: 0xb16978, 62: 0xd58c86, 80: 0xefbaa6, 100: 0xffe8d2 },
 
   // ---- things that shine of themselves: only the end of the ramp counts ----
   vitae:   { 0: 0x1c0610, 40: 0x7e1c38, 75: 0xe0566a, 100: 0xffa39a },
@@ -68,7 +68,7 @@ export const DYES = {
   bane:    { 0: 0x05030c, 15: 0x120a26, 35: 0x241446, 55: 0x43265c, 72: 0x704068, 86: 0xc58060, 100: 0xffd596 },
 
   // ---- smoke, dust, vapour ----
-  smoke:   { 0: 0x09070f, 12: 0x211c2d, 36: 0x60596b, 50: 0x847b8c, 74: 0xc5bac3, 100: 0xfff0e4 },
+  smoke:   { 0: 0x07080d, 12: 0x191e2d, 36: 0x535c76, 50: 0x7a7d96, 74: 0xc5bac3, 100: 0xfff0e4 },
 };
 
 // Dyes that belong to the gladiator. A mood touches them only lightly, so that the same person walks through every
@@ -76,23 +76,25 @@ export const DYES = {
 export const OWN = ['tan', 'hero', 'hair'];
 
 // A mood leans every ramp the same way, the shadows towards one colour and the lights towards another. k: how far
-// (0..1). sky: what lies behind everything, and haze: what drifts in it. rim: the thin light along the upper edge of a figure.
+// (0..1). What lies behind everything is a desert seen from the air: sky (overhead), far (along the horizon) and land.
+// haze: what drifts in the air. rim: the thin light along the upper edge of a figure.
 export const MOODS = {
-  plain:  { shade: 0x3a2a5a, light: 0xf2dfae, k: 0, sky: 0x15131f, haze: 0x2e2740, rim: 0xffe9bd },
-  sand:   { shade: 0x2c2468, light: 0xffe6bc, k: 0.13, sky: 0x171527, haze: 0x342a4c, rim: 0xffe6b0 },                 // late dusk: ivory light, ink-violet shade
-  moon:   { shade: 0x1a2c5e, light: 0xd2ecdc, k: 0.40, sky: 0x101a2a, haze: 0x2a3a50, rim: 0xd8f4ea },                 // moonlit slate
-  gas:    { shade: 0x123a32, light: 0xd4e2a4, k: 0.64, sky: 0x0d1d18, haze: 0x2c4038, rim: 0xe2f7b4 },                 // bottle-green air
-  lava:   { shade: 0x40142f, light: 0xf0d0c2, k: 0.52, sky: 0x1c0f18, haze: 0x40242f, rim: 0xffc98a },                 // burnt plum; the only orange is the lava
-  void:   { shade: 0x182660, light: 0xc6d0f2, k: 0.56, sky: 0x0a0c20, haze: 0x1f2b56, rim: 0xc9dcff },                 // ultramarine, the round out of a dream
-  night:  { shade: 0x06224e, light: 0xb0d0ee, k: 0.70, sky: 0x060a18, haze: 0x161f40, rim: 0xc4dcff },
-  gore:   { shade: 0x4c1040, light: 0xf2b8c0, k: 1.1, sky: 0x1c0a22, haze: 0x4a2048, rim: 0xffd2c8 },                  // the inside of a throat
-  throne: { shade: 0x201a5a, light: 0xffd896, k: 0.8, sky: 0x181020, haze: 0x40283a, rim: 0xffe2a4 },                 // candle gold and night blue
-  wrath:  { sky: 0x120222, haze: 0x3a0e2c, rim: 0xffd27a },                                                            // only the air: the rest is printed in `wine` and `bane`
+  plain:  { shade: 0x1c3350, light: 0xffe8c0, k: 0, sky: 0x12333f, far: 0xb88468, land: 0x5b4148, haze: 0x35504f, rim: 0xffe9bd },
+  sand:   { shade: 0x14365a, light: 0xffe2b0, k: 0.13, sky: 0x17525e, far: 0xeaa67a, land: 0x8d5a55, haze: 0x3f5f5c, rim: 0xffe9b8 },                 // the last of the day: apricot light, blue-green shade
+  dusk:   { shade: 0x0f3450, light: 0xffd8a4, k: 0.30, sky: 0x0f3d4c, far: 0xe88f68, land: 0x74464e, haze: 0x3a5a5c, rim: 0xffdca0 },                 // the title
+  moon:   { shade: 0x173a5a, light: 0xd8ecd2, k: 0.36, sky: 0x0f2f44, far: 0x6fb0a4, land: 0x2d4f58, haze: 0x2c4c56, rim: 0xe0f4de },                 // turquoise stone in a clear evening
+  gas:    { shade: 0x123f34, light: 0xdce6a0, k: 0.62, sky: 0x12382c, far: 0xa8b45e, land: 0x3c5238, haze: 0x33503a, rim: 0xe8f7ac },                 // bottle-green air
+  lava:   { shade: 0x34142e, light: 0xf0ccb8, k: 0.50, sky: 0x1c1420, far: 0x8c4448, land: 0x3c2028, haze: 0x40282f, rim: 0xffc98a },                 // burnt plum; the only orange is the lava
+  void:   { shade: 0x102c6a, light: 0xd6d4f0, k: 0.52, sky: 0x101c50, far: 0xc88ca8, land: 0x35407c, haze: 0x28407a, rim: 0xd4e4ff },                 // ultramarine and rose, the round out of a dream
+  night:  { shade: 0x06264c, light: 0xaed2e6, k: 0.70, sky: 0x050c1a, far: 0x1c4c62, land: 0x0c1c2c, haze: 0x142c42, rim: 0xc4e2ee },
+  gore:   { shade: 0x40103c, light: 0xf6bcb2, k: 1.05, sky: 0x220c20, far: 0x9a4656, land: 0x44202e, haze: 0x4a2444, rim: 0xffd2c0 },                  // the inside of a throat
+  throne: { shade: 0x123040, light: 0xffd68c, k: 0.75, sky: 0x122630, far: 0xd49a4c, land: 0x5a3e30, haze: 0x3c3c30, rim: 0xffe2a0 },                 // gold in the dark
+  wrath:  { sky: 0x120222, far: 0x7c2440, land: 0x2c0a26, haze: 0x3a0e2c, rim: 0xffd27a },                                                            // only the air: the rest is printed in `wine` and `bane`
 };
 
 // The interface.
 export const INK = {
-  line: '#5d5369', mid: '#9c93a3', pale: '#c4bbb0', bone: '#efe7d4', veil: 'rgba(9, 6, 15, 0.84)',
+  line: '#4f5f66', mid: '#93a09f', pale: '#c8c2ae', bone: '#f3e9d0', veil: 'rgba(6, 9, 15, 0.84)',
 };
 // What the numbers and bars of the interface say with a colour (all white in black and white).
 export const TONES = {

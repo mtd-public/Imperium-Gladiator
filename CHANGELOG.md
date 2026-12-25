@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.4.0 "Chrome and Sand", 25 December 2026
+
+The whole game has been redrawn, inspired by David Lynch's *Dune*, H. R. Giger and Moebius. The curls, crooked spires,
+painted grins and thorny lettering are gone.
+
+**The arena**
+- It stands in a desert now: a banded, ringed world in an apricot sky, table mountains, needles of rock, long dunes.
+- Eight straight towers of black chrome stand round the Eye. The Eye itself is blue in blue, in a tall golden cowl on
+  a column of vertebrae.
+- New gates with ribbed doors, a new throne, two great bronze heads with their eyes shut, woven hangings, and pillars
+  of fire built like spines.
+- The Eye is let into the stone floor in gold and turquoise. On sand it lies half buried under ripples blown by the wind.
+- The crowd wears flat hats, high collars and desert wrappings.
+
+**The fighters**
+- Every rival has a new helmet: a visor, a headsman's iron plate, a desert veil, a smelter's mask, an iron muzzle. The
+  Champion wears a bone mask in the same golden cowl as the Eye.
+- The Widow has a long black skull, a white face with its eyes shut, and straight spurs. The tiger is the colour of the
+  sand, with a blade of bone on its tail.
+
+**The title**
+- New lettering for the title and the rounds, a new picture behind the password, and a new icon for the Home Screen.
+- The black and white picture is still in Settings, Colour.
+
 ## 1.3.0 "Rhythm and Ruin", 25 December 2026
 
 Fights have a rhythm, more directions to come from, and weapons worth fighting for.

@@ -18,33 +18,32 @@ const _m = new THREE.Matrix4(), _am = new THREE.Matrix4(), _q = new THREE.Quater
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _d = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
 
 // What they wear (dyes of palette.js), the commonest first.
-const CLOTH = ['tyrian', 'tyrian', 'indigo', 'indigo', 'rag', 'rag', 'slate', 'rust', 'shark'];
-// Three silhouettes: a mourner in a slack cowl, gaunt noble in a crooked hat, squat brute.
+const CLOTH = ['rust', 'rust', 'rag', 'rag', 'indigo', 'verdigris', 'verdigris', 'slate', 'husk', 'tyrian'];
+// Three silhouettes: a pilgrim under a wide flat hat, a courtier in a tall ribbed collar, and a dweller of the deep desert,
+// wrapped to the eyes, with a hose from the nose.
 const SHOULDER = [[0.2, 0.86], [0.15, 0.95], [0.27, 0.7]];
 function bodyGeo(kind) {
   const g = new Geo({ dye: 'each' });
   if (kind === 0) {
-    g.cyl(0.13, 0.31, 0.95, 6, { p: [0, 0.475, 0], v: [0.12, 0.3] });
-    g.sph(0.2, 6, 4, { p: [0, 1.06, -0.03], v: 0.24 });
-    g.sweep([[0.02, 1.16, -0.05], [0.12, 1.3, -0.07], [0.27, 1.3, -0.08], [0.36, 1.17, -0.06], [0.3, 1.07, -0.04]], (t) => 0.13 * (1 - t) + 0.03, { sides: 4, v: 0.24 });     // the slack of the cowl, hanging to one side
-    g.sph(0.13, 5, 4, { p: [0, 1.04, 0.1], v: 0.62, dye: 'pallor' });
-    for (const s of [-1, 1]) g.box(0.045, 0.06, 0.03, { p: [s * 0.05, 1.06, 0.215], v: 0, dye: 'ink' });
+    g.cyl(0.13, 0.31, 0.95, 7, { p: [0, 0.475, 0], v: [0.14, 0.34] });
+    g.sph(0.17, 6, 5, { p: [0, 1.06, 0.02], v: 0.6, dye: 'skin' });
+    g.box(0.24, 0.045, 0.05, { p: [0, 1.08, 0.165], v: 0, dye: 'ink' });
+    g.cyl(0.25, 0.29, 0.05, 9, { p: [0, 1.2, -0.02], v: 0.27 });
+    g.cyl(0.13, 0.17, 0.2, 8, { p: [0, 1.31, -0.02], v: 0.2 });
   } else if (kind === 1) {
-    g.cyl(0.09, 0.2, 1.06, 5, { p: [0, 0.53, 0], v: [0.12, 0.28] });
-    g.cyl(0.25, 0.1, 0.13, 6, { p: [0, 1.02, 0], v: 0.4, dye: 'bone' });         // ruff
-    g.sph(0.175, 6, 5, { p: [0, 1.24, 0.02], v: 0.68, dye: 'pallor' });
-    for (const s of [-1, 1]) g.box(0.075, 0.095, 0.03, { p: [s * 0.068, 1.26, 0.17], v: 0, dye: 'ink' });
-    g.box(0.13, 0.018, 0.03, { p: [0, 1.15, 0.165], v: 0.05, dye: 'ink' });       // stitched mouth
-    g.cyl(0.26, 0.26, 0.03, 8, { p: [0, 1.4, 0], r: [0.08, 0, 0.12], v: 0.14 });  // brim
-    g.cyl(0.12, 0.16, 0.52, 6, { p: [0.05, 1.66, -0.02], r: [0.08, 0, 0.2], v: 0.16 });
-    g.cyl(0.165, 0.165, 0.07, 6, { p: [0.015, 1.46, -0.005], r: [0.08, 0, 0.2], v: 0.3 });
+    g.cyl(0.11, 0.24, 1.06, 6, { p: [0, 0.53, 0], v: [0.12, 0.32] });
+    g.box(0.07, 0.9, 0.04, { p: [0, 0.55, 0.17], r: [-0.12, 0, 0], v: 0.5, dye: 'brass' });
+    g.cyl(0.28, 0.12, 0.42, 9, { p: [0, 1.18, -0.06], v: [0.1, 0.34] });           // the collar, wider than the head
+    g.sph(0.17, 7, 6, { p: [0, 1.32, 0.03], s: [0.9, 1.15, 0.95], v: 0.68, dye: 'pallor' });
+    for (const s of [-1, 1]) g.box(0.06, 0.03, 0.03, { p: [s * 0.065, 1.34, 0.185], v: 0, dye: 'ink' });
+    g.cyl(0.1, 0.15, 0.2, 7, { p: [0, 1.53, 0], v: 0.36, dye: 'brass' });
   } else {
-    g.cyl(0.2, 0.37, 0.8, 6, { p: [0, 0.4, 0], v: [0.14, 0.32] });
-    g.sph(0.2, 6, 5, { p: [0, 0.98, 0.03], v: 0.58, dye: 'skin' });
-    g.cyl(0.075, 0.075, 0.03, 8, { p: [-0.07, 1.01, 0.21], r: [Math.PI / 2, 0, 0], v: 0.8, dye: 'bone' }); // one big staring eye
-    g.box(0.03, 0.03, 0.03, { p: [-0.07, 1.01, 0.23], v: 0, dye: 'ink' });
-    g.box(0.05, 0.035, 0.03, { p: [0.08, 1.0, 0.215], v: 0, dye: 'ink' });
-    for (let i = -1; i <= 1; i++) g.cone(0.06, 0.26, 4, { p: [i * 0.1, 1.24, -0.02], r: [0, 0, -i * 0.35], v: 0.05, dye: 'hair' });
+    g.cyl(0.2, 0.37, 0.8, 7, { p: [0, 0.4, 0], v: [0.12, 0.3] });
+    g.sph(0.21, 7, 5, { p: [0, 0.99, 0], v: 0.38 });
+    g.box(0.24, 0.075, 0.06, { p: [0, 1.02, 0.18], v: 0.5, dye: 'skin' });
+    for (const s of [-1, 1]) g.box(0.05, 0.04, 0.03, { p: [s * 0.06, 1.02, 0.215], v: 1.0, dye: 'iris' });          // blue in blue
+    g.seg([0.02, 0.96, 0.23], [0.16, 0.72, 0.2], 0.03, 0.03, 4, { v: 0.12, dye: 'spire' });
+    g.cyl(0.29, 0.24, 0.12, 7, { p: [0, 0.79, 0], v: 0.24 });
   }
   return g.build();
 }

@@ -1,6 +1,7 @@
-// The arena set: a pit of light in a black colosseum, under six black spires and the Eye.
-// Tall architecture stands only on the far (up-screen) side, so the camera always has a clear view of the pit; the
-// near side is a low black rim with a chain. What stands round the pit is nearly black: the light belongs to the fight.
+// The arena set: a pit of light in a machine of black chrome and tarnished gold, under eight towers and the Eye.
+// Everything here is straight, heavy and symmetrical: bundled pipes, ribs, nested arches. Tall architecture stands only
+// on the far (up-screen) side, so the camera always has a clear view of the pit; the near side is a low rim with a
+// conduit laid along it. What stands round the pit is nearly black: the light belongs to the fight.
 
 import { THREE, Geo, MAT, gfx, tint, archShape, archFrameShape, glowSprite, firelit, dyed, dyeId, faded, toned, setMood } from '../core/gfx.js';
 import { Lights, Bits, SPARK, standingFire } from '../core/sprites.js';
@@ -81,25 +82,30 @@ function buildFloor(A) {
   A.floor = floor; A.floorMat = mat;
   A.floorGroup.add(floor);
 
-  // Four pyres standing in the pit: cover, landmarks and light. Each is a hand that holds a bowl of fire.
+  // Four pyres standing in the pit: cover, landmarks and light. Each is a stack of vertebrae in black chrome, held between
+  // four pipes, with a wide bronze dish of fire on top.
   const g = new Geo({ dye: 'wall' });
   for (let i = 0; i < 4; i++) {
     const th = FAR_ANG + Math.PI / 4 + i * (Math.PI / 2);
     const [x, z] = pol(th, PYRE_R);
     A.pyres.push({ x, z, r: 1.05 });
-    g.at([x, 0, z], [0, yawIn(th) + i * 0.9, 0], (g) => {
-      g.cyl(1.0, 1.3, 0.34, 9, { p: [0, 0.17, 0], v: [0.12, 0.3] });
-      g.cyl(0.66, 0.9, 0.3, 9, { p: [0, 0.48, 0], v: [0.16, 0.34] });
-      // a wrist, ringed and a little bent
-      const n = 9, wrist = Array.from({ length: n + 1 }, (_, k) => { const t = k / n; return [Math.sin(t * 3.1) * 0.2, 0.55 + t * 2.3, Math.sin(t * 5.2) * 0.09]; });
-      g.sweep(wrist, (t, k) => (0.52 - 0.24 * Math.sin(Math.min(1, t * 1.25) * Math.PI)) * (k % 2 ? 1.12 : 0.88), { sides: 7, v: (t, k) => (k % 2 ? 0.3 : 0.12), dye: 'bone' });
-      for (const [a, y] of [[0.3, 1.25], [2.5, 1.6], [4.4, 1.95]]) g.box(0.12, 0.34, 0.08, { p: [Math.sin(a) * 0.3 + 0.16, y, Math.cos(a) * 0.3], r: [0, a, 0], c: [ACCENT.fire.deep, ACCENT.fire.core] });   // it is hot inside
-      g.cyl(0.92, 0.42, 0.5, 9, { p: [0, 3.0, 0], v: [0.16, 0.34], dye: 'rust' });
-      g.cyl(0.78, 0.78, 0.1, 9, { p: [0, 3.23, 0], v: 0.04, dye: 'rust' });
-      for (let k = 0; k < 5; k++) {        // the fingers: up round the bowl, and their nails out over it
-        const a = (k / 5) * TAU + 0.3, P = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
-        g.sweep([P(0.34, 2.6), P(0.86, 2.72), P(1.16, 3.1), P(1.14, 3.55), P(0.98, 3.86), P(1.02, 4.12)], (t) => 0.17 * (1 - t) ** 0.8 + 0.02, { sides: 5, v: [0.14, 0.42], dye: 'bone' });
+    g.at([x, 0, z], [0, yawIn(th), 0], (g) => {
+      g.cyl(1.16, 1.3, 0.3, 16, { p: [0, 0.15, 0], v: [0.12, 0.34] });
+      g.cyl(1.0, 1.0, 0.06, 16, { p: [0, 0.33, 0], v: 0.55, dye: 'brass' });
+      g.cyl(0.78, 0.96, 0.3, 16, { p: [0, 0.5, 0], v: [0.12, 0.3] });
+      for (let k = 0; k < 6; k++) {                 // the vertebrae, narrower toward the middle
+        const y = 0.84 + k * 0.33, r = 0.46 - 0.12 * Math.sin(((k + 0.5) / 6) * Math.PI);
+        g.cyl(r, r * 0.8, 0.2, 10, { p: [0, y, 0], v: [0.12, 0.46], dye: 'iron' });
+        g.cyl(r * 0.62, r * 0.62, 0.16, 8, { p: [0, y + 0.16, 0], v: 0.08, dye: 'spire' });
       }
+      for (let k = 0; k < 4; k++) {                 // the pipes: up from the foot, and out under the dish
+        const a = (k + 0.5) * TAU / 4, P = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
+        g.sweep([P(0.72, 0.6), P(0.62, 1.1), P(0.54, 1.7), P(0.56, 2.3), P(0.78, 2.72), P(1.02, 2.98)], 0.1, { sides: 6, v: [0.16, 0.42], dye: 'spire' });
+        g.box(0.13, 0.3, 0.1, { p: P(0.44, 1.7), r: [0, a, 0], c: [ACCENT.fire.deep, ACCENT.fire.core] });       // it is hot inside
+      }
+      g.cyl(1.12, 0.5, 0.4, 16, { p: [0, 2.98, 0], v: [0.16, 0.44], dye: 'brass' });
+      g.cyl(1.18, 1.18, 0.12, 16, { p: [0, 3.22, 0], v: 0.62, dye: 'brass' });
+      g.cyl(0.98, 0.98, 0.1, 16, { p: [0, 3.25, 0], v: 0.04, dye: 'spire' });
     });
     A.flames.push({ x, y: 3.35, z, s: 1.05, parent: 'floor' });
   }
@@ -116,18 +122,17 @@ function buildFloor(A) {
 }
 
 // ------------------------------------------------------------------ pit wall + gates
-// Deliberately plain: one black band of wall with a spine along its top that falls away towards the viewer and curls
-// up at both ends; and on the near side a low black rim, out of which a few thorns have grown, never in step.
+// Deliberately plain: one dark bronze band of wall under a thin gold lip, with a ribbed conduit laid along its top that
+// runs down with it toward the viewer and all the way round the near rim.
 function wedge(w, h0, h1, d) {                     // a slab whose top runs from h0 (at -x) to h1 (at +x)
   const b = new THREE.BoxGeometry(w, 1, d).translate(0, 0.5, 0), P = b.attributes.position;
   for (let i = 0; i < P.count; i++) if (P.getY(i) > 0.5) P.setY(i, P.getX(i) < 0 ? h0 : h1);
   return b;
 }
+const GATE_H = 3.3;                                // how high a gate's sides stand before they close in a half circle
 function buildWall(A) {
-  const g = new Geo({ dye: 'wall' }), far = new Geo({ dye: 'spire' });       // far: what throws no shadow on the pit (the floor has the shadows of the spires painted on it)
+  const g = new Geo({ dye: 'wall' }), far = new Geo({ dye: 'spire' });       // far: what throws no shadow on the pit (the floor has the shadows of the towers painted on it)
   const wIn = 2 * R * Math.tan(DTH / 2), wOut = 2 * (R + WALL_T) * Math.tan(DTH / 2) + 0.04;
-  const rngF = makeRng(91);
-  let bare = 1;                                     // how many more stretches of the rim stay without a thorn
 
   for (let i = 0; i < SEG; i++) {
     if (GATE_SEGS.has(i)) continue;
@@ -136,42 +141,40 @@ function buildWall(A) {
     g.at([x, 0, z], [0, yawIn(th), 0], (g) => {
       const zf = WALL_T / 2; // inner face
       g.add(wedge(wOut, h0, h1, WALL_T), { v: near ? [0.03, 0.12] : [0.04, 0.2] });
-      if (near) {                                    // (evenly spaced, or with anything strung between them, they would be a fence)
-        if (bare-- > 0) return;
-        bare = rngF.chance(0.35) ? 0 : rngF.chance(0.6) ? 1 : 2;
-        const dir = rngF.chance(0.5) ? 1 : -1, big = rngF.range(0.8, 1.25);
-        const hook = crookPath(rngF, { x0: rngF.range(-0.3, 0.3) * wIn, y0: h0 - 0.2, z0: zf - 0.3, th0: rngF.range(-0.35, 0.35), len: 1.15 * big, n: 5, kink: 0.12, dir, turns: 0.85, curlR: 0.42 * big });
-        g.sweep(hook.pts, (t) => 0.3 * big * (1 - t) ** 0.85 + 0.03, { sides: 6, v: [0.05, 0.22], dye: 'spire' });
-      } else if (i % 3 === 0 && i !== FAR_B && h0 >= 2.5) { // a brazier on a hooked corbel
-        g.sweep([[-wIn / 2, h0 - 1.1, zf - 0.1], [-wIn / 2, h0 - 0.7, zf + 0.35], [-wIn / 2, h0 - 0.05, zf + 0.42], [-wIn / 2, h0 + 0.5, zf + 0.16]], (t) => 0.1 + 0.16 * t, { sides: 5, v: [0.06, 0.22], dye: 'spire' });
-        g.cyl(0.5, 0.24, 0.36, 7, { p: [-wIn / 2, h0 + 0.9, zf + 0.1], v: [0.16, 0.4], dye: 'rust' });
-        const [fx, fz] = pol(i * DTH, R - 0.1);
-        A.flames.push({ x: fx, y: h0 + 1.14, z: fz, s: 0.8 });
+      if (near) {                                    // a clamp over the conduit here and there, never evenly
+        if ((i * 5) % 7 < 2) { g.box(0.5, 0.5, 1.0, { p: [0, RIM_H + 0.05, 0], v: [0.12, 0.4], dye: 'brass' }); g.cyl(0.13, 0.13, 0.12, 8, { p: [0, RIM_H + 0.34, 0], v: 0.6, dye: 'brass' }); }
+        return;
+      }
+      if (h0 > 2.4 && h1 > 2.4) {                    // two half-round ribs to a stretch, and a panel let in between them
+        for (const q of [-0.25, 0.25]) { const h = h0 + (h1 - h0) * (0.5 - q); g.cyl(0.17, 0.2, h - 0.7, 8, { p: [q * wIn, (h - 0.7) / 2, zf - 0.02], v: [0.07, 0.26] }); g.cyl(0.24, 0.24, 0.16, 8, { p: [q * wIn, h - 0.68, zf - 0.02], v: 0.36, dye: 'brass' }); }
+      }
+      if (i % 3 === 0 && i !== FAR_B && h0 >= 2.5) { // a brazier: a dish on an elbow of pipe
+        g.sweep([[-wIn / 2, h0 - 1.5, zf - 0.1], [-wIn / 2, h0 - 1.3, zf + 0.16], [-wIn / 2, h0 - 0.8, zf + 0.3], [-wIn / 2, h0 + 0.6, zf + 0.3]], 0.13, { sides: 7, v: [0.1, 0.3], dye: 'spire' });
+        g.cyl(0.58, 0.2, 0.3, 12, { p: [-wIn / 2, h0 + 0.86, zf + 0.3], v: [0.2, 0.5], dye: 'brass' });
+        g.cyl(0.5, 0.5, 0.05, 12, { p: [-wIn / 2, h0 + 1.02, zf + 0.3], v: 0.05, dye: 'spire' });
+        const [fx, fz] = pol(i * DTH, R - 0.3);
+        A.flames.push({ x: fx, y: h0 + 1.1, z: fz, s: 0.8 });
       }
     });
   }
 
-  // the spine along the top, and a thin pale lip under it where the light catches the edge
+  // the conduit along the top, once round the pit; and the gold lip under it where the light catches the edge
   const crest = [], lip = [], END = 16.2;
-  const tail = (s) => {                              // at each end it runs down onto the rim and curls up
-    const pts = [], th0 = (FAR_B + s * END) * DTH; let u = 0, y = RIM_H + 0.12, a = -0.05, r = 1.5;
-    for (let i = 0; i < 24; i++) { a += 0.34; u += Math.cos(a) * r * 0.34; y += Math.sin(a) * r * 0.34; r *= 0.9; const [x, z] = pol(th0 + (s * u) / R, R + WALL_T * 0.55); pts.push([x, y, z]); }
-    return pts;
-  };
-  for (let k = -END; k <= END + 0.01; k += 0.45) { const th = (FAR_B + k) * DTH, h = wallH(Math.abs(k)), [x, z] = pol(th, R + WALL_T * 0.55), [lx, lz] = pol(th, R + 0.02); crest.push([x, h + 0.12, z]); lip.push([lx, h - 0.06, lz]); }
-  const L = tail(-1).reverse(), all = [...L, ...crest, ...tail(1)];
-  far.sweep(all, (t, i) => { const e = Math.min(1, Math.min(i, all.length - 1 - i) / 26); return (0.09 + 0.5 * e ** 0.8) * (i % 2 ? 1.12 : 0.86); }, { sides: 6, v: (t, i) => (i % 2 ? 0.17 : 0.05) });
-  far.sweep(lip, 0.075, { sides: 4, v: 0.44, dye: 'bone' });
+  for (let k = -24; k <= 24.01; k += 0.4) { const th = (FAR_B + k) * DTH, h = wallH(Math.abs(k)), [x, z] = pol(th, R + WALL_T * 0.55); crest.push([x, h + 0.14, z]); }
+  for (let k = -END; k <= END + 0.01; k += 0.45) { const th = (FAR_B + k) * DTH, h = wallH(Math.abs(k)), [lx, lz] = pol(th, R + 0.02); lip.push([lx, h - 0.1, lz]); }
+  const thick = (i) => { const k = Math.abs(i / (crest.length - 1) - 0.5) * 48; return 0.26 + 0.24 * clamp01((17 - k) / 7); };
+  far.sweep(crest, (t, i) => thick(i) * (i % 4 === 0 ? 1.22 : 0.96), { sides: 6, v: (t, i) => (i % 4 === 0 ? 0.24 : 0.09) });
+  far.sweep(lip, 0.085, { sides: 4, v: 0.56, dye: 'brass' });
 
-  // Gatehouses: a blunt black block, a pale arch, two tusks curving in over the gate, and above it an eye that is shut
-  // until something comes out.
-  const gateFrame = archFrameShape(3.0, 2.3, 0.4, 1);
-  const gateHole = archShape(3.0, 2.3, 1);
+  // Gatehouses: a black block between two bundles of pipe, three round arches set one inside the other round a ribbed
+  // door, and above it an eye that is shut until something comes out.
+  const ring = [0, 1, 2].map((k) => archFrameShape(3.0 + k * 0.62, GATE_H, 0.31, 0.5));
+  const gateHole = archShape(3.0, GATE_H, 0.5);
   const eg = new Geo({ dye: 'eyeball' });
-  eg.extrude(lensShape(1.3, 0.72), 0.05, { v: 1.0 });
-  eg.cyl(0.28, 0.28, 0.05, 12, { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.06], v: 1.6, dye: 'gaze' });
-  eg.extrude(lensShape(0.46, 0.15), 0.03, { p: [0, 0, 0.09], r: [0, 0, Math.PI / 2], v: 0, dye: 'ink' });
-  const eyeGeo = eg.build(), rng = makeRng(7);
+  eg.extrude(lensShape(1.3, 0.72), 0.05, { v: 0.4 });
+  eg.cyl(0.29, 0.29, 0.05, 16, { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.06], v: 1.6, dye: 'gaze' });
+  eg.cyl(0.12, 0.12, 0.04, 12, { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.1], v: 0, dye: 'ink' });
+  const eyeGeo = eg.build();
   for (const b of GATE_BOUNDS) {
     const th = b * DTH, yaw = yawIn(th);
     const [x, z] = pol(th, R + WALL_T / 2 - 0.1);
@@ -179,36 +182,37 @@ function buildWall(A) {
     for (const q of [g, far]) q.at([x, 0, z], [0, yaw, 0], (q) => {
       if (q === g) {
         g.box(5.7, 6.6, WALL_T + 1.0, { p: [0, 3.3, 0.2], v: [0.04, 0.17] });
-        g.extrude(gateFrame, 0.36, { p: [0, 0, zf - 0.02], v: 0.46, dye: 'bone' }, 'gateF');
+        ring.forEach((sh, k) => g.extrude(sh, 0.18 + k * 0.17, { p: [0, 0, zf - 0.02], v: [0.5, 0.12, 0.34][k], dye: ['brass', 'spire', 'iron'][k] }, 'gateF' + k));
         g.extrude(gateHole, 0.05, { p: [0, 0, zf], v: 0.02 }, 'gateH');
-        g.extrude(lensShape(1.95, 1.2), 0.08, { p: [0, 5.72, zf - 0.02], v: 0.36, dye: 'bone' });
-        g.extrude(lensShape(1.6, 0.92), 0.05, { p: [0, 5.72, zf + 0.03], v: 0.02 });
+        g.extrude(lensShape(1.95, 1.2), 0.08, { p: [0, 5.86, zf - 0.02], v: 0.5, dye: 'brass' });
+        g.extrude(lensShape(1.6, 0.92), 0.05, { p: [0, 5.86, zf + 0.03], v: 0.02 });
         return;
       }
-      q.box(6.1, 0.34, WALL_T + 1.5, { p: [0, 6.77, 0.2], v: 0.1 });
-      q.box(6.1, 0.06, 0.08, { p: [0, 6.93, zf + 0.2], v: 0.42, dye: 'bone' });
-      for (const s of [-1, 1]) {
-        const T = crookPath(rng, { x0: s * 3.35, y0: 0, z0: 1.5, th0: s * 0.22, len: 8.2, n: 8, lean: -s * 0.75, kink: 0.03, dir: -s, turns: 0.5, curlR: 1.7 });
-        q.sweep(T.pts, (t, i) => (0.86 * Math.pow(1 - T.L[i] / T.tot, 0.8) + 0.03) * (i % 2 ? 1.08 : 0.94), { sides: 6, v: (t, i) => (i % 2 ? 0.26 : 0.08), capA: true, dye: 'bone' });
+      q.box(6.3, 0.4, WALL_T + 1.5, { p: [0, 6.8, 0.2], v: 0.12 });
+      q.box(6.3, 0.08, 0.1, { p: [0, 7.0, zf + 0.2], v: 0.62, dye: 'brass' });
+      for (const s of [-1, 1]) {                    // the pipes at its sides: three to a bundle, clamped together twice, and over the top
+        for (let k = 0; k < 3; k++) {
+          const px = s * (2.62 + k * 0.42), pz = zf + 0.3 - k * 0.24, h = 7.5 - k * 0.55;
+          q.sweep([[px, 0, pz], [px, h * 0.5, pz], [px, h, pz], [px, h + 0.42, pz - 0.2], [px, h + 0.6, pz - 0.7], [px, h + 0.6, pz - 2.2]], 0.25 - k * 0.02, { sides: 8, v: [0.05, 0.3] });
+        }
+        for (const y of [1.0, 5.2]) q.box(1.5, 0.3, 0.86, { p: [s * 3.04, y, zf + 0.06], r: [0, s * 0.5, 0], v: [0.2, 0.5], dye: 'brass' });
       }
     });
-    // Portcullis: separate mesh so it can sink into the floor when the gate opens.
-    const pg = new Geo({ dye: 'rust' });
-    const topAt = (px) => 2.3 + Math.sqrt(Math.max(0, 9 - (Math.abs(px) + 1.5) ** 2)) - 0.04;
-    for (let s = -3; s <= 3; s++) {
-      const px = s * 0.4, ht = topAt(px);
-      pg.cyl(0.055, 0.055, ht, 5, { p: [px, ht / 2, 0], v: 0.3 });
+    // The door: ribs laid across it like the scales of a belly. A mesh of its own, so that it can sink into the floor.
+    const pg = new Geo({ dye: 'iron' });
+    const half = (y) => (y <= GATE_H ? 1.5 : Math.sqrt(Math.max(0, 2.25 - (y - GATE_H) ** 2)));
+    for (let k = 0; k < 11; k++) {
+      const y = 0.22 + k * 0.42, hw = half(y + 0.16) - 0.03;
+      if (hw < 0.25) break;
+      pg.sweep([[-hw, y, 0], [-hw * 0.5, y - 0.03, 0.09], [0, y - 0.07, 0.13], [hw * 0.5, y - 0.03, 0.09], [hw, y, 0]], 0.2, { sides: 6, flat: [1, 0.6], v: 0.2 + (k % 2) * 0.05, capA: true, capB: true });
     }
-    for (const y of [0.7, 1.55, 2.4, 3.3, 4.1]) {
-      const hw = y <= 2.3 ? 1.5 : Math.sqrt(Math.max(0, 9 - (y - 2.3) ** 2)) - 1.5;
-      if (hw > 0.1) pg.box(hw * 2, 0.085, 0.085, { p: [0, y, 0], v: 0.3 });
-    }
+    for (let k = 0; k < 10; k++) pg.sph(0.17, 8, 6, { p: [0, 0.4 + k * 0.42, 0.2], s: [1, 0.86, 0.8], v: 0.44, dye: 'brass' });       // its spine
     const front = R + WALL_T / 2 - 0.1 - zf, pm = pg.mesh();
     const [px, pz] = pol(th, front - 0.1);
     pm.position.set(px, 0, pz); pm.rotation.y = yaw;
     A.group.add(pm);
     const eye = new THREE.Mesh(eyeGeo, MAT.toon), [ex, ez] = pol(th, front - 0.09);
-    eye.position.set(ex, 5.72, ez); eye.rotation.y = yaw; eye.scale.y = 0.08;
+    eye.position.set(ex, 5.86, ez); eye.rotation.y = yaw; eye.scale.y = 0.08;
     A.group.add(eye);
     const [sx, sz] = pol(th, R - 3.2);
     const [ix, iz] = pol(th, R + 0.7);
@@ -262,70 +266,45 @@ function buildStands(A) {
   A.crowdSpots = spots;
 }
 
-// ------------------------------------------------------------------ the black spires
-// A few huge crooked towers, black from foot to tip, that lean in over the pit and wind into a spiral at the end.
-// They stand against a dim moon with mist at their feet. What little is alight in them is small, so they are big; and
-// now and then a pair of the lights blinks. Spire paths are authored in a screen-aligned frame (+X screen right,
-// +Y up, +Z toward the camera) so every curl reads in silhouette.
-const SCREEN_YAW = Math.PI / 4;
+// ------------------------------------------------------------------ the black towers
+// Eight huge monoliths of black chrome, four to a side, each a bundle of pipes drawn together toward a blade at the top,
+// stepping up toward the Eye in the middle. They are authored in a screen-aligned frame (+X screen right, +Y up, +Z
+// toward the camera). What little is alight in them is small, so they are big.
+const SCREEN_YAW = Math.PI / 4, _key = new THREE.Vector3(-0.35, 0, 0.94).applyAxisAngle(new THREE.Vector3(0, 1, 0), SCREEN_YAW);      // where their streaks of light face
 
-// o: x0,y0,z0 start; th0 start heading (rad from vertical, + = toward +X); len trunk length; n trunk segments;
-//    lean (heading drift over the trunk); kink (amplitude) and kinks (count); dir (+1 curls toward +X), turns, curlR
-function crookPath(rng, o) {
-  const pts = [], n = o.n ?? 16, ph = rng() * TAU, step = o.len / n;
-  let x = o.x0 ?? 0, y = o.y0 ?? 0, z = o.z0 ?? 0, th = o.th0 ?? 0;
-  pts.push([x, y, z]);
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n;
-    th = (o.th0 ?? 0) + (o.lean ?? 0) * t + Math.sin(t * Math.PI * (o.kinks ?? 2.4) + ph) * (o.kink ?? 0.1) * (0.35 + t);
-    x += Math.sin(th) * step; y += Math.cos(th) * step; z += Math.sin(t * 5 + ph) * step * 0.05;
-    pts.push([x, y, z]);
+// One tower at the local origin. o: H height, w half its width, side (+1: right of the axis), lit: rows of small windows,
+// taps: [height as a part of H, side] of the pipes that run up beside it and bend into its flank
+function tower(g, rng, o) {
+  const y0 = -4, H = o.H, w = o.w;
+  // how thick it is at the height t (0..1): a splayed foot, a shaft that hardly narrows, and two shoulders. The top is cut
+  // off at a slant, higher on the side of the Eye.
+  const prof = [[0, 1.75], [0.03, 1.42], [0.08, 1.14], [0.16, 1.0], [0.52, 0.88], [0.665, 0.84], [0.67, 0.66], [0.84, 0.6], [0.845, 0.44], [1, 0.4]];
+  const wide = (t) => { let i = 0; while (i < prof.length - 2 && t > prof[i + 1][0]) i++; const [a, u] = prof[i], [b, v] = prof[i + 1]; return w * (u + (v - u) * clamp01((t - a) / (b - a))); };
+  const lobes = 9, na = 36, us = [0, 0.03, 0.08, 0.16, 0.52, 0.665, 0.672, 0.84, 0.847, 0.93, 1], from = g.count;
+  const slant = (t, x) => (t > 0.93 ? -o.side * x * 1.5 * (t - 0.93) / 0.07 : 0);
+  const skin = (t, a) => { const r = wide(t) * (0.84 + 0.17 * Math.sqrt(Math.abs(Math.sin((a * lobes) / 2)))), x = Math.cos(a) * r; return [x, y0 + (H - y0) * t + slant(t, x), -Math.sin(a) * r * 0.86]; };
+  g.shell(skin, us, na, { v: 0.045 });
+  { const N = 24, P = Array.from({ length: N }, (_, i) => skin(1, (i / N) * TAU)), m = [0, H, 0], pos = []; for (let i = 0; i < N; i++) pos.push(...m, ...P[i], ...P[(i + 1) % N]); const lid = new THREE.BufferGeometry(); lid.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); lid.computeVertexNormals(); g.add(lid, { v: 0.2 }); }
+  g.paint((x, y, z, nx, ny, nz) => { const k = nx * _key.x + nz * _key.z; return k > 0.93 ? 0.2 : k > 0.8 ? 0.11 : undefined; }, from);        // black chrome: a hard streak of light down every pipe that faces the sun
+  const ring = (t, h, k, v, dye) => { const r = wide(t) * k; g.cyl(r, r, h, 18, { p: [0, y0 + (H - y0) * t, 0], s: [1, 1, 0.86], v, dye }); };
+  for (const t of [0.2, 0.345, 0.49]) { ring(t, 0.9, 1.04, 0.05); ring(t + 0.013, 0.22, 1.055, 0.16); }
+  ring(0.667, 0.6, 1.05, 0.38, 'brass'); ring(0.842, 0.4, 1.07, 0.44, 'brass');
+  g.cyl(0.07, 0.16, w * 1.9, 5, { p: [-o.side * w * 0.2, H + w * 0.95, 0], v: 0.2 });                                   // a mast
+  for (const [t, s] of o.taps || []) {
+    const top = y0 + (H - y0) * t, x = s * w * 1.24, r = w * 0.17, q = w * 0.36, pts = [[x, y0, w * 0.3], [x, top - q * 2.2, w * 0.3], [x, top - q, w * 0.3], [x - s * q * 0.3, top - q * 0.3, w * 0.28], [x - s * q, top, w * 0.24], [s * w * 0.6, top, w * 0.2]];
+    g.sweep(pts, r, { sides: 8, v: [0.03, 0.12] });
+    for (const k of [0.35, 0.62, 0.86]) g.cyl(r * 1.25, r * 1.25, 0.5, 8, { p: [x, y0 + (top - q - y0) * k, w * 0.3], v: 0.13 });
   }
-  const trunkN = pts.length;
-  // crozier: the radius of curvature shrinks geometrically, so the tip winds into a spiral
-  const dth = 0.36, m = Math.ceil(((o.turns ?? 1.3) * TAU) / dth), decay = Math.pow(0.1, 1 / m);
-  let rho = o.curlR ?? 5;
-  for (let i = 0; i < m; i++) {
-    th += (o.dir ?? 1) * dth;
-    const ds = rho * dth;
-    x += Math.sin(th) * ds; y += Math.cos(th) * ds; z += 0.05 * ds;
-    pts.push([x, y, z]);
-    rho *= decay;
+  for (let k = 0; k < (o.lit ?? 0); k++) {          // windows: narrow slits one over another
+    const t = rng.range(0.24, 0.58), n = rng.int(3, 6), a = rng.pick ? rng.pick([-0.35, 0, 0.35]) : [-0.35, 0, 0.35][rng.int(0, 2)], r = wide(t);
+    for (let i = 0; i < n; i++) if (!rng.chance(0.2)) g.box(0.2, 0.62, 0.12, { p: [Math.sin(a) * r * 0.99, y0 + (H - y0) * t + i * 1.05, Math.cos(a) * r * 0.87], r: [0, a, 0], v: rng.range(0.5, 0.95), dye: 'window' });
   }
-  const L = [0];
-  for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
-  return { pts, trunkN, L, tot: L[L.length - 1] };
+  return [-o.side * w * 0.2, H + w * 1.9, 0];
 }
 
-// One crooked spire at the local origin. o: side (+1 = right of the axis), H, w (half its width at the foot), lean, curl (+1 toward
-// the axis), turns, curlR; lit: how many small windows, eyes: how far up (0..1) something looks out of it
-function spire(g, rng, o) {
-  const s = o.side ?? 1, y0 = o.y0 ?? -3;
-  const P = crookPath(rng, {
-    x0: o.x0 ?? 0, y0, z0: o.z0 ?? 0, th0: o.th0 ?? 0, len: o.H - y0, n: Math.max(9, Math.round(o.H / 3)),
-    lean: -s * (o.lean ?? 0.1), kink: o.kink ?? 0.075, kinks: o.kinks ?? 2.2, dir: -s * (o.curl ?? 1), turns: o.turns ?? 1.3, curlR: o.curlR ?? 5,
-  });
-  const { pts, trunkN, L, tot } = P;
-  const rad = (i) => o.w * (0.03 + 0.97 * Math.pow(1 - L[i] / tot, 0.92)) + o.w * 0.75 * Math.pow(Math.max(0, 1 - L[i] / 13), 2);
-  g.sweep(pts, (t, i) => rad(i) * (i < trunkN && i % 2 ? 1.05 : 1), { sides: 7, phase: 0.25, v: (t, i) => 0.008 + 0.05 * (L[i] / tot) });
-  for (let i = 3; i < trunkN - 1; i += 4) { // a knuckle here and there
-    const a = pts[i - 1], b = pts[i + 1], p = pts[i], r = rad(i) * 1.15 + 0.05;
-    let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
-    const h = 0.25 + r * 0.12;
-    g.seg([p[0] - dx * h, p[1] - dy * h, p[2] - dz * h], [p[0] + dx * h, p[1] + dy * h, p[2] + dz * h], r, r * 0.95, 7, { v: 0.085 });
-  }
-  const on = (t) => { const f = t * (trunkN - 1), i = Math.floor(f), k = f - i, q = Math.min(trunkN - 1, i + 1); return [0, 1, 2].map((c) => pts[i][c] + (pts[q][c] - pts[i][c]) * k).concat(rad(i)); };
-  for (let k = 0; k < (o.lit ?? 0); k++) { // round windows, no two on a level and none in a row
-    const [x, y, z, r] = on(rng.range(0.3, 0.85)), a = rng.range(-0.5, 0.5);
-    g.sph(1, 7, 5, { p: [x + Math.sin(a) * r * 0.96, y, z + Math.cos(a) * r * 0.96], s: [0.2, rng.range(0.34, 0.5), 0.1], v: rng.range(0.55, 0.95), dye: 'window' });
-  }
-  if (o.eyes) { const [x, y, z, r] = on(o.eyes); P.look = [x, y, z + r * 1.02, r]; }
-  return P;
-}
-
-// A rib of the cage, in the wall frame (+X tangent, +Z toward the pit).
+// A rib of the cage, in the wall frame (+X tangent, +Z toward the pit): it springs up behind the stands and bends in over them.
 function rib(g, len, w, toAxis, amount) {
-  const pts = [], n = 16, ds = len / n;
+  const pts = [], n = 20, ds = len / n;
   let x = 0, y = 10.4, z = -0.4, pitch = -0.24, yawA = 0;
   pts.push([x, y, z]);
   for (let i = 0; i < n; i++) {
@@ -335,104 +314,55 @@ function rib(g, len, w, toAxis, amount) {
     pitch += (1.3 / n) * (0.4 + 1.2 * t);   // bends in over the stands
     yawA += (amount / n) * (0.3 + 1.4 * t); // and toward the Eye
   }
-  g.sweep(pts, (t, i) => (w * Math.pow(1 - t, 0.8) + 0.05) * (i % 2 ? 1.16 : 0.9), { sides: 6, v: (t, i) => (i % 2 ? 0.2 : 0.045), dye: 'bone' });
-  g.cyl(w * 1.45, w * 1.9, 1.7, 6, { p: [0, 11.2, -0.35], v: [0.05, 0.22], dye: 'bone' });
+  g.sweep(pts, (t) => w * (1 - 0.62 * t) * Math.min(1, (1 - t) * 9 + 0.12), { sides: 8, flat: [1, 0.72], v: [0.04, 0.2] });
+  for (let i = 2; i < n - 1; i += 2) { const a = pts[i], b = pts[i + 1], t = i / n, r = w * (1 - 0.62 * t) * 1.16, k = 0.22; g.seg(a, a.map((q, c) => q + (b[c] - q) * k), r, r, 8, { v: 0.24 }); }       // ringed, like a windpipe
+  g.cyl(w * 1.5, w * 1.9, 1.9, 10, { p: [0, 11.2, -0.35], v: [0.05, 0.2] });
+  g.cyl(w * 1.58, w * 1.58, 0.26, 10, { p: [0, 12.0, -0.35], v: 0.44, dye: 'brass' });
 }
 
 function buildSpires(A) {
-  const g = new Geo({ dye: 'spire' });
-  const rng = makeRng(31);
-  A.lookouts = [];
-  const pair = new Geo({ dye: 'window' });           // what looks out: two round lights, side by side
-  for (const q of [-1, 1]) pair.sph(1, 8, 6, { p: [q * 1.5, 0, 0], s: [0.62, 0.8, 0.3], v: 1.25 });
-  const pairGeo = pair.build();
-  // [k (segments off the far axis), r, H, w, lean, curl, turns, curlR, windows, how far up something looks out]
+  const g = new Geo({ dye: 'spire', gloss: 0.5 });
+  const rng = makeRng(31), tips = [];
+  // [k (segments off the far axis), r, H, w, rows of windows, taps]
   const crown = [
-    [2.7, 43.5, 76, 4.6, 0.03, -1, 1.2, 8.4, 2, 0.62],
-    [5.1, 41.0, 58, 4.4, 0.11, 1, 1.35, 6.8, 2, 0.7],
-    [7.6, 39.6, 41, 4.0, 0.2, -1, 1.4, 5.4, 1, 0],
-    [10.3, 37.4, 26, 3.3, 0.3, 1, 1.6, 4.0, 1, 0.6],
+    [2.75, 44, 79, 4.5, 2, [[0.3, 1], [0.44, -1]]],
+    [5.1, 41.5, 61, 4.2, 2, [[0.36, 1]]],
+    [7.5, 39.6, 44, 3.7, 1, [[0.42, 1], [0.3, -1]]],
+    [10.2, 37.4, 29, 3.1, 1, [[0.4, 1]]],
   ];
-  for (const s of [-1, 1]) for (const [k, r, H, w, lean, curl, turns, curlR, lit, eyes] of crown) {
+  for (const s of [-1, 1]) for (const [k, r, H, w, lit, taps] of crown) {
     const [x, z] = pol((FAR_B + s * k) * DTH, r);
-    g.at([x, 0, z], [0, SCREEN_YAW, 0], (g) => {
-      const P = spire(g, rng, { side: s, H: H + rng.range(-3, 3), w: w * rng.range(0.94, 1.06), lean, curl, turns: turns + rng.range(-0.1, 0.1), curlR, lit, eyes: eyes && (s < 0) === (lit > 1) ? eyes : 0 });
-      if (P.look) A.lookouts.push(new THREE.Vector3(P.look[0], P.look[1], P.look[2]).applyMatrix4(g.parent));
-    });
+    g.at([x, 0, z], [0, SCREEN_YAW, 0], (g) => { const tip = tower(g, rng, { side: s, H, w, lit, taps: taps.map(([t, q]) => [t, q * s]) }); tips.push(new THREE.Vector3(...tip).applyMatrix4(g.parent)); });
   }
   const m = g.mesh(MAT.toon, false);
   A.spireMesh = m;
   A.group.add(m);
-  A.lookouts = A.lookouts.map((p, i) => {
-    const q = new THREE.Mesh(pairGeo, MAT.toon); q.position.copy(p); q.rotation.y = SCREEN_YAW; q.scale.setScalar(0.42);
-    A.group.add(q);
-    return { m: q, t: 2 + i * 1.7 };
-  });
+  // a small light at the end of every mast, that comes and goes
+  A.beacons = tips.map((p, i) => { const q = toned(glowSprite(4.2, 0.5), 0xffb878); q.position.copy(p); A.group.add(q); return { m: q, ph: i * 0.9 }; });
 
   // the cage over the stands: three great ribs a side, springing from behind the last row
-  const rg = new Geo({ dye: 'spire' });
+  const rg = new Geo({ dye: 'spire', gloss: 0.4 });
   for (const s of [-1, 1]) for (const k of [3.9, 6.4, 9.0]) {
     const th = (FAR_B + s * k) * DTH, [x, z] = pol(th, 31.7);
-    rg.at([x, 0, z], [0, yawIn(th), 0], (g) => rib(g, 26 - k * 1.0, 1.25 - k * 0.035, -s, 0.35 + k * 0.05));
+    rg.at([x, 0, z], [0, yawIn(th), 0], (g) => rib(g, 25 - k * 1.0, 1.05 - k * 0.035, -s, 0.35 + k * 0.05));
   }
   const ribs = rg.mesh(MAT.toon, false);
   A.ribMesh = ribs;
   A.group.add(ribs);
 
-  buildMoon(A);
   const q = gfx.camera.quaternion, X = new THREE.Vector3(1, 0, 0).applyQuaternion(q), Y = new THREE.Vector3(0, 1, 0).applyQuaternion(q), F = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
-  const place = (m, right, up, deep) => m.position.set(0, 0, 0).addScaledVector(X, right).addScaledVector(Y, up).addScaledVector(F, deep);
-  // far haze, and mist lying between the last row and the feet of the spires
-  for (const [sr, su, size, o] of [[34, 40, 120, 0.1], [-44, 30, 100, 0.07]]) { const gl = glowSprite(size, o); place(gl, sr, su, 200); gl.renderOrder = -4; A.group.add(toned(gl, 0x7a4fd6)); }
-  for (const [sr, su, w, h, deep, o, hex] of [[0, 26, 120, 26, 20.5, 0.34, 0x8a5ae0], [-27, 23, 56, 16, 19, 0.24, 0x3f8f9a], [27, 24, 60, 18, 19.4, 0.24, 0x5a6ad0]]) {
-    const gl = glowSprite(1, o); gl.scale.set(w, h, 1); place(gl, sr, su, deep); gl.renderOrder = 1; A.group.add(toned(gl, hex, 0x9a9a9a));
+  // dust in the last light, lying between the back row and the feet of the towers
+  const veils = [];
+  for (const [sr, su, w, h, deep, o] of [[0, 25, 124, 24, 20.5, 0.5], [-27, 23, 56, 15, 19, 0.3], [27, 23.5, 60, 16, 19.4, 0.3]]) {
+    const gl = glowSprite(1, o, 0xffffff, false); gl.scale.set(w, h, 1); gl.position.set(0, 0, 0).addScaledVector(X, sr).addScaledVector(Y, su).addScaledVector(F, deep); gl.renderOrder = 1; A.group.add(gl); veils.push(gl.material);
   }
-}
-
-// A huge dim moon hangs straight behind the Eye, so the black reads as black.
-function buildMoon(A) {
-  const S = 512, cv = document.createElement('canvas');
-  cv.width = cv.height = S;
-  const c = cv.getContext('2d'), rng = makeRng(404);
-  c.beginPath(); c.arc(S / 2, S / 2, S / 2 - 2, 0, TAU); c.clip();
-  const base = c.createRadialGradient(S * 0.36, S * 0.34, S * 0.05, S * 0.5, S * 0.5, S * 0.62);
-  base.addColorStop(0, '#fbeec0'); base.addColorStop(0.5, '#dcc890'); base.addColorStop(1, '#8d6f7c');
-  c.fillStyle = base; c.fillRect(0, 0, S, S);
-  for (let i = 0; i < 9; i++) { // maria
-    const x = rng.range(0.15, 0.85) * S, y = rng.range(0.15, 0.85) * S, r = rng.range(0.07, 0.2) * S;
-    const gr = c.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, 'rgba(92,58,110,0.42)'); gr.addColorStop(1, 'rgba(92,58,110,0)');
-    c.fillStyle = gr; c.beginPath(); c.ellipse(x, y, r, r * rng.range(0.6, 1), rng() * 3, 0, TAU); c.fill();
-  }
-  for (let i = 0; i < 46; i++) { // craters
-    const x = rng() * S, y = rng() * S, r = rng.range(3, 20) * (rng.chance(0.15) ? 2 : 1);
-    c.fillStyle = 'rgba(70,40,84,0.26)'; c.beginPath(); c.arc(x + r * 0.14, y + r * 0.14, r, 0, TAU); c.fill();
-    c.strokeStyle = 'rgba(255,246,214,0.36)'; c.lineWidth = Math.max(1, r * 0.14);
-    c.beginPath(); c.arc(x, y, r, Math.PI * 0.85, Math.PI * 1.75); c.stroke();
-  }
-  // terminator: the lower right falls into shadow
-  const sh = c.createRadialGradient(S * 0.24, S * 0.22, S * 0.42, S * 0.3, S * 0.28, S * 0.86);
-  sh.addColorStop(0, 'rgba(24,10,44,0)'); sh.addColorStop(1, 'rgba(18,8,38,0.92)');
-  c.fillStyle = sh; c.fillRect(0, 0, S, S);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const q = gfx.camera.quaternion;
-  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(27, 64), faded(new THREE.MeshBasicMaterial({ map: tex, transparent: true, color: 0xd2c6bc })));
-  moon.position.set(0, 0, 0).addScaledVector(right, 1.5).addScaledVector(up, 63).addScaledVector(fwd, 228);
-  moon.quaternion.copy(q);
-  moon.renderOrder = -3;
-  A.group.add(moon);
-  const halo = toned(glowSprite(110, 0.2), 0x8f9ae0);
-  halo.position.copy(moon.position).addScaledVector(fwd, 2);
-  halo.renderOrder = -4;
-  A.group.add(halo);
-  A.moon = moon;
+  const mist = () => { for (const v of veils) if (gfx.colour.value) v.color.copy(gfx.air.far).lerp(gfx.air.sky, 0.45); else v.color.setScalar(0.16); };
+  gfx.onMood.push(mist); mist();
 }
 
 // ------------------------------------------------------------------ the Eye
-// The central tower carries the all-seeing eye of the Imperium between two
-// spiralling horns. The iris is a separate mesh so it can follow the gladiator.
+// The shrine of the all-seeing eye of the Imperium: a tall cowl of nested ribs in black chrome and gold, on a column of
+// vertebrae, with the pipes of an organ at its shoulders. The iris is a separate mesh so it can follow the gladiator.
 function lensShape(W, Hh) {
   const rho = (W * W / 4 + (Hh / 2) ** 2) / Hh, cy = rho - Hh / 2, a = Math.atan2(cy, W / 2);
   const s = new THREE.Shape();
@@ -441,176 +371,185 @@ function lensShape(W, Hh) {
   s.absarc(0, cy, rho, Math.PI + a, TAU - a, false);
   return s;
 }
+// The outline of the cowl, from its foot on the left over the top to its foot on the right. k: how far out (1: the rim itself)
+const COWL = [[3.4, -11.5], [5.6, -9.2], [8.2, -6.2], [9.9, -2.4], [10.3, 1.6], [9.5, 5.8], [7.7, 9.8], [5.3, 13.4], [2.9, 16.6], [1.1, 19.2]];
+function cowl(k, foot = 0) {
+  const top = 21.6 * k + 0.4, half = COWL.slice(foot).map(([x, y]) => [x * k, y > 0 ? y * k : y * (0.55 + 0.45 * k)]);
+  return [...half.map(([x, y]) => [-x, y]), [0, top], ...half.reverse()];
+}
+function smoothed(pts, n) {                          // the same line with n points to every stretch
+  const out = [], P = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < n; j++) { const u = j / n, [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)]; out.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u * u * u))); }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
 function buildEye(A) {
-  const g = new Geo({ dye: 'spire' });
+  const g = new Geo({ dye: 'spire', gloss: 0.5 });
   const th = FAR_ANG, yaw = yawIn(th), R0 = 40.5;
   const [x, z] = pol(th, R0);
-  const EY = 47, W = 12, Hh = 5.6, y0 = -4, TOP = 42;
+  const EY = 47, W = 12, Hh = 5.6, y0 = -4, TOP = 38;
   const zf = 1.3;
-  const rng = makeRng(77);
-  const trunkR = (y) => 2.7 + 7.6 * Math.pow(Math.max(0, 1 - (y - y0) / (TOP - y0)), 1.7);
+  const trunkR = (y) => 3.5 + 6.6 * Math.pow(Math.max(0, 1 - (y - y0) / (TOP - y0)), 1.9);
   g.at([x, 0, z], [0, yaw, 0], (g) => {
-    // the neck: a ribbed trachea, wound with two hoses
-    const tp = [], NT = 34;
-    for (let i = 0; i <= NT; i++) tp.push([0, y0 + (TOP - y0) * (i / NT), 0]);
-    g.sweep(tp, (t, i) => trunkR(tp[i][1]) * (i % 2 ? 1.0 : 0.88), { sides: 10, v: (t, i) => (i % 2 ? 0.15 : 0.02) });
-    for (const s of [-1, 1]) {
-      const hp = [];
-      for (let i = 0; i <= 44; i++) {
-        const t = i / 44, y = y0 + 3 + (TOP - 1 - y0 - 3) * t, a = s * t * 2.5 * Math.PI + (s > 0 ? 0.4 : Math.PI - 0.4);
-        const rr = trunkR(y) + 0.45;
-        hp.push([Math.cos(a) * rr, y, Math.sin(a) * rr]);
-      }
-      g.sweep(hp, (t, i) => (0.7 - 0.3 * t) * (i % 2 ? 1 : 0.8), { sides: 5, v: (t, i) => (i % 2 ? 0.2 : 0.07) });
+    // the column: vertebrae, one on the other, wider toward the foot
+    const NT = 15;
+    for (let i = 0; i < NT; i++) {
+      const y = y0 + ((TOP - y0) * i) / NT, h = (TOP - y0) / NT, r = trunkR(y + h / 2);
+      g.cyl(r * 0.94, r * 1.04, h * 0.62, 20, { p: [0, y + h * 0.36, 0], v: [0.02, 0.13] });
+      g.cyl(r * 0.8, r * 0.8, h * 0.4, 16, { p: [0, y + h * 0.86, 0], v: 0.02 });
+      if (i > 3) g.box(r * 0.52, h * 0.42, 1.0, { p: [0, y + h * 0.36, r * 0.9], v: [0.24, 0.5], dye: 'brass' });      // the spine down its front, gilded
     }
-    for (const s of [-1, 1]) spire(g, rng, { side: s, x0: s * 11.5, z0: -0.5, y0, H: 38, w: 3.8, lean: 0.1, curl: -1, turns: 1.35, curlR: 5.0, lit: 1 });   // two crooked spires fused to its flanks
-    // an elongated cranium sweeps back from the brow
-    const cp = [];
-    for (let i = 0; i <= 10; i++) { const t = i / 10; cp.push([0, EY + 1.5 + t * 9 - t * t * 3, zf - 2.2 - t * 12]); }
-    g.sweep(cp, (t) => 6.4 * Math.sin(Math.min(1, 0.25 + t * 1.5) * Math.PI / 2) * Math.pow(1 - t, 0.55) + 0.15, { sides: 8, flat: [1.3, 0.72], v: [0.02, 0.1], capA: true });
-    // the head: a skull of black horn, drawn out to a point on either side, with a lens-shaped socket in it
-    const brow = (k) => { const q = new THREE.Shape(); q.moveTo(-11.6 * k, 0.6); q.bezierCurveTo(-8.4 * k, 4.2 * k, -5.6 * k, 6.6 * k, 0, 7.0 * k); q.bezierCurveTo(5.6 * k, 6.6 * k, 8.4 * k, 4.2 * k, 11.6 * k, 0.6); q.bezierCurveTo(8.0 * k, -2.6 * k, 5.4 * k, -5.6 * k, 0, -6.0 * k); q.bezierCurveTo(-5.4 * k, -5.6 * k, -8.0 * k, -2.6 * k, -11.6 * k, 0.6); return q; };
-    const mask = brow(1); mask.holes.push(lensShape(W, Hh));
-    g.extrude(brow(1), 2.0, { p: [0, EY, zf - 2.5], v: 0.02 });
-    g.extrude(mask, 0.5, { p: [0, EY, zf - 0.5], v: 0.035 });
+    // four pipes a side climb the front of it, and go in under the cowl
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+      const pts = []; for (let i = 0; i <= 11; i++) { const y = y0 + (TOP + 1 - y0) * (i / 11), r = trunkR(y) + 0.42, a = 0.42 + k * 0.36; pts.push([s * Math.sin(a) * r, y, Math.cos(a) * r]); }
+      g.sweep(pts, 0.5 - k * 0.05, { sides: 6, v: (t, i) => 0.05 + 0.1 * t + (i % 3 === 0 ? 0.07 : 0) });
+    }
+    // the pipes of the organ behind it, lower and lower outward
+    for (const s of [-1, 1]) [[6.6, 24, 1.15], [8.9, 17.5, 1.15], [11.2, 11, 1.1], [13.3, 4.5, 1.0]].forEach(([px, up, r], k) => {
+      g.cyl(r, r, EY + up - y0, 12, { p: [s * px, (EY + up + y0) / 2, zf - 4.2 - k * 0.3], v: [0.02, 0.1] });
+      g.cyl(r * 1.12, r * 1.12, 0.6, 12, { p: [s * px, EY + up, zf - 4.2 - k * 0.3], v: 0.42, dye: 'brass' });
+      g.cyl(r * 0.8, r * 0.8, 0.1, 12, { p: [s * px, EY + up + 0.34, zf - 4.2 - k * 0.3], v: 0.0 });
+      for (const y of [-6, -16, -27]) g.cyl(r * 1.1, r * 1.1, 0.5, 12, { p: [s * px, EY + up + y, zf - 4.2 - k * 0.3], v: 0.13 });
+    });
+    // the cowl: a black plate, and on it rib after rib following its edge, two of them gold, each standing a little deeper
+    const out = smoothed(cowl(1), 3), plate = new THREE.Shape(out.map(([a, b]) => new THREE.Vector2(a, b)));
+    plate.holes.push(lensShape(W, Hh));
+    const back = new THREE.Shape(out.map(([a, b]) => new THREE.Vector2(a * 1.02, b * 1.02)));
+    g.extrude(back, 1.8, { p: [0, EY, zf - 2.6], v: 0.015 });
+    g.extrude(plate, 0.5, { p: [0, EY, zf - 0.6], v: 0.03 });
+    [[1.0, 0.62, 'spire', [0.05, 0.2]], [0.905, 0.34, 'brass', [0.28, 0.62]], [0.83, 0.42, 'spire', [0.05, 0.17]], [0.745, 0.42, 'spire', [0.05, 0.17]], [0.67, 0.24, 'brass', [0.28, 0.58]]].forEach(([k, r, dye, v], i) => {
+      const P = smoothed(cowl(k, i > 2 ? 2 : i > 0 ? 1 : 0), 3);
+      g.sweep(P.map(([a, b]) => [a, EY + b, zf + 0.24 - i * 0.06]), (t, j) => r * (dye === 'spire' && j % 3 === 0 ? 1.14 : 1), { sides: 6, v: (t) => v[0] + (v[1] - v[0]) * Math.sin(t * Math.PI), dye, capA: true, capB: true });
+    });
+    // the socket: a gold rim, a black one round it, and a brow of plates over it
     const rim = lensShape(W + 1.0, Hh + 1.0); rim.holes.push(lensShape(W, Hh));
-    g.extrude(rim, 0.16, { p: [0, EY, zf - 0.04], v: 0.5, dye: 'bone' });
-    const rim2 = lensShape(W + 2.6, Hh + 2.4); rim2.holes.push(lensShape(W + 1.7, Hh + 1.6));
-    g.extrude(rim2, 0.1, { p: [0, EY, zf - 0.02], v: 0.16 });
-    for (let i = 0; i < 26; i++) { // sinew fanning out from the socket
-      const a = (i / 26) * TAU, c = Math.cos(a), s2 = Math.sin(a);
-      const r0x = (W / 2 + 1.5) * c, r0y = (Hh / 2 + 1.4) * s2, ext = 1.0 + Math.abs(c) * 1.6;
-      g.seg([r0x, EY + r0y, zf + 0.03], [r0x + c * ext, EY + r0y + s2 * ext * 0.8, zf + 0.03], 0.13, 0.05, 4, { v: 0.15 });
+    g.extrude(rim, 0.5, { p: [0, EY, zf - 0.04], v: 0.6, dye: 'brass' });
+    const rim2 = lensShape(W + 2.6, Hh + 2.4); rim2.holes.push(lensShape(W + 1.2, Hh + 1.1));
+    g.extrude(rim2, 0.3, { p: [0, EY, zf - 0.02], v: 0.1 });
+    for (let i = 0; i < 7; i++) {                    // a crest of gold beads, from the brow to the point
+      const t = i / 6, y = EY + 5.4 + t * 9.6, r = 0.95 - t * 0.62;
+      g.sph(1, 10, 7, { p: [0, y, zf + 0.12], s: [r * 1.15, r * 0.7, 0.55], v: [0.24, 0.6], dye: 'brass' });
     }
-    for (const s of [-1, 1]) {
-      // the great horns bow outward, then spiral in over the eye
-      const Hn = crookPath(rng, { x0: s * 8.6, y0: EY - 3.2, z0: -0.9, th0: s * 0.8, len: 19, n: 9, lean: -s * 1.05, kink: 0.03, dir: -s, turns: 1.2, curlR: 5.2 });
-      g.sweep(Hn.pts, (t, i) => (2.0 * Math.pow(1 - Hn.L[i] / Hn.tot, 0.9) + 0.05) * (i % 2 ? 1.1 : 0.94), { sides: 6, v: (t, i) => (i % 2 ? 0.2 : 0.04) });
-      // a frill of blades behind the head
-      [[0.75, 20], [1.15, 22], [1.55, 17], [1.95, 12]].forEach(([a0, len], k) => {
-        const F = crookPath(rng, { x0: s * Math.sin(a0) * 6.5, y0: EY + Math.cos(a0) * 4.2, z0: zf - 3.2, th0: s * a0, len, n: 7, lean: s * 0.28, kink: 0.03, dir: k % 2 ? s : -s, turns: 0.55, curlR: 2.6 });
-        g.sweep(F.pts, (t, i) => 1.15 * Math.pow(1 - F.L[i] / F.tot, 0.75) + 0.04, { sides: 4, flat: [1, 0.4], v: [0.02, 0.13] });
-      });
-    }
-    for (let i = -3; i <= 3; i++) { // lashes beneath, hooked
-      const Lh = crookPath(rng, { x0: i * 1.9, y0: EY - 4.9, z0: -0.2, th0: Math.PI + i * 0.12, len: 3.6 - Math.abs(i) * 0.6, n: 4, kink: 0.02, dir: Math.sign(i || 1), turns: 0.6, curlR: 1.1 });
-      g.sweep(Lh.pts, (t) => 0.4 * (1 - t) + 0.03, { sides: 4, v: [0.04, 0.16] });
+    for (let i = -4; i <= 4; i++) {                  // and under the socket a beard of short pipes
+      const px = i * 0.92, top = EY - 4.1 - Math.abs(i) * -0.12, len = 5.2 - Math.abs(i) * 0.75;
+      g.cyl(0.4, 0.4, len, 8, { p: [px, top - len / 2, zf + 0.1], v: [0.03, 0.16] });
+      g.cyl(0.46, 0.46, 0.3, 8, { p: [px, top - len, zf + 0.1], v: 0.4, dye: 'brass' });
     }
   });
   const m = g.mesh(MAT.toon, false);
   A.group.add(m);
   A.eyeSpire = m;
 
-  // live parts: sclera + iris (scaled in y to blink)
+  // live parts: the ball, blue on blue, and the iris (scaled in y to blink)
   const eye = new THREE.Group();
   const [ex, ez] = pol(th, R0 - (zf - 0.46));
   eye.position.set(ex, EY, ez); eye.rotation.y = yaw;
   const sg = new Geo({ dye: 'eyeball' });
-  sg.extrude(lensShape(W, Hh), 0.06, { v: 2.0 });
-  for (const s of [-1, 1]) for (const V of [[[5.5, 0.1], [4.7, 0.42], [4.1, 0.34], [3.3, 0.7]], [[4.7, 0.42], [4.2, 0.86], [3.6, 1.02]], [[5.3, -0.15], [4.6, -0.2], [4.0, -0.62], [3.2, -0.56]], [[4.0, -0.62], [3.4, -1.05]]]) {      // veins: they creep in from the corners, bent and forked
-    sg.sweep(V.map(([a, b]) => [s * a, s * b * (s > 0 ? 1 : 0.8), 0.08]), (t) => 0.055 * (1 - t) + 0.02, { sides: 4, v: 0.66, dye: 'gum' });
-  }
+  sg.extrude(lensShape(W, Hh), 0.06, { v: 0.56 });
+  for (const k of [0.86, 0.7]) { const q = lensShape(W * k, Hh * k); q.holes.push(lensShape(W * k - 0.22, Hh * k - 0.14)); sg.extrude(q, 0.02, { p: [0, 0, 0.07], v: 0.8 }); }      // rings of light in it, like depth marks
   const sclera = sg.mesh(MAT.own, false);
-  const ig = new Geo({ dye: 'gaze' });
-  ig.cyl(2.6, 2.6, 0.08, 28, { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.12], v: 0.02 });   // dark limbal ring
-  ig.cyl(1.95, 1.95, 0.08, 28, { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.15], v: 2.3 });  // burning iris
-  ig.torus(2.55, 0.08, 4, 28, { p: [0, 0, 0.18], v: 0.5 });
-  for (let i = 0; i < 20; i++) { // dark striations
-    const a = (i / 20) * TAU, c = Math.cos(a), s2 = Math.sin(a);
-    ig.beam([c * 1.1, s2 * 1.1, 0.2], [c * 1.95, s2 * 1.95, 0.2], 0.09, 0.02, { v: 0.25 });
+  const ig = new Geo({ dye: 'gaze' }), disc = (r, d, o) => ig.cyl(r, r, 0.08, 40, { r: [Math.PI / 2, 0, 0], p: [0, 0, d], ...o });
+  disc(2.62, 0.12, { v: 0.0, dye: 'ink' }); disc(2.36, 0.14, { v: 2.4 }); disc(2.12, 0.16, { v: 0.36 }); disc(1.86, 0.18, { v: 2.4 });
+  for (let i = 0; i < 12; i++) {                     // the blades of the iris, as in a lens: each laid across at a slant
+    const a = (i / 12) * TAU, b = a + 0.62, P = (r, q) => [Math.cos(q) * r, Math.sin(q) * r, 0.24];
+    ig.beam(P(1.82, a), P(1.02, b), 0.1, 0.02, { v: 0.3 });
   }
-  ig.extrude(lensShape(4.2, 1.15), 0.06, { p: [0, 0, 0.21], r: [0, 0, Math.PI / 2], v: 0.0 }); // slit pupil
+  disc(1.02, 0.2, { v: 0, dye: 'ink' }); disc(0.34, 0.23, { v: 2.4 });
   const iris = ig.mesh(MAT.own, false);
   eye.add(sclera, iris);
   A.group.add(eye);
-  const glow = toned(glowSprite(40, 0.34), 0x93a0ff);
+  const glow = toned(glowSprite(42, 0.4), 0x58b4f4);
   const [gx, gz] = pol(th, R0 - zf - 1.5);
   glow.position.set(gx, EY, gz);
   A.group.add(glow);
   A.eye = { group: eye, iris, sclera, glow, x: ex, y: EY, z: ez, yaw, px: 0, py: -0.5 };
 }
 
-// ------------------------------------------------------------------ imperial box + colossi
+// ------------------------------------------------------------------ the throne + the two great heads
 function buildMonuments(A) {
   const g = new Geo({ dye: 'wall' });
-  // Imperial box: a slab, a hooded canopy, the throne and its occupant
+  // The Emperor's box: a stepped dais, and behind the throne a tall golden cowl, rib within rib, the same as round the Eye.
   {
     const th = FAR_ANG, [x, z] = pol(th, R + 1.5);
     const Y = WALL_H + 0.42;
     g.at([x, 0, z], [0, yawIn(th), 0], (g) => {
-      g.box(5.4, 0.6, 4.8, { p: [0, Y + 0.05, 0.5], v: [0.08, 0.2], dye: 'bone' });
-      g.box(5.4, 0.9, 0.2, { p: [0, Y + 0.8, 2.8], v: 0.2, dye: 'tyrian' });         // front wall of the box, hung with purple
-      g.box(4.9, 4.4, 0.25, { p: [0, Y + 2.5, -1.7], v: 0.07, dye: 'tyrian' });      // back
-      // a witch's hood of eight sides, its corners drawn out into hooks (a square one throws a shadow like a windowpane)
-      g.cone(3.25, 2.2, 8, { p: [0, Y + 6.3, -0.5], r: [0, TAU / 16, 0], v: [0.1, 0.36], dye: 'tyrian' });
-      g.cyl(3.45, 3.45, 0.26, 8, { p: [0, Y + 5.1, -0.5], r: [0, TAU / 16, 0], v: 0.44, dye: 'brass' });
-      g.sweep([[0, Y + 6.7, -0.5], [0.1, Y + 8.3, -0.55], [-0.15, Y + 9.8, -0.4], [0.3, Y + 11.1, -0.1], [1.0, Y + 11.8, 0.1], [1.4, Y + 11.5, 0.2]], (t) => 0.95 * (1 - t) ** 1.3 + 0.05, { sides: 6, v: [0.16, 0.4], dye: 'tyrian' });
-      for (let k = 0; k < 8; k++) {
-        const a = (k + 0.5) * TAU / 8, c = Math.sin(a), q = Math.cos(a), P = (r, y) => [c * r, Y + y, q * r - 0.5];
-        g.sweep([P(2.8, 5.15), P(3.7, 5.2), P(4.3, 5.7), P(4.4, 6.5), P(4.05, 7.0)], (t) => 0.32 * (1 - t) + 0.03, { sides: 5, v: [0.3, 0.55], dye: 'brass' });
-      }
-      for (const s of [-1, 1]) g.cyl(0.12, 0.15, 4.6, 5, { p: [s * 1.25, Y + 2.75, 2.55], v: [0.25, 0.5], dye: 'brass' });
-      g.octa(0.34, { p: [0, Y + 5.75, 2.4], v: 2.2, dye: 'iris' });
-      // throne + emperor
-      g.box(1.4, 3.3, 0.4, { p: [0, Y + 1.95, -1.0], v: [0.3, 0.55], dye: 'brass' });
-      g.box(1.4, 0.7, 1.1, { p: [0, Y + 0.75, -0.35], v: 0.36, dye: 'brass' });
-      g.cyl(0.3, 0.62, 1.3, 6, { p: [0, Y + 1.7, -0.3], v: [0.6, 0.86], dye: 'tyrian' });
-      g.sph(0.26, 6, 5, { p: [0, Y + 2.55, -0.28], v: 0.9, dye: 'pallor' });
-      for (let s = 0; s < 5; s++) { const a = (s / 5) * TAU; g.cone(0.06, 0.34, 4, { p: [Math.cos(a) * 0.2, Y + 2.9, -0.28 + Math.sin(a) * 0.2], v: 1.7, dye: 'brass' }); }
-      for (const s of [-1, 1]) { // praetorians
-        g.cyl(0.22, 0.36, 1.5, 6, { p: [s * 1.7, Y + 1.15, 0.2], v: [0.12, 0.26], dye: 'tyrian' });
-        g.sph(0.22, 6, 4, { p: [s * 1.7, Y + 2.1, 0.2], v: 0.3, dye: 'brass' });
-        g.cyl(0.035, 0.035, 3.2, 4, { p: [s * 2.05, Y + 2.0, 0.4], v: 0.5, dye: 'wood' });
-        g.cone(0.1, 0.45, 4, { p: [s * 2.05, Y + 3.8, 0.4], v: 0.85, dye: 'iron' });
+      g.box(5.8, 0.6, 5.0, { p: [0, Y + 0.05, 0.5], v: [0.06, 0.18] });
+      g.box(5.9, 0.14, 0.2, { p: [0, Y + 0.36, 3.0], v: 0.6, dye: 'brass' });
+      for (let k = -4; k <= 4; k++) g.cyl(0.2, 0.2, 0.95, 8, { p: [k * 0.62, Y + 0.86, 2.86], v: [0.1, 0.32] });          // a parapet of short pipes
+      g.box(5.9, 0.14, 0.5, { p: [0, Y + 1.38, 2.86], v: 0.52, dye: 'brass' });
+      g.box(3.6, 0.3, 2.6, { p: [0, Y + 0.5, -0.3], v: 0.24 }); g.box(2.6, 0.3, 1.9, { p: [0, Y + 0.8, -0.5], v: 0.3 });
+      // the cowl, 8 m high
+      const K = 0.36, base = Y + 0.3 + 11.5 * K, line = (k) => smoothed(cowl(k), 3).map(([a, b]) => new THREE.Vector2(a * K, b * K));
+      g.extrude(new THREE.Shape(line(1)), 0.5, { p: [0, base, -1.9], v: 0.05, dye: 'spire' });
+      [[1, 0.2, 'brass', 0.62], [0.86, 0.13, 'brass', 0.46], [0.73, 0.15, 'spire', 0.12], [0.6, 0.11, 'brass', 0.56], [0.48, 0.13, 'spire', 0.12]].forEach(([k, r, dye, v]) => g.sweep(smoothed(cowl(k), 3).map(([a, b]) => [a * K, base + b * K, -1.32]), r, { sides: 6, v: [v * 0.6, v], dye, capA: true, capB: true }));
+      for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const h = 5.4 - k * 1.25; g.cyl(0.26, 0.26, h, 8, { p: [s * (4.2 - 1.4 + k * 0.56), Y + h / 2, -1.9], v: [0.06, 0.3], dye: 'spire' }); g.cyl(0.3, 0.3, 0.16, 8, { p: [s * (2.8 + k * 0.56), Y + h, -1.9], v: 0.6, dye: 'brass' }); }
+      g.octa(0.36, { p: [0, base + 1.6, -1.1], v: 2.2, dye: 'iris' });
+      // the throne and who sits on it, in a high collar
+      g.box(1.5, 2.6, 0.4, { p: [0, Y + 2.0, -1.0], v: [0.3, 0.55], dye: 'brass' });
+      g.box(1.5, 0.7, 1.1, { p: [0, Y + 1.15, -0.35], v: 0.36, dye: 'brass' });
+      g.cyl(0.32, 0.7, 1.4, 8, { p: [0, Y + 2.1, -0.3], v: [0.62, 0.86], dye: 'chalk' });
+      g.cyl(0.52, 0.24, 0.42, 10, { p: [0, Y + 2.78, -0.34], v: [0.3, 0.6], dye: 'brass' });
+      g.sph(0.26, 8, 6, { p: [0, Y + 3.0, -0.26], v: 0.9, dye: 'pallor' });
+      g.cyl(0.2, 0.27, 0.34, 8, { p: [0, Y + 3.24, -0.3], v: [0.4, 0.7], dye: 'brass' });
+      for (const s of [-1, 1]) { // the guard: smooth helmets, no faces
+        g.cyl(0.24, 0.4, 1.6, 8, { p: [s * 1.9, Y + 1.45, 0.5], v: [0.06, 0.2], dye: 'spire' });
+        g.sph(0.24, 8, 6, { p: [s * 1.9, Y + 2.44, 0.5], s: [1, 1.2, 1.1], v: 0.24, dye: 'iron' });
+        g.box(0.34, 0.05, 0.1, { p: [s * 1.9, Y + 2.46, 0.74], v: 1.4, dye: 'gilt' });
+        g.cyl(0.035, 0.035, 3.2, 4, { p: [s * 2.25, Y + 2.2, 0.7], v: 0.5, dye: 'brass' });
+        g.cone(0.1, 0.5, 4, { p: [s * 2.25, Y + 4.0, 0.7], v: 0.85, dye: 'iron' });
       }
     });
     A.box = { x, z, y: Y + 2.5 };
   }
-  // Colossi
-  const rngC = makeRng(58), lanterns = [];
+  // Two great heads of tarnished bronze look down on the pit, their eyes shut. Hoses run from the nose down into the plinth.
   for (const b of [FAR_B - 6, FAR_B + 6]) {
-    const th = b * DTH, [x, z] = pol(th, 28.4);
-    const y0 = 10.5;
+    const th = b * DTH, [x, z] = pol(th, 28.4), y0 = 10.5, HH = 9.6;
     g.at([x, 0, z], [0, yawIn(th), 0], (g) => {
-      g.box(4.0, y0, 4.0, { p: [0, y0 / 2, 0], v: [0.06, 0.22] });
-      g.box(4.5, 0.5, 4.5, { p: [0, y0, 0], v: 0.2, dye: 'bone' });
-      g.cyl(1.2, 2.1, 7.8, 8, { p: [0, y0 + 4.1, 0], v: [0.08, 0.3], dye: 'tyrian' });           // robe
-      g.cyl(1.6, 1.2, 2.7, 8, { p: [0, y0 + 9.3, 0], v: [0.26, 0.36], dye: 'tyrian' });          // chest
-      for (const s of [-1, 1]) {
-        g.sph(1.0, 6, 4, { p: [s * 1.85, y0 + 10.5, 0], v: 0.36, dye: 'tyrian' });
-        g.seg([s * 1.9, y0 + 10.2, 0.1], [s * 1.25, y0 + 8.3, 1.2], 0.5, 0.42, 6, { v: 0.28, dye: 'tyrian' });
-        g.seg([s * 1.25, y0 + 8.3, 1.2], [s * 0.25, y0 + 8.0, 1.75], 0.42, 0.36, 6, { v: 0.32, dye: 'tyrian' });
-      }
-      g.sph(0.74, 8, 6, { p: [0, y0 + 11.6, 0.22], v: 0.03 });                    // void face
-      g.box(0.16, 0.08, 0.06, { p: [-0.26, y0 + 11.7, 0.94], v: 2.2, dye: 'iris' });
-      g.box(0.16, 0.08, 0.06, { p: [0.26, y0 + 11.7, 0.94], v: 2.2, dye: 'iris' });
-      g.cone(1.3, 2.7, 7, { p: [0, y0 + 12.2, -0.3], v: [0.14, 0.36], dye: 'tyrian' });            // hood
-      g.torus(1.25, 0.26, 5, 14, { p: [0, y0 + 11.4, 0.2], r: [-0.25, 0, 0], v: 0.3, dye: 'tyrian' }, Math.PI * 2);
-      // a crook as tall as itself, a lantern hanging from the coil
-      const out = b < FAR_B ? -1 : 1, C = crookPath(rngC, { x0: 0, y0: y0 - 1.4, z0: 1.95, th0: 0, len: 14.6, n: 9, kink: 0.025, lean: out * 0.12, dir: out, turns: 1.15, curlR: 1.7 });
-      g.sweep(C.pts, (t, i) => (0.2 - 0.09 * t) * (i % 2 ? 1.12 : 0.95), { sides: 6, v: (t, i) => (i % 2 ? 0.5 : 0.36), dye: 'wood', capA: true });
-      const q = C.pts[C.trunkN + 6];
-      g.seg(q, [q[0], q[1] - 1.1, q[2]], 0.03, 0.03, 4, { v: 0.4, dye: 'iron' });
-      g.cone(0.42, 0.4, 6, { p: [q[0], q[1] - 1.2, q[2]], v: 0.4, dye: 'brass' });
-      g.cyl(0.3, 0.36, 0.7, 6, { p: [q[0], q[1] - 1.75, q[2]], v: 1.7, dye: 'window' });
-      for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; g.box(0.05, 0.75, 0.05, { p: [q[0] + Math.cos(a) * 0.34, q[1] - 1.75, q[2] + Math.sin(a) * 0.34], v: 0.12, dye: 'iron' }); }
-      g.cyl(0.4, 0.3, 0.14, 6, { p: [q[0], q[1] - 2.15, q[2]], v: 0.4, dye: 'brass' });
-      lanterns.push([th, q]);
-      g.torus(1.9, 0.12, 5, 24, { p: [0, y0 + 12.0, -0.9], v: 0.5, dye: 'brass' });  // halo
+      g.box(5.2, y0, 4.6, { p: [0, y0 / 2, 0], v: [0.05, 0.2] });
+      g.box(5.7, 0.5, 5.1, { p: [0, y0, 0], v: 0.2 }); g.box(5.7, 0.12, 0.14, { p: [0, y0 + 0.2, 2.56], v: 0.6, dye: 'brass' });
+      for (let k = -2; k <= 2; k++) g.cyl(0.36, 0.36, y0 - 0.6, 8, { p: [k * 0.95, y0 / 2 - 0.2, 2.24], v: [0.05, 0.24] });
+      const bump = (a, b0, sx, sy) => Math.exp(-(a * a) / (sx * sx) - (b0 * b0) / (sy * sy));
+      // u: 0 at the chin, 1 at the top of the skull. a: round it, the face looking along +Z
+      const face = (u, a) => {
+        const v = u * 2 - 1, w = 2.55 * Math.pow(Math.max(0, 1 - Math.abs(v) ** 2.4), 0.5) * (0.72 + 0.34 * Math.sin(u * 2.4)), q = Math.PI / 2 - a, X = Math.sin(q), Z = Math.cos(q), f = Math.max(0, Z), d = Math.abs(X);
+        let out = 0;
+        if (f > 0) {
+          out += 0.78 * bump(X, u - 0.4, 0.15, 0.075) + 0.52 * bump(X, u - 0.5, 0.1, 0.13);               // the nose
+          out += 0.42 * bump(d - 0.38, u - 0.665, 0.34, 0.04);                                             // the brows
+          out -= 0.62 * bump(d - 0.42, u - 0.575, 0.24, 0.055); out += 0.46 * bump(d - 0.42, u - 0.56, 0.17, 0.04);      // sockets, and the shut lids in them
+          out += 0.34 * bump(X, u - 0.278, 0.27, 0.026) + 0.38 * bump(X, u - 0.215, 0.22, 0.03) - 0.3 * bump(X, u - 0.248, 0.32, 0.013);      // lips
+          out += 0.24 * bump(X, u - 0.08, 0.24, 0.06) + 0.26 * bump(d - 0.62, u - 0.42, 0.25, 0.09);       // chin and cheekbones
+        }
+        return [X * w, u * HH, Z * w * (Z > 0 ? 0.92 : 1.2) - (Z < 0 ? 1.0 * u * u * -Z : 0) + out * f];
+      };
+      // the head is turned to the light, and tipped back a little
+      g.at([0, y0 + 0.1, 0], [-0.4, (SCREEN_YAW - yawIn(th)) * 0.55, 0], (g) => {
+        g.shell(face, [0.005, 0.03, 0.06, 0.09, 0.13, 0.17, 0.2, 0.225, 0.248, 0.27, 0.29, 0.32, 0.36, 0.4, 0.44, 0.48, 0.51, 0.53, 0.55, 0.57, 0.59, 0.61, 0.635, 0.66, 0.69, 0.72], 34, { v: 0.42, dye: 'verdigris', sm: true });
+        g.shell((u, a) => { const [x, y, z] = face(u, a), k = 1.035; return [x * k, y, z * k + 0.05]; }, [0.7, 0.705, 0.78, 0.86, 0.93, 0.975, 0.995], 24, { v: 0.34, dye: 'brass', sm: true });      // a cap of gold over the skull
+        for (const s of [-1, 1]) {
+          const q = (u, X, lift) => { const p = face(u, Math.PI / 2 - Math.asin(X)); return [p[0], p[1], p[2] + lift]; };
+          g.sweep([q(0.553, s * 0.2, 0.04), q(0.538, s * 0.32, 0.05), q(0.533, s * 0.43, 0.05), q(0.542, s * 0.56, 0.05), q(0.562, s * 0.68, 0.04)], 0.075, { sides: 5, v: 1.2, dye: 'gilt' });      // a line of gold where the lids meet
+          g.sweep([[s * 0.16, 3.62, 2.9], [s * 0.5, 3.3, 3.15], [s * 1.2, 3.0, 2.95], [s * 1.95, 3.1, 2.2], [s * 2.4, 3.7, 1.2], [s * 2.5, 4.4, 0.4]], 0.2, { sides: 7, v: [0.14, 0.34], dye: 'spire' });      // the hose from the nose round to the ear
+          g.cyl(0.8, 0.8, 0.5, 14, { p: [s * 2.42, 4.9, 0.1], r: [0, 0, Math.PI / 2], v: 0.44, dye: 'brass' }); g.cyl(0.46, 0.46, 0.66, 12, { p: [s * 2.46, 4.9, 0.1], r: [0, 0, Math.PI / 2], v: 0.06, dye: 'spire' });      // a drum over the ear
+        }
+        const F = (u, X, lift) => { const p = face(u, Math.PI / 2 - Math.asin(X)); return [p[0], p[1], p[2] + lift]; };
+        g.sweep([F(0.63, 0, -0.1), F(0.56, 0, -0.02), F(0.47, 0, 0.1), F(0.41, 0, 0.2), F(0.375, 0, -0.05)], (t) => 0.14 + 0.2 * t * t, { sides: 6, v: 0.58, dye: 'verdigris', capA: true, capB: true });      // the nose
+        for (const s of [-1, 1]) g.sweep([F(0.6, s * 0.1, 0.02), F(0.665, s * 0.3, 0.06), F(0.668, s * 0.52, 0.06), F(0.63, s * 0.74, 0.04)], (t) => 0.13 * (1 - 0.5 * t), { sides: 5, v: 0.56, dye: 'verdigris', capB: true });      // the brows
+        for (const [u, w, v, r] of [[0.282, 0.26, 0.5, 0.13], [0.25, 0.3, 0.06, 0.05], [0.212, 0.2, 0.58, 0.15]]) g.sweep([F(u + 0.004, -w, -0.02), F(u, -w * 0.4, 0.04), F(u, 0, 0.04), F(u, w * 0.4, 0.04), F(u + 0.004, w, -0.02)], (t) => r * (0.4 + 0.6 * Math.sin(t * Math.PI)), { sides: 5, v, dye: 'verdigris', capA: true, capB: true });      // the mouth
+        const ridge = []; for (let i = 0; i <= 9; i++) { const u = 0.7 + 0.29 * (i / 9), p = face(u, Math.PI / 2); ridge.push([0, p[1] + 0.05, p[2] + 0.12]); } for (let i = 8; i >= 3; i--) { const u = 0.7 + 0.29 * (i / 9), p = face(u, -Math.PI / 2); ridge.push([0, p[1] + 0.05, p[2] - 0.12]); }
+        g.sweep(ridge, 0.26, { sides: 7, v: 0.5, dye: 'brass' });                                           // a ridge over the crown
+      });
+      g.cyl(1.7, 2.1, 1.4, 14, { p: [0, y0 + 0.5, -0.5], v: [0.06, 0.24], dye: 'spire' });
     });
   }
-  for (const [th, q] of lanterns) {            // from the colossus' own frame out into the world
-    const yaw = yawIn(th), [x, z] = pol(th, 28.4), c = Math.cos(yaw), n = Math.sin(yaw);
-    A.glowSpots.push({ x: x + q[0] * c + q[2] * n, y: q[1] - 1.75, z: z - q[0] * n + q[2] * c, s: 6, o: 0.34 });
-  }
 
-  // Pennants (alpha-cut cloth), each on a crooked rod
+  // Woven hangings, each on a straight rod
   const cloth = (aspect, seed, hues) => {
     const m = new THREE.MeshToonMaterial({ map: makePennantTexture(aspect, seed, hues), gradientMap: MAT.gradient, alphaTest: 0.5, side: THREE.DoubleSide });
     m.onBeforeCompile = painted({ value: dyeId('rag') });
     return m;
   };
-  const PURPLE = ['#5a1c74', '#c08a2c'], GREEN = ['#4a1c6a', '#2f8a78'];
+  const CLAY = ['#7a3428', '#e0a860'], TEAL = ['#15555a', '#e6b878'];
   const plane = new THREE.PlaneGeometry(1, 1);
   plane.translate(0, -0.5, 0); // hang from top edge
   const addBanner = (th, r, y, w, h, seed, hues) => {
@@ -620,16 +559,11 @@ function buildMonuments(A) {
     m.castShadow = true;
     A.group.add(m);
     A.banners.push({ m, ph: Math.random() * TAU });
-    g.at([x, y, z], [0, yaw, 0], (g) => {
-      g.sweep([[-w * 0.62, -0.12, 0.05], [-w * 0.3, 0.03, 0.06], [w * 0.2, -0.02, 0.06], [w * 0.62, 0.1, 0.05]], 0.075, { sides: 5, v: 0.5, dye: 'brass', capA: true, capB: true });
-      for (const k of [-1, 1]) g.sph(0.14, 6, 5, { p: [k * w * 0.62, k * 0.11, 0.05], v: 0.6, dye: 'brass' });
-    });
+    g.at([x, y, z], [0, yaw, 0], (g) => { g.seg([-w * 0.58, 0, 0.05], [w * 0.58, 0, 0.05], 0.08, 0.08, 6, { v: 0.5, dye: 'brass' }); for (const k of [-1, 1]) g.cyl(0.15, 0.15, 0.16, 8, { p: [k * w * 0.58, 0, 0.05], r: [0, 0, Math.PI / 2], v: 0.6, dye: 'brass' }); });
   };
-  addBanner((FAR_B - 2) * DTH + DTH / 2, R - 0.06, WALL_H - 0.1, 1.2, 3.4, 1, GREEN);
-  addBanner((FAR_B + 1) * DTH + DTH / 2, R - 0.06, WALL_H - 0.1, 1.2, 3.4, 2, GREEN);
-  addBanner(FAR_ANG, R - 1.42, WALL_H + 0.1, 2.2, 3.9, 3, PURPLE);
-  addBanner((FAR_B - 6) * DTH, 28.4 - 2.06, 9.8, 2.4, 8.4, 4, PURPLE);
-  addBanner((FAR_B + 6) * DTH, 28.4 - 2.06, 9.8, 2.4, 8.4, 5, PURPLE);
+  addBanner((FAR_B - 2) * DTH + DTH / 2, R - 0.3, WALL_H - 0.5, 1.7, 2.3, 1, CLAY);
+  addBanner((FAR_B + 1) * DTH + DTH / 2, R - 0.3, WALL_H - 0.5, 1.7, 2.3, 2, CLAY);
+  addBanner(FAR_ANG, R - 1.42, WALL_H + 0.1, 3.1, 3.3, 3, TEAL);
   A.monumentMesh = g.mesh(); A.monumentMesh.castShadow = false;
   A.group.add(A.monumentMesh);
 }
@@ -710,8 +644,8 @@ function updateArena(A, dt, realDt) {
   const t = A.t;
   // firelight flickers (the flames themselves are moved by their shader)
   for (const f of A.flames) f.glow.material.opacity = (0.36 + (Math.sin(t * 13 + f.ph) * 0.14 + Math.sin(t * 23.7 + f.ph * 2) * 0.1) * 0.5) * f.k;
-  // banners sway
-  for (const b of A.banners) b.m.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.035;
+  // the hangings stir
+  for (const b of A.banners) b.m.rotation.x = 0.02 + Math.sin(t * 0.9 + b.ph) * 0.02;
   for (const sp of A.glowSpots) sp.m.material.opacity = sp.o * (0.9 + Math.sin(t * 0.8 + sp.s) * 0.1);
 
   // the Eye: iris tracks the watched point, lids blink, glow breathes
@@ -735,11 +669,7 @@ function updateArena(A, dt, realDt) {
     E.glow.material.opacity = (0.26 + Math.sin(t * 1.3) * 0.04 + A.eyeWide * 0.3) * Math.min(1, A.eyeOpen);
     E.glow.scale.setScalar(40 + A.eyeWide * 18);
   }
-  for (const q of A.lookouts) {                      // they blink, and sometimes they are gone for a while
-    q.t -= realDt;
-    q.m.scale.y = 0.42 * (q.t < 0.14 ? Math.max(0.05, Math.abs(q.t - 0.07) / 0.07) : 1);
-    if (q.t <= 0) { q.t = q.m.visible && Math.random() < 0.25 ? 1.5 + Math.random() * 3 : 3 + Math.random() * 8; q.m.visible = !(q.t < 3); }
-  }
+  for (const q of A.beacons) q.m.material.opacity = 0.08 + 0.5 * Math.pow(0.5 + 0.5 * Math.sin(t * 1.1 + q.ph), 6);
   // its gaze on the sand
   A.gaze.position.x = damp(A.gaze.position.x, A.watch.x, 2.2, realDt);
   A.gaze.position.z = damp(A.gaze.position.z, A.watch.z, 2.2, realDt);

@@ -91,7 +91,7 @@ function trample(e, set, dmg, o = {}) {
 
 // ================================================================ VOID TIGER
 // A starved striped hunter: knife-thin waist, a great scowling cat's head with sabre
-// fangs (actors/tigerhead.js) and a tail that ends in a tight spiral.
+// fangs (actors/tigerhead.js) and a long whip of a tail with a blade of bone at the end.
 let TG = null;
 const T_BODY = 1.33;
 const T_STRIPE = [0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0];
@@ -151,15 +151,15 @@ function tigerModel() {
       g.cone(0.045, 0.18, 4, { p: [hk[0], hk[1] - 0.3, hk[2] - 0.27], r: [-2.2, 0, 0], v: [DARK, 0.5], sm: false, bone: HK });      // hock spur
       paw(HK, hk, -0.68, 0.0, 0.92);
     }
-    // ---- the tail, and the spiral it ends in ----
+    // ---- the tail, and the blade of bone it ends in ----
     const tb = chainZ([I.hind, I.tail0, I.tail1, I.tail2, I.tail3], [-1.22, -1.68, -2.14, -2.6], 0.1);
     const tp = [];
     for (let i = 0; i <= 17; i++) tp.push([0, 1.41 - 0.1 * (1 - Math.min(1, i / 3)), -1.12 - i * 0.114]);
     g.sweep(tp, (t) => 0.11 - 0.04 * t, { sides: 6, band: stripe(1), bones: (t, i) => tb(tp[i]) });
     g.on(I.tail3, [0, 1.41, -3.06], () => {
-      const sp = [];
-      for (let i = 0; i <= 22; i++) { const a = (i / 22) * TAU * 1.55, rr = 0.42 * (1 - (i / 22) * 0.84); sp.push([0, 0.42 - rr * Math.cos(a), -0.02 - rr * Math.sin(a)]); }
-      g.sweep(sp, (t) => 0.075 - 0.055 * t, { sides: 5, band: (i) => (i % 3 === 1 ? DARK : PALE), capB: true });
+      g.sweep([[0, 0, 0.06], [0, 0.01, -0.1], [0, 0.05, -0.26], [0, 0.1, -0.4]], (t, i) => 0.076 + (i % 2) * 0.014, { sides: 6, band: (i) => (i % 2 ? DARK : PALE), capB: true });
+      g.sweep([[0, 0.08, -0.36], [0, 0.17, -0.56], [0, 0.29, -0.8], [0, 0.44, -1.04]], 1, { sides: 4, phase: 0.5, up: [1, 0, 0], flat: (t) => [(0.14 * Math.pow(Math.sin(PI * (0.2 + 0.8 * t)), 0.8) + 0.004) * 1.42, 0.028], v: [0.62, 0.95], dye: 'bone', sm: false, capA: true, capB: true });
+      for (const [y, z, h] of [[0.03, -0.12, 0.12], [0.09, -0.3, 0.16]]) g.cone(0.03, h, 4, { p: [0, y + 0.1, z - 0.02], r: [-0.7, 0, 0], v: 0.9, dye: 'bone', sm: false, ink: 0.6 });
     });
   }, { hide: 0.35, dye: 'tiger' });
   return TG;
@@ -704,7 +704,7 @@ TYPES.shark = {
 };
 
 // ================================================================ WIDOW (giant spider)
-// The body is in actors/widow.js: eight arms on two-bone IK, a doll's mask on a neck, a lantern for a
+// The body is in actors/widow.js: eight arms on two-bone IK, a shut white face on a neck, a lamp for a
 // belly, five loose eyes. Some carry a rider who throws spears.
 function buildSpider(e, o) {
   const J = skinned(e, widowModel()), legs = [];
@@ -727,7 +727,7 @@ function buildSpider(e, o) {
     part(e, widowSaddle(), J.body);
     const rr = makeHumanoid('rider', 1);
     rr.setHeld(weaponModel('spear')); rr.anim.armed = true; rr.anim.action = 'perch'; rr.anim.snap = true;
-    rr.root.position.set(0, 0.18, -0.1);                                   // high on the cushion, over the curls of the mask: a rider nobody sees is no warning
+    rr.root.position.set(0, 0.18, -0.1);                                   // high on the cushion, over the long skull: a rider nobody sees is no warning
     J.body.add(rr.root); e.meshes.push(...rr.meshes);
     e.riderRig = rr; e.riderCd = rand(1.5, 3); e.aim = { x: e.x, z: e.z, facing: e.facing };
   }

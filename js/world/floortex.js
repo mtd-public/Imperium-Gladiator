@@ -1,5 +1,5 @@
-// The two grounds of the pit, each painted once on a canvas: crooked paving round a great carved Eye, and swirled sand
-// with the same Eye half buried under it.
+// The two grounds of the pit, each painted once on a canvas: a floor of cut stone with the seal of the Eye let into it in
+// metal, and wind-blown sand with the same seal half buried under it.
 //
 // The floor takes its colour from a dye (palette.js), so what is painted here in grey is stone or sand. Paint, blood and
 // cloth have a hue on top of that: hued() keeps the grey it is given, and black and white shows just that.
@@ -19,7 +19,7 @@ const hued = (v, hex, a = 1, k = 1) => {
   const q = k * Math.min(1, v / y);
   return `rgba(${c.map((x) => Math.round(Math.max(0, Math.min(1, v + (x - y) * q)) * 255)).join(',')},${a})`;
 };
-const BLOOD = '#742206', DUNE = '#a06a34', IRIS = '#45405f';
+const BLOOD = '#742206', DUNE = '#b0713a', GOLD = '#b98a3e';
 
 export const HATCHES = [
   { ang: FAR_ANG + Math.PI - 0.62, r: 11.5 },
@@ -34,22 +34,6 @@ export const PLAIN = [[-2.75, 12.5], [12.4, -2.9], [1.75, -13.25], [13, -4.9], [
 const claw = (g, a, b, c, d, e, f, w) => {
   const l = Math.hypot(e - a, f - b) || 1, n = ((f - b) / l) * w, m = ((a - e) / l) * w;
   g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(c + n, d + m, e, f); g.quadraticCurveTo(c - n, d - m, a, b); g.fill();
-};
-// A stroke that starts w0 wide, runs crooked for `len` and winds into a spiral at its tip.
-const curl = (g, x, y, th, { len, w0, w1 = 0.02, bend = 0, kink = 0, ph = 0, r = 1, turns = 1, dir = 1 }) => {
-  const P = [[x, y, th]], n = 20;
-  for (let i = 1; i <= n; i++) {
-    const h = th + bend * (i / n) + Math.sin((i / n) * 7 + ph) * kink;
-    x += (Math.cos(h) * len) / n; y += (Math.sin(h) * len) / n; P.push([x, y, h]);
-  }
-  th = P[n][2];
-  const m = Math.ceil((turns * TAU) / 0.3), q = Math.pow(0.16, 1 / m);
-  for (let i = 0; i < m; i++) { th += dir * 0.3; x += Math.cos(th) * r * 0.3; y += Math.sin(th) * r * 0.3; r *= q; P.push([x, y, th]); }
-  const half = (i) => w1 + (w0 - w1) * Math.pow(1 - i / (P.length - 1), 1.15), at = (i, s) => [P[i][0] - Math.sin(P[i][2]) * half(i) * s, P[i][1] + Math.cos(P[i][2]) * half(i) * s];
-  g.beginPath(); g.moveTo(...at(0, 1));
-  for (let i = 1; i < P.length; i++) g.lineTo(...at(i, 1));
-  for (let i = P.length - 1; i >= 0; i--) g.lineTo(...at(i, -1));
-  g.closePath(); g.fill();
 };
 const soft = (g, x, y, r, rgba, clear, mid) => {
   const q = g.createRadialGradient(x, y, 0, x, y, r);
@@ -96,80 +80,50 @@ const finish = (cv) => {
 };
 const spot = (rng, R) => { const a = rng() * TAU, r = Math.sqrt(rng()) * R; return [Math.cos(a) * r, Math.sin(a) * r]; };
 
-// The Eye looks up out of the floor. Drawn in the frame of the screen: +x is right, +y is down.
-// It is as long as four men, and seen from up there it is an eye, not a circle.
-function carveEye(g, seed) {
-  const rng = makeRng(seed);
+// The seal of the Eye, let into the floor. Drawn in the frame of the screen: +x is right, +y is down. Nothing in it but
+// circles, two arcs that meet in a point on either side, and fine lines; as long as four men.
+const LENS_W = 9.2, LENS_H = 5.3;
+function lensPath(g, w, h) {                         // two arcs of one circle each, meeting at (-w, 0) and (w, 0)
+  const r = (w * w + h * h) / (2 * h), a = Math.asin(w / r);
+  g.beginPath(); g.arc(0, r - h, r, -Math.PI / 2 - a, -Math.PI / 2 + a); g.arc(0, h - r, r, Math.PI / 2 - a, Math.PI / 2 + a); g.closePath();
+}
+function carveEye(g, DEEP = '#2f5359', GOLD = '#b98a3e') {
   g.save(); g.rotate(-Math.PI / 4);
-  const lids = () => {
-    g.beginPath(); g.moveTo(-8.5, 1.0);
-    g.bezierCurveTo(-5.4, -7.2, 2.6, -9.4, 8.6, -1.2);
-    g.bezierCurveTo(5.2, 6.0, -3.8, 8.0, -8.5, 1.0);
-    g.closePath();
-  };
-  // lashes first, so the lid closes over their roots
-  const lashes = [[-6.4, -2.9, -2.5, 1.5], [-4.7, -4.6, -2.25, 2.0], [-2.7, -5.8, -1.95, 2.3], [-0.5, -6.35, -1.66, 2.6], [1.8, -6.25, -1.36, 2.4], [3.9, -5.4, -1.06, 2.2], [5.8, -4.0, -0.78, 1.8], [7.3, -2.6, -0.5, 1.4]];
-  for (const [x, y, th, len] of lashes) {
-    const o = { len, w0: 0.24, w1: 0.05, bend: (th + 1.6) * 0.5, r: 0.62, turns: 0.95, dir: th < -1.6 ? -1 : 1, kink: 0.1, ph: x };
-    g.fillStyle = g8(0.52, 0.3); curl(g, x + 0.09, y + 0.12, th, o);
-    g.fillStyle = g8(0.13); curl(g, x, y, th, o);
-  }
-  // the ball: one smooth slab
-  lids(); g.fillStyle = g8(0.4); g.fill();
-  g.save(); lids(); g.clip();
-  for (let i = 0; i < 9; i++) {                      // veins, creeping in from the corners
-    const s = i % 2 ? 1 : -1, y = rng.range(-1.4, 1.8);
-    g.strokeStyle = hued(0.3, '#7c2f3a', 0.5); g.lineWidth = 0.07;
-    let x = s * rng.range(7.2, 8.2), q = y * 0.5; g.beginPath(); g.moveTo(x, q);
-    for (let k = 0; k < 5; k++) { x -= s * rng.range(0.35, 0.7); q += rng.range(-0.34, 0.34) + y * 0.12; g.lineTo(x, q); }
-    g.stroke();
-  }
-  // the iris, a little too high and a little to one side
-  const X = 0.2, Y = -0.75, R = 4.7;
-  g.save(); g.translate(X, Y);
-  const wob = (r, a, k) => r + Math.sin(a * 5 + 1) * 0.09 * k + Math.sin(a * 9 + 2) * 0.06 * k;
-  const ring = (r, k) => { g.beginPath(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * TAU, q = wob(r, a, k); g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); };
-  ring(R, 1);
-  const d = g.createRadialGradient(0, 0, 0.8, 0, 0, R);
-  d.addColorStop(0, hued(0.35, IRIS, 1, 0.8)); d.addColorStop(0.62, hued(0.29, IRIS, 1, 0.85)); d.addColorStop(1, hued(0.18, IRIS));
-  g.fillStyle = d; g.fill();
-  const n = 19;
-  for (let i = 0; i < n; i++) {                      // fibres, no two alike
-    const a = ((i + rng.range(-0.3, 0.3)) / n) * TAU, r0 = rng.range(1.3, 1.9), r1 = rng.range(3.2, 4.4), b = a + rng.range(-0.16, 0.16), m = (r0 + r1) / 2, k = a + rng.range(-0.22, 0.22);
-    g.fillStyle = i % 2 ? hued(0.43, '#7f789c', 0.6) : hued(0.15, IRIS, 0.7);
-    claw(g, Math.cos(a) * r0, Math.sin(a) * r0, Math.cos(k) * m, Math.sin(k) * m, Math.cos(b) * r1, Math.sin(b) * r1, i % 2 ? 0.24 : 0.34);
-  }
-  ring(R, 1); g.strokeStyle = g8(0.11); g.lineWidth = 0.42; g.stroke();
-  g.rotate(0.09);                                    // a slit, standing almost upright
-  g.fillStyle = g8(0.1); claw(g, 0, -3.7, 0, 0, 0, 3.7, 2.0);
-  g.fillStyle = g8(0.62, 0.55); claw(g, -2.5, -1.5, -2.0, -3.0, -0.95, -3.1, 0.34);
+  const ring = (r, w, v, hex) => { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.lineWidth = w; g.strokeStyle = hex ? hued(v, hex) : g8(v); g.stroke(); };
+  const disc = (r, v, hex) => { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fillStyle = hex ? hued(v, hex) : g8(v); g.fill(); };
+  // metal let into stone: a dark joint, the metal, and the light on its upper edge
+  const inlay = (path, w) => { g.lineWidth = w + 0.16; g.strokeStyle = g8(0.13); path(); g.stroke(); g.lineWidth = w; g.strokeStyle = hued(0.4, GOLD); path(); g.stroke(); g.save(); g.translate(0, -w * 0.28); g.lineWidth = 0.05; g.strokeStyle = hued(0.62, GOLD, 0.7); path(); g.stroke(); g.restore(); };
+  inlay(() => { g.beginPath(); g.arc(0, 0, 10.3, 0, TAU); }, 0.24);
+  ring(10.75, 0.07, 0.2);
+  for (const s of [-1, 1]) { g.lineWidth = 0.09; g.strokeStyle = g8(0.18); for (const y of [-0.28, 0.28]) { g.beginPath(); g.moveTo(s * (LENS_W - 0.3), y * 0.6); g.lineTo(s * 14.6, y); g.stroke(); } }      // a channel out of each corner
+  for (const [k, v] of [[1.17, 0.31], [1.0, 0.36]]) { lensPath(g, LENS_W * k, LENS_H * k); g.fillStyle = g8(v); g.fill(); g.lineWidth = 0.08; g.strokeStyle = g8(0.16); g.stroke(); }
+  g.save(); lensPath(g, LENS_W, LENS_H); g.clip();
+  for (let i = 1; i < 7; i++) { const k = 1 - i * 0.055; lensPath(g, LENS_W * k, LENS_H * k); g.lineWidth = 0.05; g.strokeStyle = g8(0.24, 0.7); g.stroke(); }                  // fine lines, one inside the other
   g.restore();
-  // the lid's own shadow lies across the top of the ball
-  g.fillStyle = g8(0, 0.3); g.beginPath(); g.moveTo(-8.5, 1.0); g.bezierCurveTo(-5.4, -7.2, 2.6, -9.4, 8.6, -1.2); g.bezierCurveTo(2.6, -7.2, -4.6, -5.4, -8.5, 1.0); g.fill();
-  g.restore();
-  // the lids: heavy above, thin below, and a crease over them
-  g.lineWidth = 0.2; g.strokeStyle = g8(0.12); lids(); g.stroke();
-  g.fillStyle = g8(0.1);
-  g.beginPath(); g.moveTo(-8.9, 1.5); g.bezierCurveTo(-5.6, -7.5, 2.6, -9.8, 9.3, -1.3); g.bezierCurveTo(2.7, -8.8, -5.2, -6.6, -8.9, 1.5); g.fill();
-  g.strokeStyle = g8(0.17); g.lineWidth = 0.1;
-  g.beginPath(); g.moveTo(-6.9, -3.4); g.bezierCurveTo(-3.4, -8.3, 3.2, -8.9, 7.4, -3.8); g.stroke();
-  // it has wept
-  for (const [x, y, l] of [[-4.4, 4.55, 1.5], [-2.0, 5.3, 2.9], [1.1, 4.85, 1.9], [3.4, 3.6, 1.1]]) {
-    g.fillStyle = g8(0.14); claw(g, x, y - 0.1, x + 0.06, y + l * 0.5, x + 0.02, y + l, 0.12);
-    g.beginPath(); g.ellipse(x + 0.02, y + l, 0.13, 0.22, 0, 0, TAU); g.fill();
+  inlay(() => lensPath(g, LENS_W, LENS_H), 0.26);
+  disc(4.5, 0.12); disc(4.28, 0.29, DEEP); ring(4.05, 0.05, 0.42, DEEP); ring(3.35, 0.06, 0.17, DEEP);
+  for (let i = 0; i < 60; i++) { const a = (i / 60) * TAU, l = i % 5 ? 0.22 : 0.44; g.lineWidth = i % 5 ? 0.05 : 0.09; g.strokeStyle = hued(0.44, DEEP, 0.9); g.beginPath(); g.moveTo(Math.cos(a) * 3.98, Math.sin(a) * 3.98); g.lineTo(Math.cos(a) * (3.98 - l), Math.sin(a) * (3.98 - l)); g.stroke(); }      // a dial
+  for (let i = 0; i < 12; i++) {                     // the blades of the iris, each laid across at a slant
+    const a = (i / 12) * TAU, b = a + 0.72;
+    g.fillStyle = hued(i % 2 ? 0.25 : 0.31, DEEP); g.beginPath(); g.moveTo(Math.cos(a) * 3.3, Math.sin(a) * 3.3); g.arc(0, 0, 3.3, a, a + TAU / 12); g.lineTo(Math.cos(b + TAU / 12) * 1.7, Math.sin(b + TAU / 12) * 1.7); g.lineTo(Math.cos(b) * 1.7, Math.sin(b) * 1.7); g.closePath(); g.fill();
+    g.lineWidth = 0.05; g.strokeStyle = g8(0.13); g.stroke();
   }
+  inlay(() => { g.beginPath(); g.arc(0, 0, 4.4, 0, TAU); }, 0.2);
+  disc(1.78, 0.09); ring(1.62, 0.08, 0.36, GOLD); disc(0.42, 0.42, GOLD);
   g.restore();
 }
 
-// The spires stand far outside the picture, but their shadows lie across the pit: long, crooked, all one way (the way
-// the sun falls, gfx.js), each wound up at its tip.
+// The towers stand far outside the picture, but their shadows lie across the pit: long, straight, all one way (the way
+// the sun falls, gfx.js), each stepped in twice and running out in a mast.
 function spireShadows(g, k, sand) {
   g.save(); g.rotate(Math.atan2(12, 38));
-  const S = sand ? [[-14.2, 1.5, 13.5, -1, 1.5], [-9.4, 2.5, 21.5, 1, 2.2], [11.6, 2.0, 18.5, 1, 1.9]]      // the sand is left clear where the fighting is
-    : [[-14.2, 1.5, 13.5, -1, 1.5], [-8.6, 2.5, 25.5, 1, 2.3], [-2.4, 1.7, 15.5, -1, 1.7], [4.3, 2.8, 29.0, -1, 2.6], [11.4, 1.8, 17.5, 1, 1.8]];
-  for (const [y, w, len, dir, r] of S) for (const [grow, a] of [[0.22, 0.1], [0, 0.26]]) {
-    g.fillStyle = g8(0, a * k);
-    curl(g, -22, y, 0.02 * dir, { len, w0: w + grow, w1: 0.1 + grow, bend: -dir * 0.12, kink: 0.05, ph: y, r, turns: 1.25, dir });
+  const S = sand ? [[-14.6, 1.7, 12.5], [-9.0, 2.5, 19.5], [11.9, 2.1, 17.0]]      // the sand is left clear where the fighting is
+    : [[-14.4, 1.7, 12.5], [-8.6, 2.5, 22.5], [-2.2, 1.6, 13.5], [4.6, 2.8, 27.5], [11.6, 1.9, 16.5]];
+  for (const [y, w, len] of S) for (const [grow, a] of [[0.22, 0.1], [0, 0.26]]) {
+    const q = w + grow, x = -22 + len;
+    g.fillStyle = g8(0, a * k); g.beginPath();
+    g.moveTo(-23, y - q); g.lineTo(x - 3.6, y - q * 0.92); g.lineTo(x - 3.6, y - q * 0.68); g.lineTo(x + 0.4, y - q * 0.6); g.lineTo(x + 1.6 + grow, y - 0.1); g.lineTo(x + 4.4, y - 0.07 - grow * 0.4); g.lineTo(x + 4.4, y + 0.07 + grow * 0.4); g.lineTo(x + 1.6 + grow, y + 0.1); g.lineTo(x + 0.4, y + q * 0.6); g.lineTo(x - 3.6, y + q * 0.68); g.lineTo(x - 3.6, y + q * 0.92); g.lineTo(-23, y + q);
+    g.fill();
   }
   g.restore();
 }
@@ -214,41 +168,27 @@ function bowl(g, edge) {
 export function makeFloorTexture(size = 2048, seed = 7) {
   const rng = makeRng(seed), { cv, g } = ground(size, 0.14);
 
-  // paving that nobody laid straight: the courses swell and sink, the joints lean
-  const bands = [4.2, 6.6, 8.9, 11.5, 14.0, 16.3, 18.4], swell = bands.map((r, i) => [i === bands.length - 1 ? 0 : rng.range(0.1, 0.2), rng.int(3, 6), rng() * TAU]);
-  const rad = (i, a) => bands[i] + swell[i][0] * (Math.sin(a * swell[i][1] + swell[i][2]) + 0.5 * Math.sin(a * (swell[i][1] * 2 + 1) + swell[i][2] * 3));
+  // paving cut by a machine: true rings of broad slabs, the joints of one ring half a slab on from those of the last
+  const bands = [3.6, 6.2, 8.6, 11.2, 13.6, 16.2, 18.4], count = [10, 14, 20, 24, 30, 36];
   for (let b = 0; b < bands.length - 1; b++) {
-    const n = Math.round((TAU * (bands[b] + bands[b + 1])) / 2 / rng.range(2.3, 2.9)), off = rng() * TAU, joint = [];
-    for (let i = 0; i < n; i++) joint.push([off + ((i + rng.range(-0.2, 0.2)) / n) * TAU, rng.range(-0.34, 0.34) / bands[b + 1]]);
+    const n = count[b], r0 = bands[b], r1 = bands[b + 1];
     for (let i = 0; i < n; i++) {
-      const [a0, s0] = joint[i], [a1x, s1] = joint[(i + 1) % n], a1 = i === n - 1 ? a1x + TAU : a1x, m = 7;
-      g.beginPath();
-      for (let k = 0; k <= m; k++) { const a = a0 - s0 + (a1 - s1 - a0 + s0) * (k / m), r = rad(b, a); g[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
-      for (let k = m; k >= 0; k--) { const a = a0 + s0 + (a1 + s1 - a0 - s0) * (k / m), r = rad(b + 1, a); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-      g.closePath();
-      g.fillStyle = g8(0.375 + rng() * 0.075 - (rng.chance(0.12) ? 0.06 : 0)); g.fill();
-      g.lineWidth = 0.13; g.strokeStyle = g8(0.17); g.stroke();
-      g.beginPath();                                 // the edge the light catches
-      for (let k = 1; k < m; k++) { const a = a0 - s0 + (a1 - s1 - a0 + s0) * (k / m), r = rad(b, a) + 0.13; g[k > 1 ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
-      g.lineWidth = 0.045; g.strokeStyle = g8(0.6, 0.22); g.stroke();
+      const a0 = ((i + (b % 2) * 0.5) / n) * TAU, a1 = a0 + TAU / n, slab = () => { g.beginPath(); g.arc(0, 0, r1, a0, a1); g.arc(0, 0, r0, a1, a0, true); g.closePath(); };
+      slab(); g.fillStyle = g8(0.385 + rng() * 0.055 - (rng.chance(0.12) ? 0.05 : 0)); g.fill();
+      if (rng.chance(0.3)) {                         // some are cut with a panel of fine lines
+        const m = 0.3, q = m / r1; g.save(); slab(); g.clip(); g.lineWidth = 0.05; g.strokeStyle = g8(0.23, 0.8);
+        g.beginPath(); g.arc(0, 0, r1 - m, a0 + q, a1 - q); g.arc(0, 0, r0 + m, a1 - q * 1.2, a0 + q * 1.2, true); g.closePath(); g.stroke();
+        if (rng.chance(0.5)) for (let k = 1; k < 5; k++) { g.beginPath(); g.arc(0, 0, r0 + m + (r1 - r0 - 2 * m) * (k / 5), a0 + q, a1 - q); g.stroke(); }
+        g.restore();
+      }
+      slab(); g.lineWidth = 0.11; g.strokeStyle = g8(0.17); g.stroke();
+      g.beginPath(); g.arc(0, 0, r1 - 0.1, a0 + 0.02, a1 - 0.02); g.lineWidth = 0.045; g.strokeStyle = g8(0.62, 0.24); g.stroke();       // the edge the light catches
     }
   }
-  carveEye(g, 5);
-
-  // other eyes in the paving, most of them asleep
-  [[0.52, 11.9, 0], [1.24, 14.9, 1], [1.93, 10.6, 0], [2.72, 15.2, 0], [-0.44, 14.8, 1], [-1.2, 11.2, 0], [-1.86, 15.0, 0], [-2.6, 15.1, 1]].forEach(([a, r, open], i) => {
-    g.save(); g.translate(Math.cos(FAR_ANG + a) * r, Math.sin(FAR_ANG + a) * r); g.rotate(-Math.PI / 4 + rng.range(-0.4, 0.4)); g.scale(i % 2 ? 1.05 : -0.95, 1.2);
-    g.fillStyle = g8(0.2);
-    if (open) {
-      claw(g, -1.05, 0.1, 0, 0, 1.05, -0.05, 1.05); g.fillStyle = g8(0.36); claw(g, -0.86, 0.09, 0, 0.02, 0.86, -0.03, 0.78);
-      g.fillStyle = g8(0.18); g.beginPath(); g.arc(0.05, 0.02, 0.36, 0, TAU); g.fill();
-      g.fillStyle = g8(0.42); claw(g, 0.05, -0.3, 0.05, 0, 0.05, 0.32, 0.16);
-    } else {
-      claw(g, -1, -0.12, 0, 0.72, 1, -0.05, 0.13);
-      for (const [x, y, u] of [[-0.62, 0.2, -0.32], [-0.22, 0.35, -0.12], [0.22, 0.34, 0.12], [0.62, 0.2, 0.34]]) claw(g, x, y, x + u * 0.4, y + 0.2, x + u, y + 0.46, 0.055);
-    }
-    g.restore();
-  });
+  // a gold line round the fourth ring
+  g.lineWidth = 0.34; g.strokeStyle = g8(0.13); g.beginPath(); g.arc(0, 0, 13.6, 0, TAU); g.stroke();
+  g.lineWidth = 0.17; g.strokeStyle = hued(0.36, GOLD); g.beginPath(); g.arc(0, 0, 13.6, 0, TAU); g.stroke();
+  carveEye(g);
   gratings(g, 0.36, 0.24);
 
   // wear: sand blown in, blood, cracks
@@ -270,33 +210,41 @@ export function makeFloorTexture(size = 2048, seed = 7) {
 
 // ------------------------------------------------------------------ sand
 export function makeSandTexture(size = 2048, seed = 23) {
-  const rng = makeRng(seed), { cv, g } = ground(size, 0.49);
+  const rng = makeRng(seed), { cv, g } = ground(size, 0.62);
 
-  // broad drifts: ochre and rose where the sand lies high, violet in the hollows
+  // broad drifts: ochre and rose where the sand lies high, blue-green in the hollows
   for (let i = 0; i < 110; i++) {
-    const [x, y] = spot(rng, 19.5), light = rng() < 0.55, h = light ? (i % 3 ? '#c8923c' : '#c86a4a') : '#5a2f7a', v = light ? 0.66 : 0.26;
+    const [x, y] = spot(rng, 19.5), light = rng() < 0.6, h = light ? (i % 3 ? '#d09a48' : '#d27a52') : '#2a5a6a', v = light ? 0.68 : 0.3;
     soft(g, x, y, rng.range(1.5, 6), hued(v, h, rng.range(0.1, 0.2), 0.7), hued(v, h, 0, 0.7));
   }
   // the Eye, mostly buried
-  g.save(); g.globalAlpha = 0.19; carveEye(g, 5); g.restore();
+  g.save(); g.globalAlpha = 0.24; carveEye(g, '#5a524c', '#7a6a52'); g.restore();
   for (let i = 0; i < 46; i++) { const [x, y] = spot(rng, 9); soft(g, x, y, rng.range(0.7, 2.6), g8(0.5, 0.42), g8(0.5, 0)); }
 
-  // The sand is raked round and round, and the rake was drunk: here and there the lines run into an eddy.
-  const eddies = [];
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + rng.range(-0.25, 0.25), r = rng.range(7.5, 15.5); eddies.push([Math.cos(a) * r, Math.sin(a) * r, rng.range(2.0, 3.6), i % 2 ? 1 : -1]); }
-  const flow = (x, y) => {
-    const l = Math.hypot(x, y) || 1; let u = -y / l, v = x / l;
-    for (const [ex, ey, s, d] of eddies) { const dx = x - ex, dy = y - ey, q = Math.hypot(dx, dy) || 1e-3, w = 3.2 * Math.exp(-((q / s) ** 2)); u += ((-dy / q) * d - (dx / q) * 0.3) * w; v += ((dx / q) * d - (dy / q) * 0.3) * w; }
-    return Math.atan2(v, u);
-  };
-  for (let i = 0; i < 760; i++) {
-    let [x, y] = spot(rng, 18); const P = [[x, y]];
-    for (let k = rng.int(10, 34); k > 0; k--) { const a = flow(x, y); x += Math.cos(a) * 0.17; y += Math.sin(a) * 0.17; P.push([x, y]); }
-    for (const [o, v, a, w] of [[0, 0.24, 0.17, 0.055], [0.085, 0.8, 0.12, 0.045]]) {
-      g.strokeStyle = g8(v, a * rng.range(0.7, 1.3)); g.lineWidth = w;
-      g.beginPath(); P.forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](p[0] + o, p[1] + o)); g.stroke();
+  // The wind has laid it in long ripples, all one way across the screen, that part and close again like the grain of wood.
+  // Each is one clean line, dark on the side away from the light, and here and there it has been blown out.
+  g.save(); g.rotate(-Math.PI / 4 + 0.16);
+  const wave = (x, c) => c + 1.25 * Math.sin(x * 0.2 + c * 0.11) + 0.42 * Math.sin(x * 0.47 + c * 0.35 + 1.3) + 0.16 * Math.sin(x * 1.05 + c * 0.8);
+  const bare = (x, c) => 0.5 + 0.5 * Math.sin(x * 0.31 + c * 0.52 + 0.7) * Math.cos(c * 0.27 - x * 0.12) + 0.22 * Math.sin(x * 0.9 - c * 1.3);
+  for (let c = -21; c < 21; c += 0.46) {
+    for (const [o, v, a, w] of [[0.13, 0.3, 0.24, 0.24], [0.03, 0.2, 0.2, 0.09], [-0.06, 0.88, 0.24, 0.07]]) {
+      let last = null;
+      for (let x = -20; x <= 20; x += 0.25) {
+        const k = Math.max(0, Math.min(1, (bare(x, c) - 0.24) * 2.3)), p = [x, wave(x, c) + o];
+        if (last && k > 0.04) { g.strokeStyle = g8(v, a * k); g.lineWidth = w * (0.5 + 0.5 * k); g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); }
+        last = p;
+      }
     }
   }
+  // a few small dunes, each a crescent with its hollow side in shade
+  for (const [x, y, q] of [[-9.5, -8.2, 2.6], [10.6, 6.4, 2.9], [-12.6, 4.6, 2.1], [7.4, -11.2, 2.3], [-1.6, 12.6, 2.5]]) {
+    g.save(); g.translate(x, y); g.scale(q, q);
+    soft(g, 0, -0.1, 1.15, g8(0.72, 0.3), g8(0.72, 0));
+    g.fillStyle = g8(0.2, 0.3); g.beginPath(); g.moveTo(-1.05, 0.42); g.quadraticCurveTo(-0.5, -0.36, 0, -0.36); g.quadraticCurveTo(0.5, -0.36, 1.05, 0.42); g.quadraticCurveTo(0.45, 0.1, 0, 0.12); g.quadraticCurveTo(-0.45, 0.1, -1.05, 0.42); g.fill();
+    g.strokeStyle = g8(0.9, 0.5); g.lineWidth = 0.035; g.beginPath(); g.moveTo(-1.05, 0.42); g.quadraticCurveTo(-0.5, -0.36, 0, -0.36); g.quadraticCurveTo(0.5, -0.36, 1.05, 0.42); g.stroke();
+    g.restore();
+  }
+  g.restore();
   // trampled patches where the raking is gone
   for (let i = 0; i < 30; i++) {
     const [x, y] = spot(rng, 17), r = rng.range(0.7, 2.6), v = rng.range(0.43, 0.54);
@@ -336,48 +284,27 @@ export function makeSandTexture(size = 2048, seed = 23) {
   return finish(cv);
 }
 
-// A crooked pennant of bent stripes, each ending in a point of its own, sewn with the Eye. aspect: height / width.
-export function makePennantTexture(aspect = 3, seed = 1, cloth = ['#5a1c74', '#c08a2c']) {
-  const rng = makeRng(seed * 31 + 7), W = 192, H = Math.round(W * aspect), n = 6;
+// A woven hanging: a border of small steps, bands of plain colour, and the Eye drawn with nothing but lines and a ring, one
+// lens inside the other. aspect: height / width.
+export function makePennantTexture(aspect = 3, seed = 1, cloth = ['#7a3428', '#e0a860']) {
+  const W = 192, H = Math.round(W * aspect), [deep, pale] = cloth;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'), ph = seed * 1.7;
-  const mid = (t) => 0.5 + 0.05 * Math.sin(t * 4.6 + ph) * Math.min(1, t * 3), half = (t) => 0.46 - 0.06 * t - 0.025 * Math.sin(t * 8 + ph) * Math.min(1, t * 4);
-  const at = (u, t) => [(mid(t) + (u * 2 - 1) * half(t)) * W, t * H];
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  for (let i = 0; i < n; i++) {
-    const end = Math.min(0.995, 0.86 + 0.14 * Math.abs(Math.sin(i * 2.3 + ph)) - (i % 2) * 0.05), cut = end - 0.3 / aspect, a = i / n, b = (i + 1) / n, dark = i % 2 === 0;
-    g.beginPath();
-    for (let k = 0; k <= 20; k++) g[k ? 'lineTo' : 'moveTo'](...at(a, (k / 20) * cut));
-    const L = at(a, cut), T = at((a + b) / 2 + (rng() - 0.5) * 0.12, end), R = at(b, cut);
-    g.quadraticCurveTo(L[0], (L[1] + T[1]) / 2, T[0], T[1]); g.quadraticCurveTo(R[0], (R[1] + T[1]) / 2, R[0], R[1]);
-    for (let k = 20; k >= 0; k--) g.lineTo(...at(b, (k / 20) * cut));
-    g.closePath();
-    g.fillStyle = dark ? hued(0.15, cloth[0]) : hued(0.4, cloth[1]); g.fill();
-    g.strokeStyle = hued(0.06, cloth[0]); g.lineWidth = 3; g.stroke();
-  }
-  // hem, with its stitches
-  g.fillStyle = hued(0.46, '#c08a2c'); g.fillRect(W * 0.03, 0, W * 0.94, W * 0.09);
-  g.strokeStyle = hued(0.1, cloth[0]); g.lineWidth = 3;
-  for (let i = 1; i < 12; i++) { g.beginPath(); g.moveTo(W * (0.03 + i * 0.078), W * 0.015); g.lineTo(W * (0.045 + i * 0.078), W * 0.075); g.stroke(); }
-  // the Eye: an almond with long curled lashes, and it weeps
-  g.translate(mid(0.32) * W, Math.min(H * 0.36, W * 0.95)); g.rotate(-0.07);
-  const almond = (w, h) => { g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(0, -h, w, 0); g.quadraticCurveTo(0, h, -w, 0); g.closePath(); };
-  const line = (v, hex, w, path) => { g.strokeStyle = hued(v, hex); g.lineWidth = w; g.beginPath(); path(); g.stroke(); };
-  const curl = (x, y, th, len, dir) => {           // a lash: out from the lid, and round into a spiral
-    const px = [[x, y]]; let r = len * 0.32;
-    for (let i = 0; i < 5; i++) { x += Math.cos(th) * len * 0.16; y += Math.sin(th) * len * 0.16; px.push([x, y]); }
-    for (let i = 0; i < 16; i++) { th += dir * 0.42; x += Math.cos(th) * r * 0.42; y += Math.sin(th) * r * 0.42; r *= 0.87; px.push([x, y]); }
-    px.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...q));
-  };
-  const w = W * 0.38, h = W * 0.4;
-  for (const [pen, v, hex] of [[13, 0.05, cloth[0]], [6, 0.78, '#f0d9a0']]) {
-    for (let i = -2; i <= 2; i++) line(v, hex, pen, () => curl(i * w * 0.36, -h * (0.5 - Math.abs(i) * 0.11), -Math.PI / 2 + i * 0.36, W * 0.2, i < 0 ? -1 : 1));
-    for (const [i, l] of [[-0.42, 0.2], [0, 0.34], [0.42, 0.16]]) line(v, hex, pen, () => { g.moveTo(i * w, h * (0.5 - Math.abs(i) * 0.34)); g.lineTo(i * w, h * 0.5 + l * W); });
-  }
-  almond(w * 1.14, h * 1.22); g.fillStyle = hued(0.05, cloth[0]); g.fill();
-  almond(w, h); g.fillStyle = hued(0.8, '#f0d9a0'); g.fill();
-  const disc = (r, v, hex, x = 0, y = 0) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = hued(v, hex); g.fill(); };
-  disc(h * 0.44, 0.06, cloth[0]); disc(h * 0.36, 0.4, '#7a3ad0'); disc(h * 0.17, 0.02, cloth[0]); disc(h * 0.09, 0.95, '#fff6da', -h * 0.15, -h * 0.17);
+  const g = cv.getContext('2d'), fringe = W * 0.1;
+  const put = (v, hex, x, y, w, h) => { g.fillStyle = hued(v, hex); g.fillRect(x, y, w, h); };
+  put(0.13, deep, 0, 0, W, H - fringe);
+  for (let i = 0; i < 16; i++) put(i % 2 ? 0.4 : 0.26, pale, (i / 16) * W + 1, H - fringe, W / 16 - 4, fringe * (i % 2 ? 0.96 : 0.8));      // the fringe
+  put(0.46, pale, W * 0.05, W * 0.05, W * 0.9, H - fringe - W * 0.1); put(0.2, deep, W * 0.075, W * 0.075, W * 0.85, H - fringe - W * 0.15);
+  const n = 12, s = (W * 0.85) / n, rows = Math.floor((H - fringe - W * 0.15) / s);
+  for (let i = 0; i < n; i++) for (const y of [0, rows - 1]) if (i % 2 === (seed & 1)) put(0.42, pale, W * 0.075 + i * s, W * 0.075 + y * s, s, s);
+  put(0.1, deep, W * 0.075, W * 0.075 + s, W * 0.85, s * 0.5); put(0.1, deep, W * 0.075, W * 0.075 + (rows - 1.5) * s, W * 0.85, s * 0.5);
+  g.translate(W / 2, (H - fringe) / 2);
+  const lens = (w, h) => { g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(0, -h * 2, w, 0); g.quadraticCurveTo(0, h * 2, -w, 0); g.closePath(); };
+  const tall = Math.min(1, aspect);
+  [[0.38, 0.33, 0.44, pale], [0.35, 0.29, 0.12, deep], [0.31, 0.235, 0.5, pale], [0.285, 0.205, 0.17, deep]].forEach(([w, h, v, hex]) => { lens(w * W, h * W * tall * 1.1); g.fillStyle = hued(v, hex); g.fill(); });
+  const disc = (r, v, hex) => { g.beginPath(); g.arc(0, 0, r * W, 0, TAU); g.fillStyle = hued(v, hex); g.fill(); };
+  disc(0.15, 0.56, '#f0d8a0'); disc(0.115, 0.1, deep); disc(0.055, 0.5, '#5aa8d8');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  for (let y = 0; y < H; y += 3) { g.fillStyle = 'rgba(0,0,0,0.13)'; g.fillRect(0, y, W, 1); }                                             // the weave
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

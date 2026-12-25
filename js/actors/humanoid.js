@@ -23,11 +23,11 @@ const PI = Math.PI;
 // grey for the knives, white for the spears, violet for the guns, rust for the fire, brown for the fists.
 export const LOOKS = {
   // the chaser, behind a round shield: black iron edged with old brass
-  swordsman: { skin: 0.46, armor: 0.23, trim: 0.7, leather: 0.13, cloth: 0.4, dark: 0.05, helm: 'fin', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.06, glow: 2.4,
+  swordsman: { skin: 0.46, armor: 0.23, trim: 0.7, leather: 0.13, cloth: 0.4, dark: 0.05, helm: 'visor', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.06, glow: 2.4,
     dye: { sk: 'pallor', cl: 'indigo' } },
-  axeman: { skin: 0.5, armor: 0.18, trim: 0.64, leather: 0.13, cloth: 0.27, dark: 0.05, helm: 'horned', pauldron: 'L', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'cloth', bulk: 1.3, gut: 1, glow: 2.2,
+  axeman: { skin: 0.5, armor: 0.18, trim: 0.64, leather: 0.13, cloth: 0.27, dark: 0.05, helm: 'slab', pauldron: 'L', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'cloth', bulk: 1.3, gut: 1, glow: 2.2,
     dye: { sk: 'pallor', cl: 'crimson', tr: 'chalk' } },
-  duelist: { skin: 0.46, armor: 0.17, trim: 0.72, leather: 0.11, cloth: 0.3, dark: 0.05, helm: 'jester', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.84, glow: 2.6, scarf: [0.78, 0.5],
+  duelist: { skin: 0.46, armor: 0.17, trim: 0.72, leather: 0.11, cloth: 0.3, dark: 0.05, helm: 'veil', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.84, glow: 2.6, scarf: [0.78, 0.5],
     dye: { sk: 'pallor', cl: 'iron', tr: 'iron', sf: 'chalk' } },
   spearman: { skin: 0.5, armor: 0.27, trim: 0.74, leather: 0.13, cloth: 0.8, dark: 0.05, helm: 'crest', plume: 0.86, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 0.97, quiver: true,
     dye: { sk: 'pallor', tr: 'chalk', cl: 'chalk', pl: 'chalk' } },
@@ -36,16 +36,16 @@ export const LOOKS = {
   // a walking wall behind a bolt gun
   breacher: { skin: 0.4, armor: 0.27, trim: 0.7, leather: 0.1, cloth: 0.36, dark: 0.05, helm: 'husk', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.3, glowC: ACCENT.foe.core, pack: true,
     dye: { sk: 'pallor', ar: 'husk', tr: 'chalk', cl: 'tyrian', dk: 'husk' } },
-  // an arsonist who carries the light on their own head: eyes like coals
-  firebrand: { skin: 0.42, armor: 0.24, trim: 0.62, leather: 0.17, cloth: 0.33, dark: 0.05, helm: 'candles', pauldron: 'none', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'wraps', bulk: 0.94, glowC: ACCENT.fire.core, scarf: true, satchel: true,
+  // an arsonist in a smelter's mask, a pilot flame burning at their ear
+  firebrand: { skin: 0.42, armor: 0.24, trim: 0.62, leather: 0.17, cloth: 0.33, dark: 0.05, helm: 'pilot', pauldron: 'none', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'wraps', bulk: 0.94, glowC: ACCENT.fire.core, scarf: true, satchel: true,
     dye: { sk: 'pallor', cl: 'rust', ar: 'rust' } },
-  // fists and nothing else: a sack over the head, studded wraps on the knuckles
-  brawler: { skin: 0.52, armor: 0.2, trim: 0.66, leather: 0.15, cloth: 0.31, dark: 0.05, helm: 'sack', pauldron: 'none', chest: 'bare', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 1.26, glow: 2.6, cestus: true,
+  // fists and nothing else: a shaven head bolted into an iron muzzle, studded wraps on the knuckles
+  brawler: { skin: 0.52, armor: 0.2, trim: 0.66, leather: 0.15, cloth: 0.31, dark: 0.05, helm: 'muzzle', pauldron: 'none', chest: 'bare', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 1.26, glow: 2.6, cestus: true,
     dye: { sk: 'pallor', cl: 'husk', tr: 'iron' } },
   // painted with red earth, a long red cloth at the neck: on the Widow's pale bones they are the one thing that is warm
   rider: { skin: 0.36, armor: 0.2, trim: 0.86, leather: 0.12, cloth: 0.38, dark: 0.05, helm: 'skull', pauldron: 'none', chest: 'bones', skirt: 'loin', greaves: 'none', legs: 'bare', bulk: 0.9, scarf: [0.44, 0.34],
     dye: { sk: 'rust', cl: 'crimson', tr: 'chalk' } },
-  champion: { skin: 0.4, armor: 0.26, trim: 0.8, leather: 0.1, cloth: 0.35, dark: 0.05, helm: 'tyrant', headSize: 1.2, glowC: 0xb9c4ff, pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.42, cape: 'tatters', spikes: true,        // the light in his eyes is that of the Eye he serves
+  champion: { skin: 0.4, armor: 0.26, trim: 0.8, leather: 0.1, cloth: 0.35, dark: 0.05, helm: 'cowl', headSize: 1.2, glowC: 0xb9c4ff, pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.42, cape: 'tatters', spikes: true,        // the light in his eyes is that of the Eye he serves
     dye: { sk: 'pallor', cl: 'tyrian' } },
 };
 
@@ -446,7 +446,7 @@ function buildModel(L) {
   const hs = L.headSize ?? (1.06 - 0.07 * (b - 1));
   const HB = B.head;
   g.on(I.head, HB, () => g.at([0, 0, 0], null, () => {
-    const plain = L.helm !== 'skull' && L.helm !== 'tyrant' && L.helm !== 'fin' && L.helm !== 'husk';
+    const plain = L.helm !== 'skull' && L.helm !== 'cowl' && L.helm !== 'visor' && L.helm !== 'husk' && L.helm !== 'slab';
     if (plain) {
       g.sph(0.108, 10, 8, { p: [0, 0.145, 0.008], s: [0.93, 1.05, 1.1], v: SK , dye: W.sk});
       g.sph(0.08, 8, 6, { p: [0, 0.07, 0.032], s: [0.92, 0.84, 1.0], v: SK, dye: W.sk, ink: 0.6 });
@@ -468,92 +468,82 @@ function buildModel(L) {
         g.cyl(0.026, 0.03, 0.04, 7, { p: [0, 0.262, -0.118], r: [-0.9, 0, 0], v: TR, dye: W.tr, gloss: 1, ink: 0.6 });
         break;
       }
-      case 'crest': {           // open-faced helm, broad neck guard, a tall crest that ends in a curl
+      case 'crest': {           // a smooth helm with a broad brim to the neck, and over it a half disc of ribbed horn, as tall as the face
         const pl = L.plume ?? TR;
-        g.sph(0.13, 10, 8, { p: [0, 0.16, 0.0], s: [0.98, 1.0, 1.12], v: AR, dye: W.ar, gloss: 1 });
-        g.cyl(0.136, 0.141, 0.028, 12, { p: [0, 0.128, 0.0], s: [0.98, 1, 1.12], v: TR, dye: W.tr, gloss: 1, ink: 0.6 });
-        g.box(0.2, 0.016, 0.08, { p: [0, 0.128, 0.15], r: [0.24, 0, 0], v: AR, dye: W.ar, gloss: 1, sm: false });
-        g.box(0.17, 0.05, 0.02, { p: [0, 0.14, 0.1], v: 0.03, sm: false, ink: 0 });                    // the shadow under the brow
-        g.box(0.03, 0.115, 0.024, { p: [0, 0.082, 0.142], r: [-0.06, 0, 0], v: AR, dye: W.ar, gloss: 1, sm: false, ink: 0.7 });
-        for (const s of [-1, 1]) g.box(0.024, 0.13, 0.11, { p: [s * 0.112, 0.062, 0.058], r: [0, s * 0.3, s * 0.07], v: AR, dye: W.ar, gloss: 1, sm: false });
-        g.torus(0.134, 0.03, 5, 10, { p: [0, 0.066, -0.006], r: [-PI / 2, 0, 0], s: [1.02, 1.14, 2.0], v: AR, dye: W.ar, gloss: 1 }, PI);
-        g.torus(0.15, 0.017, 4, 12, { p: [0, 0.145, 0.0], r: [0, PI / 2, 0], s: [1.14, 1, 1], v: TR, dye: W.tr, gloss: 1, ink: 0.6 }, PI);
-        g.torus(0.205, 0.068, 6, 16, { p: [0, 0.15, -0.008], r: [0, PI / 2, 0], s: [1.14, 1.0, 0.55], v: pl , dye: W.pl}, PI * 0.9);
+        g.sph(0.13, 12, 9, { p: [0, 0.16, 0.0], s: [0.98, 1.0, 1.14], v: AR, dye: W.ar, gloss: 1 });
+        g.cyl(0.139, 0.147, 0.03, 14, { p: [0, 0.13, 0.0], s: [0.98, 1, 1.13], v: TR, dye: 'brass', gloss: 1, ink: 0.6 });
+        g.box(0.18, 0.05, 0.02, { p: [0, 0.112, 0.124], v: 0.03, sm: false, ink: 0 });                    // the shadow under the brow
+        for (const s of [-1, 1]) g.box(0.044, 0.013, 0.014, eye({ p: [s * 0.043, 0.112, 0.136], sm: false }));
+        g.sweep([[-0.12, 0.06, 0.03], [-0.07, 0.036, 0.11], [0, 0.026, 0.135], [0.07, 0.036, 0.11], [0.12, 0.06, 0.03]], 0.034, { sides: 6, v: AR * 1.2, dye: W.ar, gloss: 1 });              // a guard over the jaw
+        g.cyl(0.15, 0.235, 0.075, 14, { p: [0, 0.055, -0.045], s: [0.94, 1, 1.0], v: [AR * 0.8, AR * 1.4], dye: W.ar, gloss: 1 });
+        const D = new THREE.Shape(), r = 0.24; D.moveTo(0.13, 0); D.absarc(-0.03, 0, r, 0.12, PI * 1.08, false); D.lineTo(-0.1, 0); D.absarc(-0.03, 0, 0.11, PI, 0, true);
+        g.extrude(D, 0.03, { p: [0.015, 0.17, 0], r: [0, -PI / 2, 0], v: pl, dye: W.pl, sm: false });
+        for (let k = 0; k < 6; k++) { const a = 0.32 + k * 0.5, c = Math.cos(a), q = Math.sin(a); g.seg([0, 0.17 + q * 0.12, -0.03 + c * 0.12], [0, 0.17 + q * 0.235, -0.03 + c * 0.235], 0.0215, 0.018, 4, { v: pl * 0.62, dye: W.pl, ink: 0 }); }      // its ribs
         break;
       }
-      case 'fin': {             // a chaser's helm: a smooth bronze egg, two small eyeholes that do not match, a low fin that ends in a curl
-        g.sph(0.137, 11, 9, { p: [0, 0.15, 0.0], s: [0.94, 1.18, 1.1], v: AR, dye: W.ar, gloss: 1 });
-        g.torus(0.115, 0.024, 5, 12, { p: [0, 0.018, -0.006], r: [PI / 2 - 0.12, 0, 0], s: [1.02, 1.16, 1], v: TR, dye: W.tr, gloss: 1, ink: 0.6 });
-        for (const [x, y, r] of [[-0.047, 0.142, 0.027], [0.044, 0.156, 0.019]]) {
-          g.sph(r * 1.5, 8, 5, { p: [x, y, 0.121], r: [0, x * 5, 0], s: [1, 1.05, 0.5], v: 0.03, ink: 0 });
-          g.sph(r * 0.78, 7, 5, eye({ p: [x * 1.02, y, 0.138], s: [1, 1, 0.6] }));
+      case 'visor': {           // a chaser's helm: a long smooth egg of iron, one slit from ear to ear, a low blade over the crown
+        g.loft([[0, 0.12, 0.112, 0.07, 1.05, 1.35], [0, 0.145, 0.04, 0.122, 1.02, 1.22], [0, 0.162, -0.06, 0.13, 0.98, 1.1], [0, 0.17, -0.15, 0.098, 0.95, 1], [0, 0.175, -0.215, 0.05, 0.9, 0.9]], { n: 15, sides: 12, v: AR, dye: W.ar, gloss: 1, capA: true, capB: true });
+        g.torus(0.112, 0.024, 6, 12, { p: [0, 0.02, -0.004], r: [PI / 2 - 0.12, 0, 0], s: [1.02, 1.16, 1], v: TR, dye: 'brass', gloss: 1, ink: 0.6 });
+        g.sweep([[-0.118, 0.15, 0.02], [-0.085, 0.152, 0.1], [0, 0.152, 0.148], [0.085, 0.152, 0.1], [0.118, 0.15, 0.02]], 0.024, { sides: 5, v: 0.03, ink: 0 });
+        g.sweep([[-0.108, 0.152, 0.055], [-0.07, 0.153, 0.126], [0, 0.153, 0.163], [0.07, 0.153, 0.126], [0.108, 0.152, 0.055]], 0.0115, eye({ sides: 4 }));
+        for (let k = 0; k < 4; k++) g.box(0.055 - k * 0.006, 0.008, 0.02, { p: [0, 0.098 - k * 0.02, 0.166 - k * 0.012], v: DK, dye: W.dk, sm: false, ink: 0 });                             // breaths
+        g.sweep([[0, 0.232, 0.11], [0, 0.288, 0.03], [0, 0.312, -0.07], [0, 0.306, -0.17], [0, 0.268, -0.27], [0, 0.225, -0.34]], 1, { sides: 4, phase: 0.5, up: [1, 0, 0], flat: (t) => [(0.022 + 0.03 * Math.sin(PI * t)) * 1.42, 0.014], v: [TR * 0.8, TR * 1.15], dye: 'brass', gloss: 1, sm: false, ink: 0.7 });
+        for (const s of [-1, 1]) g.cyl(0.04, 0.04, 0.03, 9, { p: [s * 0.128, 0.142, -0.03], r: [0, 0, PI / 2], v: TR, dye: 'brass', gloss: 1, ink: 0.6 });
+        break;
+      }
+      case 'slab': {            // a headsman: no face, only a plate of iron taller than the head, with one long slit cut down it and one across
+        g.sph(0.132, 9, 7, { p: [0, 0.15, -0.02], s: [1.0, 1.04, 1.1], v: CL * 1.5, dye: W.cl });
+        g.cone(0.15, 0.2, 9, { p: [0, 0.03, -0.03], r: [PI, 0, 0], s: [1.15, 1, 1.05], v: CL * 1.35, dye: W.cl, sm: false });      // a cowl over the shoulders
+        const S = new THREE.Shape(); S.moveTo(-0.075, -0.03); S.lineTo(0.075, -0.03); S.lineTo(0.118, 0.1); S.lineTo(0.112, 0.33); S.lineTo(0.07, 0.4); S.lineTo(-0.07, 0.4); S.lineTo(-0.112, 0.33); S.lineTo(-0.118, 0.1); S.closePath();
+        g.extrude(S, 0.034, { p: [0, 0, 0.094], r: [-0.06, 0, 0], v: AR * 1.25, dye: W.ar, gloss: 1, sm: false });
+        g.box(0.018, 0.36, 0.02, { p: [0, 0.2, 0.146], r: [-0.06, 0, 0], v: TR, dye: 'brass', gloss: 1, sm: false, ink: 0.5 });                    // a spine of brass down the middle
+        for (const s of [-1, 1]) { g.box(0.07, 0.034, 0.02, { p: [s * 0.053, 0.146, 0.136], v: 0.02, sm: false, ink: 0 }); g.box(0.058, 0.016, 0.02, eye({ p: [s * 0.052, 0.146, 0.142], sm: false })); }
+        for (let k = 0; k < 3; k++) for (const s of [-1, 1]) g.box(0.05, 0.011, 0.02, { p: [s * 0.05, 0.075 - k * 0.026, 0.132], v: DK, dye: W.dk, sm: false, ink: 0 });
+        for (const s of [-1, 1]) g.sph(0.017, 6, 4, { p: [s * 0.075, 0.32, 0.144], v: TR, dye: 'brass', gloss: 1, ink: 0.5 });
+        break;
+      }
+      case 'veil': {            // a dweller of the deep desert: wound in cloth to the eyes, which are blue all through; a hose from the nose
+        g.sph(0.134, 10, 8, { p: [0, 0.156, -0.012], s: [0.98, 1.0, 1.12], v: CL * 1.05, dye: W.cl });
+        for (let k = 0; k < 3; k++) g.torus(0.126 - k * 0.012, 0.021, 5, 12, { p: [0, 0.196 + k * 0.03, -0.014 - k * 0.012], r: [PI / 2 + 0.16 - k * 0.1, 0.1 - k * 0.12, 0], s: [0.98, 1.12, 1], v: CL * (1.5 - k * 0.24), dye: W.cl, ink: 0.7 });      // turns of the cloth
+        g.box(0.18, 0.05, 0.03, { p: [0, 0.142, 0.1], v: SK * 0.9, dye: 'rust', sm: false, ink: 0 });                                                     // all the skin that shows
+        for (const s of [-1, 1]) { g.box(0.054, 0.026, 0.02, { p: [s * 0.044, 0.142, 0.111], v: 0.03, sm: false, ink: 0 }); g.box(0.04, 0.016, 0.02, { p: [s * 0.044, 0.142, 0.118], v: 2.2, dye: 'iris', sm: false, ink: 0 }); }
+        g.sph(0.108, 9, 6, { p: [0, 0.068, 0.034], s: [1.02, 0.82, 1.08], v: DK * 2.4, dye: W.dk, gloss: 1 });                                               // the mask over the mouth
+        for (let k = 0; k < 3; k++) g.torus(0.1 - k * 0.006, 0.008, 4, 10, { p: [0, 0.092 - k * 0.026, 0.04], r: [PI / 2, 0, 0], s: [1, 1.06, 1], v: TR * 0.6, dye: W.tr, gloss: 1, ink: 0 }, PI);
+        g.sweep([[0.012, 0.118, 0.138], [0.045, 0.108, 0.155], [0.09, 0.075, 0.12], [0.125, 0.02, 0.05], [0.12, -0.045, 0.02]], 0.0135, { sides: 5, v: TR * 0.8, dye: 'brass', gloss: 1, ink: 0.6 });
+        g.cyl(0.13, 0.155, 0.075, 10, { p: [0, -0.005, -0.01], v: CL * 1.25, dye: W.cl, sm: false, ink: 0.7 });
+        break;
+      }
+      case 'pilot': {           // a smelter's mask: a bell of scorched iron with slots to see through, and a pilot flame on a pipe beside it
+        g.cyl(0.122, 0.15, 0.2, 11, { p: [0, 0.12, 0.0], s: [1, 1, 1.08], v: [AR * 0.8, AR * 1.5], dye: W.ar, gloss: 1 });
+        g.cyl(0.108, 0.124, 0.05, 11, { p: [0, 0.245, 0.0], s: [1, 1, 1.08], v: AR * 1.5, dye: W.ar, gloss: 1, sm: false });      // flat on top
+        for (const [y, r] of [[0.03, 0.153], [0.212, 0.127]]) g.torus(r, 0.014, 5, 13, { p: [0, y, 0], r: [PI / 2, 0, 0], s: [1, 1.08, 1], v: TR, dye: 'brass', gloss: 1, ink: 0.5 });
+        g.box(0.16, 0.058, 0.03, { p: [0, 0.152, 0.13], v: 0.03, sm: false, ink: 0 });
+        for (let k = -2; k <= 2; k++) g.box(0.017, 0.046, 0.02, eye({ p: [k * 0.031, 0.152, 0.142 - k * k * 0.0025], sm: false }));      // the slots, and what glows behind them
+        for (const s of [-1, 1]) g.sweep([[s * 0.06, 0.07, 0.15], [s * 0.1, 0.05, 0.15], [s * 0.15, 0.0, 0.06], [s * 0.14, -0.03, -0.08]], 0.021, { sides: 6, band: (i) => (i % 2 ? DK * 2 : TR * 0.6), dye: W.tr, ink: 0.6 });
+        g.sweep([[-0.05, 0.0, -0.15], [-0.12, 0.08, -0.19], [-0.19, 0.2, -0.17], [-0.2, 0.32, -0.12], [-0.2, 0.4, -0.1]], (t) => 0.024 + 0.008 * t, { sides: 6, v: [TR * 0.5, TR], dye: 'brass', gloss: 1, ink: 0.7 });      // the pilot: a pipe up over the shoulder
+        g.sph(0.044, 7, 5, { p: [-0.2, 0.44, -0.1], s: [1, 1.25, 1], c: ACCENT.fire.mid, ink: 0 });
+        g.cone(0.04, 0.16, 6, { p: [-0.2, 0.52, -0.11], r: [-0.15, 0, 0], c: ACCENT.fire.core, ink: 0 });
+        break;
+      }
+      case 'muzzle': {          // shaven, a stripe of black paint over the skull, and the jaw bolted into iron
+        g.box(0.2, 0.03, 0.05, { p: [0, 0.166, 0.092], r: [0.2, 0, 0], v: SK * 0.86, dye: W.sk, ink: 0 });                                                   // a heavy brow
+        g.sweep([[0, 0.17, 0.122], [0, 0.235, 0.096], [0, 0.262, 0.01], [0, 0.236, -0.085], [0, 0.15, -0.122]], 1, { sides: 4, phase: 0.5, up: [1, 0, 0], flat: () => [0.012, 0.045], v: 0.05, ink: 0 });
+        for (const s of [-1, 1]) {
+          g.sph(0.026, 6, 5, { p: [s * 0.042, 0.136, 0.108], s: [1.2, 0.8, 0.5], v: 0.03, ink: 0 }); g.sph(0.0135, 6, 4, eye({ p: [s * 0.042, 0.135, 0.122], s: [1.3, 0.75, 0.6] }));
+          g.sph(0.026, 6, 5, { p: [s * 0.105, 0.125, -0.006], s: [0.5, 1.15, 0.8], v: SK * 0.9, dye: W.sk, ink: 0.6 });
+          g.cyl(0.026, 0.026, 0.028, 7, { p: [s * 0.1, 0.075, 0.045], r: [0, 0, PI / 2], v: TR, dye: 'brass', gloss: 1, ink: 0.6 });                      // the bolts
+          g.sweep([[s * 0.04, 0.036, 0.142], [s * 0.095, 0.01, 0.13], [s * 0.14, -0.04, 0.05], [s * 0.115, -0.07, -0.04]], 0.0185, { sides: 5, band: (i) => (i % 2 ? DK * 2 : TR * 0.55), dye: W.tr, ink: 0.6 });
         }
-        for (let k = 0; k < 4; k++) g.sph(0.0075, 4, 3, { p: [-0.026 + k * 0.017, 0.062 - (k % 2) * 0.014, 0.133], v: DK, dye: W.dk, ink: 0 });                                                  // breaths
-        const F = [[0, 0.25, 0.1], [0, 0.292, 0.045], [0, 0.302, -0.03], [0, 0.275, -0.11], [0, 0.21, -0.165], [0, 0.125, -0.196], [0, 0.03, -0.226], [0, -0.035, -0.288], [0, -0.02, -0.352], [0, 0.04, -0.358], [0, 0.056, -0.31], [0, 0.024, -0.29]];
-        g.sweep(F, 1, { sides: 4, phase: 0.5, up: [1, 0, 0], flat: (t) => [(t < 0.6 ? 0.02 + 0.014 * Math.sin(PI * Math.min(1, t / 0.6)) : 0.028 * (1 - t) + 0.008) * 1.42, 0.013], v: [TR * 0.8, TR * 1.15], dye: W.tr, gloss: 1, sm: false, ink: 0.7 });
-        for (const s of [-1, 1]) g.sweep([[s * 0.1, 0.17, 0.05], [s * 0.165, 0.215, 0.0], [s * 0.215, 0.275, -0.05], [s * 0.27, 0.285, -0.08], [s * 0.285, 0.235, -0.09], [s * 0.25, 0.215, -0.085]], 1, { sides: 4, phase: 0.5, up: [0, 0, 1], flat: (t) => [0.014, 0.05 * (1 - t) + 0.008], v: [TR * 0.75, TR * 1.1], dye: W.tr, gloss: 1, sm: false, ink: 0.7 });          // a gill curling away over each ear: from the front the helm is wide, never a point
+        g.sph(0.095, 9, 6, { p: [0, 0.052, 0.052], s: [1.06, 0.74, 1.12], v: AR * 1.3, dye: W.ar, gloss: 1 });
+        for (let k = -2; k <= 2; k++) g.box(0.013, 0.066, 0.02, { p: [k * 0.029, 0.054, 0.152 - k * k * 0.0055], v: k % 2 ? 0.03 : TR * 0.9, dye: W.tr, gloss: 1, sm: false, ink: 0 });
         break;
       }
-      case 'horned': {          // a headsman's hood under an iron mask, horns swept wide
-        g.sph(0.132, 9, 7, { p: [0, 0.15, -0.004], s: [1.0, 1.04, 1.1], v: CL * 1.6 , dye: W.cl});
-        g.cone(0.14, 0.2, 8, { p: [0, 0.03, -0.02], r: [PI, 0, 0], s: [1.1, 1, 1.0], v: CL * 1.4, dye: W.cl, sm: false });      // the hood's fall over the shoulders
-        g.box(0.15, 0.2, 0.03, { p: [0, 0.1, 0.118], r: [-0.05, 0, 0], v: AR, dye: W.ar, gloss: 1, sm: false });
-        g.box(0.13, 0.024, 0.02, eye({ p: [0, 0.142, 0.132], sm: false }));
-        for (let k = -1; k <= 1; k++) g.box(0.014, 0.07, 0.02, { p: [k * 0.035, 0.06, 0.134], v: DK, dye: W.dk, sm: false, ink: 0 });
-        for (const s of [-1, 1]) g.sweep([[s * 0.11, 0.2, 0.0], [s * 0.24, 0.22, 0.02], [s * 0.34, 0.31, 0.05], [s * 0.37, 0.44, 0.09], [s * 0.33, 0.55, 0.13]], (t) => 0.05 * (1 - t) + 0.006, { sides: 6, v: [TR * 0.7, 0.95], dye: W.tr, gloss: 1 });
-        break;
-      }
-      case 'jester': {          // a fool's cowl: two lobes that hang to the sides, a knuckle of bone at the end of each, and a painted grin
-        g.sph(0.13, 9, 7, { p: [0, 0.158, -0.014], s: [1.0, 1.02, 1.1], v: CL * 0.55, dye: W.cl });
-        g.cyl(0.1, 0.13, 0.1, 8, { p: [0, 0.03, -0.01], v: CL * 0.5, dye: W.cl, sm: false, ink: 0.7 });
-        g.sph(0.112, 10, 8, { p: [0, 0.125, 0.058], s: [0.98, 1.16, 0.98], v: 1, dye: 'porcelain', ink: 0.5 });
-        for (const s of [-1, 1]) g.sph(0.026, 6, 5, { p: [s * 0.05, 0.142, 0.15], s: [1.0, 1.5, 0.5], v: 0.03, ink: 0 });
-        for (const s of [-1, 1]) g.sph(0.013, 6, 4, eye({ p: [s * 0.05, 0.142, 0.163], s: [1.0, 0.8, 0.5] }));
-        g.sweep([[-0.074, 0.09, 0.134], [-0.034, 0.064, 0.158], [0, 0.057, 0.163], [0.04, 0.068, 0.156], [0.082, 0.106, 0.126]], (t) => 0.004 + 0.009 * Math.sin(PI * t), { sides: 4, v: 0.04, ink: 0 });
-        for (const [s, k] of [[-1, 1], [1, 0.82]]) {
-          const q = [[s * 0.03, 0.235, -0.02], [s * 0.11, 0.286 * (0.94 + k * 0.06), -0.02], [s * 0.2, 0.25 * (0.9 + k * 0.1), -0.01], [s * 0.25, 0.25 - 0.1 * k, 0.0], [s * 0.245, 0.25 - 0.18 * k, 0.01]];
-          g.sweep(q, (t) => 0.072 * (1 - t) + 0.014, { sides: 6, v: s < 0 ? [CL * 1.1, CL * 2] : [CL * 0.9, CL * 1.5], dye: s < 0 ? W.sf : 'tyrian' });
-          g.sph(0.03, 6, 5, { p: [q[4][0], q[4][1] - 0.026, q[4][2]], v: 0.9, dye: 'bone', ink: 0.7 });
-        }
-        break;
-      }
-      case 'candles': {         // a chamberstick for a hat: a wide dented pan, wax run over its rim, and stubs that still burn
-        g.sph(0.114, 9, 6, { p: [0, 0.17, -0.014], s: [1.0, 0.92, 1.1], v: LE * 1.4, dye: W.le });
-        g.box(0.18, 0.036, 0.03, { p: [0, 0.137, 0.1], v: 0.05, sm: false, ink: 0 });                     // soot across the eyes
-        for (const s of [-1, 1]) g.sph(0.016, 6, 4, eye({ p: [s * 0.042, 0.136, 0.121], s: [1.4, 0.8, 0.5] }));
-        g.box(0.13, 0.062, 0.03, { p: [0, 0.066, 0.1], v: CL * 1.5, dye: W.cl, sm: false, ink: 0.5 });     // a rag over the mouth
-        g.cyl(0.168, 0.12, 0.034, 11, { p: [0, 0.246, -0.03], r: [-0.06, 0, 0.09], v: AR * 1.1, dye: W.ar, gloss: 1, sm: false });
-        g.torus(0.166, 0.014, 4, 13, { p: [0, 0.264, -0.03], r: [PI / 2 - 0.06, 0.09, 0], v: TR, dye: 'brass', gloss: 1, ink: 0.5 });
-        g.sph(0.125, 9, 4, { p: [0, 0.258, -0.03], s: [1, 0.2, 1], v: 0.5, dye: 'bone', ink: 0 });          // a pool of wax
-        for (const [a, l] of [[1.2, 0.08], [-1.35, 0.11], [2.5, 0.12]]) g.sweep([[Math.sin(a) * 0.14, 0.27, Math.cos(a) * 0.14 - 0.03], [Math.sin(a) * 0.178, 0.25, Math.cos(a) * 0.178 - 0.03], [Math.sin(a) * 0.178, 0.25 - l, Math.cos(a) * 0.178 - 0.03]], (t) => 0.014 + 0.007 * t, { sides: 5, v: 0.8, dye: 'bone', ink: 0.4 });
-        for (const [x, z, h, r] of [[-0.1, -0.01, 0.09, 0.032], [0.0, -0.06, 0.17, 0.036], [0.105, -0.02, 0.05, 0.034]]) {
-          g.cyl(r * 0.92, r * 1.15, h, 6, { p: [x, 0.258 + h / 2, z], v: [1, 0.7], dye: 'bone', ink: 0.7 });
-          g.sph(0.03, 6, 4, { p: [x, 0.284 + h, z], s: [1, 1.2, 1], c: ACCENT.fire.mid, ink: 0 });
-          g.cone(0.025, 0.085, 5, { p: [x, 0.33 + h, z], c: ACCENT.fire.core, ink: 0 });
-        }
-        break;
-      }
-      case 'sack': {            // sackcloth tied at the throat: a stitched mouth and two eyeholes that do not match
-        const SC = 0.52;
-        g.sph(0.137, 9, 7, { p: [0, 0.152, -0.004], s: [1.0, 1.06, 1.1], v: SC , dye: 'wood'});
-        g.cyl(0.12, 0.092, 0.13, 9, { p: [0, 0.064, 0.004], s: [1, 1, 1.1], v: SC * 0.94 , dye: 'wood'});
-        g.cyl(0.092, 0.14, 0.05, 9, { p: [0, -0.012, 0.004], s: [1, 1, 1.05], v: SC * 0.85, dye: 'wood', sm: false, ink: 0.7 });                 // its hem, below the cord
-        for (const [q, w] of [[[[0.02, 0.236, -0.01], [0.11, 0.262, -0.015], [0.19, 0.232, -0.02], [0.225, 0.165, -0.02]], 0.075], [[[-0.02, 0.236, -0.01], [-0.1, 0.258, -0.015], [-0.165, 0.24, -0.02], [-0.205, 0.2, -0.02]], 0.07]]) g.sweep(q, (t) => w * (1 - t) + 0.012, { sides: 6, v: SC * 0.94, dye: 'wood' });    // the two corners of the sack, sagging to the sides: flat on top, never a point
-        g.torus(0.098, 0.018, 5, 11, { p: [0, 0.016, 0.0], r: [PI / 2, 0, 0], s: [1, 1.08, 1], v: LE * 0.9, dye: W.le, ink: 0.7 });
-        g.sweep([[0.05, 0.02, 0.095], [0.068, -0.03, 0.118], [0.06, -0.085, 0.122]], 0.011, { sides: 4, v: LE * 0.9, dye: W.le, ink: 0.6 });
-        g.sph(0.044, 7, 5, { p: [-0.05, 0.152, 0.116], s: [1, 1.05, 0.5], v: 0.02, ink: 0 }); g.sph(0.021, 6, 4, eye({ p: [-0.05, 0.152, 0.138], s: [1, 1, 0.6] }));
-        g.sph(0.031, 7, 5, { p: [0.05, 0.163, 0.12], s: [1, 1.05, 0.5], v: 0.02, ink: 0 }); g.sph(0.012, 6, 4, eye({ p: [0.05, 0.163, 0.137], s: [1, 1, 0.6] }));
-        g.box(0.125, 0.009, 0.02, { p: [0, 0.074, 0.121], r: [0, 0, 0.09], v: 0.02, sm: false, ink: 0 });
-        for (let k = -2; k <= 2; k++) g.box(0.008, 0.036, 0.022, { p: [k * 0.026, 0.074 + k * 0.0024, 0.123], r: [0, 0, k % 2 ? 0.2 : -0.15], v: 0.02, sm: false, ink: 0 });
-        for (let k = 0; k < 4; k++) g.box(0.034, 0.007, 0.02, { p: [0.004, 0.2 + k * 0.026, 0.128 - k * k * 0.0072], r: [-0.35 * k, 0, k % 2 ? 0.3 : -0.3], v: 0.05, sm: false, ink: 0 });               // a seam over the crown
-        break;
-      }
-      case 'husk': {            // no face at all: a long skull that sweeps back and up, and lenses wherever they happened to grow
+      case 'husk': {            // no face at all: a long skull that sweeps back and up, and one great lens in the middle of it
         g.loft([[0, 0.085, 0.118, 0.058, 1, 0.9], [0, 0.128, 0.07, 0.1, 1, 1.08], [0, 0.168, -0.025, 0.118, 0.96, 1.05], [0, 0.205, -0.135, 0.104, 0.94, 1], [0, 0.262, -0.24, 0.08, 0.92, 1], [0, 0.34, -0.325, 0.046, 0.9, 1]], { n: 17, sides: 11, v: AR, dye: W.ar, gloss: 1, capA: true, capB: true });
         for (let k = 0; k < 5; k++) { const z = 0.0 - k * 0.072, r = 0.121 - k * k * 0.0038; g.torus(r, 0.0105, 4, 11, { p: [0, [0.172, 0.182, 0.205, 0.25, 0.305][k], z], r: [[0.12, 0.2, 0.36, 0.55, 0.68][k], 0, 0], s: [0.96, 1.02, 1], v: TR * 0.72, dye: W.tr, gloss: 1, ink: 0.4 }, PI); }                                        // ribs over the crown
         g.sph(0.07, 8, 6, { p: [0, 0.045, 0.062], s: [0.94, 0.8, 1.12], v: TR * 0.8, dye: W.tr, gloss: 1 });                                                                                                            // the jaw
         for (let k = -2; k <= 2; k++) g.cone(0.0115, 0.044, 4, { p: [k * 0.02, 0.028 - Math.abs(k) * 0.002, 0.133 - k * k * 0.005], r: [PI - 0.2, 0, 0], v: 0.92, dye: 'bone', sm: false, ink: 0 });
-        for (const [x, y, z, r] of [[-0.022, 0.142, 0.115, 0.072], [0.076, 0.19, 0.082, 0.028], [-0.11, 0.128, 0.02, 0.037], [0.112, 0.146, 0.012, 0.037]]) {              // one great lens and three lesser: seen from the front and from either side, they show who is about to shoot
+        for (const [x, y, z, r] of [[0, 0.146, 0.116, 0.07], [-0.112, 0.15, 0.0, 0.034], [0.112, 0.15, 0.0, 0.034]]) {              // one great lens, and a small one at each side: seen from anywhere, they show who is about to shoot
           g.sph(r * 1.3, 8, 5, { p: [x * 0.95, y, z - r * 0.4], v: 0.03, ink: 0 }); g.sph(r, 7, 5, eye({ p: [x, y, z] }));
         }
         break;
@@ -569,20 +559,25 @@ function buildModel(L) {
         for (let k = 0; k < 5; k++) g.cone(0.022, 0.24 + (k === 2 ? 0.14 : k % 2 ? 0.06 : 0), 4, { p: [0, 0.3 + (k === 2 ? 0.06 : 0.02), 0.07 - k * 0.045], r: [-0.25 - k * 0.2, 0, 0], v: [0.6, 0.95], dye: 'bone', sm: false, ink: 0.7 });
         break;
       }
-      case 'tyrant': {          // a bone death-mask under a crown of crooked horns
-        g.sph(0.135, 10, 8, { p: [0, 0.155, -0.006], s: [1.0, 1.02, 1.1], v: AR, dye: W.ar, gloss: 1 });
+      case 'cowl': {            // the Emperor's own: a bone death-mask under a long black skull, framed in the same two golden ribs as the Eye
+        g.loft([[0, 0.17, 0.075, 0.1, 1.02, 1.0], [0, 0.19, -0.02, 0.137, 1, 1.06], [0, 0.225, -0.13, 0.125, 0.96, 1], [0, 0.285, -0.25, 0.092, 0.92, 1], [0, 0.35, -0.35, 0.05, 0.9, 1]], { n: 15, sides: 12, v: AR, dye: W.ar, gloss: 1, capA: true, capB: true });
+        for (let k = 0; k < 5; k++) { const z = 0.0 - k * 0.075, r = 0.142 - k * k * 0.0042; g.torus(r, 0.012, 4, 11, { p: [0, [0.19, 0.205, 0.235, 0.275, 0.32][k], z], r: [[0.12, 0.25, 0.42, 0.55, 0.62][k], 0, 0], s: [0.96, 1.02, 1], v: TR * 0.8, dye: 'brass', gloss: 1, ink: 0.4 }, PI); }
         g.cyl(0.12, 0.108, 0.12, 10, { p: [0, 0.06, 0.0], s: [1, 1, 1.05], v: AR, dye: W.ar, gloss: 1 });
-        g.sph(0.105, 9, 7, { p: [0, 0.135, 0.05], s: [1.0, 0.95, 0.85], v: 0.9 , dye: 'bone'});                             // brow and cheeks
+        g.sph(0.105, 10, 8, { p: [0, 0.135, 0.05], s: [1.0, 0.98, 0.85], v: 0.9, dye: 'bone' });                             // brow and cheeks
         g.box(0.12, 0.1, 0.06, { p: [0, 0.045, 0.1], r: [0.1, 0, 0], v: 0.84, dye: 'bone', sm: false });                    // the long jaw
         for (let k = -2; k <= 2; k++) g.box(0.01, 0.07, 0.02, { p: [k * 0.024, 0.04, 0.132], v: 0.04, sm: false, ink: 0 });
         for (const s of [-1, 1]) {
           g.sph(0.04, 7, 5, { p: [s * 0.05, 0.146, 0.118], s: [1.2, 0.95, 0.5], r: [0, 0, s * 0.3], v: 0.0, ink: 0 });
           g.sph(0.021, 6, 4, eye({ p: [s * 0.049, 0.143, 0.136], s: [1.3, 0.8, 0.7], r: [0, 0, s * 0.3] }));
-          g.sweep([[s * 0.11, 0.2, 0], [s * 0.27, 0.22, 0.02], [s * 0.39, 0.34, 0.05], [s * 0.385, 0.5, 0.03], [s * 0.29, 0.6, -0.04], [s * 0.2, 0.56, -0.08], [s * 0.2, 0.49, -0.07]],
-            (t) => 0.052 * (1 - t) + 0.009, { sides: 6, v: [0.42, 0.95] , dye: 'bone'});
-          g.cone(0.028, 0.14, 4, { p: [s * 0.07, 0.31, 0.03], r: [0.2, 0, s * -0.25], v: 0.82, dye: 'bone', sm: false });
+          g.sweep([[s * 0.05, 0.03, 0.145], [s * 0.1, 0.0, 0.15], [s * 0.17, -0.02, 0.07], [s * 0.17, 0.0, -0.06]], 0.024, { sides: 6, band: (i) => (i % 2 ? DK * 2 : TR * 0.6), dye: W.tr, ink: 0.6 });
         }
-        g.cone(0.032, 0.21, 4, { p: [0, 0.35, 0.02], r: [0.12, 0, 0], v: 0.88, dye: 'bone', sm: false });
+        // the ribs of the cowl, one inside the other, standing up behind the head and meeting in a point
+        for (const [k, r, v] of [[1, 0.032, TR * 1.1], [0.76, 0.02, TR * 0.85]]) {
+          const half = [[0.13, 0.0], [0.24, 0.1], [0.3, 0.24], [0.28, 0.39], [0.19, 0.53], [0.07, 0.65]].map(([x, y]) => [x * k, 0.02 + y * k]), pts = [...half.map(([x, y]) => [-x, y, -0.09]), [0, 0.02 + 0.74 * k, -0.09], ...half.reverse().map(([x, y]) => [x, y, -0.09])];
+          g.sweep(pts, r, { sides: 6, v, dye: 'brass', gloss: 1, capA: true, capB: true });
+        }
+        for (const s of [-1, 1]) for (const [y, w] of [[0.16, 0.24], [0.3, 0.255], [0.43, 0.2]]) g.seg([s * w * 0.72, y, -0.09], [s * w * 1.05, y + 0.01, -0.09], 0.02, 0.024, 5, { v: AR * 1.4, dye: W.ar, gloss: 1, ink: 0.6 });      // struts between them
+        g.octa(0.05, { p: [0, 0.63, -0.07], s: [0.8, 1.4, 0.6], v: 2.2, dye: 'iris', ink: 0.4, sm: false });
         break;
       }
       default: break;
@@ -602,10 +597,9 @@ function buildModel(L) {
   };
   if (L.helm === 'crest') {
     const pl = L.plume ?? TR, pts = [];
-    // the crest's tail falls behind the helm and winds itself into a spiral
-    pts.push(hp(0, 0.2, -0.225), hp(0, 0.12, -0.27), hp(0, 0.03, -0.29));
-    for (let i = 1; i <= 9; i++) { const a = (i / 9) * PI * 2.3, r = 0.075 * (1 - (i / 9) * 0.72); pts.push(hp(0, -0.045 - Math.sin(a) * r + 0.0, -0.29 - 0.075 + Math.cos(a) * r)); }
-    tail('plume', pts, (t) => 0.036 * (1 - t * 0.75), pl, W.pl, { stiff: 46, damp: 6, drag: 0.1, lag: 0.12, minX: -0.25, maxX: 1.3, minZ: -0.7, maxZ: 0.7 }, { flat: [1, 0.5], up: [1, 0, 0] });
+    // the crest's tail falls straight behind the helm, down to the shoulder blades
+    pts.push(hp(0, 0.2, -0.235), hp(0, 0.13, -0.3), hp(0, 0.02, -0.34), hp(0, -0.12, -0.355), hp(0, -0.27, -0.35), hp(0, -0.42, -0.335));
+    tail('plume', pts, (t) => 0.05 * (1 - t * 0.6), [pl, pl * 0.6], W.pl, { stiff: 46, damp: 6, drag: 0.1, lag: 0.12, minX: -0.25, maxX: 1.3, minZ: -0.7, maxZ: 0.7 }, { flat: [1, 0.5], up: [1, 0, 0] });
   }
   if (L.helm === 'hair') {   // the knot's tail, on springs
     const pts = [hp(0, 0.262, -0.118), hp(0, 0.3, -0.165), hp(0, 0.285, -0.225), hp(0, 0.215, -0.262), hp(0, 0.14, -0.262)];

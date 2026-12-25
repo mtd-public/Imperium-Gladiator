@@ -93,15 +93,15 @@ function moodRamps(name) {
   _moods.set(name, R);
   return R;
 }
-const mood = { name: 'plain', from: null, to: null, t: 1, dur: 1, now: null, sky: new THREE.Color(), sky0: new THREE.Color(), sky1: new THREE.Color(), haze: new THREE.Color(), haze0: new THREE.Color(), haze1: new THREE.Color(), rim: new THREE.Color(1, 1, 1), rim0: new THREE.Color(1, 1, 1), rim1: new THREE.Color(1, 1, 1) };
-gfx.haze = mood.haze;                                            // what drifts in the sky of this mood (space.js)
+const mood = { name: 'plain', from: null, to: null, t: 1, dur: 1, now: null, sky: new THREE.Color(), sky0: new THREE.Color(), sky1: new THREE.Color(), haze: new THREE.Color(), haze0: new THREE.Color(), haze1: new THREE.Color(), far: new THREE.Color(), far0: new THREE.Color(), far1: new THREE.Color(), land: new THREE.Color(), land0: new THREE.Color(), land1: new THREE.Color(), rim: new THREE.Color(1, 1, 1), rim0: new THREE.Color(1, 1, 1), rim1: new THREE.Color(1, 1, 1) };
+gfx.haze = mood.haze; gfx.air = mood;                            // what drifts in the sky of this mood, and its sky, horizon and land (space.js)
 gfx.onMood = [];                                                 // called whenever the ramps have changed (sprites.js mixes its smoke from them)
 // Lean the picture towards a mood of palette.js, over so many seconds. While Wrath burns the air is its own.
 export function setMood(name, secs = 0) {
   if (!MOODS[name]) name = 'plain';
   const M = gfx.look === 'wrath' ? MOODS.wrath : MOODS[name];
   mood.name = name; mood.to = moodRamps(name); mood.from = mood.now ? mood.now.slice() : mood.to; mood.t = 0; mood.dur = secs;
-  mood.sky0.copy(mood.sky); mood.sky1.set(M.sky); mood.haze0.copy(mood.haze); mood.haze1.set(M.haze); mood.rim0.copy(mood.rim); mood.rim1.set(M.rim).convertLinearToSRGB();
+  mood.sky0.copy(mood.sky); mood.sky1.set(M.sky); mood.haze0.copy(mood.haze); mood.haze1.set(M.haze); mood.far0.copy(mood.far); mood.far1.set(M.far); mood.land0.copy(mood.land); mood.land1.set(M.land); mood.rim0.copy(mood.rim); mood.rim1.set(M.rim).convertLinearToSRGB();
   if (!secs || !gfx.dyes.value) stepMood(0);
 }
 function stepMood(dt) {
@@ -114,7 +114,7 @@ function stepMood(dt) {
     t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
   }
   gfx.dyes.value.image.data.set(now); gfx.dyes.value.needsUpdate = true;
-  mood.sky.lerpColors(mood.sky0, mood.sky1, k); mood.haze.lerpColors(mood.haze0, mood.haze1, k); mood.rim.lerpColors(mood.rim0, mood.rim1, k);
+  mood.sky.lerpColors(mood.sky0, mood.sky1, k); mood.haze.lerpColors(mood.haze0, mood.haze1, k); mood.far.lerpColors(mood.far0, mood.far1, k); mood.land.lerpColors(mood.land0, mood.land1, k); mood.rim.lerpColors(mood.rim0, mood.rim1, k);
   Pixels.rim = mood.rim;
   if (gfx.colour.value && gfx.scene) gfx.scene.background = mood.sky;
   for (const fn of gfx.onMood) fn();

@@ -78,10 +78,11 @@ Progress and settings are saved in the browser, on that device only.
 
 ## On the Home Screen
 
-The game is served from this branch by GitHub Pages, at <https://mtd-public.github.io/Imperium-Gladiator/>,
-and every push goes live there. (Any other host that serves `https` will do as well: put the folder on it.)
-Open the page on the phone or tablet and choose **Add to Home Screen**, on the title screen or in the browser's menu. After it has been opened once from its
-icon it needs no connection.
+The game is played at <https://mtd-public.github.io/Imperium-Gladiator/>. Every push goes live there, through
+`.github/workflows/pages.yml`. Any other host that serves `https` will do as well: put the folder on it.
+
+Open the page on the phone or tablet and choose **Add to Home Screen**, on the title screen or in the browser's
+menu. After it has been opened once from its icon it needs no connection.
 
 An installed copy fetches the new version the next time it is opened online, and offers it on the title
 screen.

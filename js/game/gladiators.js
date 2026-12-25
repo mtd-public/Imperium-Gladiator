@@ -289,7 +289,7 @@ TYPES.breacher = {
       meleeAttack(e, { anim: 'kick', windup: 0.5, recover: 0.5, range: 1.9, arc: 1.3, dmg: 12, kb: 19, cd: 1.6, sound: 'heavySwing' });
       return;
     }
-    if (P.d > 9.5) e.advance(e.speed, dt, P.ang);
+    if (P.d > 9.5 || (!e.seen && P.d > 3)) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.4, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
     if (e.cd <= 0 && e.seen && P.d < 18 && facingPlayer(e, P, 0.2) && e.canAttack()) {
       rangedAttack(e, { anim: 'shoot', kind: 'bolt', windup: 0.95, recover: 0.8, speed: 27, dmg: 19, kb: 12, count: e.dmgMul > 1.2 ? 2 : 1, gap: 0.3, spread: 0.02, sound: 'bolt', cd: 2.9, width: 0.8, len: 21 });

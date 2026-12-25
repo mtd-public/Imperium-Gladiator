@@ -68,7 +68,8 @@ function paint() {
   const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3), smooth = chosen.picture === 'smooth';
   if (!w || !h) return;                                                      // not on show yet: it is painted when it is given a size
   const cell = Math.max(2, Math.round((h * dpr) / Math.max(15, (13 * h) / w) / (chosen.picture === 'big pixel' ? 18 : 30) - 0.1));       // as in core/pixels.js
-  const beside = !keysEl.hidden && h <= 460 && w > h, wide = Math.max(120, Math.min((beside ? w / 2 : w) - 40, 460, h * (keysEl.hidden ? 0.56 : beside ? 0.5 : 0.34) - Math.max(0, 330 - h) * 0.6));
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / 10;      // 1 in a small window; the display grows with a large one (css/style.css)
+  const beside = !keysEl.hidden && h <= 460 && w > h, wide = Math.max(120, Math.min((beside ? w / 2 : w) - 40 * rem, 460 * rem, h * (keysEl.hidden ? 0.56 : beside ? 0.5 : 0.34) - Math.max(0, 330 - h) * 0.6));
   look = paintWordmark(mark, { width: wide, cell: smooth ? 1 : cell, dpr, mono, light: [0.5, 0.12], eye });
   const r = mark.getBoundingClientRect();
   paintNight(sky, { w, h, dpr, cell, mono, high: Math.min(0.5, Math.max(0.2, (r.top + r.height * 0.4) / h)) });
@@ -131,15 +132,14 @@ ROWS.forEach((row) => {
   if (row.length === 9) line.push(mk('⌫', 'erase', () => { input.value = input.value.slice(0, -1); }));
   if (row.length === 7) {
     line.push(mk('clear', 'clear', () => { input.value = ''; }, true));
-    line.push(mk('enter', 'enter', attempt, false, true));
+    line.push(mk('↵', 'enter', attempt));
   }
   grid.push(line);
 });
-function mk(label, name, fn, wide, tail) {
+function mk(label, name, fn, wide) {
   const b = document.createElement('button');
   b.type = 'button'; b.textContent = label; b.setAttribute('aria-label', name);
   if (wide) b.className = 'wide';
-  if (tail) b.style.gridColumn = 'span 1';
   b.addEventListener('click', () => { msg.textContent = ''; fn(); });
   keysEl.appendChild(b);
   return b;

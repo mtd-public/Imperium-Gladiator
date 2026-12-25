@@ -4,7 +4,7 @@
 // Everything that can be jumped checks the player's height, so a well-timed
 // jump (or a roll's i-frames) gets through.
 
-import { THREE, gfx, Geo, MAT, glowSprite, disposeTree } from '../core/gfx.js';
+import { THREE, gfx, Geo, MAT, glowSprite, disposeTree, inPicture } from '../core/gfx.js';
 import { G } from '../state.js';
 import { ACCENT, RAMP } from '../config.js';
 import { TAU, rand, clamp01, segDist, damp, perFrame } from '../core/util.js';
@@ -279,7 +279,7 @@ export function turret(x, z, period = 3.2, fire) {
       const want = Math.atan2(p.z - z, p.x - x);
       if (h.t > 0.35) h.ang = want;                         // locks on just before firing
       m.rotation.y = Math.PI / 2 - h.ang;
-      h.t -= dt;
+      if (h.t - dt > 0.9 || h.tele || inPicture(x, y, z)) h.t -= dt;               // like any other foe, it does not take aim from outside the picture
       if (h.t < 0.9 && !h.tele) h.tele = FX.teleLine(x, z, h.ang, 30, 0.4, 0.9, { y: y + 0.02 });
       if (h.tele && h.t > 0.35) h.tele.ang = h.ang;
       if (h.t <= 0) { h.t = period; h.tele = null; fire(x + Math.cos(h.ang) * 1.1, y + 0.8, z + Math.sin(h.ang) * 1.1, h.ang, h); Audio.play('bolt'); }

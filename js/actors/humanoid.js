@@ -20,15 +20,15 @@ const PI = Math.PI;
 // The gladiator is warm and light; these are cold and dark, dead-pale skin and black plate with a thin bright edge, so that nobody has to
 // look twice. The free fighters each keep to a cloth of their own; what the Imperium made is husk, bone and aubergine.
 // Every trade has its own cloth, and none of it as dark as the shade it steps out of: blue for the sword, red for the axe,
-// black for the knives, white for the spears, violet for the guns, rust for the fire, brown for the fists.
+// grey for the knives, white for the spears, violet for the guns, rust for the fire, brown for the fists.
 export const LOOKS = {
   // the chaser, behind a round shield: black iron edged with old brass
   swordsman: { skin: 0.46, armor: 0.23, trim: 0.7, leather: 0.13, cloth: 0.4, dark: 0.05, helm: 'fin', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.06, glow: 2.4,
     dye: { sk: 'pallor', cl: 'indigo' } },
   axeman: { skin: 0.5, armor: 0.18, trim: 0.64, leather: 0.13, cloth: 0.27, dark: 0.05, helm: 'horned', pauldron: 'L', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'cloth', bulk: 1.3, gut: 1, glow: 2.2,
     dye: { sk: 'pallor', cl: 'crimson', tr: 'chalk' } },
-  duelist: { skin: 0.46, armor: 0.17, trim: 0.72, leather: 0.11, cloth: 0.07, dark: 0.04, helm: 'hood', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.84, glow: 2.6, scarf: [0.78, 0.5],
-    dye: { sk: 'pallor', cl: 'indigo', tr: 'iron', sf: 'chalk' } },
+  duelist: { skin: 0.46, armor: 0.17, trim: 0.72, leather: 0.11, cloth: 0.3, dark: 0.05, helm: 'hood', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.84, glow: 2.6, scarf: [0.78, 0.5],
+    dye: { sk: 'pallor', cl: 'iron', tr: 'iron', sf: 'chalk' } },
   spearman: { skin: 0.5, armor: 0.27, trim: 0.74, leather: 0.13, cloth: 0.8, dark: 0.05, helm: 'crest', plume: 0.86, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 0.97, quiver: true,
     dye: { sk: 'pallor', tr: 'chalk', cl: 'chalk', pl: 'chalk' } },
   gunner: { skin: 0.44, armor: 0.27, trim: 0.66, leather: 0.11, cloth: 0.38, dark: 0.05, helm: 'husk', pauldron: 'R', chest: 'vest', skirt: 'coat', greaves: 'none', legs: 'wraps', bulk: 1, glowC: ACCENT.foe.core, pack: true,   // eyes lit in the colour of their shots
@@ -157,7 +157,7 @@ function buildModel(L) {
     const line = (pts, r = 0.0075, v = SK * 0.4) => { const P3 = pts.map((q) => surf(q[0], q[1], q[2] ?? 0.004)); g.sweep(P3, (t) => r * Math.sin(PI * (0.14 + 0.72 * t)) + 0.002, { sides: 4, v, dye: W.sk, bones: (t, i) => trunk(P3[i]), ink: 0, sm: false }); };
     for (const s of [-1, 1]) {
       g.box(0.168 * m, 0.112, 0.05, { p: [s * 0.092 * m, 1.402, 0.1 * dm + 0.012], r: [0.16, s * 0.3, -s * 0.1], v: SK, dye: W.sk, bone: I.chest, ink: 0, sm: false });              // the chest: flat slabs, not curves
-      g.box(0.118 * m, 0.15, 0.036, { p: [s * 0.108 * m, 1.41, -0.112 * dm], r: [0.2, s * 0.42, s * 0.3], v: SK, dye: W.sk, bone: I.chest, ink: 0, sm: false });                     // shoulder blade: a flat wedge, leaning out from the spine
+      g.sph(0.092, 9, 7, { p: [s * 0.104 * m, 1.4, -0.088 * dm], s: [0.82 * m, 1.0, 0.42], r: [0.1, 0, s * 0.28], v: SK, dye: W.sk, bone: I.chest, ink: 0 });                   // shoulder blade: a shallow rise, and the strokes below draw its edge
       g.loft([[s * 0.036, 1.49, -0.088 * dm, 0.034], [s * 0.034, 1.36, -0.104 * dm, 0.03], [s * 0.032, 1.22, -0.088 * dm, 0.028], [s * 0.034, 1.08, -0.078 * dm, 0.024]], { n: 7, sides: 6, v: SK, dye: W.sk, bones: trunk, capA: true, capB: true, ink: 0 });          // the long muscle beside the spine
       if (!gut) for (let k = 0; k < 3; k++) { const y = 1.27 - k * 0.068, q = trunkAt(y); g.sph(0.044, 7, 5, { p: [s * 0.041, y, q[0] + q[2] - 0.008], s: [1, 0.74, 0.5], v: SK, dye: W.sk, bw: tw, ink: 0 }); }
       line([[1.352, s * 0.05, 0.012], [1.343, s * 0.4, 0.012], [1.348, s * 0.76, 0.01], [1.378, s * 1.02, 0.006]], 0.009);           // its lower edge, nearly straight
@@ -841,7 +841,8 @@ function computePose(a, P, M) {
       const k = 1 - (1 - clamp01(u * 1.6)) ** 2;
       P.tumX = -(PI / 2) * k * (a.variant < 0 ? -1 : 1); P.tumY = -(M.hip - 0.17) * k; P.hy = 0; P.pelY = 0; P.pelZ = 0; P.lean = -0.05 * k; P.twist = 0.2 * k;
       P.rSx = P.lSx = -0.4; P.rSz = -1.1 * k; P.lSz = 1.1 * k; P.rEl = P.lEl = 0.3; P.lSy = 0; P.rSy = 0;
-      P.rHip = -0.2; P.lHip = 0.25; P.rKnee = 0.5 * k; P.lKnee = 0.2; P.headX = -0.3; P.headY = 0.5 * k;
+      P.rHip = -0.2; P.rKnee = 0.5 * k; P.headX = -0.3;
+      if (a.variant < 0) { P.lHip = 0.25; P.lKnee = 0.2; P.rSx = 0; } else { P.lHip = -0.12; P.lKnee = 0.3; }          // on the face, or on the back: nothing sinks into the floor P.headY = 0.5 * k;
       P.rHipZ = -0.2 * k; P.lHipZ = 0.26 * k;
       P.flat = 1 - k; P.rAnk = P.lAnk = 0.5 * k;
       point(P, lerp(-0.75, -1.5, k));            // what they held falls flat beside them

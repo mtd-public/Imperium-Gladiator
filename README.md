@@ -44,7 +44,8 @@ mouse wheel. Every gamepad button and the stick can be changed under **Settings,
 
 The game is drawn as pixel art in muted colour, so that fire, shots and glowing eyes are the brightest
 things in it. **Settings, Colour** shows it in black and white instead, where only those keep their colour.
-**Settings, Picture** also offers bigger pixels, and the smooth look of the 3D models.
+**Settings, Picture** also offers bigger pixels, and the smooth look of the 3D models; **Settings, Brightness**
+makes everything lighter or darker.
 
 - **Aim a throw:** hold attack with a spear or an empty gun, and let go to throw.
 - **Plunge:** attack in the air.

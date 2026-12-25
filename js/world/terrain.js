@@ -167,7 +167,7 @@ export const Terrain = {
   nearestSafe(x, z) {
     let best = null, bd = 1e9;
     for (const b of this.blocks) {
-      if (!b.active || b.state !== 'idle' || b.h <= this.base + 0.5 || Math.abs(b.h - b.target) > 0.3) continue;   // skip stones still rising back
+      if (b.tag === 'gun' || !b.active || b.state !== 'idle' || b.h <= this.base + 0.5 || Math.abs(b.h - b.target) > 0.3) continue;   // not where a turret stands, nor on a stone still rising back
       const c = this.centreOf(b), d = Math.hypot(c.x - x, c.z - z);
       if (d < bd) { bd = d; best = b; }
     }
@@ -179,7 +179,7 @@ export const Terrain = {
     if (this.mode !== 'void') return;
     let b = this.blockAt(p.x, p.z);
     if (!b) {                                // in mid-air, or between two stones: onto the nearest that is still there
-      b = this.nearestSafe(p.x, p.z) || this.blocks[0];
+      b = this.nearestSafe(p.x, p.z) || this.blocks.find((q) => q.tag !== 'gun');
       if (!b) return;
       const c = this.centreOf(b); p.x = c.x; p.z = c.z;
     }

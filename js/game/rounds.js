@@ -457,7 +457,7 @@ const SETUP = {
             if (far < best && free(...c)) { best = far; at = c; }
           }
           const [x, z] = at;
-          Terrain.addDisc(x, z, 1.2, { h: 0, depth: 1.4, plain: true });
+          Terrain.addDisc(x, z, 1.2, { h: 0, depth: 1.4, plain: true, tag: 'gun' });
           turret(x, z, 3.4 - rd.tier * 0.3, (px, py, pz, ang, from) => {
             muzzleFlash(px, py, pz, ang, shotLook('bolt', 'enemy'), 6);
             spawnProjectile({ kind: 'bolt', x: px, y: py, z: pz, ang, speed: 15, dmg: 12 * rd.dmgMul, kb: 9, life: 3.2, owner: 'enemy', from });

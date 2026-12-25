@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.2.0 "Dusk & Ember", 23 December 2026
+
+The game is in colour, under a new name plate, and the spiders are no longer of this world.
+
+**Colour**
+- Every surface, figure and menu has a colour now, all of them muted: sand, cold stone, violet shadow, old gold.
+  Fire, shots, blasts and glowing eyes are still the strongest colours in the picture.
+- Each kind of round has its own light: sand, stone, lava, miasma, the void, the dark, and one for each boss.
+- Wrath runs out from the gladiator as a ring and prints the pit in wine red and gold-edged black, while they and
+  what they hold keep their own colours.
+- **Settings, Colour** goes back to black and white. **Settings, Brightness** makes the picture lighter or darker.
+
+**Look**
+- New lettering for the name and every heading, grown like thorns, and a plainer face for sentences.
+- A new title: the gladiator from behind, in the beam of the Eye, wearing what the store has given them.
+- The spiders are now Widows: a cage of ribs on eight arms that end in hands, a cracked mask that splits open, and
+  a lit belly in which their young are asleep.
+- One great eye is drawn across the floor of the pit. The black spires are heavier, and the moon stands behind them.
+- Rivals wear one cloth for each trade, so an executioner can be told from a gunner at a glance. The Imperator's
+  Hand stands over twice the gladiator's height.
+- Everyone has a patch of shade under them, which shows how high they are and where a jump comes down. Raised
+  stones have a pale edge all the way round.
+- The crowd claps over its head when it is pleased, and shakes its fists or throws its arms wide when it is not.
+- A picture for everything in the store and the armory.
+
+**In the fight**
+- Foes, and the turrets over the void, hold their fire while they are outside the picture.
+- The camera looks a little ahead of the gladiator.
+
+**Menus**
+- The menus, bars and words grow with a large window. On a big monitor they used to stay as small as on a laptop.
+- The pale plate always marks what is chosen. Volume and brightness can be dragged.
+- A screen that opens by itself after a fight takes no presses for a moment, so a last blow cannot buy anything.
+- The title, the password and the menus fit very low and very narrow screens.
+
+**Put right**
+- A round won in the saddle or in mid-jump left the gladiator hanging in the air behind the armory.
+- Giving up a run while riding left the beast standing in every later round.
+- Sharks, spear riders and the Devourer went on attacking a dead gladiator.
+- The glow of Wrath stayed on under the gladiator if a round ended in it.
+- On an upright phone a foe with a bolt gun could wait outside the picture for ten seconds.
+- A fall in the void could end on a turret's stone.
+- A finger that scrolled Settings past a volume line changed the volume.
+
 ## 1.1.4, 23 December 2026
 
 - A boss beaten to its knees says so on its bar, which then shows the time left before it gets up again.

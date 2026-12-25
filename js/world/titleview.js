@@ -52,20 +52,22 @@ function makeRock() {
 
 export const TitleView = {
   on: false,
+  words: 0,                  // on an upright screen: where the lettering begins, as a part of its height (UI.wordmark)
   // how the picture is cut for a screen of this shape. right, up: the middle of the picture; high: how many metres it shows
   frame(w = gfx.w, h = gfx.h) {
     const a = w / h, tall = a < 1.08;
-    if (tall) { const high = Math.max(40 / a, 78); return { tall, high, right: 0, up: 73.5 - high / 2, axis: 0.5 }; }
+    if (tall) { const high = Math.min(125, Math.max(40 / a, 78, this.words && 37 / this.words)); return { tall, high, right: 0, up: 73.5 - high / 2, axis: 0.5 }; }      // on a short one they stand smaller: the letters may cover their legs, not their back
     const high = 60, axis = a > 1.95 ? 0.67 : 0.66;
     return { tall, high, right: -(axis - 0.5) * high * a, up: 45, axis };
   },
   // where the Eye is, as parts of the screen: the lettering is lit from there
   eyeAt() { const F = this.frame(); return { x: F.axis, y: 0.5 - (EYE_UP - F.up) / F.high }; },
 
-  // what they own by now, and nothing of it throws a shadow at this size
+  // what they own by now, and nothing of it throws a shadow at this size (other armour is another figure: it has to be made this big again)
   dress(p) {
     if (!this.on) return;
     p.reset(); p.wearKit(Profile.level('armour')); p.arm(Profile.d.weapon);
+    p.root.scale.setScalar(SIZE);
     p.raiseT = 0; p.root.visible = true; p.rig.anim.snap = true;
     p.root.traverse((o) => { if (o.castShadow) { o.castShadow = false; o.userData.threw = true; } if (o.material === MAT.own) o.material = dusk; });
   },
@@ -77,7 +79,7 @@ export const TitleView = {
       gfx.scene.add(beam, rock, pool);
       dusk = MAT.own.clone(); dusk.onBeforeCompile = MAT.own.onBeforeCompile; dusk.color.setScalar(0.25);      // against the light: the same colours, sunk
     }
-    p.root.scale.setScalar(SIZE); this.dress(p);
+    this.dress(p);
     beam.visible = rock.visible = pool.visible = true;
     gfx.big = SIZE; Pixels.both = 0.3;
     setMood('moon'); setDim(0.5); gfx.dim = 0.503;      // at once: the next frame settles it

@@ -9,7 +9,7 @@
 // packed to the front of the instance buffers.
 
 import { THREE, Geo, MAT, gfx, cam, dyeId } from '../core/gfx.js';
-import { TAU, clamp01, damp } from '../core/util.js';
+import { TAU, clamp01, damp, smooth } from '../core/util.js';
 import { FAR_ANG } from '../config.js';
 import { FX } from '../core/fx.js';
 
@@ -149,36 +149,40 @@ export const Crowd = {
     _m.compose(_p.set(s.x, s.y + hop, s.z), _q.setFromEuler(_e.set(lean, yaw, roll, 'YXZ')), _s.setScalar(s.s));
     _m.toArray(this.M, i * 48);
 
-    // arms: raise (0 hanging .. PI overhead) and spread (outward angle; negative crosses in front)
+    // arms: raise (0 hanging .. PI overhead) and spread (outward angle; negative crosses in front). Always both of them, and
+    // either well above the head, down on the rail or wide apart: never stretched out forward and up, not even on the way there
     let rR = 0.12, rL = 0.12, sR = 0.1, sL = 0.1;
-    const idle = Math.max(0, 1 - J - A - W - lift);
+    const up = (v) => smooth(clamp01((v - 0.1) * 6)), aJ = up(J), aA = up(A) * (1 - aJ), aW = up(W) * (1 - aJ) * (1 - aA);
+    const idle = Math.max(0, 1 - aJ - aA - aW - lift);
     let wr = idle * 0.12, wl = idle * 0.12, wsr = idle * 0.1, wsl = idle * 0.1;
-    if (J > 0.01) {
+    if (aJ > 0.01) {
       let ar, al, asr, asl;
-      if (s.kind === 0) { // clapping high
+      if (s.kind === 0) { // clapping over the head
         const c = 0.5 + 0.5 * Math.sin(t * 15 + s.ph);
-        ar = al = 2.0 + 0.15 * beat; asr = asl = -0.12 + 0.42 * c;
+        ar = al = 2.78 + 0.08 * beat; asr = asl = -0.1 + 0.55 * c;
       } else if (s.kind === 1) { // both arms overhead, waving
-        ar = 2.85 + 0.2 * beat; al = 2.85 - 0.2 * beat; asr = 0.35 + 0.3 * Math.sin(t * 5 + s.ph); asl = 0.35 - 0.3 * Math.sin(t * 5 + s.ph);
+        ar = 2.9 + 0.15 * beat; al = 2.9 - 0.15 * beat; asr = 0.45 + 0.3 * Math.sin(t * 5 + s.ph); asl = 0.45 - 0.3 * Math.sin(t * 5 + s.ph);
       } else { // pumping both fists, one after the other
-        ar = 2.7 + 0.4 * Math.sin(t * 9.5 + s.ph); al = 2.7 - 0.4 * Math.sin(t * 9.5 + s.ph); asr = asl = 0.55;
+        const f = Math.sin(t * 9.5 + s.ph);
+        ar = 2.95 + 0.2 * f; al = 2.95 - 0.2 * f; asr = 0.62 - 0.22 * f; asl = 0.62 + 0.22 * f;
       }
-      wr += J * ar; wl += J * al; wsr += J * asr; wsl += J * asl;
+      wr += aJ * ar; wl += aJ * al; wsr += aJ * asr; wsl += aJ * asl;
     }
-    if (A > 0.01) {
+    if (aA > 0.01) {
       let ar, al, asr, asl;
       if (s.kind === 0) { // drumming on the rail
-        ar = 1.3 + 0.3 * Math.sin(t * 8 + s.ph); al = 1.3 - 0.3 * Math.sin(t * 8 + s.ph); asr = asl = -0.25;
-      } else if (s.kind === 1) { // shaking both fists
-        ar = 2.45 + 0.22 * Math.sin(t * 13 + s.ph); al = 2.45 + 0.22 * Math.sin(t * 13 + s.ph + 2); asr = 0.5; asl = 0.5;
-      } else { // hands cupped round the mouth, bellowing
-        ar = al = 2.25; asr = asl = -0.3 + 0.05 * Math.sin(t * 6 + s.ph);
+        ar = 0.95 + 0.3 * Math.sin(t * 8 + s.ph); al = 0.95 - 0.3 * Math.sin(t * 8 + s.ph); asr = asl = 0.12;
+      } else if (s.kind === 1) { // shaking both fists over the head
+        ar = 2.85 + 0.16 * Math.sin(t * 13 + s.ph); al = 2.85 + 0.16 * Math.sin(t * 13 + s.ph + 2); asr = asl = 0.5;
+      } else { // arms thrown wide: what was that?
+        const f = 0.12 * Math.sin(t * 6 + s.ph);
+        ar = al = 1.0 + f; asr = asl = 1.12 + f;
       }
-      wr += A * ar; wl += A * al; wsr += A * asr; wsl += A * asl;
+      wr += aA * ar; wl += aA * al; wsr += aA * asr; wsl += aA * asl;
     }
-    if (W > 0.01) { wr += W * 2.5; wl += W * 2.5; wsr += W * -0.25; wsl += W * -0.25; } // hands to the head
+    if (aW > 0.01) { wr += aW * 2.85; wl += aW * 2.85; wsr += aW * -0.22; wsl += aW * -0.22; } // hands to the head
     if (lift > 0.01) { wr += lift * 3.0; wl += lift * 3.0; wsr += lift * 0.3; wsl += lift * 0.3; }
-    const tot = idle + J + A + W + lift;
+    const tot = idle + aJ + aA + aW + lift;
     rR = wr / tot; rL = wl / tot; sR = wsr / tot; sL = wsl / tot;
     const sh = SHOULDER[s.kind3];
     for (let k = 0; k < 2; k++) {

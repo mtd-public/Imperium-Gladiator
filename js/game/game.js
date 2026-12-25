@@ -390,7 +390,7 @@ export const Game = {
       const boss = G.round.def.boss, k = 1 - smooth(clamp01((this.stateT - (boss ? 0.55 : 0)) / (this.introDur * (boss ? 0.68 : 0.85))));
       if (boss) { out += (24 - out) * k; lift = 38 * k; zoom += (0.35 - zoom) * k; }        // the last round begins with the Eye itself, then falls into the pit
       else { out += 12 * k; zoom *= 1 - 0.5 * k; }                                      // sweep down from the far wall to the gladiator
-    } else if (s === 'dead' || s === 'victory') { zoom = 1.75; if (s === 'victory') { out = -0.4; over = 0; lift = 0.8; } }
+    } else if (s === 'dead' || s === 'victory') { zoom = 1.75; if (s === 'victory') { out = -0.4; over = 0; lift = 0.8; } else out = 1.4; }
     else if (p.exec) zoom *= p.exec.kind === 'beast' ? 1.28 : 1.34;           // leans in for the kill
     else if (p.wrath) zoom *= 1.06;
     const rate = s === 'intro' ? (this.cut ? 1e6 : 30) : 6.5;      // a round begins with a cut, not with a dash across the pit

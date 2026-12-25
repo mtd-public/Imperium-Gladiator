@@ -27,6 +27,7 @@ const stack = [];          // open screens, top last: { name, node, onBack, focu
 let D = null;              // cached HUD nodes
 let bannerT = 0, toastT = 0, last = {};
 const CALM = 600;
+const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 10;      // 1 in a small window; the display grows with a large one (css/style.css)
 
 export const UI = {
   actions: {},             // filled by the game: play, resume, abandon, nextRound, pickBoon, buy, title, recentre
@@ -240,7 +241,12 @@ export const UI = {
     const main = cv.parentElement, col = main.parentElement, dpr = gfx.renderer.domElement.width / gfx.w, tall = gfx.w / gfx.h < 1.08, num = (e, ...k) => { const c = getComputedStyle(e); return k.reduce((s, q) => s + parseFloat(c[q] || 0), 0); };
     let free = gfx.h - num(col, 'paddingTop', 'paddingBottom') - 10;                     // what the other lines leave
     for (const e of [...main.children, col.lastElementChild]) if (e !== cv) free -= e.offsetHeight + num(e, 'marginTop', 'marginBottom');
-    const wide = Math.max(120, Math.min(main.clientWidth, tall ? 460 : 560, gfx.h * (tall ? 0.36 : 0.62), free / MARK_TALL)), r = main.getBoundingClientRect(), E = TitleView.eyeAt(), left = tall ? (gfx.w - wide) / 2 : r.left;
+    const wide = Math.max(120, Math.min(main.clientWidth, (tall ? 460 : 560) * rem(), gfx.h * (tall ? 0.36 : 0.62), free / MARK_TALL)), r = main.getBoundingClientRect();
+    TitleView.words = tall ? Math.max(0.2, (free - wide * MARK_TALL) / gfx.h) : 0;
+    const E = TitleView.eyeAt(), left = tall ? (gfx.w - wide) / 2 : r.left;
+    const its = [wide, gfx.w, gfx.h, dpr, Pixels.on && Pixels.k, gfx.pigment, Math.round(cv.getBoundingClientRect().top / 20)].join();
+    if (cv.dataset.its === its) return;                               // the lines beneath it change at every file while the offline copy is saved
+    cv.dataset.its = its;
     paintWordmark(cv, { width: wide, cell: Pixels.on ? Pixels.k : 1, dpr, mono: !gfx.colour.value, light: [(E.x * gfx.w - left) / wide, (E.y * gfx.h - cv.getBoundingClientRect().top) / wide] });
   },
 
@@ -424,7 +430,7 @@ export const UI = {
         Audio.play('ui');
       });
       if (r.type === 'range') {
-        let held = null;
+        let held = null, before = 0;
         const to = (e) => {
           const q = row.querySelector('.track-line').getBoundingClientRect(), k = clamp((e.clientX - q.left) / q.width, 0, 1), was = S[r.k];
           row._adjust((from + k * (r.max - from) - was) / r.step);
@@ -433,10 +439,11 @@ export const UI = {
         row.addEventListener('pointerdown', (e) => {
           const q = row.querySelector('.track-line').getBoundingClientRect();
           if (e.target.closest('.arrow') || e.clientX < q.left - 14 || e.clientX > q.right + 14) return;
-          held = e.pointerId; row.setPointerCapture(held); to(e);
+          held = e.pointerId; before = S[r.k]; row.setPointerCapture(held); to(e);
         });
         row.addEventListener('pointermove', (e) => { if (e.pointerId === held) to(e); });
-        for (const k of ['pointerup', 'pointercancel']) row.addEventListener(k, (e) => { if (e.pointerId === held) held = null; });
+        row.addEventListener('pointerup', (e) => { if (e.pointerId === held) held = null; });
+        row.addEventListener('pointercancel', (e) => { if (e.pointerId === held) { held = null; row._adjust((before - S[r.k]) / r.step); } });      // the finger meant to scroll the page
       }
       draw();
       box.appendChild(row);

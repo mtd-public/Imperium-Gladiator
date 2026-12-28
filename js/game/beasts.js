@@ -1,6 +1,5 @@
 // The beasts of the pit: the void tiger, the land shark and the widow spider
-// (some carry a spear-throwing rider). Gaunt, spindly, ribbed things — all
-// original designs.
+// (some carry a spear-throwing rider): all of them original designs.
 //
 // Every beast is `mount: true`. Beaten down to 38% of its health it reels, and
 // for a few seconds the gladiator can climb on and ride it against everything
@@ -18,8 +17,8 @@ import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { makeHumanoid } from '../actors/humanoid.js';
 import { bakeModel, instance } from '../actors/rig.js';
-import { headBones, tigerHead, eyeSpot } from '../actors/tigerhead.js';
-import { widowModel, widowSaddle, L1, L2, W_BODY, LEG_ANG, LEG_R, EYES, legHip } from '../actors/widow.js';
+import { tigerModel, tigerSaddle, eyeSpot, MANE, T_BODY } from '../actors/tiger.js';
+import { L1, L2, W_BODY, LEG_ANG, LEG_R, legHip, NEEDLES, CAGE, JAWS, widowModel, widowSaddle } from '../actors/widow.js';
 import { weaponModel } from '../items/models.js';
 import { TYPES, spawnEnemy, stalk, nearWall } from './enemy.js';
 import { hurtPlayerArc, hurtPlayerCircle, hitEnemiesInArc, nearestEnemy } from './combat.js';
@@ -92,111 +91,19 @@ function trample(e, set, dmg, o = {}) {
 }
 
 // ================================================================ VOID TIGER
-// A starved striped hunter: knife-thin waist, a great scowling cat's head with sabre
-// fangs (actors/tigerhead.js) and a long whip of a tail with a blade of bone at the end.
-let TG = null;
-const T_BODY = 1.33;
-const T_STRIPE = [0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0];
-function tigerModel() {
-  if (TG) return TG;
-  const table = [
-    ['body', null, 0, T_BODY, 0], ['fore', 'body', 0, T_BODY, 0], ['hind', 'body', 0, T_BODY, 0],
-    ...headBones([0, 1.52, 1.22], 'fore'),
-    ['FLh', 'fore', 0.3, 1.21, 0.78], ['FLk', 'FLh', 0.3, 0.59, 0.78],
-    ['FRh', 'fore', -0.3, 1.21, 0.78], ['FRk', 'FRh', -0.3, 0.59, 0.78],
-    ['HLh', 'hind', 0.28, 1.25, -0.95], ['HLk', 'HLh', 0.28, 0.65, -0.95],
-    ['HRh', 'hind', -0.28, 1.25, -0.95], ['HRk', 'HRh', -0.28, 0.65, -0.95],
-    ['tail0', 'hind', 0, 1.41, -1.22], ['tail1', 'tail0', 0, 1.41, -1.68], ['tail2', 'tail1', 0, 1.41, -2.14], ['tail3', 'tail2', 0, 1.41, -2.6],
-  ];
-  const PALE = 0.76, DARK = 0.05;
-  const stripe = (off = 0) => (i) => (T_STRIPE[(i + off) % T_STRIPE.length] ? DARK : PALE);
-  TG = model(table, 0.03, (g, I, B) => {
-    // ---- the trunk: deep chest, hunched shoulders, a waist starved to a blade ----
-    const K = [[-1.34, 1.26, 0.13], [-1.1, 1.33, 0.35], [-0.72, 1.39, 0.43], [-0.34, 1.37, 0.31], [0, 1.33, 0.19], [0.3, 1.38, 0.33], [0.62, 1.45, 0.5], [0.93, 1.5, 0.49], [1.2, 1.48, 0.35]];
-    const at = (z) => { let i = 1; while (i < K.length - 1 && K[i][0] < z) i++; const a = K[i - 1], c = K[i], u = smooth(clamp01((z - a[0]) / (c[0] - a[0]))); return [lerp(a[1], c[1], u), lerp(a[2], c[2], u)]; };
-    const spine = (p) => (p[2] < -0.26 ? I.hind : p[2] > 0.26 ? I.fore : [I.hind, I.fore, (p[2] + 0.26) / 0.52]);
-    g.loft(K.map(([z, y, r]) => [0, y, z, r, 1.16, 0.8]), { n: 37, sides: 10, band: stripe(), capA: true, capB: true, up: [0, 1, 0], bones: spine });
-    // a ridge of thorns down the spine, tallest over the shoulders
-    for (const z of [-1.0, -0.74, -0.48, -0.22, 0.2, 0.42, 0.64, 0.86, 1.06]) {
-      const [y, r] = at(z), h = 0.2 + 0.2 * smooth(clamp01((z + 0.2) / 1.0));
-      g.cone(0.06, h, 4, { p: [0, y + r * 1.16 + h * 0.3, z - 0.03], r: [-0.6, 0, 0], s: [0.6, 1, 1], v: [DARK, 0.3], sm: false, bone: z < 0 ? I.hind : I.fore });
-    }
-    for (const s of [-1, 1]) {
-      g.octa(0.25, { p: [s * 0.2, 1.93, 0.74], s: [0.42, 0.85, 1.5], r: [0.25, 0, -s * 0.32], v: DARK, sm: false, bone: I.fore });      // shoulder blades, standing out of the back
-      g.octa(0.2, { p: [s * 0.17, 1.7, -0.9], s: [0.42, 0.7, 1.5], r: [-0.2, 0, -s * 0.3], v: DARK, sm: false, bone: I.hind });          // hip bones
-      for (let k = 0; k < 4; k++) {                                                                                                      // ribs showing through the hide
-        const z = 0.34 + k * 0.17, [y, r] = at(z), pts = [];
-        for (let j = 0; j <= 4; j++) { const a = 0.5 + j * 0.42; pts.push([s * Math.sin(a) * (r * 0.8 + 0.012), y - Math.cos(a + 0.55) * (r * 1.16 + 0.012) * 0.9 - 0.1, z - j * 0.035]); }
-        g.sweep(pts, (t) => 0.03 * Math.sin(Math.PI * (0.15 + 0.85 * t)) + 0.006, { sides: 5, v: 0.9, bone: I.fore, ink: 0 });
-      }
-    }
-    // ---- neck and head ----
-    g.loft([[0, 1.47, 1.08, 0.34, 1.1, 0.85], [0, 1.5, 1.28, 0.31, 1.06, 0.9], [0, 1.53, 1.5, 0.3, 1, 0.96]],
-      { n: 7, sides: 9, band: stripe(2), up: [0, 1, 0], bones: (p) => (p[2] < 1.14 ? I.fore : p[2] > 1.4 ? I.head : [I.fore, I.head, (p[2] - 1.14) / 0.26]) });
-    tigerHead(g, I, B);
-    // ---- legs: long, hard-jointed, ending in hooked claws ----
-    const paw = (kb, kn, y, z, sc) => g.on(kb, kn, () => {
-      g.sph(0.16 * sc, 7, 5, { p: [0, y, z], s: [0.92, 0.52, 1.25], v: 0.1 });
-      for (const k of [-1, 0, 1]) g.sweep([[k * 0.09 * sc, y + 0.02, z + 0.14], [k * 0.1 * sc, y + 0.03, z + 0.26], [k * 0.1 * sc, y - 0.06, z + 0.34]], (t) => 0.034 * (1 - t) + 0.004, { sides: 4, v: 0.97, dye: 'bone', ink: 0.6 });
-    });
-    for (const s of [1, -1]) {
-      const fh = B[s > 0 ? 'FLh' : 'FRh'], fk = B[s > 0 ? 'FLk' : 'FRk'], FH = I[s > 0 ? 'FLh' : 'FRh'], FK = I[s > 0 ? 'FLk' : 'FRk'];
-      g.loft([[fh[0], fh[1] + 0.12, fh[2], 0.17, 1.0, 1.2], [fh[0], fh[1] - 0.16, fh[2], 0.17, 0.95, 1.15], [fh[0], fh[1] - 0.42, fh[2], 0.125], [fk[0], fk[1], fk[2], 0.098],
-        [fk[0], fk[1] - 0.22, fk[2], 0.086], [fk[0], fk[1] - 0.42, fk[2] + 0.01, 0.07], [fk[0], fk[1] - 0.56, fk[2] + 0.02, 0.068]],
-        { n: 15, sides: 7, band: stripe(1), capA: true, capB: true, bones: hingeY(FH, FK, fk[1]) });
-      g.cone(0.05, 0.2, 4, { p: [fk[0], fk[1] + 0.04, fk[2] - 0.12], r: [-2.0, 0, 0], v: [DARK, 0.5], sm: false, bone: FH });      // elbow spur
-      paw(FK, fk, -0.6, 0.1, 1);
-      const hh = B[s > 0 ? 'HLh' : 'HRh'], hk = B[s > 0 ? 'HLk' : 'HRk'], HH = I[s > 0 ? 'HLh' : 'HRh'], HK = I[s > 0 ? 'HLk' : 'HRk'];
-      g.loft([[hh[0], hh[1] + 0.14, hh[2], 0.2, 0.75, 1.3], [hh[0], hh[1] - 0.14, hh[2], 0.2, 0.75, 1.32], [hh[0], hh[1] - 0.4, hh[2], 0.135, 0.8, 1.2], [hk[0], hk[1], hk[2], 0.1],
-        [hk[0], hk[1] - 0.3, hk[2] - 0.2, 0.08], [hk[0], hk[1] - 0.48, hk[2] - 0.17, 0.07], [hk[0], hk[1] - 0.62, hk[2] - 0.1, 0.066]],
-        { n: 15, sides: 7, band: stripe(3), capA: true, capB: true, bones: hingeY(HH, HK, hk[1]) });
-      g.cone(0.045, 0.18, 4, { p: [hk[0], hk[1] - 0.3, hk[2] - 0.27], r: [-2.2, 0, 0], v: [DARK, 0.5], sm: false, bone: HK });      // hock spur
-      paw(HK, hk, -0.68, 0.0, 0.92);
-    }
-    // ---- the tail, and the blade of bone it ends in ----
-    const tb = chainZ([I.hind, I.tail0, I.tail1, I.tail2, I.tail3], [-1.22, -1.68, -2.14, -2.6], 0.1);
-    const tp = [];
-    for (let i = 0; i <= 17; i++) tp.push([0, 1.41 - 0.1 * (1 - Math.min(1, i / 3)), -1.12 - i * 0.114]);
-    g.sweep(tp, (t) => 0.11 - 0.04 * t, { sides: 6, band: stripe(1), bones: (t, i) => tb(tp[i]) });
-    g.on(I.tail3, [0, 1.41, -3.06], () => {
-      g.sweep([[0, 0, 0.06], [0, 0.01, -0.1], [0, 0.05, -0.26], [0, 0.1, -0.4]], (t, i) => 0.076 + (i % 2) * 0.014, { sides: 6, band: (i) => (i % 2 ? DARK : PALE), capB: true });
-      g.sweep([[0, 0.08, -0.36], [0, 0.17, -0.56], [0, 0.29, -0.8], [0, 0.44, -1.04]], 1, { sides: 4, phase: 0.5, up: [1, 0, 0], flat: (t) => [(0.14 * Math.pow(Math.sin(PI * (0.2 + 0.8 * t)), 0.8) + 0.004) * 1.42, 0.028], v: [0.62, 0.95], dye: 'bone', sm: false, capA: true, capB: true });
-      for (const [y, z, h] of [[0.03, -0.12, 0.12], [0.09, -0.3, 0.16]]) g.cone(0.03, h, 4, { p: [0, y + 0.1, z - 0.02], r: [-0.7, 0, 0], v: 0.9, dye: 'bone', sm: false, ink: 0.6 });
-    });
-  }, { hide: 0.35, dye: 'tiger' });
-  return TG;
-}
-
-// tack for a beast the pit has broken in: blanket, girth, seat with a high pommel and cantle (body-bone space)
-let TSADDLE = null;
-function tigerSaddle() {
-  if (TSADDLE) return TSADDLE;
-  const g = new Geo({ ink: 0.026, smooth: true, dye: 'leather' });
-  for (const [z, w] of [[0.36, 0.05], [-0.16, 0.05]]) g.torus(1, w, 4, 16, { p: [0, 0.0, z], s: [z > 0 ? 0.36 : 0.27, z > 0 ? 0.46 : 0.38, 1], v: 0.12, ink: 0.6 });                 // girths
-  g.loft([[0, 0.05, 0.52, 0.42, 1.06, 1], [0, 0.03, 0.28, 0.36, 1.12, 1], [0, 0.0, 0.04, 0.27, 1.3, 1], [0, 0.03, -0.24, 0.34, 1.12, 1]], { n: 9, sides: 12, v: 0.26, dye: 'tyrian', capA: false, capB: false, up: [0, 1, 0] });     // blanket
-  g.sph(0.24, 10, 6, { p: [0, 0.36, 0.1], s: [0.95, 0.42, 1.35], v: 0.42 });
-  g.torus(0.17, 0.045, 5, 12, { p: [0, 0.4, 0.4], r: [0.25, 0, 0], s: [1, 1.05, 1], v: 0.7, dye: 'brass' }, PI);
-  g.torus(0.2, 0.05, 5, 12, { p: [0, 0.38, -0.2], r: [-0.3, 0, 0], s: [1, 1.15, 1], v: 0.7, dye: 'brass' }, PI);
-  g.sph(0.05, 6, 5, { p: [0, 0.6, 0.45], v: 1.4, dye: 'brass', ink: 0.6 });
-  for (const s of [-1, 1]) {
-    g.sweep([[s * 0.3, 0.1, 0.14], [s * 0.37, -0.12, 0.16], [s * 0.38, -0.34, 0.16]], 0.022, { sides: 4, v: 0.1, ink: 0.5 });
-    g.torus(0.075, 0.016, 4, 9, { p: [s * 0.385, -0.42, 0.16], r: [0, PI / 2, 0], v: 0.8, dye: 'brass', ink: 0.5 });      // stirrups
-    for (let k = 0; k < 3; k++) g.cone(0.03, 0.1, 4, { p: [s * (0.33 + k * 0.015), 0.0 - k * 0.1, 0.44 - k * 0.24], r: [0, 0, -s * 1.7], v: 0.9, dye: 'bone', sm: false, ink: 0.5 });       // bone fringe
-  }
-  TSADDLE = g.build();
-  return TSADDLE;
-}
-
-const T_KEYS = ['by', 'fx', 'hx', 'roll', 'headX', 'headY', 'jaw', 'ear', 'droop', 'lid', 'glow', 'flh', 'flk', 'frh', 'frk', 'hlh', 'hlk', 'hrh', 'hrk', 'splay', 'tailX', 'tailC', 'sway'];
+// The body is in actors/tiger.js: black, with a light behind its stripes, a skull like a blade and eight loose blades for a mane.
+const _turn = new THREE.Quaternion(), _Z = new THREE.Vector3(0, 0, 1);
+const T_KEYS = ['by', 'fx', 'hx', 'roll', 'headX', 'headY', 'headZ', 'jaw', 'mane', 'glow', 'flh', 'flk', 'frh', 'frk', 'hlh', 'hlk', 'hrh', 'hrk', 'splay', 'tailX', 'tailC', 'sway'];
 function buildTiger(e, o) {
   const J = skinned(e, tigerModel());
   if (o.saddled) part(e, tigerSaddle(), J.body);
   const P = {}, T = {};
   for (const k of T_KEYS) P[k] = T[k] = 0;
-  P.by = T_BODY; P.lid = 1; P.flh = P.frh = 0.26; P.flk = P.frk = -0.5; P.hlh = P.hrh = -0.5; P.hlk = P.hrk = 0.5;
+  P.by = T_BODY; P.mane = 0.2; P.flh = P.frh = 0.2; P.flk = P.frk = -0.4; P.hlh = P.hrh = -0.45; P.hlk = P.hrk = 0.45;
   e.rigT = {
-    body: J.body, fore: J.fore, hind: J.hind, head: J.head, jaw: J.jaw, eyes: J.eyes, ears: [J.earL, J.earR],
-    twitch: [0, 0], twitchAt: rand(0.5, 3), blinkAt: rand(1, 4), halos: [0, 1].map(() => { const h = glowSprite(1, 0, ACCENT.eye.mid, false); gfx.scene.add(h); return h; }), was: [null, null],
+    body: J.body, fore: J.fore, hind: J.hind, head: J.head, jaw: J.jaw, mL: J.mL, mR: J.mR, eyes: J.eyes, light: [J.eyes, J.gF, J.gH, J.gfl, J.gfr, J.ghl, J.ghr], tailLight: [J.gt0, J.gt1, J.gt2, J.gt3], sc: [J.scL, J.scR],
+    mane: MANE.map((m, i) => ({ b: J['m' + i], m, a: 0.2, v: 0, y0: J['m' + i].position.y, x0: J['m' + i].position.x, h: rand(0, 6) })),
+    look: 0, lookAt: 0, blinkAt: rand(1, 4), halos: [0, 1].map(() => { const h = glowSprite(1, 0, ACCENT.eye.mid, false); gfx.scene.add(h); return h; }), was: [null, null],
     FL: { hip: J.FLh, kn: J.FLk }, FR: { hip: J.FRh, kn: J.FRk }, HL: { hip: J.HLh, kn: J.HLk }, HR: { hip: J.HRh, kn: J.HRk },
     tail: [J.tail0, J.tail1, J.tail2, J.tail3], P, T,
   };
@@ -206,105 +113,118 @@ function buildTiger(e, o) {
 function animTiger(e, dt) {
   const r = e.rigT, P = r.P, T = r.T;
   const sp = e.alive ? e.speedNow : 0, run = clamp01((sp - 4.2) / 3.5), mov = clamp01(sp / 1.2);
-  e.gait += dt * sp * lerp(3.6, 1.55, run);
-  const ph = e.gait, A = lerp(0.42, 0.95, run) * mov;
+  e.gait += dt * sp * lerp(3.3, 1.55, run);
+  const ph = e.gait, A = lerp(0.46, 0.95, run) * mov;
   const leg = (off, rest, kneeRest, front) => {
     const s = Math.sin(ph + off), lift = Math.max(0, -Math.cos(ph + off));
-    return [rest + s * A, kneeRest + (front ? -1 : 1) * lift * (0.5 + 0.5 * run) * mov];
+    return [rest + s * A, kneeRest + (front ? -1 : 1) * lift * (0.62 + 0.4 * run) * mov];
   };
   const o = (w, g) => lerp(w, g, run);
-  [T.flh, T.flk] = leg(o(0, 0), 0.26, -0.5, true);
-  [T.frh, T.frk] = leg(o(PI, 0.6), 0.26, -0.5, true);
-  [T.hrh, T.hrk] = leg(o(0.3, PI + 0.8), -0.5, 0.5, false);
-  [T.hlh, T.hlk] = leg(o(PI + 0.3, PI + 0.2), -0.5, 0.5, false);
+  [T.flh, T.flk] = leg(o(0, 0), 0.2, -0.4, true);
+  [T.frh, T.frk] = leg(o(PI, 0.6), 0.2, -0.4, true);
+  [T.hrh, T.hrk] = leg(o(0.3, PI + 0.8), -0.45, 0.45, false);
+  [T.hlh, T.hlk] = leg(o(PI + 0.3, PI + 0.2), -0.45, 0.45, false);
   const sn = Math.sin(ph);
-  T.by = T_BODY - 0.05 * mov * Math.abs(sn) * (1 - run) + run * 0.12 * sn;
-  T.fx = run * 0.18 * sn; T.hx = -run * 0.2 * sn;
-  T.roll = 0; T.headX = -0.04 + Math.sin(e.t * 1.7) * 0.04 - run * 0.04; T.headY = 0;
-  T.ear = -0.5 * run; T.droop = 0; T.lid = 0.92; T.glow = e.tamed ? 0.75 : 0.6;
-  T.jaw = 0.1 + run * 0.25; T.tailX = 0.45 - run * 0.3; T.tailC = 0.14 - run * 0.08; T.sway = 0.28;
-  if (e.alive && !e.tamed && G.player) T.headY = -clamp(angDiff(e.facing, e.toPlayer().ang), -0.75, 0.75);
+  T.by = T_BODY - 0.07 * (1 - run) - 0.05 * mov * Math.abs(sn) * (1 - run) + run * 0.12 * sn;
+  T.fx = 0.05 * (1 - run) + run * 0.18 * sn; T.hx = -run * 0.2 * sn;
+  T.roll = Math.sin(ph) * 0.05 * mov * (1 - run); T.headX = 0.1; T.headY = 0; T.headZ = 0;
+  T.mane = 0.24 + 0.05 * Math.sin(e.t * 1.3) - run * 0.12; T.glow = e.tamed ? 0.75 : 0.6;
+  T.jaw = 0.1 + 0.05 * Math.sin(e.t * 2.1) + run * 0.2; T.tailX = 0.3 - run * 0.2; T.tailC = 0.16 - run * 0.1; T.sway = 0.24;
+  // it does not follow the gladiator with its head: it looks, and holds still, and then it is looking somewhere else
+  r.lookAt -= dt;
+  if (r.lookAt < 0 && e.alive) { r.lookAt = rand(0.12, 0.65); r.look = !e.tamed && G.player ? -clamp(angDiff(e.facing, e.toPlayer().ang) + rand(-0.12, 0.12), -0.8, 0.8) : rand(-0.2, 0.2); r.tilt = chance(0.3) ? rand(-0.5, 0.5) : 0; }
+  T.headY = r.look; T.headZ = r.tilt || 0;
   const a = e.atk;
   let rate = 16;
   T.splay = 0;
   if (!e.alive && e.slain) {           // flattened under the gladiator: legs flung wide, chin on the ground
     T.by = 0.5; T.roll = 0.07 * e.dieSide; T.fx = 0.05; T.hx = 0; T.splay = 1.12;
     T.flh = T.frh = -0.35; T.flk = T.frk = -0.25; T.hlh = T.hrh = 0.35; T.hlk = T.hrk = 0.35;
-    T.headX = 0.12; T.headY = 0.3 * e.dieSide; T.jaw = 0.42; T.tailX = -0.12; T.tailC = -0.06; T.sway = 0.06;
-    T.droop = 0.7; T.ear = -0.3; T.lid = 0; T.glow = 0;
+    T.headX = 0.16; T.headY = 0.3 * e.dieSide; T.headZ = 0.3; T.jaw = 0.7; T.tailX = -0.12; T.tailC = -0.06; T.sway = 0.06; T.mane = 1.5; T.glow = 0;
     rate = 24;
   } else if (!e.alive) {
     const k = smooth(e.deadT / 0.5);
-    T.roll = 1.45 * k * e.dieSide; T.by = lerp(T_BODY, 0.42, k); T.fx = T.hx = 0;
+    T.roll = 1.45 * k * e.dieSide; T.by = lerp(T_BODY, 0.45, k); T.fx = T.hx = 0;
     T.flh = T.frh = 0.5; T.hlh = T.hrh = 0.3; T.flk = T.frk = -0.2; T.hlk = T.hrk = 0.3;
-    T.jaw = 0.6; T.headX = 0.5; T.headY = 0; T.tailX = -0.1; T.tailC = -0.05; T.sway = 0;
-    T.droop = 0.6; T.lid = 0; T.glow = 0;                               // the light goes out
-  } else if (e.gift) {                 // saddled and waiting: it looks about, and paws the sand
-    T.headY = Math.sin(e.t * 0.7) * 0.5; T.headX = Math.sin(e.t * 1.3) * 0.08; T.lid = 0.7; T.glow = 0.4; T.frh = 0.26 - Math.max(0, Math.sin(e.t * 0.9) - 0.8) * 3;
-  } else if (e.dazeT > 0) {            // reeling: sunk on its haunches, head hanging
+    T.jaw = 0.9; T.headX = 0.3; T.headY = 0; T.headZ = 0; T.tailX = -0.1; T.tailC = -0.05; T.sway = 0; T.mane = 1.35; T.glow = 0;      // the light goes out, and the mane falls open
+  } else if (e.gift) {                 // saddled and waiting: it looks about, and rakes the sand
+    T.headY = Math.sin(e.t * 0.7) * 0.5; T.headX = 0.1 + Math.sin(e.t * 1.3) * 0.08; T.headZ = 0; T.glow = 0.4; T.frh = 0.2 - Math.max(0, Math.sin(e.t * 0.9) - 0.8) * 3;
+  } else if (e.dazeT > 0) {            // reeling: sunk on its elbows, the head hanging, the mane adrift
     T.by = 1.02 + Math.sin(e.t * 3) * 0.03; T.roll = Math.sin(e.t * 2.4) * 0.12; T.fx = 0.16; T.hx = 0;
-    T.headX = 0.75; T.headY = Math.sin(e.t * 1.9) * 0.35; T.jaw = 0.45;
+    T.headX = 0.62; T.headY = Math.sin(e.t * 1.9) * 0.35; T.headZ = Math.sin(e.t * 1.3) * 0.4; T.jaw = 0.75;
     T.flh = 0.5; T.frh = 0.1; T.flk = T.frk = -0.95; T.hlh = T.hrh = -0.8; T.hlk = T.hrk = 1.05;
-    T.tailX = -0.15; T.tailC = -0.08; T.sway = 0.05;
-    T.droop = 0.75; T.ear = -0.2; T.lid = 0.42 + Math.max(0, Math.sin(e.t * 2.7)) * 0.2; T.glow = 0.22 + Math.sin(e.t * 9) * 0.1;
+    T.tailX = -0.15; T.tailC = -0.08; T.sway = 0.05; T.mane = 0.75 + Math.sin(e.t * 2.2) * 0.25; T.glow = 0.22 + Math.sin(e.t * 9) * 0.1;
   } else if (e.stunT > 0) {
-    T.by = 1.2; T.roll = Math.sin(e.t * 16) * 0.05; T.headX = 0.5; T.jaw = 0.4; T.ear = -0.6; T.droop = 0.4; T.lid = 0.25;
-  } else if (e.leap) {                 // stretched out in the air
-    T.flh = T.frh = -1.25; T.flk = T.frk = -0.15; T.hlh = T.hrh = 0.95; T.hlk = T.hrk = 0.25;
-    T.fx = -0.2; T.hx = -0.12; T.jaw = 0.95; T.headX = -0.2; T.ear = -1.1; T.lid = 1.1; T.glow = 1.2; T.tailX = 0.1; T.tailC = 0.02; T.by = T_BODY;
+    T.by = 1.2; T.roll = Math.sin(e.t * 16) * 0.05; T.headX = 0.4; T.headZ = Math.sin(e.t * 21) * 0.2; T.jaw = 0.6; T.mane = 0.5;
+  } else if (e.leap) {                 // stretched out in the air, everything folded back but the jaws
+    T.flh = T.frh = -1.3; T.flk = T.frk = -0.1; T.hlh = T.hrh = 0.95; T.hlk = T.hrk = 0.25;
+    T.fx = -0.2; T.hx = -0.12; T.jaw = 1.35; T.headX = -0.05; T.headY = 0; T.headZ = 0; T.mane = 0.04; T.glow = 1.2; T.tailX = 0.1; T.tailC = 0.02; T.by = T_BODY;
     rate = 26;
   } else if (a) {
     const k = smooth(clamp01(a.t / a.windup)), s = a.struck ? clamp01((a.t - a.windup) / a.recover) : 0;
-    if (a.anim === 'pounce') {        // crouch, chest to the floor, tail lashing
-      T.by = T_BODY - 0.42 * k; T.fx = 0.28 * k; T.hx = 0.1 * k; T.roll = Math.sin(e.t * 24) * 0.05 * k;
-      T.flh = T.frh = 0.26 + 0.5 * k; T.flk = T.frk = -0.5 - 0.75 * k; T.hlh = T.hrh = -0.5 - 0.45 * k; T.hlk = T.hrk = 0.5 + 0.7 * k;
-      T.ear = -1.1 * k; T.lid = 1 + 0.12 * k; T.glow = 0.6 + 0.8 * k * k;       // ears flat, eyes flaring: it is about to spring
-      T.headX = -0.25 * k; T.jaw = 0.2 + 0.3 * k; T.tailX = 0.7; T.sway = 0.9;
+    T.headY = clamp(T.headY, -0.3, 0.3); T.headZ = 0;
+    if (a.anim === 'pounce') {        // chest to the floor, hooks spread; and the mane comes open, bright on the inside: it is about to spring
+      T.by = T_BODY - 0.46 * k; T.fx = 0.26 * k; T.hx = 0.1 * k; T.roll = Math.sin(e.t * 24) * 0.04 * k;
+      T.flh = T.frh = 0.2 + 0.5 * k; T.flk = T.frk = -0.4 - 0.85 * k; T.hlh = T.hrh = -0.45 - 0.45 * k; T.hlk = T.hrk = 0.45 + 0.7 * k; T.splay = 0.18 * k;
+      T.mane = 0.2 + 1.2 * k; T.glow = 0.6 + 0.8 * k * k;
+      T.headX = 0.02; T.jaw = 0.15 + 0.5 * k; T.tailX = 0.75; T.tailC = 0.3; T.sway = 0.5;
     } else {                           // rear up, then rake down
       const R = a.variant > 0;
-      T.ear = -1.0; T.lid = 1.08; T.glow = 1;
+      T.glow = 1;
       if (!a.struck) {
-        T.fx = -0.32 * k; T.by = T_BODY + 0.08 * k; T.headX = -0.2 * k; T.jaw = 0.25 + 0.65 * k;
-        if (R) { T.frh = 0.26 - 1.75 * k; T.frk = -0.5 - 0.5 * k; } else { T.flh = 0.26 - 1.75 * k; T.flk = -0.5 - 0.5 * k; }
+        T.fx = -0.34 * k; T.by = T_BODY + 0.08 * k; T.headX = 0.04 - 0.1 * k; T.jaw = 0.2 + 0.9 * k; T.mane = 0.24 + 0.7 * k; T.headZ = (R ? -0.35 : 0.35) * k;
+        if (R) { T.frh = 0.2 - 1.85 * k; T.frk = -0.4 - 0.5 * k; } else { T.flh = 0.2 - 1.85 * k; T.flk = -0.4 - 0.5 * k; }
       } else {
         const c = 1 - smooth(s);
-        T.fx = 0.16 * c; T.headX = 0.3 * c; T.jaw = 0.08;
-        if (R) { T.frh = 0.26 + 0.5 * c; T.frk = -0.2; } else { T.flh = 0.26 + 0.5 * c; T.flk = -0.2; }
+        T.fx = 0.18 * c; T.headX = 0.25 * c; T.jaw = 0.08; T.mane = 0.05 + 0.2 * (1 - c);
+        if (R) { T.frh = 0.2 + 0.5 * c; T.frk = -0.2; } else { T.flh = 0.2 + 0.5 * c; T.flk = -0.2; }
         rate = 34;
       }
     }
   }
-  for (const k of T_KEYS) P[k] = damp(P[k], T[k], rate, dt);
+  for (const k of T_KEYS) P[k] = damp(P[k], T[k], k === 'headY' || k === 'headZ' ? 30 : rate, dt);
   r.body.position.y = P.by; r.body.rotation.z = P.roll;
   r.fore.rotation.x = P.fx; r.hind.rotation.x = P.hx;
-  r.head.rotation.set(P.headX, P.headY, 0); r.jaw.rotation.x = P.jaw;
+  // whatever the body does under it, the skull keeps level, as if it hung in the air by itself
+  const hold = e.alive ? 1 : 0;
+  r.head.rotation.set(P.headX - P.fx * hold, P.headY, P.headZ - P.roll * hold, 'YXZ');
+  r.jaw.rotation.x = P.jaw * 0.42; r.mL.rotation.y = P.jaw * 0.42; r.mR.rotation.y = -P.jaw * 0.42;
   r.FL.hip.rotation.x = P.flh; r.FL.kn.rotation.x = P.flk; r.FR.hip.rotation.x = P.frh; r.FR.kn.rotation.x = P.frk;
   r.HL.hip.rotation.x = P.hlh; r.HL.kn.rotation.x = P.hlk; r.HR.hip.rotation.x = P.hrh; r.HR.kn.rotation.x = P.hrk;
   r.FL.hip.rotation.z = r.HL.hip.rotation.z = P.splay; r.FR.hip.rotation.z = r.HR.hip.rotation.z = -P.splay;
+  r.sc[0].position.y = r.sc[0].userData.rest[1] - P.flh * 0.13; r.sc[1].position.y = r.sc[1].userData.rest[1] - P.frh * 0.13;      // the blade of a shoulder goes up as its foot comes back
+  r.sc[0].rotation.x = P.flh * 0.22; r.sc[1].rotation.x = P.frh * 0.22;
   for (let i = 0; i < 4; i++) {
     r.tail[i].rotation.x = i === 0 ? P.tailX : P.tailC;
     r.tail[i].rotation.y = Math.sin(e.t * 2.6 - i * 0.8) * P.sway * (i === 0 ? 0.5 : 1);
   }
   e.seatBob = P.by - T_BODY;
+  // the mane: every blade a spring of its own, so that it opens with a clack and rings a little
+  const h = Math.min(dt, 1 / 30);
+  for (const b of r.mane) {
+    const want = Math.max(0.02, P.mane * (1 - 0.09 * b.m.k) + (e.alive ? 0.05 * Math.sin(e.t * 1.9 + b.h) : 0));
+    b.v += ((want - b.a) * 420 - b.v * 19) * h; b.a = Math.max(0, b.a + b.v * h);
+    b.b.quaternion.setFromAxisAngle(b.m.axis, b.a);
+    if (e.alive) b.b.quaternion.multiply(_turn.setFromAxisAngle(_Z, PI * smooth(clamp01((b.a - 0.38) / 0.5))));      // as it opens it turns over, and shows the side that shines
+    const q = 0.1 * clamp01(b.a) + (e.alive ? 0.018 * Math.sin(e.t * 2.3 + b.h) : -0.03);
+    b.b.position.x = b.x0 + Math.cos(b.m.phi) * q; b.b.position.y = b.y0 + Math.sin(b.m.phi) * q;
+  }
   tigerFace(e, dt);
 }
 
-// Ears that flick and pin back, eyes that blink, and the light in them: a halo on each eye, seen only while
-// the eye itself can be, and two streaks of light left hanging in the air by a leap.
+// The light in it. It does not blink: now and then it goes out, all of it at once, and comes back. A halo hangs before each of the
+// great eyes, seen only while the eye itself can be; a leap leaves two streaks of light in the air.
 let EYE = null;
 const _eye = new THREE.Vector3(), _look = new THREE.Vector3();
 function tigerFace(e, dt) {
   const r = e.rigT, P = r.P;
   if (!EYE) EYE = eyeSpot();
-  r.twitchAt -= dt; r.blinkAt -= dt;
-  if (r.twitchAt < 0) { r.twitchAt = rand(0.8, 3.5); r.twitch[chance(0.5) ? 0 : 1] = 1; }
-  if (r.blinkAt < -0.09) r.blinkAt = rand(1.8, 5);
-  r.ears.forEach((b, i) => {
-    const s = i ? -1 : 1, w = r.twitch[i] = Math.max(0, r.twitch[i] - dt * 5);
-    b.rotation.set(P.ear * 0.75 + Math.sin(w * 9) * w * 0.3, s * (P.ear * 0.35 + P.droop * 0.3), -s * (P.droop * 0.75 - P.ear * 0.3 + Math.sin(w * 14) * w * 0.2));
-  });
-  const shut = r.blinkAt < 0 && e.alive && !e.atk && !e.leap;
-  r.eyes.scale.set(1, Math.max(0.001, shut ? 0.08 : P.lid), P.lid < 0.05 ? 0.001 : 1);
+  r.blinkAt -= dt;
+  if (r.blinkAt < -0.11) r.blinkAt = rand(1.6, 5);
+  const calm = e.alive && !e.atk && !e.leap;
+  const shut = !e.alive ? e.deadT > 0.7 || Math.sin(e.deadT * 43) > 0.1 : calm && (r.blinkAt < 0 || (e.dazeT > 0 && Math.sin(e.t * 19) * Math.sin(e.t * 6.1) > 0.3));
+  for (const b of r.light) { const k = shut ? 0.84 : 1; if (b === r.eyes) b.scale.set(shut ? 0.62 : 1, shut ? 0.45 : 1, 1); else if (b.name[1] === 'F' || b.name[1] === 'H') b.scale.set(k, k, 1); else b.scale.set(k, 1, k); }
+  for (const b of r.tailLight) b.scale.set(shut ? 0.8 : 1, shut ? 0.8 : 1, shut && b.name === 'gt3' ? 0.5 : 1);
   e.sync(); r.eyes.updateWorldMatrix(true, false);
   const m = r.eyes.matrixWorld, S = e.size, streak = !!e.leap && e.alive;
   for (let i = 0; i < 2; i++) {
@@ -312,10 +232,10 @@ function tigerFace(e, dt) {
     _eye.set(EYE.p[0] * s, EYE.p[1], EYE.p[2]).applyMatrix4(m);
     _look.set(EYE.n[0] * s, EYE.n[1], EYE.n[2]).transformDirection(m);
     const seen = smooth(clamp01((_look.dot(ISO_DIR) + 0.05) / 0.5));
-    h.material.opacity = shut ? 0 : seen * Math.min(1, Math.max(0, P.glow)) * (0.9 + Math.sin(e.t * 5.3 + i) * 0.06);
+    h.material.opacity = shut ? 0 : seen * Math.min(1, Math.max(0, P.glow)) * (0.75 + Math.sin(e.t * 5.3 + i) * 0.06);
     h.visible = h.material.opacity > 0.01;
     h.scale.setScalar((0.98 + 0.56 * P.glow) * S);
-    h.position.copy(_eye).addScaledVector(ISO_DIR, 0.3 * S);          // clear of the brow and the muzzle
+    h.position.copy(_eye).addScaledVector(ISO_DIR, 0.3 * S);
     // the streaks: motes strung between where the eye was and where it is
     const w = r.was[i];
     if (streak && w) for (let k = 0; k < 4; k++) FX.spawn(lerp(w.x, _eye.x, k / 4), lerp(w.y, _eye.y, k / 4), lerp(w.z, _eye.z, k / 4), 0, 0, 0, 0.3, 0.1 * S, 1, 0, -50, ACCENT.eye.core, ACCENT.eye.deep);
@@ -706,8 +626,8 @@ TYPES.shark = {
 };
 
 // ================================================================ WIDOW (giant spider)
-// The body is in actors/widow.js: eight arms on two-bone IK, a shut white face on a neck, a lamp for a
-// belly, five loose eyes. Some carry a rider who throws spears.
+// The body is in actors/widow.js: eight scythes on two-bone IK, a black shield that opens in three, a claw round
+// a burning core, three loose needles of light. Some carry a rider who throws spears.
 function buildSpider(e, o) {
   const J = skinned(e, widowModel()), legs = [];
   for (let i = 0; i < 8; i++) {
@@ -719,17 +639,16 @@ function buildSpider(e, o) {
   }
   const halo = glowSprite(1, 0, ACCENT.brood.mid, true); gfx.scene.add(halo);
   e.rigW = {
-    body: J.body, neck: J.neck, head: J.head, abd: J.abd, lamp: J.lamp, brood: J.brood, mL: J.mL, mR: J.mR, legs, by: W_BODY, pitch: 0, roll: 0, abdA: 0, mand: 0, nk: 0, halo, glow: 0.5,
+    body: J.body, neck: J.neck, head: J.head, abd: J.abd, lamp: J.lamp, brood: J.brood, jaws: JAWS.map((q) => ({ b: J[q.n], lights: J['e' + q.n], q })), seam: J.seam, legs, cage: CAGE.map((c) => ({ b: J['c' + c.k], c })), cageA: 0, by: W_BODY, pitch: 0, roll: 0, abdA: 0, mand: 0, nk: 0, halo, glow: 0.5,
     hx: 0, hy: 0, hz: 0, look: { x: 0, y: 0, z: 0 }, lookAt: 0, spin: rand(0, 6),
-    eyes: EYES.map((r, k) => ({ b: J['eye' + k], r, a: (k / EYES.length) * TAU + rand(-0.3, 0.3), h: rand(0, 6), x: 0, y: 2.6, z: 0, vy: 0, seeded: false })),
+    needles: NEEDLES.map((L, k) => ({ b: J['eye' + k], L, a: (k / NEEDLES.length) * TAU + rand(-0.3, 0.3), h: rand(0, 6), x: 0, y: 2.6, z: 0, vy: 0, seeded: false })),
   };
-  J.head.scale.setScalar(1.2);
   if (o.saddled) part(e, widowSaddle(), J.body);
   if (o.rider) {
     part(e, widowSaddle(), J.body);
     const rr = makeHumanoid('rider', 1);
     rr.setHeld(weaponModel('spear')); rr.anim.armed = true; rr.anim.action = 'perch'; rr.anim.snap = true;
-    rr.root.position.set(0, 0.18, -0.1);                                   // high on the cushion, over the long skull: a rider nobody sees is no warning
+    rr.root.position.set(0, 0.42, 0.02);                                   // high on the cushion, clear of the claws: a rider nobody sees is no warning
     J.body.add(rr.root); e.meshes.push(...rr.meshes);
     e.riderRig = rr; e.riderCd = rand(1.5, 3); e.aim = { x: e.x, z: e.z, facing: e.facing };
   }
@@ -764,24 +683,27 @@ function animSpider(e, dt) {
   const r = e.rigW, f = e.facing, cf = Math.cos(f), sf = Math.sin(f), a = e.atk;
   const S = e.size, wx = (lx, lz) => e.x + (lx * sf + lz * cf) * S, wz = (lx, lz) => e.z + (lz * sf - lx * cf) * S;
   let by = W_BODY + Math.sin(e.t * 9) * 0.03 * clamp01(e.speedNow / 2), pitch = 0, roll = 0;
-  let abd = 0.05 + Math.sin(e.t * 1.7) * 0.09, mand = 0, nk = Math.sin(e.t * 1.3) * 0.05, glow = 0.4 + Math.sin(e.t * 2.1) * 0.07, mode = 'walk', rate = 12;       // the mask stays shut until it means to use what is behind it
-  if (!e.alive) { mode = 'dead'; by = e.slain ? 0.36 : lerp(W_BODY, 0.42, smooth(e.deadT / 0.45)); mand = 1.25; abd = -0.35; nk = 0.75; glow = 0; if (e.slain) rate = 26; }
-  else if (!e.grounded && !e.tamed) { mode = 'air'; mand = 0.8; glow = 0.9; }
+  let abd = 0.05 + Math.sin(e.t * 1.7) * 0.09, mand = 0, nk = Math.sin(e.t * 1.3) * 0.05, glow = 0.4 + Math.sin(e.t * 2.1) * 0.07, cage = 0.04 + 0.04 * Math.sin(e.t * 1.5), mode = 'walk', rate = 12;       // the shield stays shut until it means to use what is behind it
+  if (!e.alive) { mode = 'dead'; by = e.slain ? 0.36 : lerp(W_BODY, 0.42, smooth(e.deadT / 0.45)); mand = 1.25; abd = -0.35; nk = 0.75; glow = 0; cage = -0.16; if (e.slain) rate = 26; }
+  else if (!e.grounded && !e.tamed) { mode = 'air'; mand = 0.8; glow = 0.9; cage = 0.5; }
   else if (e.gift) by = W_BODY - 0.12 + Math.sin(e.t * 1.6) * 0.05;
-  else if (e.dazeT > 0) { by = 0.55 + Math.sin(e.t * 3) * 0.04; roll = Math.sin(e.t * 2.1) * 0.1; pitch = 0.12; mand = 0.5 + Math.sin(e.t * 2.6) * 0.25; nk = 0.55 + Math.sin(e.t * 1.9) * 0.12; abd = -0.18; glow = 0.22 + 0.2 * Math.max(0, Math.sin(e.t * 13) * Math.sin(e.t * 3.1)); }
+  else if (e.dazeT > 0) { by = 0.55 + Math.sin(e.t * 3) * 0.04; roll = Math.sin(e.t * 2.1) * 0.1; pitch = 0.12; mand = 0.5 + Math.sin(e.t * 2.6) * 0.25; nk = 0.55 + Math.sin(e.t * 1.9) * 0.12; abd = -0.18; glow = 0.22 + 0.2 * Math.max(0, Math.sin(e.t * 13) * Math.sin(e.t * 3.1)); cage = -0.1 + 0.05 * Math.sin(e.t * 2.2); }
   else if (e.stunT > 0) { by = 0.8; roll = Math.sin(e.t * 14) * 0.05; mand = 0.4; nk = 0.3; }
   else if (a && a.anim === 'stab') {
     const k = smooth(clamp01(a.t / a.windup));
-    if (!a.struck) { pitch = -0.32 * k; by = W_BODY + 0.25 * k; mand = 0.95 * k; nk = -0.45 * k; glow = 0.4 + 0.9 * k; } else { pitch = 0.3; by = W_BODY - 0.15; mand = 0.15; nk = 0.5; rate = 30; }
+    if (!a.struck) { pitch = -0.32 * k; by = W_BODY + 0.25 * k; mand = 0.95 * k; nk = -0.45 * k; glow = 0.4 + 0.9 * k; cage = 0.42 * k; } else { pitch = 0.3; by = W_BODY - 0.15; mand = 0.15; nk = 0.5; rate = 30; }
   } else if (a && a.anim === 'spit') {
     const k = smooth(clamp01(a.t / a.windup));
-    pitch = -0.2 * k; abd = a.struck ? -0.2 : 0.7 * k; mand = a.struck ? 1.2 : 0.75 * k; nk = a.struck ? 0.35 : -0.3 * k; glow = a.struck ? 0.35 : 0.4 + 0.9 * k;
+    pitch = -0.2 * k; abd = a.struck ? -0.2 : 0.7 * k; mand = a.struck ? 1.2 : 0.75 * k; nk = a.struck ? 0.35 : -0.3 * k; glow = a.struck ? 0.35 : 0.4 + 0.9 * k; cage = a.struck ? -0.14 : 0.62 * k;
   }
   r.by = damp(r.by, by, rate, dt); r.pitch = damp(r.pitch, pitch, rate, dt); r.roll = damp(r.roll, roll, 8, dt);
   r.abdA = damp(r.abdA, abd, 10, dt); r.mand = damp(r.mand, mand, 16, dt);
   r.body.position.y = r.by; r.body.rotation.set(r.pitch, 0, r.roll);
   r.abd.rotation.x = r.abdA;
-  r.mL.rotation.y = r.mand; r.mR.rotation.y = -r.mand;
+for (const w of r.jaws) w.b.quaternion.setFromAxisAngle(w.q.axis, -r.mand * 1.15);      // the shield opens
+  r.cageA = damp(r.cageA, cage, a ? 9 : 5, dt);
+  r.seam.scale.setScalar(!e.alive ? 0.02 : 1 - 0.98 * clamp01((r.mand - 0.04) * 6));      // the light in the seams is gone as soon as there is no seam
+  for (const q of r.cage) q.b.quaternion.setFromAxisAngle(q.c.axis, r.cageA + (e.alive ? 0.025 * Math.sin(e.t * 1.8 + q.c.k * 0.9) : 0.02 * (q.c.k % 3)));
   r.nk = damp(r.nk, nk, rate, dt); r.glow = damp(r.glow, glow, 12, dt);
   widowFace(e, r, dt);
   e.seatBob = r.by - W_BODY;
@@ -836,47 +758,45 @@ function animSpider(e, dt) {
   if (e.riderRig && e.alive) riderThrow(e, dt);
 }
 
-// The head turns by jerks and cocks itself, the young turn over in their sleep, and the eyes go round.
+// The shield turns by jerks and cocks itself. The core burns while it lives. The needles hang over its back; before a blow they stand in an arch over its head, and when it dies they fall and stick where they fall.
 const _W = new THREE.Vector3(), _V = new THREE.Vector3();
 function widowFace(e, r, dt) {
   const S = e.size, P = e.alive && !e.tamed && !e.gift && G.player ? e.toPlayer() : null, off = P ? clamp(-angDiff(e.facing, P.ang), -0.95, 0.95) : 0, busy = !!e.atk;
   r.lookAt -= dt;
   if (r.lookAt < 0) { r.lookAt = rand(0.35, 1.3); r.look = { x: rand(-0.1, 0.12), y: off + rand(-0.22, 0.22), z: chance(0.4) ? rand(-0.75, 0.75) : 0 }; }
   const L = !e.alive ? { x: 0.4, y: 0.5, z: 0.7 } : busy ? { x: 0, y: off, z: 0 } : e.dazeT > 0 ? { x: 0.35, y: Math.sin(e.t * 1.4) * 0.5, z: Math.sin(e.t * 1.9) * 0.6 } : r.look;
-  r.hx = damp(r.hx, L.x, 22, dt); r.hy = damp(r.hy, L.y, 22, dt); r.hz = damp(r.hz, L.z, 22, dt);
-  r.neck.rotation.x = r.nk; r.head.rotation.set(r.hx - 0.4 - r.nk * 0.8 - r.pitch * 0.7, r.hy, r.hz);          // face up, to whoever is watching
-  r.spin += dt * (e.alive ? (e.dazeT > 0 ? 0.1 : 0.32) : 0);
-  r.brood.rotation.set(Math.sin(r.spin * 1.3) * 0.22, Math.sin(r.spin * 0.9) * 0.22, r.spin);
-  // the lamp: steady while it lives, guttering when it is dazed, gone with a last few flickers when it dies
+  r.hx = damp(r.hx, L.x, 26, dt); r.hy = damp(r.hy, L.y, 26, dt); r.hz = damp(r.hz, L.z, 26, dt);
+  r.neck.rotation.x = r.nk; r.head.rotation.set(r.hx - 0.42 - r.nk * 0.8 - r.pitch * 0.7, r.hy, r.hz);          // tilted up, to whoever is watching
+  r.spin += dt * (e.alive ? (e.dazeT > 0 ? 0.3 : 0.9 + r.glow * 2) : 0);
+  r.brood.rotation.set(Math.sin(r.spin * 0.7) * 0.4, r.spin, Math.sin(r.spin * 0.5) * 0.3);
+  // the core: steady while it lives, guttering when it is dazed, gone with a last few flickers when it dies
   const out = !e.alive ? e.deadT > 0.75 || Math.sin(e.deadT * 41) > 0.2 : e.dazeT > 0 && Math.sin(e.t * 17) * Math.sin(e.t * 5.3) > 0.42;
-  r.lamp.scale.setScalar(out ? 0.95 : 1 + 0.045 * clamp01((r.glow - 0.45) / 0.8) + 0.008 * Math.sin(e.t * 2.1));
-  // the light of the lantern on the air round it
+  for (const w of r.jaws) w.lights.scale.setScalar(out ? 0.02 : 1);
+  r.lamp.scale.setScalar(out ? 0.82 : 1 + 0.22 * clamp01((r.glow - 0.45) / 0.8) + 0.03 * Math.sin(e.t * 4.1));
   e.sync(); r.brood.getWorldPosition(_W);
-  r.halo.position.copy(_W).addScaledVector(ISO_DIR, 1.1 * S); r.halo.scale.setScalar(4.6 * S * (0.9 + 0.2 * r.glow));
-  r.halo.material.opacity = clamp01(r.glow) * 0.55; r.halo.visible = r.glow > 0.02 && e.root.visible;
-  // the eyes: a slow orbit; drawn in before the mask when it is about to strike; on the ground when it is dead
+  r.halo.position.copy(_W).addScaledVector(ISO_DIR, 1.1 * S); r.halo.scale.setScalar(4.2 * S * (0.9 + 0.3 * r.glow));
+  r.halo.material.opacity = clamp01(r.glow) * 0.5; r.halo.visible = r.glow > 0.02 && e.root.visible;
   const tx = P ? (G.player.x - e.x) / S : 0, tz = P ? (G.player.z - e.z) / S : 0, sf = Math.sin(e.facing), cf = Math.cos(e.facing), lx = tx * sf - tz * cf, lz = tx * cf + tz * sf;
-  _V.set(ISO_DIR.x * sf - ISO_DIR.z * cf, ISO_DIR.y, ISO_DIR.x * cf + ISO_DIR.z * sf);           // towards the viewer, seen from the body
-  const ridden = e.riderRig || e.tamed || e.gift;             // then they keep to the lantern, like moons, and out of the way
-  const wind = busy && !e.atk.struck ? smooth(clamp01(e.atk.t / e.atk.windup)) : 0, low = e.alive && (e.dazeT > 0 || e.stunT > 0), n = r.eyes.length;
-  r.eyes.forEach((q, k) => {
+  const ridden = e.riderRig || e.tamed || e.gift;             // then they keep to the belly, and out of the way
+  const wind = busy && !e.atk.struck ? smooth(clamp01(e.atk.t / e.atk.windup)) : 0, low = e.alive && (e.dazeT > 0 || e.stunT > 0), n = r.needles.length;
+  r.needles.forEach((q, k) => {
     if (e.alive) {
-      q.a += dt * (low ? 0.35 : 0.8 + wind * 3) * (k % 2 ? 1 : 0.82);
-      const R = 1.38 + 0.2 * Math.sin(e.t * 0.7 + q.h), c = (k / n) * TAU + e.t * 2.2;
-      let x = Math.cos(q.a) * R, y = r.by + (low ? 0.35 + 0.2 * Math.sin(e.t * 2 + q.h) : 1.55 + 0.28 * Math.sin(e.t * 1.1 + q.h) - (ridden ? 0.5 : 0)), z = (ridden ? -1.75 : -0.45) + Math.sin(q.a) * R;
-      if (wind) { x = lerp(x, Math.cos(c) * 0.72, wind); y = lerp(y, r.by + 1.05 + Math.sin(c) * 0.72, wind); z = lerp(z, 1.35, wind); }
+      q.a += dt * (low ? 0.2 : 0.3 + wind * 2);
+      const R = ridden ? 1.25 : 0.95 + 0.12 * Math.sin(e.t * 0.9 + q.h), u = (k - (n - 1) / 2) / ((n - 1) / 2);
+      let x = Math.cos(q.a) * R, y = r.by + (low ? 0.6 + 0.2 * Math.sin(e.t * 2 + q.h) : (ridden ? 1.15 : 1.95) + 0.16 * Math.sin(e.t * 1.3 + q.h)), z = (ridden ? -1.7 : -0.5) + Math.sin(q.a) * R * 0.8;
+      if (wind) { x = lerp(x, u * 1.6, wind); y = lerp(y, r.by + 2.0 - 0.75 * u * u, wind); z = lerp(z, 0.75 - 0.5 * u * u, wind); }      // an arch over its head, every point on the gladiator
       if (!q.seeded) { q.x = x; q.y = y; q.z = z; q.seeded = true; }
-      const f = wind ? 14 : 5; q.x = damp(q.x, x, f, dt); q.y = damp(q.y, y, f, dt); q.z = damp(q.z, z, f, dt); q.vy = 1.5;
-      // they look at the gladiator, and at us
-      _W.set(P ? lx - q.x : q.x, P ? 1.1 - q.y : 0, P ? lz - q.z : q.z + 0.45).normalize().addScaledVector(_V, 0.95);
-      const blink = Math.sin(e.t * (0.8 + k * 0.13) + q.h) > 0.985 ? 0.15 : 1;
-      q.b.scale.set(1, damp(q.b.scale.y, blink, 40, dt), 1);
-      q.b.rotation.set(low ? Math.sin(e.t * 3 + q.h) : -Math.atan2(_W.y, Math.hypot(_W.x, _W.z)), Math.atan2(_W.x, _W.z), 0, 'YXZ');
-    } else if (dt > 0) {                          // they drop, bounce, and roll to a stop looking up
-      q.vy -= 15 * dt; q.y += q.vy * dt;
-      const u = Math.max(0, 1 - e.deadT * 1.1); q.x += Math.cos(q.a) * u * 1.3 * dt; q.z += Math.sin(q.a) * u * 1.3 * dt;
-      if (q.y < q.r) { q.y = q.r; q.vy = q.vy < -1.5 ? -q.vy * 0.42 : 0; }
-      q.b.rotation.x = damp(q.b.rotation.x, -1.1, 3, dt); q.b.rotation.z = damp(q.b.rotation.z, q.h, 2, dt);
+      const f = wind ? 14 : 6; q.x = damp(q.x, x, f, dt); q.y = damp(q.y, y, f, dt); q.z = damp(q.z, z, f, dt); q.vy = 1.5;
+      // they hang point down, like icicles, and lean towards the gladiator; when it means to strike they all swing up and aim
+      const am = P ? 0.35 + 0.65 * wind : 0;
+      _W.set(P ? lx - q.x : 0, P ? 1.1 - q.y : -1, P ? lz - q.z : 0).normalize().multiplyScalar(am); _W.y -= 1 - am; _W.normalize();
+      if (low) _W.set(Math.sin(e.t * 1.7 + q.h), -0.8, Math.cos(e.t * 1.3 + q.h)).normalize();
+      _V.set(0, 0, 1).applyQuaternion(q.b.quaternion).lerp(_W, 1 - Math.exp(-(low ? 4 : 13) * dt)).normalize();
+      q.b.rotation.set(-Math.asin(clamp(_V.y, -1, 1)), Math.atan2(_V.x, _V.z), 0, 'YXZ');
+    } else if (dt > 0 && q.y > q.L * 0.5) {       // they turn over, drop, and stay standing in the floor
+      q.vy -= 17 * dt; q.y = Math.max(q.L * 0.5, q.y + q.vy * dt);
+      q.x += Math.cos(q.a) * 0.9 * dt; q.z += Math.sin(q.a) * 0.9 * dt;
+      q.b.rotation.x = damp(q.b.rotation.x, 1.45 - 0.35 * Math.sin(q.h), 12, dt);
     }
     q.b.position.set(q.x, q.y, q.z);
   });

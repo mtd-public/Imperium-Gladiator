@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0 "Black Glass", 28 December 2026
+
+The two beasts of the pit are new from the ground up, and nothing about them is an animal any more.
+
+- **The Void Tiger** is a tiger in negative: black, with stripes that are slits in its hide, and something burning behind them. It has
+  a long blank blade for a skull, a jaw that comes apart down the middle, and a mane of eight loose blades that opens, bright on the inside,
+  just before it springs. When it dies the light goes out.
+- **The Widow** has a black shield where a face should be. It opens in three over a burning throat before it strikes. Its belly is a claw of
+  seven blades round a small core, it walks on eight scythes, and three needles of light hang over its back.
+- Both cost no more to draw than before, taken together.
+
 ## 1.5.1, 28 December 2026
 
 - On a slow device the picture now gets coarser within seconds, from the first round's opening on. In 1.5.0 it took much longer, and a very

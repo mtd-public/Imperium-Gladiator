@@ -54,7 +54,8 @@ export const DYES = {
   rag:     { 0: 0x07080c, 12: 0x1a1e2b, 24: 0x333d52, 36: 0x595b68, 48: 0x7d7a79, 60: 0x989995, 74: 0xc8bc9f, 88: 0xeae0c2, 100: 0xfef7de },
 
   // ---- the beasts ----
-  tiger:   { 0: 0x06060c, 10: 0x131627, 22: 0x2b3552, 36: 0x5a5568, 52: 0x927a74, 68: 0xcba383, 84: 0xecd2a6, 100: 0xfff6da },
+  ichor:   { 0: 0x07040b, 10: 0x180a1c, 20: 0x2c1230, 32: 0x4c1a48, 44: 0x7a2a62, 58: 0xb04a80, 72: 0xd88aa4, 86: 0xf2c8c8, 100: 0xfff2e2 },      // the Widow: aubergine, near black, wine where the light catches it
+  umbra:   { 0: 0x04040c, 10: 0x0b0c22, 20: 0x151840, 32: 0x222c6c, 44: 0x3450a0, 58: 0x5c86cc, 72: 0x9cbfe6, 86: 0xd6e8f0, 100: 0xfbfbe8 },      // the Void Tiger: midnight, with a cold shine on it
   gum:     { 0: 0x0d060b, 12: 0x271924, 24: 0x4b3242, 36: 0x7a4c5a, 48: 0xa3696f, 60: 0xbf8989, 74: 0xe5b19f, 88: 0xf8dbc5, 100: 0xfff7df },
   shark:   { 0: 0x05080e, 10: 0x0e1724, 22: 0x213449, 36: 0x3d5770, 52: 0x688399, 68: 0xa3aeb0, 84: 0xd3d5c6, 100: 0xf8f6e2 },
   pearl:   { 0: 0x05060b, 8: 0x0e1120, 18: 0x202744, 30: 0x424777, 45: 0x6972a1, 60: 0x8ca6c2, 74: 0xc3cdc4, 88: 0xf0e6d8, 100: 0xfffaf0 },      // grey-violet, then green, then cream: what mother-of-pearl does

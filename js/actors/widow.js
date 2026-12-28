@@ -1,12 +1,12 @@
-// The Widow. Not an animal so much as a machine that was grown: a caged spine carried on eight long arms that walk on
-// their fingertips; a neck where no spider has one, and on it a calm white face with its eyes shut, set into a long black
-// skull, which comes apart down the middle when it is hungry; a lamp for a belly, lit from inside, with its young asleep
-// against the light; and round it all its eyes, which it does not keep in its head.
+// The Widow. Nothing about it is an animal. It walks on eight scythes. Where a face should be there is a black shield, blank but
+// for some lights scattered over it in no order; it is made of three plates, and when it is hungry they open like a trap. Its
+// belly is a claw of seven blades that do not touch, shut round a small burning core. Over its back hang three needles of light,
+// held up by nothing, and wherever the gladiator goes they point at him.
 //
-// Local frame: +Z forward, +Y up. The arms are two bones each, solved in beasts.js (animSpider): `up` runs from the
-// shoulder to the elbow and `lo` from there to the ground, both along their own +Y, with +Z on the side the elbow bends to.
+// Local frame: +Z forward, +Y up. The legs are two bones each, solved in beasts.js (animSpider): `up` runs from the hip to
+// the knee and `lo` from there to the ground, both along their own +Y, with +Z on the side the knee bends to.
 
-import { THREE, Geo, tint } from '../core/gfx.js';
+import { THREE, Geo } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { clamp01, lerp, smooth, TAU } from '../core/util.js';
 import { bakeModel } from './rig.js';
@@ -14,210 +14,148 @@ import { bakeModel } from './rig.js';
 const PI = Math.PI;
 export const L1 = 1.72, L2 = 2.3, W_BODY = 1.05;
 export const LEG_ANG = [0.5, 1.12, 1.9, 2.6], LEG_R = [2.6, 2.4, 2.35, 2.7];
-export const legHip = (i) => { const s = i < 4 ? 1 : -1, k = i % 4; return [s * 0.34, 0.0, 0.56 - k * 0.3]; };
-export const HEAD = [0, 2.02, 1.16];                 // where the head sits on the end of the neck
-export const LANTERN = [0, 1.56, -1.66], LAMP_R = 0.96;
-export const EYES = [0.2, 0.15, 0.23, 0.16, 0.18];   // the loose eyes, and how big each of them is
-const HINGE = [0.37, -0.02, 0.1];                    // the outer edge of each half of the mask, from the head
+export const legHip = (i) => { const s = i < 4 ? 1 : -1, k = i % 4; return [s * 0.36, 0.0, 0.5 - k * 0.3]; };
+const HEAD = [0, 1.52, 0.95], HUB = [0, 1.26, -0.62];
+export const CORE = [0, 1.52, -1.62];
+export const NEEDLES = [0.8, 1.0, 0.72];         // the needles of light over its back, and how long each of them is
 const GLOW = ACCENT.brood;
+const SHELL = 0.27, RIDGE = 0.52;                              // two greys of the dye `ichor`
 
-// ---------------------------------------------------------------- the mask
-// w runs from the chin (0) to the crown (1), q from its right edge (-1) over the seam to its left (+1)
-const wide = (w) => { const K = [[0, 0.03], [0.09, 0.13], [0.25, 0.25], [0.45, 0.35], [0.66, 0.4], [0.83, 0.36], [0.94, 0.235], [1, 0.05]]; let i = 1; while (i < K.length - 1 && w > K[i][0]) i++; const a = K[i - 1], b = K[i], u = clamp01((w - a[0]) / (b[0] - a[0])); return lerp(a[1], b[1], u * (1.35 - 0.35 * u)); };
-const bump = (v, c, r) => Math.exp(-(((v - c) / r) ** 2));
-export function maskAt(w, q) {
-  const W = wide(w), a = Math.abs(q), x = W * q, y = -0.68 + 1.3 * w;
-  const z = 0.33 + 0.07 * Math.sin(PI * w) - 0.2 * Math.pow(a, 2.3)
-    + 0.105 * bump(x, 0, 0.05) * smooth(clamp01((w - 0.36) / 0.07)) * smooth(clamp01((0.68 - w) / 0.26))        // a thin straight nose
-    + 0.03 * bump(w, 0.665, 0.045) * bump(a, 0.45, 0.36) - 0.05 * bump(w, 0.575, 0.06) * bump(a, 0.47, 0.22)       // brow and socket
-    + 0.03 * bump(w, 0.41, 0.08) * bump(a, 0.6, 0.24) + 0.03 * bump(w, 0.235, 0.035) * bump(x, 0, 0.09);           // cheek and lips
-  return [x, y, z];
-}
-// one half of it, a thin plate: painted porcelain in front, raw behind
-function halfMask(g, s, o) {
-  const nu = 6, nw = 17, N = (nu + 1) * (nw + 1), pos = new Float32Array(N * 6), idx = [], id = (i, j) => i * (nu + 1) + j;
-  for (let i = 0; i <= nw; i++) for (let j = 0; j <= nu; j++) {
-    const p = maskAt(i / nw, s * Math.pow(j / nu, 1.35)), k = id(i, j);
-    pos.set(p, k * 3); pos.set([p[0], p[1], p[2] - 0.05], (N + k) * 3);
+// ---------------------------------------------------------------- the cage: seven blades on a ring round the line from the hub through the core
+export const CAGE = [0, 1, 2, 3, 4, 5, 6].map((k) => ({ phi: PI / 2 + (k / 7) * TAU + 0.22, L: [2.35, 1.95, 2.2, 1.85, 1.9, 2.15, 2.0][k], R: [1.0, 0.92, 0.98, 0.9, 0.9, 0.96, 0.94][k], k }));
+for (const c of CAGE) c.axis = new THREE.Vector3(Math.sin(c.phi), -Math.cos(c.phi), 0);              // turning about this opens it
+
+// ---------------------------------------------------------------- the shield: three plates that meet in a Y
+// its outline, as a distance from the middle at each angle (0 = the beast's left, 90 = up)
+const RIM = [[-90, 1.06], [-68, 0.86], [-40, 0.62], [-10, 0.53], [24, 0.56], [52, 0.66], [74, 0.64], [90, 0.7]];
+const rim = (deg) => { let d = ((deg + 90) % 360 + 360) % 360; if (d > 180) d = 360 - d; d -= 90; let k = 1; while (k < RIM.length - 1 && d > RIM[k][0]) k++; const a = RIM[k - 1], b = RIM[k]; return lerp(a[1], b[1], smooth(clamp01((d - a[0]) / (b[0] - a[0]))) * 0.5 + clamp01((d - a[0]) / (b[0] - a[0])) * 0.5); };
+const face = (deg, q) => { const r = rim(deg) * q, a = deg * PI / 180; return [Math.cos(a) * r, Math.sin(a) * r, 0.4 * (1 - Math.pow(q, 1.5)) - 0.1 * q * q]; };
+const PLATES = [['jT', 34, 146, 90], ['jL', -90, 34, -26], ['jR', 146, 270, 206]];        // which bone carries it, from where to where, and which way it opens
+export const JAWS = PLATES.map(([n, , , m]) => { const a = m * PI / 180, r = rim(m) * 0.9; return { n, at: [Math.cos(a) * r, Math.sin(a) * r, -0.08], axis: new THREE.Vector3(Math.sin(a), -Math.cos(a), 0) }; });
+function plate(g, a0, a1, o) {
+  const nr = 7, na = 14, n = na + 1, N = n * (nr + 1), pos = new Float32Array(N * 6), idx = [], id = (i, j) => i * (nr + 1) + j;
+  for (let i = 0; i <= na; i++) for (let j = 0; j <= nr; j++) {
+    const q = lerp(0.03, 1, j / nr), gap = 2.2 / (0.25 + q), d = lerp(a0 + gap, a1 - gap, i / na), [x, y, z] = face(d, q), k = id(i, j);      // the gap keeps its width all the way out
+    pos.set([x, y, z], k * 3); pos.set([x * 0.96, y * 0.96, z - 0.07], (N + k) * 3);
   }
-  const quad = (a, b, c, d) => (s > 0 ? idx.push(a, b, c, a, c, d) : idx.push(a, c, b, a, d, c));
-  for (let i = 0; i < nw; i++) for (let j = 0; j < nu; j++) quad(id(i, j), id(i, j + 1), id(i + 1, j + 1), id(i + 1, j));
-  const front = idx.length;
-  for (let i = 0; i < nw; i++) {
-    for (let j = 0; j < nu; j++) quad(N + id(i, j), N + id(i + 1, j), N + id(i + 1, j + 1), N + id(i, j + 1));
-    quad(id(i, 0), id(i + 1, 0), N + id(i + 1, 0), N + id(i, 0)); quad(id(i, nu), N + id(i, nu), N + id(i + 1, nu), id(i + 1, nu));
+  const quad = (a, b, c, d) => idx.push(a, d, c, a, c, b);
+  for (let i = 0; i < na; i++) {
+    for (let j = 0; j < nr; j++) { quad(id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)); quad(N + id(i, j), N + id(i, j + 1), N + id(i + 1, j + 1), N + id(i + 1, j)); }
+    quad(id(i, 0), N + id(i, 0), N + id(i + 1, 0), id(i + 1, 0)); quad(id(i, nr), id(i + 1, nr), N + id(i + 1, nr), N + id(i, nr));
   }
+  for (let j = 0; j < nr; j++) { quad(id(0, j), id(0, j + 1), N + id(0, j + 1), N + id(0, j)); quad(id(na, j), N + id(na, j), N + id(na, j + 1), id(na, j + 1)); }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-  const from = g.count;
   g.add(geo, o);
-  g.paint(() => [0.3, 'maw'], from + front);
 }
-
-// ---------------------------------------------------------------- the lantern
-// a point on it: u is the latitude towards its front (+Z), a runs round it
-const globe = (R) => (u, a) => [LANTERN[0] + R * Math.cos(a) * Math.cos(u), LANTERN[1] + R * Math.sin(a) * Math.cos(u), LANTERN[2] + R * Math.sin(u)];
-const RIBS = 7, ribAt = (k) => (k / RIBS) * TAU + PI / 2;
 
 let WG = null, SADDLE = null;
 export function widowModel() {
   if (WG) return WG;
   const at = (o, p) => [o[0] + p[0], o[1] + p[1], o[2] + p[2]];
   const table = [
-    ['body', null, 0, W_BODY, 0], ['neck', 'body', 0, 1.24, 0.66], ['head', 'neck', ...HEAD],
-    ['mL', 'head', ...at(HEAD, HINGE)], ['mR', 'head', ...at(HEAD, [-HINGE[0], HINGE[1], HINGE[2]])],
-    ['abd', 'body', 0, 1.24, -0.52], ['lamp', 'abd', ...LANTERN], ['brood', 'lamp', ...LANTERN],
+    ['body', null, 0, W_BODY, 0], ['neck', 'body', 0, 1.2, 0.5], ['head', 'neck', ...HEAD],
+    ...JAWS.map((q) => [q.n, 'head', ...at(HEAD, q.at)]), ...JAWS.map((q) => ['e' + q.n, q.n, ...at(HEAD, q.at)]),
+    ['seam', 'head', ...HEAD], ['abd', 'body', ...HUB], ['lamp', 'abd', ...CORE], ['brood', 'abd', ...CORE],
+    ...CAGE.map((c) => ['c' + c.k, 'abd', HUB[0] + Math.cos(c.phi) * 0.16, HUB[1] + Math.sin(c.phi) * 0.16, HUB[2]]),
   ];
-  EYES.forEach((r, k) => table.push(['eye' + k, null, Math.cos(k * 1.26) * 1.3, 2.6, Math.sin(k * 1.26) * 1.3]));
+  NEEDLES.forEach((r, k) => table.push(['eye' + k, null, Math.cos(k * 1.26) * 1.3, 2.6, Math.sin(k * 1.26) * 1.3]));
   for (let i = 0; i < 8; i++) { const h = legHip(i); table.push(['up' + i, null, h[0], W_BODY + h[1], h[2]], ['lo' + i, null, h[0], W_BODY + h[1] + L1, h[2]]); }
-  const SHELL = 0.12, PEARL = 0.86;
-  WG = bakeModel(table, 0.028, (g, I, B) => {
-    // ---- the trunk: a dark keel in a cage of ribs, vertebrae along the top ----
+  WG = bakeModel(table, 0.03, (g, I, B) => {
+    const bow = (k = 0.8, a = 0.04) => (t) => Math.pow(Math.max(0, Math.sin(PI * (a + (1 - a) * t))), k);
+    // ---- the trunk: a low hull of plates, each lying over the next, and light in the joints ----
     g.on(I.body, B.body, () => {
-      g.loft([[0, 0.12, -0.62, 0.1], [0, 0.14, -0.34, 0.27, 0.9, 1], [0, 0.14, 0.05, 0.34, 0.86, 1], [0, 0.13, 0.4, 0.29, 0.9, 1], [0, 0.16, 0.72, 0.14]], { n: 13, sides: 10, v: SHELL, capA: true, capB: true, up: [0, 1, 0] });
-      for (let k = 0; k < 6; k++) {
-        const z = 0.58 - k * 0.22, w = [0.3, 0.42, 0.47, 0.46, 0.4, 0.3][k];
-        for (const s of [-1, 1]) {                       // a rib: out from the spine, round, and in again underneath with a hooked end
-          const pts = [];
-          for (let j = 0; j <= 6; j++) { const a = 0.1 + j * 0.453; pts.push([s * Math.sin(a) * w * (1 - 0.066 * j), 0.13 + Math.cos(a) * w * 0.86, z - 0.16 * Math.sin(a) + 0.04 * j]); }
-          g.sweep(pts, (t) => 0.038 * (1 - 0.62 * t), { sides: 4, v: [PEARL, 0.62], ink: 0.7 });
-        }
-        g.octa(0.085, { p: [0, 0.14 + w * 0.86, z], s: [1, 0.9, 1.2], v: PEARL, sm: false, ink: 0.7 });
-        g.cone(0.03, 0.16 + 0.05 * (k % 2), 4, { p: [0, 0.24 + w * 0.86, z - 0.05], r: [-0.7, 0, 0], v: [0.4, PEARL], sm: false, ink: 0.6 });
+      g.loft([[0, 0.06, -0.72, 0.12, 1, 1], [0, 0.08, -0.45, 0.3, 0.8, 1.05], [0, 0.08, -0.05, 0.37, 0.72, 1.1], [0, 0.1, 0.32, 0.33, 0.8, 1.05], [0, 0.16, 0.62, 0.2, 1, 1]], { n: 13, sides: 12, v: 0.12, capA: true, capB: true, up: [0, 1, 0] });
+      for (let k = 0; k < 4; k++) {                                       // four plates, like the lames of a gauntlet
+        const z = 0.42 - k * 0.29, w = [0.36, 0.44, 0.43, 0.34][k], pts = [];
+        for (let j = 0; j <= 10; j++) { const a = -0.2 + (j / 10) * (PI + 0.4); pts.push([Math.cos(a) * w, 0.07 + Math.sin(a) * w * 0.86, z - 0.1 * Math.abs(Math.cos(a))]); }
+        g.sweep(pts, 1, { sides: 4, up: [0, 0, 1], flat: (t) => [0.17 * bow(0.5, 0.06)(t) + 0.01, 0.032], v: [SHELL, SHELL], sm: false });
+        if (k < 3) g.sweep(pts.map(([x, y, q]) => [x * 0.93, 0.07 + (y - 0.07) * 0.93, q - 0.15]).slice(1, 10), (t) => 0.022 * bow()(t), { sides: 4, c: GLOW.mid, ink: 0 });
       }
-      for (let i = 0; i < 8; i++) { const h = legHip(i); g.sph(0.125, 7, 5, { p: [h[0], h[1], h[2]], v: 0.2 }); }
+      for (let i = 0; i < 8; i++) { const h = legHip(i); g.sph(0.14, 8, 6, { p: [h[0], h[1], h[2]], v: 0.1 }); }
     });
-    // ---- the neck: a stack of beads, bent like a swan's ----
+    // ---- the neck: a short thick stack ----
     {
-      const pts = [[0, 1.2, 0.58], [0, 1.27, 0.8], [0, 1.4, 0.99], [0, 1.58, 1.08], [0, 1.76, 1.08], [0, 1.94, 1.05]], path = [];
-      for (let i = 0; i <= 20; i++) { const f = (i / 20) * 5, k = Math.min(4, Math.floor(f)), u = f - k; path.push([0, lerp(pts[k][1], pts[k + 1][1], u), lerp(pts[k][2], pts[k + 1][2], u)]); }
-      const nb = (t) => (t < 0.12 ? I.body : t < 0.3 ? [I.body, I.neck, (t - 0.12) / 0.18] : t < 0.75 ? I.neck : [I.neck, I.head, Math.min(1, (t - 0.75) / 0.2)]);
-      g.sweep(path, (t, i) => (0.105 - 0.03 * t) * (i % 2 ? 1.16 : 0.72), { sides: 7, band: (i) => (i % 4 < 2 ? 0.8 : 0.2), bones: nb });
+      const P = []; for (let i = 0; i <= 8; i++) { const t = i / 8; P.push([0, lerp(1.16, 1.48, t) + 0.05 * Math.sin(PI * t), lerp(0.46, 0.84, t)]); }
+      g.sweep(P, (t, i) => (0.2 - 0.05 * t) * (i % 2 ? 1.1 : 0.86), { sides: 9, v: 0.14, bones: (t) => (t < 0.2 ? I.body : t < 0.6 ? [I.body, I.neck, (t - 0.2) / 0.4] : [I.neck, I.head, (t - 0.6) / 0.4]) });
     }
-    // ---- what is behind the mask: a lit throat, needles, two hooked fangs, and the skull it is set in ----
+    // ---- behind the shield: a long hood of a skull running back in one smooth line, and the furnace of its throat ----
     g.on(I.head, B.head, () => {
-      g.sph(0.31, 10, 8, { p: [0, 0.0, -0.03], s: [0.92, 1.3, 0.95], v: 0.07 });
-      g.loft([[0, -0.03, 0.1, 0.26, 1.35, 1], [0, -0.05, 0.22, 0.22, 1.35, 1], [0, -0.05, 0.27, 0.16, 1.35, 1]], { n: 5, sides: 12, v: 0.22, dye: 'maw', up: [0, 1, 0], ink: 0 });
-      for (const [r, hex, z] of [[0.185, GLOW.deep, 0.262], [0.14, GLOW.mid, 0.268], [0.095, GLOW.core, 0.274], [0.05, GLOW.hot, 0.28]]) g.cyl(r, r, 0.012, 14, { p: [0, -0.05, z], r: [PI / 2, 0, 0], s: [1, 1, 1.35], c: hex, ink: 0 });
-      for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU, c = Math.cos(a) * 0.2, q = Math.sin(a) * 0.27 - 0.05, L = k % 2 ? 0.15 : 0.23; g.sweep([[c, q, 0.24], [c * 0.92, q * 0.92, 0.24 + L * 0.6], [c * 0.6, (q + 0.05) * 0.62 - 0.05, 0.24 + L]], (t) => 0.024 * (1 - t) + 0.003, { sides: 4, v: 0.97, ink: 0.4 }); }
-      for (const s of [-1, 1]) g.sweep([[s * 0.13, -0.27, 0.12], [s * 0.22, -0.42, 0.26], [s * 0.18, -0.6, 0.31], [s * 0.06, -0.72, 0.22]], (t) => 0.058 * (1 - t) + 0.005, { sides: 6, v: [0.35, 1] });
-      // the skull: long, black and polished, swept back and up, ringed like a windpipe, with three pipes running into it
-      g.loft([[0, 0.08, 0.04, 0.33, 0.98, 1.2], [0, 0.17, -0.12, 0.33, 0.96, 1.05], [0, 0.31, -0.3, 0.27, 0.92, 1], [0, 0.49, -0.48, 0.2, 0.9, 1], [0, 0.71, -0.62, 0.12, 0.9, 1], [0, 0.86, -0.68, 0.05, 0.9, 1]], { n: 16, sides: 12, v: 0.12, capA: true, capB: true, up: [0, 1, 0] });
-      [[0.17, -0.12, 0.375, 0.55], [0.3, -0.28, 0.33, 0.75], [0.44, -0.43, 0.27, 0.8], [0.58, -0.54, 0.215, 0.95], [0.72, -0.62, 0.16, 1.15]].forEach(([y, z, r, tilt]) => g.torus(r, 0.026, 5, 14, { p: [0, y, z], r: [-tilt, 0, 0], s: [0.94, 1, 1], v: PEARL, ink: 0.6 }));
-      for (const s of [-1, 0, 1]) g.sweep([[s * 0.13, 0.62 - Math.abs(s) * 0.12, -0.6 + Math.abs(s) * 0.02], [s * 0.2, 0.42 - Math.abs(s) * 0.08, -0.72], [s * 0.2, 0.12, -0.66], [s * 0.12, -0.2, -0.42], [s * 0.07, -0.42, -0.22]], 0.042, { sides: 5, band: (i) => (i % 2 ? 0.5 : 0.16), ink: 0.7 });
+      g.loft([[0, -0.06, -0.06, 0.45, 1.5, 0.98], [0, 0.04, -0.2, 0.4, 1.3, 0.96], [0, 0.2, -0.42, 0.29, 1.1, 0.9], [0, 0.4, -0.7, 0.18, 0.95, 0.85], [0, 0.58, -0.98, 0.075, 0.9, 0.8], [0, 0.66, -1.12, 0.012]], { n: 14, sides: 14, v: SHELL, gloss: 1, up: [0, 1, 0], capB: true });
+      for (const [r, hex, z] of [[1, GLOW.deep, -0.04], [0.8, GLOW.mid, -0.034], [0.56, GLOW.core, -0.028], [0.28, GLOW.hot, -0.022]]) g.cyl(r, r, 0.004, 20, { p: [0, 0, z], r: [PI / 2, 0, 0], s: [0.45, 1, 0.56], c: hex, ink: 0 });
+      // the light in the seams, seen while it is shut
+      for (const d of [34, 146, 270]) { const P = []; for (let k = 0; k <= 7; k++) { const p = face(d, lerp(0.0, 0.93, k / 7)); P.push([p[0], p[1], p[2] - 0.022]); } g.sweep(P, (t) => 0.034 * (1 - 0.55 * t), { sides: 5, c: [GLOW.hot, GLOW.mid], ink: 0, bone: I.seam }); }
+      // needles all round the throat, pointing in: only an open trap shows them
+      for (let k = 0; k < 15; k++) { const d = k * 24 + 9 * Math.sin(k * 2.3), L = [0.36, 0.2, 0.44, 0.27, 0.32][k % 5], a = face(d, 0.72), c = 1 - L * 1.5; g.sweep([[a[0], a[1], -0.03], [a[0] * 0.88, a[1] * 0.88, 0.09], [a[0] * c, a[1] * c, 0.1]], (t) => 0.03 * (1 - t) + 0.002, { sides: 4, v: 1, dye: 'bone', ink: 0.45 }); }
     });
-    // ---- the mask, in two halves on hinges at the temples ----
-    for (const s of [1, -1]) {
-      const bn = I[s > 0 ? 'mL' : 'mR'];
-      g.at(HEAD, null, () => {
-        g.bone = bn;
-        halfMask(g, s, { v: 0.95, dye: 'porcelain', sm: true });
-        const mark = (path, half, o) => g.ribbon(maskAt, path.map(([w, q]) => [w, q * s]), half, o), bow = (h, k = 0.7) => (t) => h * Math.pow(Math.max(0, Math.sin(PI * t)), k);
-        mark([[0.625, 0.12], [0.6, 0.34], [0.585, 0.56], [0.6, 0.82]], bow(0.085, 0.6), { v: 0.5, dye: 'pearl', n: 10, across: 2, lift: 0.004 });                     // the lid, a shade darker than the face
-        mark([[0.585, 0.13], [0.55, 0.34], [0.54, 0.56], [0.572, 0.84]], bow(0.036, 0.5), { v: 0.02, n: 12, across: 2, lift: 0.008 });                                // where it is shut
-        mark([[0.57, 0.2], [0.55, 0.38], [0.543, 0.56], [0.562, 0.74]], bow(0.021, 0.5), { c: GLOW.core, n: 10, lift: 0.014 });                                         // and the light that gets out all the same
-        for (const [w0, q0] of [[0.44, 0.92], [0.36, 0.9], [0.28, 0.86]]) mark([[w0, q0], [w0 - 0.035, 0.62], [w0 - 0.045, 0.4]], (t) => 0.011 * (1 - 0.5 * t), { v: 0.3, dye: 'pearl', n: 6 });      // lines cut into the cheek
-        mark([[0.985, 0.0], [0.9, 0.03], [0.78, 0.045], [0.7, 0.05]], (t) => 0.034 * (1 - 0.3 * t), { v: 0.62, dye: 'brass', n: 8, lift: 0.006 });                      // a strip of gold from the crown to the brow
-        mark([[0.8, 0.3], [0.775, 0.6], [0.72, 0.9]], bow(0.014), { v: 0.62, dye: 'brass', n: 8, lift: 0.006 });
-        mark([[0.236, 0.01], [0.24, 0.2], [0.244, 0.46]], (t) => 0.04 * Math.pow(1 - t, 0.75), { v: 0.12, dye: 'maw', n: 7 });                                        // a small tight mouth
-        mark([[0.12, 0.0], [0.06, 0.04]], () => 0.03, { v: 0.6, dye: 'brass', n: 4, lift: 0.006 });
-      });
-    }
-    g.bone = 0;
-    // ---- the lantern: a skin of light stretched over ribs, tethered by three cords. The light is a skin of its own
-    //      over a dead grey one: let the bone `lamp` shrink a little, and it has gone out ----
-    {
-      g.sph(1, 21, 10, { p: LANTERN, s: LAMP_R * 0.975, r: [PI / 2, 0, 0], v: 0.33, bone: I.abd, ink: 0 });
-      const from = g.count;
-      g.sph(1, 35, 14, { p: LANTERN, s: LAMP_R, r: [PI / 2, 0, 0], c: GLOW.core, bone: I.lamp, ink: 1 });
-      // brightest between the ribs and round the middle, sinking to violet where the skin is gathered
-      const C4 = [GLOW.deep, GLOW.mid, GLOW.core, GLOW.hot].map(tint);
-      for (let i = from; i < g.count; i++) {
-        const x = (g.P[i * 3] - LANTERN[0]) / LAMP_R, y = (g.P[i * 3 + 1] - LANTERN[1]) / LAMP_R, z = (g.P[i * 3 + 2] - LANTERN[2]) / LAMP_R;
-        const f = ((Math.atan2(y, x) - PI / 2) / TAU) * RIBS, gap = Math.abs(f - Math.round(f)) * 2, b = clamp01((0.06 + 0.98 * Math.pow(gap, 1.7)) * (1 - Math.pow(Math.abs(z), 3.4))) * 2.999, k = Math.floor(b), u = b - k;
-        for (const [q, ch] of [[0, 'r'], [1, 'g'], [2, 'b']]) g.C[i * 3 + q] = -lerp(C4[k][ch], C4[k + 1][ch], u);
+    PLATES.forEach(([n, a0, a1], k) => g.on(I[n], B.head, () => {
+      plate(g, a0, a1, { v: 0.2, gloss: 1, sm: true });
+      // three long hooks on the inside of its lip
+      const m = (a0 + a1) / 2; for (const [q, u, l] of [[0.3, 0, 0.3], [0.5, -0.24, 0.24], [0.5, 0.24, 0.2]]) { const p = face(m + u * (a1 - a0), q); g.sweep([[p[0], p[1], p[2] - 0.07], [p[0] * 0.9, p[1] * 0.9, p[2] - 0.07 - l * 0.6], [p[0] * 0.6, p[1] * 0.6, p[2] - 0.07 - l]], (t) => 0.034 * (1 - t) + 0.002, { sides: 5, v: 1, dye: 'bone', ink: 0.5 }); }
+      // the lights: no two alike, and nothing that could be called a pair
+      for (const [d, q, r, w] of [[[104, 0.42, 0.075, 1.5], [70, 0.62, 0.042, 1], [122, 0.74, 0.03, 1], [84, 0.84, 0.024, 1]], [[4, 0.5, 0.05, 1.7], [-34, 0.36, 0.034, 1], [-58, 0.6, 0.044, 1.3], [16, 0.8, 0.024, 1]], [[176, 0.62, 0.036, 1], [204, 0.4, 0.028, 1], [226, 0.66, 0.026, 1.4]]][k]) {
+        const p = face(d, q), e = 0.02, u = face(d, q + e), t = face(d + 2, q), A = new THREE.Vector3(u[0] - p[0], u[1] - p[1], u[2] - p[2]), T = new THREE.Vector3(t[0] - p[0], t[1] - p[1], t[2] - p[2]), nn = T.cross(A).normalize(); if (nn.z < 0) nn.negate();
+        const Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), nn).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), d * 0.03));
+        g.sph(r * 1.4, 9, 6, { p, q: Q, s: [w, 1, 0.3], v: 0.02, ink: 0 }); g.sph(r, 9, 6, { p: [p[0] + nn.x * r * 0.15, p[1] + nn.y * r * 0.15, p[2] + nn.z * r * 0.15], q: Q, s: [w, 1, 0.42], c: GLOW.core, ink: 0, bone: I['e' + n] });
+        g.sph(r * 0.5, 7, 5, { p: [p[0] + nn.x * r * 0.32, p[1] + nn.y * r * 0.32, p[2] + nn.z * r * 0.32], q: Q, s: [w, 1, 0.5], c: GLOW.hot, ink: 0, bone: I['e' + n] });
       }
-      for (let k = 0; k < RIBS; k++) {
-        const S = globe(LAMP_R + 0.02), a = ribAt(k), pts = [];
-        for (let j = 0; j <= 12; j++) pts.push(S(1.4 - (j / 12) * 2.8, a + 0.1 * Math.sin((j / 12) * TAU)));
-        g.sweep(pts, (t) => 0.034 + 0.022 * Math.sin(PI * t), { sides: 4, v: 0.17, bone: I.abd, ink: 0.7 });
-        for (const j of [3, 6, 9]) { const p = pts[j], d = [0, 1, 2].map((q) => (p[q] - LANTERN[q]) / LAMP_R); g.cone(0.028, 0.17, 4, { p: p.map((v, q) => v + d[q] * 0.09), q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d).normalize()), v: [0.2, PEARL], bone: I.abd, sm: false, ink: 0.6 }); }
-      }
-      // caps of bone at both ends; behind, a jointed tail that runs out straight and ends in a needle
-      g.on(I.abd, null, () => {
-        const [, y, z] = LANTERN;
-        g.loft([[0, y - 0.12, z + 1.2, 0.05], [0, y - 0.05, z + 1.08, 0.13], [0, y, z + 0.98, 0.2], [0, y, z + 0.88, 0.37], [0, y, z + 0.8, 0.43]], { n: 11, sides: 10, band: (i) => (i % 3 === 1 ? 0.2 : 0.8), capA: true, up: [0, 1, 0] });
-        const tail = []; for (let i = 0; i <= 18; i++) { const t = i / 18; tail.push([0, y + 0.5 * t * t + 0.12 * Math.sin(t * PI), z - 0.8 - 1.75 * t + 0.34 * t * t]); }
-        g.sweep(tail, (t, i) => (t < 0.16 ? lerp(0.42, 0.17, smooth(t / 0.16)) : 0.17 * (1 - (t - 0.16) / 0.84) + 0.012) * (t > 0.16 && i % 3 === 0 ? 1.28 : 1), { sides: 7, band: (i) => (i < 3 || i % 3 ? 0.8 : 0.2), capB: true });
-      });
-      for (const [x, dy] of [[-0.14, 0.02], [0.13, 0.05], [0, -0.1]]) {
-        const a = [x, 1.24 + dy, -0.52], b = [x * 0.5, LANTERN[1] - 0.06 + dy * 0.5, LANTERN[2] + 1.02], pts = [];
-        for (let j = 0; j <= 6; j++) { const t = j / 6; pts.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t) - 0.09 * Math.sin(PI * t), lerp(a[2], b[2], t)]); }
-        g.sweep(pts, 0.02, { sides: 4, v: 0.5, dye: 'gum', bones: (t) => [I.body, I.abd, smooth(t)], ink: 0.6 });
-      }
-      // the young: folded up dark against the light, thin arms drawn in, one bright eye each; they turn over in their sleep
-      const S = globe(LAMP_R + 0.006), DARK = 0x220a52;
-      [[0.08, 1.1, 0.5], [-0.3, 2.2, 0.42], [0.2, 3.25, 0.46], [-0.26, 4.2, 0.44], [0.24, 5.15, 0.48], [-0.36, 0.05, 0.38]].forEach(([u0, a0, s], k) => {
-        const dir = k % 2 ? 1 : -1, on = (th, q) => [u0 + s * q * Math.sin(th), a0 + (s * q * Math.cos(th)) / Math.cos(u0)], th0 = k * 1.9, path = [];
-        for (let i = 0; i <= 8; i++) { const t = i / 8; path.push(on(th0 + dir * t * 4.3, 0.62 - 0.34 * t)); }
-        g.ribbon(S, path, (t) => s * (0.3 * bump(t, 0.05, 0.13) + 0.2 * Math.pow(Math.max(0, 1 - t), 0.7)) * Math.sqrt(Math.min(1, (t + 0.02) / 0.1)), { c: DARK, n: 16, bone: I.brood });
-        for (let j = 0; j < 3; j++) { const b = th0 + dir * (1.1 + j * 0.62); g.ribbon(S, [on(b, 0.5), on(b - dir * 0.35, 0.24), on(b - dir * 1.0, 0.13)], (t) => s * 0.055 * (1 - 0.6 * t), { c: DARK, n: 4, bone: I.brood }); }
-        const e0 = on(th0 + dir * 0.16, 0.6);
-        g.ribbon(S, [[e0[0] - s * 0.09, e0[1]], e0, [e0[0] + s * 0.09, e0[1]]], (t) => s * 0.09 * Math.sqrt(Math.max(0, Math.sin(PI * t))), { c: GLOW.hot, n: 4, lift: 0.012, bone: I.brood });
-      });
-    }
-    // ---- its eyes: each with the nerve still trailing from it ----
-    EYES.forEach((r, k) => g.on(I['eye' + k], B['eye' + k], () => {
-      g.sph(r, 10, 8, { v: 1.0, dye: 'eyeball', ink: 0.8 });
-      const disc = (rad, lift, o) => g.add(new THREE.CircleGeometry(rad, 10), { p: [0, 0, Math.sqrt(r * r - rad * rad) + lift], ink: 0, sm: false, ...o });
-      disc(r * 0.7, 0.004, { c: GLOW.deep }); disc(r * 0.6, 0.014, { c: GLOW.mid }); disc(r * 0.44, 0.026, { c: GLOW.core }); disc(r * 0.26, 0.045, { v: 0.0 });
-      // the lid, half shut: three plates of bone, one over the other, like a shutter
-      const lid = 1.62, back = -0.72, R = r * 1.1;
-      g.add(new THREE.SphereGeometry(R, 12, 5, 0, TAU, 0, lid), { r: [back, 0, 0], v: 0.34, dye: 'pearl', ink: 0.8 });
-      g.add(new THREE.SphereGeometry(R * 1.06, 12, 4, 0, TAU, 0, 1.15), { r: [back - 0.05, 0, 0], v: 0.62, ink: 0.6 });
-      g.add(new THREE.SphereGeometry(R * 1.12, 12, 3, 0, TAU, 0, 0.68), { r: [back - 0.1, 0, 0], v: PEARL, ink: 0.6 });
-      for (const s of [-1, 1]) g.sweep([[0, 0, -r * 0.95], [s * r * 0.3, -r * 0.45, -r * 1.35], [s * r * 0.2, -r * 1.1, -r * 1.3], [s * r * 0.5, -r * 1.7, -r * 1.5]], (t) => r * 0.14 * (1 - t) + 0.006, { sides: 4, v: 0.42, dye: 'gum', ink: 0.7 });      // the nerve, frayed
     }));
-    // ---- eight arms: a lean upper arm, an elbow with a long straight spur, two bones side by side, and a hand ----
-    const FI = 0.5, sf = Math.sin(FI), cf = Math.cos(FI);                    // how far off the upright a forearm stands: the hand is flat on the floor at that angle
-    const H = [0, sf, cf], V = [0, -cf, sf], P0 = [0, L2, 0];                 // in the forearm's frame: outward along the floor, straight up, where it stands
-    const G3 = (h, x, y) => [0, 1, 2].map((q) => P0[q] + H[q] * h + V[q] * y + (q === 0 ? x : 0));
+    // ---- the belly: a core that burns, dark splinters going round it, and the claw that holds it without touching it ----
+    g.sph(0.36, 14, 10, { p: CORE, v: 0.1, bone: I.abd, ink: 0.7 });
+    g.on(I.lamp, null, () => {
+      g.sph(0.4, 18, 12, { p: CORE, c: [GLOW.mid, GLOW.core], ink: 0.8 });
+      g.sph(0.41, 14, 10, { p: [CORE[0], CORE[1] + 0.045, CORE[2] + 0.02], s: 0.93, c: GLOW.core, ink: 0 });
+      g.sph(0.3, 12, 8, { p: [CORE[0], CORE[1] + 0.17, CORE[2] + 0.03], c: GLOW.hot, ink: 0 });
+    });
+    g.on(I.brood, B.brood, () => {
+      [[0.58, 0.2, 0.3], [0.62, 2.4, -0.5], [0.55, 4.2, 0.6], [0.66, 5.3, -0.2]].forEach(([R, a, y], k) => g.octa(0.09, { p: [Math.cos(a) * R, y * 0.6, Math.sin(a) * R], s: [0.6, 2.1 - k * 0.2, 0.6], r: [0.5 + k, 0, 0.7 * k], v: 0.05, sm: false }));
+    });
+    g.on(I.abd, null, () => {
+      g.loft([[HUB[0], HUB[1] - 0.04, HUB[2] + 0.28, 0.14], [HUB[0], HUB[1], HUB[2] + 0.06, 0.24], [HUB[0], HUB[1] + 0.03, HUB[2] - 0.16, 0.2], [HUB[0], HUB[1] + 0.07, HUB[2] - 0.34, 0.06]], { n: 8, sides: 10, v: 0.13, capA: true, capB: true, up: [0, 1, 0] });
+    });
+    for (const c of CAGE) g.on(I['c' + c.k], HUB, () => {
+      const cs = Math.cos(c.phi), sn = Math.sin(c.phi), D = c.L, dy = CORE[1] - HUB[1], line = (t) => [cs * 0.16, sn * 0.16, 0].map((q, i) => (i < 2 ? q : 0));
+      const P = (t, off) => { const r = lerp(0.16, 0, 0) + (c.R - 0.16) * Math.pow(Math.sin(PI * Math.min(1, t * 1.02 + 0.0)), 0.72) * (t < 0.5 ? 1 : lerp(1, 1.06, (t - 0.5) * 2)) + (t > 0.85 ? (t - 0.85) * 0.5 : 0) + off, z = -D * t; return [cs * r, sn * r + dy * smooth(clamp01(t * 2.2)), z]; };
+      const pts = [], in1 = []; for (let j = 0; j <= 14; j++) { pts.push(P(j / 14, 0)); if (j > 1 && j < 13) in1.push(P(j / 14, -0.035)); }
+      const W = (t) => 0.27 * Math.pow(Math.max(0, Math.sin(PI * Math.pow(0.03 + 0.97 * t, 0.85))), 0.85) + 0.012;
+      g.sweep(pts, 1, { sides: 6, up: [cs, sn, 0], flat: (t) => [0.05 * (1 - 0.6 * t), W(t)], v: [SHELL, 0.36] });
+      g.sweep(pts.map((p, j) => [p[0] + cs * 0.04, p[1] + sn * 0.04, p[2]]).slice(1), (t) => 0.026 * (1 - t) + 0.006, { sides: 4, v: [RIDGE, 0.7], sm: false, ink: 0 });      // a ridge down the back of it
+      g.sweep(in1, 1, { sides: 4, up: [cs, sn, 0], flat: (t) => [0.01, W(0.12 + 0.76 * t) * 0.72], c: [GLOW.mid, GLOW.deep], sm: false, ink: 0 });      // and the light of the core on the inside
+    });
+    // ---- the needles ----
+    NEEDLES.forEach((L, k) => g.on(I['eye' + k], B['eye' + k], () => {
+      g.sweep([[0, 0, -L * 0.5], [0, 0, -L * 0.3], [0, 0, -L * 0.1], [0, 0, L * 0.4], [0, 0, L * 1.1]], (t) => [0.004, 0.05, 0.075, 0.042, 0.004][Math.round(t * 4)], { sides: 4, c: [GLOW.mid, GLOW.core], sm: false, ink: 1 });
+      g.octa(0.05, { p: [0, 0, -L * 0.1], s: [1, 1, 3.2], c: GLOW.hot, ink: 0 });
+    }));
+    // ---- eight scythes: a flat arm with an edge on top that runs on past the knee, and one long blade to stand on ----
     for (let i = 0; i < 8; i++) {
-      const sd = i < 4 ? 1 : -1;
+      const front = i % 4 === 0;
       g.on(I['up' + i], B['up' + i], () => {
-        g.loft([[0, -0.02, 0, 0.085], [0, L1 * 0.16, 0, 0.075], [0, L1 * 0.45, 0.02, 0.052], [0, L1 * 0.8, 0.01, 0.055], [0, L1, 0, 0.088]], { n: 7, sides: 6, v: [0.62, PEARL], capB: true });
-        g.sweep([[0, 0.05, -0.05], [0, L1 * 0.3, -0.115], [0, L1 * 0.6, -0.105], [0, L1 * 0.9, -0.05]], (t) => 0.048 * Math.sin(PI * (0.1 + 0.8 * t)) + 0.012, { sides: 4, v: 0.13 });                          // a sinew under it
-        for (const k of [0.24, 0.72]) g.seg([0, L1 * k - 0.03, 0.005], [0, L1 * k + 0.03, 0.005], 0.092, 0.084, 6, { v: 0.16, ink: 0 });
-        g.sph(0.115, 7, 5, { p: [0, L1, 0], v: 0.2 });
-        g.sweep([[0, L1 - 0.04, -0.03], [0, L1 + 0.16, 0.05], [0, L1 + 0.38, 0.1], [0, L1 + 0.64, 0.1]], (t) => 0.066 * (1 - t) + 0.006, { sides: 4, v: [0.3, 0.95], ink: 0.8, capB: true });       // a spur
+        g.loft([[0, -0.05, 0, 0.1], [0, L1 * 0.14, 0.01, 0.105, 0.62, 1.2], [0, L1 * 0.5, 0.03, 0.082, 0.55, 1.35], [0, L1 * 0.86, 0.02, 0.09, 0.6, 1.2], [0, L1, 0.0, 0.1, 0.75, 1]], { n: 11, sides: 6, v: SHELL, up: [1, 0, 0], capB: true });
+        g.sweep([[0, L1 * 0.12, 0.09], [0, L1 * 0.5, 0.14], [0, L1 * 0.9, 0.13], [0, L1 + 0.3, 0.17], [0, L1 + (front ? 0.92 : 0.66), 0.1]], 1, { sides: 4, up: [1, 0, 0], flat: (t) => [0.03 * (1 - t) + 0.006, 0.075 * Math.pow(Math.max(0, Math.sin(PI * (0.08 + 0.9 * t))), 0.7) + 0.005], v: [SHELL, 0.62], sm: false });      // the edge, and the spur it ends in
+        g.sph(0.115, 8, 6, { p: [0, L1, 0], v: 0.1 });
+for (const s of [1, -1]) g.sweep([[s * 0.056, L1 * 0.24, 0.01], [s * 0.05, L1 * 0.5, 0.05], [s * 0.054, L1 * 0.8, 0.03]], 1, { sides: 4, up: [1, 0, 0], flat: (t) => [0.012, 0.03 * bow(0.7)(t) + 0.002], c: GLOW.mid, ink: 0, sm: false });      // a slit of light along each flank
+        g.torus(0.105, 0.03, 5, 12, { p: [0, L1 - 0.02, 0], r: [PI / 2, 0, 0], c: GLOW.core, ink: 0.5 });      // and a ring of it in the knee
       });
       g.on(I['lo' + i], B['lo' + i], () => {
-        const W = G3(0, 0, 0.3);                                              // the wrist
-        for (const s of [-1, 1]) {
-          const pts = []; for (let k = 0; k <= 5; k++) { const t = k / 5, b = Math.sin(PI * t); pts.push([s * (0.022 + 0.082 * b), W[1] * t, W[2] * t + (0.13 + (s > 0 ? 0.03 : -0.03)) * b]); }
-          g.sweep(pts, (t) => 0.04 * (1 - 0.32 * Math.sin(PI * t)) - 0.008 * t, { sides: 5, v: [PEARL, s * sd > 0 ? 0.7 : PEARL] });
-        }
-        g.sph(0.072, 6, 4, { p: W, v: 0.24 });
-        // the hand: four long fingers and a thumb, standing on their tips
-        for (const [ps, L, hgt] of [[-0.72, 0.4, 0.13], [-0.24, 0.5, 0.15], [0.24, 0.52, 0.15], [0.74, 0.42, 0.13], [PI - 0.35 * sd, 0.26, 0.12]]) {
-          const c = Math.cos(ps), n = Math.sin(ps);
-          g.sweep([W, G3(c * L * 0.36, n * L * 0.36, 0.3 + hgt * 0.35), G3(c * L * 0.7, n * L * 0.7, 0.24), G3(c * L * 0.92, n * L * 0.92, 0.09), G3(c * L, n * L, -0.01)], (t) => 0.034 * (1 - 0.6 * t), { sides: 4, band: (k) => (k === 3 ? 0.14 : PEARL), ink: 0.8 });
-        }
+        const P = [[0, -0.06, 0.02], [0, L2 * 0.12, 0.08], [0, L2 * 0.34, 0.15], [0, L2 * 0.6, 0.14], [0, L2 * 0.84, 0.06], [0, L2, 0]], n = 15, pts = [];
+        for (let j = 0; j <= n; j++) { const f = (j / n) * 5, k = Math.min(4, Math.floor(f)), u = f - k, q = (a) => P[Math.max(0, Math.min(5, a))]; pts.push([0, 1, 2].map((d) => { const [a, b, c, e] = [q(k - 1)[d], q(k)[d], q(k + 1)[d], q(k + 2)[d]]; return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - e) * u * u + (3 * b - a - 3 * c + e) * u * u * u); })); }
+        g.sweep(pts, 1, { sides: 4, up: [1, 0, 0], flat: (t) => [0.05 * (1 - 0.75 * t) + 0.004, (0.135 * (1 - t * 0.35)) * Math.pow(Math.max(0, 1 - t), 0.42) + 0.006], v: (t) => (t < 0.7 ? SHELL + 0.1 * t : lerp(0.7, 1.05, (t - 0.7) / 0.3)), dye: (v) => (v > 0.6 ? 'bone' : 'ichor'), sm: false });
       });
     }
-  }, { hide: 0.15, dye: 'pearl', gloss: (v) => (v < 0.3 ? 0.9 : 0.45) });
+  }, { hide: 0.08, dye: 'ichor', gloss: 0.85 });
   return WG;
 }
 
-// tack for the ones that are ridden: a cushion between two horns, a girth, and the drums of brass that hang from it
+// tack for the ones that are ridden: a cushion, a high back of brass, and a girth
 export function widowSaddle() {
   if (SADDLE) return SADDLE;
-  const g = new Geo({ ink: 0.022, dye: 'leather', smooth: true });
-  g.sph(0.34, 10, 7, { p: [0, 0.52, -0.06], s: [0.95, 0.36, 1.15], v: 0.3, dye: 'tyrian' });
-  for (const [z, h, b] of [[0.3, 0.42, 0.1], [-0.42, 0.52, -0.12]]) for (const s of [-1, 1]) g.sweep([[s * 0.2, 0.46, z], [s * 0.3, 0.46 + h * 0.5, z + b], [s * 0.22, 0.46 + h * 0.9, z + b * 1.6], [s * 0.08, 0.46 + h, z + b * 1.2]], (t) => 0.05 * (1 - t) + 0.008, { sides: 5, v: [0.5, 0.92], dye: 'bone' });
+  const g = new Geo({ ink: 0.026, dye: 'leather', smooth: true });
+  g.sph(0.34, 10, 7, { p: [0, 0.56, -0.06], s: [0.95, 0.4, 1.15], v: 0.34, dye: 'saffron' });
+  for (const [z, r, tilt] of [[0.28, 0.2, 0.3], [-0.38, 0.26, -0.3]]) g.torus(r, 0.05, 5, 12, { p: [0, 0.52, z], r: [tilt, 0, 0], s: [1, 1.25, 1], v: 0.72, dye: 'brass' }, PI);
   for (const s of [-1, 1]) {
-    g.sweep([[s * 0.28, 0.5, -0.05], [s * 0.5, 0.3, -0.05], [s * 0.52, 0.02, -0.05], [s * 0.3, -0.26, -0.05]], 0.05, { sides: 4, flat: [0.35, 1.2], v: 0.34 });
-    for (let k = 0; k < 2; k++) g.cyl(0.075, 0.075, 0.13, 9, { p: [s * (0.53 - k * 0.02), 0.14 - k * 0.2, 0.06], r: [Math.PI / 2, 0, 0], v: 0.8 - k * 0.2, dye: 'brass' });
+    g.sweep([[s * 0.28, 0.54, -0.05], [s * 0.52, 0.3, -0.05], [s * 0.54, 0.02, -0.05], [s * 0.3, -0.26, -0.05]], 0.05, { sides: 4, flat: [0.35, 1.2], v: 0.34 });
+    g.box(0.05, 0.2, 0.17, { p: [s * 0.545, 0.14, -0.05], v: 0.7, dye: 'brass', ink: 0.7 });
   }
   SADDLE = g.build();
   return SADDLE;

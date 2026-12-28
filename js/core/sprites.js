@@ -606,18 +606,19 @@ export const Lights = {
 
 // ---------------------------------------------------------------- lava
 // Black plates adrift on fire. They part and close as the whole lake turns over.
-export function lavaMaterial() {
+// hot: how much of it glows (0: a lake with a crust; 1: a full crucible). fine: how small its plates are.
+export function lavaMaterial(hot = 0, fine = 1) {
   return new THREE.ShaderMaterial({
     uniforms: U,
     vertexShader: /* glsl */`varying vec2 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`${HEAD}
 varying vec2 vW;
 void main() {
-  vec2 u = vW * 0.034; float t = uTime * 0.011;
+  vec2 u = vW * ${(0.034 * fine).toFixed(4)}; float t = uTime * 0.011;
   float w = texture2D(uNoise, u * 0.8 + vec2(t, -t * 0.7)).a, big = texture2D(uNoise, u * 0.31 - t * 0.9).b;
   vec2 q = u + vec2(w * 0.11 + t * 0.8, w * 0.09 - t);
   float plate = 1.0 - abs(texture2D(uNoise, q).r - 0.5) * 2.0, fine = 1.0 - abs(texture2D(uNoise, q * 2.3 + 0.37).g - 0.5) * 2.0;
-  float heat = (plate - 0.735) * 3.2 + (fine - 0.86) * 1.5 * step(0.5, plate) + (big - 0.5) * 1.5 + sin(uTime * 1.7 + big * 14.0) * 0.07;
+  float heat = (plate - 0.735) * 3.2 + (fine - 0.86) * 1.5 * step(0.5, plate) + (big - 0.5) * 1.5 + sin(uTime * 1.7 + big * 14.0) * 0.07 + ${hot.toFixed(2)};
   vec3 crust = mix(uCrust[0], uCrust[1], ramp(0.56, texture2D(uNoise, q * 1.6 + vec2(0.012, -0.015)).b));      // a little relief on the plates
   vec3 col = mix(crust, bands(0, heat, 0.24, 0.62, 1.05), ramp(0.0, heat));
   gl_FragColor = vec4(col, 1.0);

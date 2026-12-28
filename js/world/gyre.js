@@ -1,0 +1,363 @@
+// How the Gyre looks. Its plan (gyremap.js) says where the floors, walls and edges are; here each of its five places gets
+// its own stone, its own light and its own things. Walls, kerbs and the sides of the floors are laid out by themselves along
+// that plan, from a few pieces for every place; whatever is there only once stands where it was put by hand.
+//
+//   the Cistern   sea-green stone and black water          the Foundry   burnt rock, brass, and a lake of fire
+//   the Rib Road  a dead worm, longer than a street        the Warren    husk and thread, and something violet inside
+//   the Root      where the Eye goes down into the ground: bronze, gold, and very little light
+
+import { THREE, Geo, MAT, gfx, glowSprite, archFrameShape, dyeId } from '../core/gfx.js';
+import { ACCENT } from '../config.js';
+import { clamp01, lerp, makeRng, smooth, TAU, damp } from '../core/util.js';
+import { painted, lensShape } from './arena.js';
+import { Pens } from './floortex.js';
+import { scarred } from './scars.js';
+import { hole, sill, flank, stair, lamp, wall, slab } from './blind.js';
+import { waterMaterial, pourMaterial } from './waters.js';
+import { landmarks, GAZE, makeBonfire, makeCasket, makeGate, makeLever, makeLift, makeLids } from './gyrethings.js';
+import { standingFire, Lights, lavaMaterial } from '../core/sprites.js';
+import { byId, AREAS, FLOORS, SOLIDS, PILLARS, POOLS, FIRES, CASKETS, GATES, LEVERS, draw, groundAt, floorAt, maskAt, clear, VOID } from './gyremap.js';
+
+const PI = Math.PI, HALF = PI / 2, TILE = 16;
+export const LAVA_Y = 21.5, POOL_Y = 39.35;
+const CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4;
+
+// ================================================================== the ground
+// Five pavements, each a square of sixteen metres that fits onto itself on every side.
+const wrap = (fn) => { for (const dx of [0, -TILE, TILE]) for (const dz of [0, -TILE, TILE]) fn(dx, dz); };
+function canvas(size, v) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = size; const g = cv.getContext('2d');
+  g.fillStyle = v; g.fillRect(0, 0, size, size); g.scale(size / TILE, size / TILE); g.lineCap = g.lineJoin = 'round'; return [cv, g];
+}
+function done(cv) { const t = Pens.finish(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()); return t; }
+// Courses of cut stone. A stone that crosses the edge of the square is laid twice, and is the same stone both times.
+function coursed(g, rng, rows, v, hues, lens, marks = 0, along = false) {
+  const h = TILE / rows, spots = [];
+  for (let r = 0; r < rows; r++) {
+    let u = rng.range(0, 2); const end = u + TILE;
+    while (u < end - 0.05) {
+      let l = rng.range(lens[0], lens[1]); if (end - u - l < lens[0] * 0.8) l = end - u;
+      const seed = rng.int(1, 1e9), tone = v * rng.range(0.84, 1.18), hue = hues[rng.int(0, hues.length - 1)], mark = rng.chance(marks) ? Pens.CUTS[rng.int(0, Pens.CUTS.length - 1)] : null;
+      for (const s of [0, -TILE]) { if (u + s + l < -0.3 || u + s > TILE + 0.3) continue; const q = makeRng(seed), [a, b] = [u + s, u + s + l]; Pens.stone(g, q, along ? slab(q, r * h, (r + 1) * h, a, b, 0.07) : slab(q, a, b, r * h, (r + 1) * h, 0.07), tone, hue, 1, mark); }
+      spots.push(along ? [r * h, u] : [u, r * h]); u += l;
+    }
+  }
+  return spots;
+}
+function pavements(size) {
+  const { g8, hued, soft, growth, HUES, GOLD } = Pens, out = [];
+  const blot = (g, rng, n, r0, r1, col, clear) => { for (let i = 0; i < n; i++) { const x = rng() * TILE, z = rng() * TILE, r = rng.range(r0, r1), c = col(i); wrap((dx, dz) => soft(g, x + dx, z + dz, r, c, clear(i))); } };
+  { // the Cistern: wet stone, moss in the joints
+    const rng = makeRng(31), [cv, g] = canvas(size, hued(0.1, '#1c4a52', 1, 1.3)), spots = coursed(g, rng, 8, 0.4, HUES, [1.6, 3.4], 0.13);
+    blot(g, rng, 14, 1, 2.6, () => hued(0.12, '#0c3a44', 0.4, 1.3), () => hued(0.12, '#0c3a44', 0, 1.3));
+    for (const [x, z] of spots) if (rng.chance(0.2)) { const s = rng.int(1, 1e9), r = rng.range(0.2, 0.55); wrap((dx, dz) => growth(g, makeRng(s), x + dx, z + dz, r)); }
+    out.push(done(cv));
+  }
+  { // the Rib Road: sand, blown over whatever is under it
+    const rng = makeRng(47), [cv, g] = canvas(size, hued(0.5, '#a07a68', 1, 0.8));
+    blot(g, rng, 34, 1.2, 4.2, (i) => (i % 3 ? hued(0.66, ['#d0a888', '#dcc09c'][i % 2], 0.26, 0.7) : hued(0.3, '#5a4a78', 0.3, 0.85)), (i) => (i % 3 ? hued(0.66, ['#d0a888', '#dcc09c'][i % 2], 0, 0.7) : hued(0.3, '#5a4a78', 0, 0.85)));
+    const k = TAU / TILE, wave = (x, c) => c + 0.5 * Math.sin(x * k + c * k * 2) + 0.2 * Math.sin(x * k * 3 + c * k * 3 + 1.3), bare = (x, c) => 0.5 + 0.5 * Math.sin(x * k * 2 + c * k * 3) * Math.cos(c * k * 2 - x * k) + 0.2 * Math.sin(x * k * 5 - c * k * 4);
+    for (let i = 0; i < 24; i++) { const c = (i / 24) * TILE; for (const [o, v, a, w, h] of [[0.13, 0.3, 0.34, 0.2, '#6a4a6a'], [-0.05, 0.84, 0.36, 0.085, '#f4dcc0']]) { let last = null; for (let x = -0.3; x <= TILE + 0.3; x += 0.2) { const q = clamp01((bare(x, c) - 0.42) * 3), p = [x, wave(x, c) + o]; if (last && q > 0.05) for (const dz of [0, TILE, -TILE]) { g.strokeStyle = hued(v, h, a * q, 0.6); g.lineWidth = w * q; g.beginPath(); g.moveTo(last[0], last[1] + dz); g.lineTo(p[0], p[1] + dz); g.stroke(); } last = p; } } }
+    for (let i = 0; i < 110; i++) { const x = rng() * TILE, z = rng() * TILE, s = rng.range(0.03, 0.13), hex = ['#e8d8b0', '#cbb48c', '#8a6a5a', '#e8d8b0'][i % 4], a = rng() * 3; wrap((dx, dz) => { g.fillStyle = g8(0.12, 0.5); g.beginPath(); g.ellipse(x + dx + s * 0.8, z + dz + s * 0.4, s, s * 0.7, 0, 0, TAU); g.fill(); g.fillStyle = hued(i % 4 === 2 ? 0.36 : 0.76, hex, 1, 1); g.beginPath(); g.ellipse(x + dx, z + dz, s * 1.2, s * 0.6, a, 0, TAU); g.fill(); }); }
+    out.push(done(cv));
+  }
+  { // the Foundry: slabs of burnt rock between iron straps, and slag
+    const rng = makeRng(59), [cv, g] = canvas(size, hued(0.07, '#3a1a18', 1, 1.2));
+    coursed(g, rng, 5, 0.33, [['#8a6a68', 0.8], ['#7a5a5e', 0.9], ['#9a7460', 0.9], ['#6a6a78', 0.7]], [2.2, 4.4], 0);
+    for (const z of [0, 6.4, 12.8]) for (const dz of [0, TILE]) { g.fillStyle = g8(0.05, 0.9); g.fillRect(-1, z + dz - 0.24, 18, 0.52); g.fillStyle = hued(0.36, '#8a5a3a', 1, 1); g.fillRect(-1, z + dz - 0.22, 18, 0.4); g.fillStyle = hued(0.52, '#c8925a', 1, 1); g.fillRect(-1, z + dz - 0.22, 18, 0.08); for (let i = 0; i < 16; i++) { g.fillStyle = g8(0.1, 0.8); g.beginPath(); g.arc(i + 0.54, z + dz + 0.02, 0.09, 0, TAU); g.fill(); g.fillStyle = hued(0.62, '#d8a86a', 1, 1); g.beginPath(); g.arc(i + 0.5, z + dz - 0.02, 0.075, 0, TAU); g.fill(); } }
+    blot(g, rng, 22, 0.8, 2.6, () => g8(0.03, 0.42), () => g8(0.03, 0));
+    out.push(done(cv));
+  }
+  { // the Warren: something grew over the floor, and dried: long folds, and hollow cells between them
+    const rng = makeRng(67), [cv, g] = canvas(size, hued(0.3, '#6a5668', 1, 1)), k = TAU / TILE;
+    blot(g, rng, 24, 1.2, 3.6, (i) => hued(i % 2 ? 0.42 : 0.17, i % 2 ? '#a08a78' : '#3c2650', 0.4), (i) => hued(i % 2 ? 0.42 : 0.17, i % 2 ? '#a08a78' : '#3c2650', 0));
+    for (let i = 0; i < 16; i++) for (const [o, v, w, a, h] of [[0.12, 0.09, 0.26, 0.8, '#2a1838'], [0, 0.44, 0.17, 1, '#a8907c'], [-0.045, 0.66, 0.05, 0.9, '#e0c8a0']]) for (const dz of [0, TILE, -TILE]) { g.strokeStyle = hued(v, h, a); g.lineWidth = w; g.beginPath(); for (let x = -0.5; x <= 16.5; x += 0.25) g.lineTo(x, dz + o + i + 0.62 * Math.sin(x * k + i * 0.9) + 0.26 * Math.sin(x * k * 3 + i * 2.1)); g.stroke(); }
+    for (let i = 0; i < 30; i++) { const x = rng() * TILE, z = rng() * TILE, r = rng.range(0.2, 0.55), a = rng() * 3; wrap((dx, dz) => { for (const [q, v, h] of [[1.25, 0.5, '#b09a84'], [1, 0.08, '#28143a'], [0.62, 0.16, '#5a2a78']]) { g.fillStyle = hued(v, h, 1, 1.2); g.beginPath(); g.ellipse(x + dx, z + dz, r * q, r * q * 0.66, a, 0, TAU); g.fill(); } }); }
+    out.push(done(cv));
+  }
+  { // the Root: great dark slabs, a border of gold about each, no two filled alike
+    const rng = makeRng(73), [cv, g] = canvas(size, hued(0.06, '#101a30', 1, 1.2));
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const x = i * 4, z = j * 4; Pens.stone(g, rng, slab(rng, x, x + 4, z, z + 4, 0.08), 0.27 * rng.range(0.88, 1.12), [['#5a7086', 1], ['#5f7a80', 1], ['#6a6480', 0.9]][(i * 3 + j) % 3], 1);
+      g.save(); g.translate(x + 2, z + 2); const line = (w, v) => { g.lineWidth = w; g.strokeStyle = hued(v, GOLD, 1, 1.15); };
+      line(0.1, 0.42); g.strokeRect(-1.62, -1.62, 3.24, 3.24); line(0.035, 0.68); g.strokeRect(-1.66, -1.66, 3.24, 3.24);
+      const kind = (i * 5 + j * 3) % 4;
+      for (const [w, v, o] of [[0.13, 0.08, 0.05], [0.09, 0.44, 0]]) { line(w, v); g.save(); g.translate(o, o); g.beginPath(); if (kind === 0) { for (const r of [0.5, 0.86, 1.22]) { g.moveTo(r, 0); g.arc(0, 0, r, 0, TAU); } } else if (kind === 1) { for (let q = -2; q <= 2; q++) { g.moveTo(q * 0.5, -1.2); g.lineTo(q * 0.5, 1.2); } } else if (kind === 2) { g.moveTo(-1.3, 0); g.quadraticCurveTo(0, -1.15, 1.3, 0); g.quadraticCurveTo(0, 1.15, -1.3, 0); g.moveTo(0.4, 0); g.arc(0, 0, 0.4, 0, TAU); } else { for (const r of [0.45, 0.9, 1.3]) g.rect(-r, -r, r * 2, r * 2); } g.stroke(); g.restore(); }
+      g.restore();
+    }
+    blot(g, rng, 14, 1, 3, () => g8(0.02, 0.4), () => g8(0.02, 0));
+    out.push(done(cv));
+  }
+  return out;
+}
+const DYE = ['stone', 'sand', 'basalt', 'husk', 'stone'];
+
+// Everything far below the gladiator sinks into the dark; whatever stands before them opens (see blind.js).
+function sunk(shader) {
+  shader.uniforms.uSill = sill;
+  shader.fragmentShader = (shader.fragmentShader.includes('uniform float uSill') ? shader.fragmentShader : shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSill;'))
+    .replace('#include <opaque_fragment>', '  outgoingLight *= 1.0 - 0.8 * smoothstep(4.0, 25.0, uSill - cameraPosition.y + dot(viewMatrix[1].xyz, vViewPosition));\n#include <opaque_fragment>');
+}
+let stuff = null;
+function material() {
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: MAT.gradient });
+  m.onBeforeCompile = (shader) => {
+    MAT.toon.onBeforeCompile(shader); shader.uniforms.uHole = hole;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTop; varying float vTop;').replace('#include <project_vertex>', '#include <project_vertex>\n  vTop = aTop > 0.0 ? aTop : 1e4;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uHole; uniform float uSill; varying float vTop;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition) > vTop) discard;\n  if (uHole.w > 0.0 && -vViewPosition.z > uHole.z + 1.4 && length(-vViewPosition.xy - uHole.xy) < uHole.w && cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition) > uSill) discard;');
+    sunk(shader);
+  };
+  return m;
+}
+
+function grounds(B, tex) {
+  const mats = tex.map((map, i) => {
+    const m = new THREE.MeshToonMaterial({ map, vertexColors: true, gradientMap: MAT.gradient }), dye = painted({ value: dyeId(DYE[i]) });
+    m.onBeforeCompile = (shader) => {
+      dye(shader); const was = shader.fragmentShader; scarred(shader);
+      // the marks of a fight lie on a map as large as the pit; here it repeats, and the wind sweeps it sooner (scars.js)
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDeep;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vDeep = vec2(position.x / 40.0 + 0.5, 0.5 - position.z / 40.0);');
+      shader.fragmentShader = shader.fragmentShader.replaceAll('vMapUv', 'vDeep').replace('#include <common>', '#include <common>\nvarying vec2 vDeep;'); void was; sunk(shader);
+    };
+    m.customProgramCacheKey = () => 'gyre'; return m;
+  });
+  const noise = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.31 + z * 0.17 + 1.7) + 0.25 * Math.sin(x * 0.13 - z * 0.37) * Math.cos(z * 0.21 + x * 0.05);
+  const shade = (x, z, y, F) => {
+    const d = Math.max(0, clear(x, z)); let k = 0.46 + 0.54 * smooth(clamp01(d / 2.6));                     // darker into the corners
+    k *= 0.86 + 0.3 * noise(x, z);
+    if (F.open) { let e = 9; for (const q of [0.4, 0.9, 1.5]) for (const [a, b] of [[q, 0], [-q, 0], [0, q], [0, -q]]) if (maskAt(x + a, z + b) === VOID) e = Math.min(e, q); k *= e > 2 ? 1 : 0.62 + 0.25 * e; }
+    return k;
+  };
+  for (let area = 0; area < AREAS.length; area++) for (const F of FLOORS) {
+    if (F.area !== area || F.stair) continue;
+    const P = [], N = [], T = [], K = [], I = [], pt = (x, z) => { P.push(x, F.y, z); N.push(0, 1, 0); T.push(x / TILE, 1 - z / TILE); const k = shade(x, z, F.y, F); K.push(k, k, k); return P.length / 3 - 1; };
+    if (F.D) {
+      const [cx, cz, r] = F.D, rings = Math.max(2, Math.round(r / 1.1)), n = Math.max(20, Math.round(r * 6)); pt(cx, cz);
+      for (let i = 1; i <= rings; i++) for (let j = 0; j < n; j++) { const a = (j / n) * TAU, q = (i / rings) * r; pt(cx + Math.cos(a) * q, cz + Math.sin(a) * q); }
+      const at = (i, j) => (i ? 1 + (i - 1) * n + (j % n) : 0);
+      for (let i = 0; i < rings; i++) for (let j = 0; j < n; j++) { if (i) I.push(at(i, j), at(i, j + 1), at(i + 1, j)); I.push(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)); }
+    } else {
+      const [x0, x1, z0, z1] = F.R, nx = Math.max(1, Math.round((x1 - x0) / 1.1)), nz = Math.max(1, Math.round((z1 - z0) / 1.1));
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) pt(lerp(x0, x1, i / nx), lerp(z0, z1, j / nz));
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I);
+    const m = new THREE.Mesh(g, mats[area]); m.receiveShadow = true; B.group.add(m);
+  }
+}
+
+// ================================================================== pieces
+const redye = (g, from, map) => { const M = new Map(Object.entries(map).map(([a, b]) => [dyeId(a), dyeId(b)])); for (let i = from; i < g.D.length; i++) { const q = M.get(g.D[i]); if (q !== undefined) g.D[i] = q; } };
+const BAY = 5, SIDE = 4;
+// what the hall's own walls, sides and stairs are made of here
+const STUFF = [
+  { iron: 'verdigris' },
+  { wall: 'bone', spire: 'husk', iron: 'bone', brass: 'chalk', rust: 'rust' },
+  { wall: 'basalt', spire: 'basalt', stone: 'basalt', bone: 'brass' },
+  { wall: 'husk', spire: 'ichor', stone: 'husk', brass: 'bone', iron: 'husk', rust: 'rust', bone: 'husk' },
+  { wall: 'spire', stone: 'spire', rust: 'iron', bone: 'brass' },
+];
+const BAYS = [
+  // the Cistern: the wall of the hall, and pipes that weep
+  (g, rng, k, small) => { wall(g, rng, BAY, { H: 13, ribs: small ? 0 : 5 }); const x = [-1.3, 1.1, 0][k]; g.torus(0.62, 0.16, 6, 18, { p: [x, 5.0, 0.36], v: 0.42, dye: 'brass' }); g.cyl(0.6, 0.6, 0.9, 16, { p: [x, 5.0, 0.0], r: [HALF, 0, 0], v: 0.05, dye: 'spire' }); for (const q of [-0.3, 0.3]) g.box(0.1, 1.5 + k, 0.05, { p: [x + q, 3.7 - k * 0.5, 0.3], v: [0.12, 0.26], dye: 'verdigris', ink: 0 }); },
+  // the Rib Road: layer on layer of old ground, the back of the worm in it, and its ribs overhead
+  (g, rng, k) => {
+    g.box(BAY, 11, 0.9, { p: [0, 5.5, -0.62], v: [0.24, 0.02], dye: 'rust', ink: 0 });
+    let y = 0; while (y < 9) { const h = rng.range(0.5, 1.15), t = y / 9; let u = -BAY / 2; while (u < BAY / 2 - 0.05) { let l = rng.range(1.2, 3); if (BAY / 2 - u - l < 0.9) l = BAY / 2 - u; const q = rng(); g.box(l - 0.03, h - 0.05, 0.6 + q * 0.4, { p: [u + l / 2, y + h / 2, -0.12 + (q - 0.5) * 0.3 - t * 0.2], r: [0, 0, (q - 0.5) * 0.05], v: [(0.16 + q * 0.06) * (1 - t * 0.9), (0.4 + q * 0.12) * (1 - t * 0.92)], dye: q < 0.3 ? 'rust' : q < 0.7 ? 'sienna' : 'bone' }); u += l; } y += h; }
+    const L = 7.2 + k * 0.7, R = [[0, -0.2, 0.3], [0, 2.4, 0.95], [0, 5, 1.05], [0, 7.4, 1.8], [0, 9.2, 3.4], [0, 10.1, 5.4], [0, 10.0, L]];
+    g.sweep(R, (t) => 0.5 * (1 - t) ** 0.55 + 0.07, { sides: 9, flat: [0.8, 1.2], v: (t) => 0.8 - 0.42 * t, dye: 'bone', capB: true });
+    for (let i = 0; i < 3; i++) { const x = (i - 1) * 1.667; g.sweep([[x - 0.7, 3.0, 0.05], [x - 0.6, 3.0, 0.05], [x - 0.25, 3.0, 0.05], [x + 0.25, 3.0, 0.05], [x + 0.6, 3.0, 0.05], [x + 0.7, 3.0, 0.05]], (t, j) => [0.74, 0.8, 0.56, 0.56, 0.8, 0.74][j], { sides: 14, v: 0.58, dye: 'bone', capA: true, capB: true }); g.cyl(0.5, 0.5, 0.34, 12, { p: [x + 0.83, 3.0, 0.02], r: [0, 0, HALF], v: 0.2, dye: 'rust' }); g.sweep([[x, 3.5, 0.2], [x + 0.12, 4.4, 0.32], [x + 0.34, 5.1, 0.2]], (t) => 0.34 - 0.2 * t, { sides: 8, flat: [1, 0.4], up: [1, 0, 0], v: 0.6, dye: 'bone', capB: true }); }
+  },
+  // the Foundry: the hall's wall in black rock, windows with fire behind them, chains
+  (g, rng, k, small) => { wall(g, rng, BAY, { H: 13, ribs: small ? 0 : 5 }); if (k !== 1) for (const y of [5.2, 9.3]) { g.extrude(lensShape(1.7, 0.6), 0.1, { p: [k ? 0.9 : -0.9, y, 0.2], r: [0, 0, HALF], c: [ACCENT.fire.deep, ACCENT.fire.mid], ink: 0 }, 'gyW'); g.torus(0.86, 0.09, 5, 20, { p: [k ? 0.9 : -0.9, y, 0.24], s: [0.42, 1.12, 1], v: 0.44, dye: 'brass' }); } else for (let i = 0; i < 14; i++) g.torus(0.16, 0.05, 4, 8, { p: [0.8, 10.6 - i * 0.42, 1.0], r: [0, i % 2 ? HALF : 0, 0], s: [0.8, 1.4, 1], v: 0.36 - i * 0.004, dye: 'iron' }); },
+  // the Warren: no wall at all, but what grew there: trunks and folds, one over the other, and cells in them
+  (g, rng, k) => {
+    g.box(BAY, 11, 0.8, { p: [0, 5.5, -0.9], v: [0.1, 0], dye: 'ichor', ink: 0 });
+    for (let i = 0; i < 8; i++) { const x = (i / 7 - 0.5) * 4.7 + rng.range(-0.15, 0.15), r = rng.range(0.3, 0.52), b = rng.range(-0.5, 0.5), f = rng.range(0.2, 0.9); g.sweep([[x, -0.3, 0.2], [x + b * 0.3, 1.6, 0.12], [x + b, 4.2, -0.05], [x + b * 0.4, 7.2, 0.2], [x - b * 0.4, 9.6, 1.2 + f], [x - b, 11, 2.8 + f]], (t) => r * (1.25 - 0.5 * t) * (1 + 0.16 * Math.sin(t * 19 + i)), { sides: 8, v: (t) => (0.4 + (i % 3) * 0.05) * (1 - t) ** 1.5 + 0.02, dye: i % 3 ? 'husk' : 'ichor' }); }
+    for (let i = 0; i < 3; i++) { const y = 1.4 + i * 1.9, z = 0.36 - i * 0.05; g.sweep([[-2.6, y, z], [-1.2, y - 0.35, z + 0.18], [0.2, y + 0.1, z + 0.12], [1.4, y - 0.25, z + 0.2], [2.6, y, z]], (t) => 0.13 + 0.06 * Math.sin(t * 14 + i + k), { sides: 6, v: 0.44 - i * 0.1, dye: 'husk' }); }
+    const x = [-1.2, 0.9, 1.5][k], y = [3.6, 2.7, 4.4][k]; g.sph(0.62, 12, 8, { p: [x, y, 0.42], s: [0.82, 1.2, 0.5], v: 0.12, dye: 'ichor' }); g.torus(0.6, 0.13, 6, 18, { p: [x, y, 0.58], s: [0.82, 1.2, 1], v: 0.46, dye: 'husk' }); g.sph(0.36, 10, 7, { p: [x, y, 0.6], s: [0.8, 1.25, 0.5], c: [ACCENT.brood.deep, ACCENT.brood.mid], ink: 0 });
+  },
+  // the Root: trunks of pipe, tall and close, ringed with bronze; and a slit of light, high up
+  (g, rng, k) => {
+    g.box(BAY, 17, 0.9, { p: [0, 8.5, -0.9], v: [0.14, 0], dye: 'spire', ink: 0 });
+    for (let i = 0; i < 6; i++) { const x = (i + 0.5) / 6 * BAY - BAY / 2, big = i % 3 === 1, r = big ? 0.5 : 0.34; g.sweep([[x, -0.2, 0.1], [x, 4, 0.06], [x, 9, 0.3], [x, 13, 1.4], [x, 16, 3.6]], (t) => r * (1.12 - 0.3 * t), { sides: 8, v: (t) => (big ? 0.42 : 0.3) * (1 - t) ** 1.5, dye: big ? 'iron' : 'spire' }); if (big) for (let q = 0; q < 6; q++) g.torus(r * 1.06, 0.08, 5, 14, { p: [x, 0.9 + q * 1.5, 0.12 + q * q * 0.012], r: [HALF, 0, 0], v: 0.62 * (1 - q / 7), dye: 'brass' }); }
+    g.box(BAY, 0.5, 0.9, { p: [0, 0.24, 0.24], v: [0.16, 0.42], dye: 'wall' }); g.box(BAY, 0.09, 0.95, { p: [0, 0.52, 0.24], v: 0.56, dye: 'brass' });
+    if (k !== 2) { const x = k ? 1.25 : -0.42; g.extrude(lensShape(2.8, 0.26), 0.1, { p: [x, 5.6, 0.56], r: [0, 0, HALF], c: [GAZE.deep, GAZE.core], ink: 0 }, 'gyS'); }
+  },
+];
+function kerb(g, rng, area) {
+  if (area === RIBS || area === WARREN) { const n = 7; for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * SIDE, q = rng(); g.sph(0.36, 8, 6, { p: [x, 0.12, -0.24], r: [0, q, 0], s: [0.98, 0.95 + q * 0.3, 0.85], v: [0.2, 0.44 + q * 0.12], dye: area === RIBS ? 'bone' : 'husk' }); } return; }
+  let u = -SIDE / 2; while (u < SIDE / 2 - 0.05) { let l = rng.range(0.9, 1.7); if (SIDE / 2 - u - l < 0.7) l = SIDE / 2 - u; const q = rng(); g.box(l - 0.05, 0.42, 0.5, { p: [u + l / 2, 0.21, -0.25], v: [0.16, 0.4 + q * 0.1], dye: q < 0.2 ? 'rust' : 'wall' }); u += l; }
+  g.box(SIDE, 0.07, 0.56, { p: [0, 0.45, -0.25], v: 0.58, dye: 'brass' });
+}
+// the lip of a floor that ends in the air
+function lip(g, rng) { let u = -SIDE / 2; while (u < SIDE / 2 - 0.05) { let l = rng.range(0.6, 1.5); if (SIDE / 2 - u - l < 0.5) l = SIDE / 2 - u; const q = rng(); g.box(l - 0.05, 0.1, 0.26 + q * 0.2, { p: [u + l / 2, 0.0, -0.1 - q * 0.06], v: [0.2, 0.5 + q * 0.12], dye: 'wall' }); u += l; } }
+// two posts and what they carry, over a way that leads through a far wall. w: how wide the way is
+function doorway(g, w, area) {
+  [0, 1].forEach((k) => g.extrude(archFrameShape(w + 0.1 + k * 0.9, 3.0, 0.46, 0.55), 0.3 + k * 0.3, { p: [0, 0, 0.3 - k * 0.24], v: [0.5, 0.24][k], dye: ['brass', 'iron'][k] }));
+  g.extrude(lensShape(1.3, 0.34), 0.1, { p: [0, 3.55 + w * 0.42, 0.66], c: [ACCENT.gold.core, ACCENT.gold.core], ink: 0.6 });
+}
+
+// ================================================================== laying them out
+function layOut(B) {
+  const rng = makeRng(911), kinds = new Map(), bags = new Map(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3();
+  const piece = (key, area, fn, shadow) => { if (!kinds.has(key)) { const g = new Geo({ dye: 'wall' }); fn(g, makeRng(key.length * 97 + key.charCodeAt(key.length - 1) * 31 + area)); redye(g, 0, STUFF[area]); kinds.set(key, { geo: g.build(), shadow }); } return key; };
+  // x, y, z: the middle of the foot of it; yaw: which way it faces (0: +z); sx: how far it is stretched
+  const put = (key, x, y, z, yaw, sx = 1, top = 0) => { const at = key + '|' + Math.floor(x / 34) + '|' + Math.floor(z / 34) + (top ? 'cut' : ''); if (!bags.has(at)) bags.set(at, { key, list: [], tops: [] }); const b = bags.get(at); b.list.push(M.compose(P.set(x, y, z), q.setFromAxisAngle(Y, yaw), S.set(sx, 1, 1)).clone()); b.tops.push(top); };
+  // A wall is no higher than what lies behind it allows: whoever stands on the floor above must not vanish behind it. What a
+  // spot at height y hides lies on the line (-1, -1, -1) from there.
+  const topOf = (x, y, z, yaw, w) => { let top = 1e4; for (const u of [-0.5, 0, 0.5]) for (let s = 1; s < 22; s += 0.5) { const X = x + Math.cos(yaw) * u * w - s, Z = z - Math.sin(yaw) * u * w - s, h = groundAt(X, Z); if (h > y - 4 && h + s > y + 1) { top = Math.min(top, h + s + 0.3); break; } } return top > y + 16 ? 0 : top; };
+  const run = (F, kind, x0, z0, x1, z1, yaw) => {              // along a straight stretch
+    const L = Math.hypot(x1 - x0, z1 - z0), unit = kind === 'bay' ? BAY : SIDE, n = Math.max(1, Math.round(L / unit)); if (L < 0.3) return;
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, k = rng.int(0, kind === 'bay' ? 2 : 1), a = F.area; put(piece(kind + a + k, a, kind === 'bay' ? (g, r) => BAYS[a](g, r, k) : kind === 'side' ? (g, r) => flank(g, r, SIDE) : kind === 'kerb' ? (g, r) => kerb(g, r, a) : (g, r) => lip(g, r), kind === 'bay' || kind === 'kerb'), lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n / unit, kind === 'bay' ? topOf(lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n) : 0); }
+  };
+  // what is just beyond the edge there: a floor one can step onto, nothing, or something shut
+  const beyond = (F, x, z) => { const G = floorAt(x, z); if (G && G !== F && Math.abs(groundAt(x, z) - F.y) < 1) return 'way'; return maskAt(x, z) === VOID || G ? 'air' : 'shut'; };
+  for (const F of FLOORS) {
+    if (F.stair) continue;
+    if (F.R) {
+      const [a, b, c, d] = F.R;
+      for (const [side, x0, z0, x1, z1, ox, oz, yaw, far] of [['Z', a, c, b, c, 0, -0.5, 0, 1], ['X', a, d, a, c, -0.5, 0, HALF, 1], ['z', a, d, b, d, 0, 0.5, 0, 0], ['x', b, d, b, c, 0.5, 0, HALF, 0]]) {
+        const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 0.25); let from = 0, was = null;
+        for (let i = 0; i <= n; i++) {
+          const t = (i + 0.5) / n, now = i === n ? null : beyond(F, lerp(x0, x1, t) + ox, lerp(z0, z1, t) + oz); if (now === was) continue;
+          if (was) {
+            const A = [lerp(x0, x1, from / n), lerp(z0, z1, from / n)], E = [lerp(x0, x1, i / n), lerp(z0, z1, i / n)], w = Math.hypot(E[0] - A[0], E[1] - A[1]);
+            if (was === 'way') { if (far && w > 1.5 && w < 9) { const key = piece('door' + F.area + w.toFixed(1), F.area, (g) => doorway(g, w, F.area), true); put(key, (A[0] + E[0]) / 2, F.y, (A[1] + E[1]) / 2, yaw); } }
+            else if (far) { if (was === 'shut') run(F, 'bay', ...A, ...E, yaw); else run(F, 'lip', ...A, ...E, yaw + PI); }
+            else { run(F, 'side', ...A, ...E, yaw); run(F, was === 'shut' ? 'kerb' : 'lip', ...A, ...E, yaw); }
+          }
+          was = now; from = i;
+        }
+      }
+    } else {
+      const [cx, cz, r] = F.D, n = Math.max(8, Math.round((r * TAU) / (F.open ? 2.2 : 3.4))), w = 2 * r * Math.tan(PI / n) + 0.02;
+      for (let i = 0; i < n; i++) {
+        const a = ((i + 0.5) / n) * TAU, c = Math.cos(a), s = Math.sin(a), k = c + s, q = [-0.3, 0, 0.3].map((o) => { const e = a + (o * TAU) / n; return beyond(F, cx + Math.cos(e) * (r + 0.5), cz + Math.sin(e) * (r + 0.5)); }), way = q.filter((v) => v === 'way').length, x = cx + c * r, z = cz + s * r;
+        if (way > 1) continue; const shut = q.includes('shut') && !F.open, tilt = HALF - a, ar = F.area;
+        if (F.id === 'last' && Math.abs(((a - PI * 1.25 + 9 * PI) % TAU) - PI) < 0.3) continue;            // the last gate is there
+        if (shut && k < -0.3) put(piece('bow' + ar + (i % 3), ar, (g, rn) => BAYS[ar](g, rn, i % 3, true), true), cx + c * (r + 0.1), F.y, cz + s * (r + 0.1), tilt + PI, w / BAY, topOf(x, F.y, z, tilt + PI, w));
+        else { if (k > -0.6) put(piece('side' + ar + (i % 2), ar, (g, rn) => flank(g, rn, SIDE), false), x, F.y, z, tilt, w / SIDE); put(piece((shut ? 'kerb' : 'lip') + ar + (i % 2), ar, (g, rn) => (shut ? kerb(g, rn, ar) : lip(g, rn)), shut), x, F.y, z, tilt, w / SIDE); }
+      }
+      // where a way leads out through the far wall of a round floor
+      for (const G of FLOORS) if (G.stair && Math.abs((G.ya + G.yb) / 2 - F.y) < 4) { const [a, b, c, d] = G.R, X = G.axis === 'x', near = X ? Math.abs(b - cx) < r + 0.6 && b < cx : Math.abs(d - cz) < r + 0.6 && d < cz; if (near && (X ? c > cz - r && d < cz + r : a > cx - r && b < cx + r)) { const w = X ? d - c : b - a, key = piece('door' + F.area + w.toFixed(1), F.area, (g) => doorway(g, w, F.area), true); put(key, X ? b : (a + b) / 2, F.y, X ? (c + d) / 2 : d, X ? HALF : 0); } }
+    }
+  }
+  for (const { key, list, tops } of bags.values()) {
+    const K = kinds.get(key), cut = tops[0] > 0; let geo = K.geo; if (cut) { geo = new THREE.BufferGeometry(); for (const a in K.geo.attributes) geo.setAttribute(a, K.geo.attributes[a]); geo.boundingSphere = K.geo.boundingSphere; geo.setAttribute('aTop', new THREE.InstancedBufferAttribute(new Float32Array(tops), 1)); }
+    const m = new THREE.InstancedMesh(geo, stuff, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere(); m.castShadow = K.shadow && !cut; m.receiveShadow = true; B.group.add(m);
+  }
+  B.pieces = [kinds.size, bags.size];
+}
+function stairs(B) {
+  const rng = makeRng(5);
+  for (const F of FLOORS) {
+    if (!F.stair) continue; const [a, b, c, d] = F.R, X = F.axis === 'x', g = new Geo({ dye: 'wall' });
+    stair(g, rng, { x: X ? 1 : 0, a: X ? a : c, b: X ? b : d, w: X ? [c, d] : [a, b], ya: F.ya, yb: F.yb }); redye(g, 0, STUFF[F.area]);
+    const m = g.mesh(stuff, false); m.receiveShadow = true; B.group.add(m);
+  }
+}
+
+// ================================================================== what stands there
+const COLUMN = [
+  (g, r, H = 9) => { g.cyl(r * 1.3, r * 1.45, 0.5, 14, { p: [0, 0.25, 0], v: [0.14, 0.4] }); g.cyl(r * 1.2, r * 1.2, 0.09, 14, { p: [0, 0.54, 0], v: 0.6, dye: 'brass' }); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; g.cyl(r * 0.36, r * 0.42, H, 7, { p: [Math.cos(a) * r * 0.62, H / 2 + 0.5, Math.sin(a) * r * 0.62], v: [0.46, 0.02], dye: i % 2 ? 'verdigris' : 'wall' }); } for (const y of [1.7, 3.6, 5.8]) g.torus(r * 1.02, 0.11, 6, 18, { p: [0, y, 0], r: [HALF, 0, 0], v: 0.56 * (1 - y / 9), dye: 'brass' }); },
+  (g, r) => { const u = [-0.85, -0.72, -0.3, 0.3, 0.72, 0.85], y = r * 0.62; g.sweep(u.map((q) => [q * r, y, 0]), (t, j) => r * [0.9, 1, 0.72, 0.72, 1, 0.9][j], { sides: 18, v: 0.66, dye: 'bone', capA: true, capB: true }); for (const s of [-1, 1]) { g.torus(r * 0.62, r * 0.09, 6, 24, { p: [s * r * 0.86, y, 0], r: [0, HALF, 0], v: 0.46, dye: 'bone' }); g.sweep([[0, y + r * 0.3, s * r * 0.5], [0, y + r * 0.7, s * r * 1.15], [-r * 0.15, y + r * 0.5, s * r * 1.75], [-r * 0.3, y - r * 0.1, s * r * 2.05]], (t) => r * (0.32 - 0.2 * t), { sides: 8, flat: [1.2, 0.7], v: 0.62, dye: 'bone', capB: true }); } g.sweep([[r * 0.1, y + r * 0.6, 0], [-r * 0.1, y + r * 1.5, 0], [-r * 0.5, y + r * 2.5, 0], [-r * 0.95, y + r * 3.1, 0]], (t) => r * (0.42 - 0.26 * t), { sides: 9, flat: [1, 0.36], up: [1, 0, 0], v: (t) => 0.56 + 0.2 * t, dye: 'bone', capB: true }); },
+  (g, r) => { g.box(r * 1.7, 0.5, r * 1.7, { p: [0, 0.25, 0], v: [0.12, 0.36], dye: 'basalt' }); g.cyl(r * 0.94, r * 1.02, 1.5, 12, { p: [0, 1.2, 0], v: [0.16, 0.42], dye: 'iron' }); for (const y of [0.8, 1.6]) g.torus(r * 1.0, 0.1, 6, 18, { p: [0, y, 0], r: [HALF, 0, 0], v: 0.5, dye: 'brass' }); g.cyl(r * 0.8, r * 0.8, 0.05, 14, { p: [0, 1.96, 0], c: [ACCENT.fire.deep, ACCENT.fire.mid], ink: 0 }); for (const [x, z, q, a] of [[-0.3, 0.25, 0.36, 0], [0.2, -0.42, 0.24, 1], [0.44, 0.1, 0.2, 2], [0.16, 0.5, 0.17, 0.5], [-0.46, -0.3, 0.15, 1.4]]) g.cyl(r * q, r * q * 1.08, 0.07, 5, { p: [x * r, 2.0, z * r], r: [0, a, 0], s: [1.25, 1, 0.8], v: 0.12, dye: 'basalt' }); g.torus(r * 0.88, 0.17, 7, 20, { p: [0, 1.96, 0], r: [HALF, 0, 0], v: 0.36, dye: 'basalt' }); },
+  (g, r) => { const N = 9; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * r, -0.2, s * r], [c * r * 1.06, 1, s * r * 1.06], [c * r * 0.86, 2.3, s * r * 0.86], [c * r * 0.4, 3.3, s * r * 0.4], [c * 0.1, 3.7, s * 0.1]], (t) => 0.3 * r * (1 - 0.6 * t), { sides: 7, v: (t) => 0.3 + 0.2 * t, dye: 'husk' }); } g.sph(r * 0.82, 14, 10, { p: [0, 1.5, 0], s: [1, 1.75, 1], c: [ACCENT.brood.deep, ACCENT.brood.mid], ink: 0 }); },
+  (g, r, H = 14) => { g.cyl(r * 1.35, r * 1.5, 0.6, 12, { p: [0, 0.3, 0], v: [0.12, 0.36], dye: 'spire' }); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, big = i % 2; g.sweep([[Math.cos(a) * r * 1.0, 0.4, Math.sin(a) * r * 1.0], [Math.cos(a) * r * 0.74, 2.4, Math.sin(a) * r * 0.74], [Math.cos(a) * r * 0.66, 7, Math.sin(a) * r * 0.66], [Math.cos(a) * r * 0.9, H, Math.sin(a) * r * 0.9]], r * (big ? 0.3 : 0.22), { sides: 7, v: (t) => 0.44 * (1 - t) ** 1.6, dye: big ? 'iron' : 'spire' }); } for (let q = 0; q < 6; q++) g.torus(r * (0.98 - q * 0.012), 0.1 + (q % 2) * 0.05, 6, 20, { p: [0, 0.7 + q * 1.25, 0], r: [HALF, 0, 0], v: 0.66 * (1 - q / 7.5), dye: 'brass' }); },
+];
+function columns(B) {
+  const bags = new Map();
+  for (const S of SOLIDS.slice(0, PILLARS)) { const F = floorAt(S[0], S[1]); if (!F) continue; const key = F.area + '|' + S[2]; if (!bags.has(key)) bags.set(key, { area: F.area, r: S[2], at: [] }); bags.get(key).at.push([S[0], F.y, S[1]]); }
+  const M = new THREE.Matrix4();
+  for (const { area, r, at } of bags.values()) { const g = new Geo({ dye: 'wall' }); COLUMN[area](g, r); const m = new THREE.InstancedMesh(g.build(), stuff, at.length); at.forEach(([x, y, z], i) => { M.makeRotationY((x * 7 + z * 3) % 6); M.setPosition(x, y, z); m.setMatrixAt(i, M); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; B.group.add(m); }
+}
+
+// Fires on posts, wherever somebody would have put one: beside the stairs, along the ways, in the corners.
+const LAMPS = [
+  [12.6, 3.1], [12.6, -3.1], [4.2, -3.6], [16.8, 8.2], [24.2, 8.2], [30.2, -7.9], [37, -7], [45, 5], [6.9, 14.9], [33.1, 14.9], [21.5, 18.4], [6.9, 40.1], [23.0, 40.1], [30.0, 40.1], [26.5, 47.6], [19.2, 62.2],
+  [43, 48.2], [59.2, 48], [59.2, 64], [73, 51], [85, 51], [98.8, 51], [83.2, 42], [107.6, 50.4], [131, 65], [116.8, 34.4], [123.2, 34.4],
+  [107, 77.6], [133, 77.6], [133, 91], [107, 91], [86, 82.6], [74.4, 90.6], [50, 83], [76.0, 104.0], [84.6, 112.6], [67, 122], [93, 122], [67, 140], [93, 140], [59, 128],
+  [101, 126.2], [118.5, 135.4], [133.6, 127.2], [142.6, 134.6], [134, 103], [128, 149], [148.6, 163.6],
+  [118, 150], [118, 164], [85.2, 150], [85.2, 164], [73, 149], [73, 165], [58, 149], [58, 165], [92, 172], [109, 172],
+];
+function lamps(B) {
+  const parts = AREAS.map(() => new Geo({ dye: 'wall' }));
+  for (const [x, z] of LAMPS) { const F = floorAt(x, z); if (!F) { console.warn('a lamp over nothing', x, z); continue; } const g = parts[F.area], n = g.D.length, f = lamp(g, x, F.y, z, F.area === ROOT ? 2 : 1.4); redye(g, n, STUFF[F.area]); if (F.area === ROOT) f.s = 0.62; B.flames.push(f); }
+  for (const g of parts) { const m = g.mesh(stuff, true); m.receiveShadow = true; B.group.add(m); }
+}
+
+// ================================================================== the whole of it
+let B = null, away = [];
+const _v = new THREE.Vector3();
+export const Gyre = {
+  get on() { return !!B && B.group.visible; },
+  get made() { return !!B; },
+  get flames() { return B.flames; },
+  get group() { return B.group; },
+  get stuff() { return stuff; },
+  make() { if (!B) B = build(); return B; },
+  enter(keep) {
+    this.make();
+    away = gfx.scene.children.filter((o) => o.visible && o !== B.group && !o.isLight && !keep.has(o) && o !== gfx.sun.target); for (const o of away) o.visible = false;
+    B.group.visible = true; B.sunAt = gfx.sun.position.clone();
+    for (const f of B.flames) f.lamp = Lights.add(f.x, f.y + 0.5, f.z, { r: 4 + f.s * 5, power: 0.85 + f.s * 0.5, flicker: 0.28, keep: true, below: true });
+    for (const l of B.glows) l.lamp = Lights.add(l.x, l.y, l.z, { r: l.r, power: l.power, color: l.color, keep: true, below: true });
+  },
+  leave() {
+    if (!this.on) return;
+    B.group.visible = false; hole.value.w = 0;
+    for (const o of away) o.visible = true; away = [];
+    gfx.sun.position.copy(B.sunAt); gfx.sun.target.position.set(0, 0, 0);
+    for (const f of [...B.flames, ...B.glows]) if (f.lamp) { f.lamp.dead = true; f.lamp = null; }
+  },
+  update(dt, p) {
+    B.t += dt; const t = B.t;
+    for (const f of B.flames) { if (Math.abs(f.x - p.x) + Math.abs(f.z - p.z) < 60) f.glow.material.opacity = f.k * (0.3 + (Math.sin(t * 13 + f.ph) * 0.14 + Math.sin(t * 23.7 + f.ph * 2) * 0.1) * 0.45); if (f.lamp) f.lamp.power = (0.85 + f.s * 0.5) * f.k; }
+    gfx.sun.target.position.set(p.x, p.y, p.z); gfx.sun.position.set(p.x - 38, p.y + 62, p.z + 24);
+  },
+  look(p, dt) { const c = gfx.camera; c.updateMatrixWorld(); sill.value = p.y + 1.3; _v.set(p.x, p.y + 0.9, p.z).applyMatrix4(c.matrixWorldInverse); hole.value.set(_v.x, _v.y, _v.z, damp(hole.value.w, 1.9, 6, dt)); },
+};
+
+function build() {
+  const B = { group: new THREE.Group(), flames: [], glows: [], t: 0 }, T = [performance.now()], tick = () => T.push(performance.now());
+  draw(); tick(); stuff = material();
+  grounds(B, pavements(gfx.quality === 'low' ? 512 : 1024)); tick();
+  layOut(B); tick(); stairs(B); columns(B); lamps(B); tick();
+  liquids(B); falls(B, landmarks(B, stuff)); pour(B); tick();
+  B.fires = FIRES.map((f) => { const o = makeBonfire(f.x, groundAt(f.x, f.z - 1.6), f.z, stuff); o.id = f.id; o.name = f.name; B.group.add(o.root); B.flames.push(o.flame); return o; });
+  B.caskets = CASKETS.map((c) => { const o = makeCasket(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff); o.id = c.id; B.group.add(o.root); return o; });
+  B.gates = GATES.map((c) => { const o = Object.assign(makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); B.group.add(o.root); return o; });
+  B.levers = LEVERS.map((c) => { const o = Object.assign(makeLever(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff), c); o.set(0); B.group.add(o.root); return o; });
+  B.lids = makeLids(stuff); B.lids.set(0); B.group.add(B.lids.root);
+  B.lift = makeLift(stuff); B.lift.position.set(0, byId.landing.y, 0); B.group.add(B.lift);
+  B.fire = standingFire(B.flames); for (const q of B.flames) q.k ??= 1; B.fire.place(); B.group.add(B.fire.mesh); B.fire.mesh.frustumCulled = false;
+  const rng = makeRng(3); for (const q of B.flames) { q.glow = glowSprite(q.s * 4.4, 0.3 * q.k, ACCENT.fire.mid); q.glow.position.set(q.x, q.y + 0.3, q.z); q.ph = rng() * 9; B.group.add(q.glow); }
+  B.group.visible = false; gfx.scene.add(B.group); tick();
+  B.took = T.slice(1).map((t, i) => Math.round(t - T[i]));
+  return B;
+}
+// Burnt rock where the lake of fire ends, and nothing else does.
+function shore(B) {
+  const rng = makeRng(77), rock = new Geo({ dye: 'basalt' }), at = []; rock.ico(1, 1, { s: [1, 0.8, 1], v: [0, 0.24] }); rock.warp((x, y, z, i, o) => { const k = 1 + 0.16 * Math.sin(x * 5 + z * 3) + 0.12 * Math.sin(y * 7 - x * 4); o[0] = x * k; o[1] = y * k; o[2] = z * k; });
+  const put = (x, z, r) => { if (floorAt(x, z) && groundAt(x, z) < LAVA_Y + 4) return; at.push(new THREE.Matrix4().compose(new THREE.Vector3(x, LAVA_Y - 0.3 + rng.range(-0.3, 0.7), z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rng() * 0.6, rng() * TAU, rng() * 0.6)), new THREE.Vector3(r, r * rng.range(0.8, 1.7), r))); };
+  for (let q = 62; q < 121; q += 1.5) { put(106.4 + rng.range(-1, 0.8), q, rng.range(1.2, 2.3)); if (q < 92) put(40 + rng.range(-1, 1), q, rng.range(1.2, 2.2)); else put(40 + rng.range(-1, 1), q, rng.range(1, 2)); }
+  for (let q = 40; q < 107; q += 1.5) if (q < 74 || q > 86) put(q, 119.6 + rng.range(-1, 0.6), rng.range(1.1, 2.1));
+  const m = new THREE.InstancedMesh(rock.build(), stuff, at.length); at.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere(); m.receiveShadow = true; B.group.add(m);
+}
+// The crucible, full, and what runs out of it into the lake.
+function pour(B) {
+  const P = B.pour, top = new THREE.Mesh(new THREE.CircleGeometry(3.12, 36).rotateX(-HALF), lavaMaterial(0.55, 3.2)); top.position.set(89, 32.6 - 0.3, 73); top.rotation.z = 0.1; B.group.add(top);
+  const h = P.y - LAVA_Y; for (const r of [0, HALF]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, h), pourMaterial()); m.position.set(P.x, P.y - h / 2, P.z); m.rotation.y = PI / 4 + r; B.group.add(m); }
+  B.glows.push({ x: 20.5, y: byId.last.y + 5, z: 147.5, r: 17, power: 1.1, color: GAZE.core });
+  B.glows.push({ x: P.x, y: LAVA_Y + 5, z: P.z, r: 16, power: 1.2, color: ACCENT.fire.light });
+}
+function falls(B, list) { for (const [x, y, z, w, h] of list) for (const r of [0, HALF]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), waterMaterial(2)); m.material.side = THREE.DoubleSide; m.position.set(x, y - h / 2, z); m.rotation.y = PI / 4 + r; B.group.add(m); } }
+function liquids(B) {
+  const plane = (x0, x1, z0, z1, y, mat) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-HALF), mat); m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); B.group.add(m); return m; };
+  for (const [a, b, c, d] of POOLS) plane(a, b, c, d, POOL_Y, waterMaterial(4));
+  plane(40, 106, 62, 119.4, LAVA_Y, lavaMaterial());
+  shore(B);
+  plane(-160, 320, -160, 340, -22, waterMaterial(3));
+}

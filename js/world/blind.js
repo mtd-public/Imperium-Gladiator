@@ -12,7 +12,8 @@ import { ACCENT } from '../config.js';
 import { clamp01, lerp, makeRng, TAU, damp } from '../core/util.js';
 import { painted, lensShape } from './arena.js';
 import { Pens } from './floortex.js';
-import { HEAD, U, standingFire, Lights } from '../core/sprites.js';
+import { waterMaterial as water } from './waters.js';
+import { standingFire, Lights } from '../core/sprites.js';
 
 const PI = Math.PI, HALF = PI / 2;
 
@@ -98,7 +99,7 @@ export function walk(e, dx, dz, air = false) {
 
 // ================================================================== what it is painted with
 // Straight courses of cut stone, broken into blocks of different lengths.
-function slab(rng, x0, x1, z0, z1, j) {
+export function slab(rng, x0, x1, z0, z1, j) {
   const w = () => rng.range(-0.03, 0.03), c = () => (rng.chance(0.3) ? rng.range(0.14, 0.4) : 0.06), [a, b, d, e] = [c(), c(), c(), c()], X0 = x0 + j, X1 = x1 - j, Z0 = z0 + j, Z1 = z1 - j, mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
   return [[X0 + a, Z0], [mx, Z0 + w()], [X1 - b, Z0], [X1, Z0 + b], [X1 + w(), mz], [X1, Z1 - d], [X1 - d, Z1], [mx, Z1 + w()], [X0 + e, Z1], [X0, Z1 - e], [X0 + w(), mz], [X0, Z0 + a]];
 }
@@ -222,7 +223,7 @@ function groundMesh(tex) {
 
 // ================================================================== what it is built of
 // Whatever stands between the eye and the gladiator opens: a round hole in the picture where they are.
-const hole = { value: new THREE.Vector4(0, 0, 0, 0) }, sill = { value: 0 };      // in the camera's space: where they are, and how wide. sill: only what is higher than this opens
+export const hole = { value: new THREE.Vector4(0, 0, 0, 0) }, sill = { value: 0 };      // in the camera's space: where they are, and how wide. sill: only what is higher than this opens
 let seen = null;                                                      // the material of everything that can be in the way
 function seeThrough() {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: MAT.gradient });
@@ -236,7 +237,7 @@ function seeThrough() {
 
 const DEEP = -26;                                                     // where whatever goes down is lost in the dark
 // The side of a floor that can be seen, in its own frame: along X, facing +Z, its top at y = 0. w: how long.
-function flank(g, rng, w, o = {}) {
+export function flank(g, rng, w, o = {}) {
   const down = o.down ?? 24;
   g.box(w, down, 0.5, { p: [0, -down / 2 - 0.02, -0.25], v: [0.0, 0.13], dye: 'spire' });
   // two courses of cut stone, and a lip of brass where the top begins
@@ -251,7 +252,7 @@ function flank(g, rng, w, o = {}) {
   }
 }
 // Stairs: every step a stone with a worn edge, between two sloping strings.
-function stair(g, rng, S) {
+export function stair(g, rng, S) {
   const len = Math.abs(S.b - S.a), n = Math.round(Math.abs(S.yb - S.ya) / 0.3), d = len / n, w = S.w[1] - S.w[0], mid = (S.w[0] + S.w[1]) / 2;
   const put = (u, y, across) => (S.x ? [u, y, across] : [across, y, u]);
   for (let i = 0; i < n; i++) {
@@ -272,7 +273,7 @@ function stair(g, rng, S) {
   }
 }
 // A lamp on a post at the foot of a stair. Returns where its fire burns.
-function lamp(g, x, y, z, h = 1.5) {
+export function lamp(g, x, y, z, h = 1.5) {
   g.cyl(0.3, 0.38, 0.26, 10, { p: [x, y + 0.13, z], v: [0.16, 0.4], dye: 'wall' });
   for (let k = 0; k < 4; k++) { g.cyl(0.17 - k * 0.012, 0.13, h / 4 - 0.05, 8, { p: [x, y + 0.26 + (k + 0.5) * (h / 4), z], v: [0.14, 0.42], dye: 'iron' }); g.cyl(0.2, 0.2, 0.06, 8, { p: [x, y + 0.26 + (k + 1) * (h / 4), z], v: 0.6, dye: 'brass' }); }
   g.cyl(0.42, 0.16, 0.24, 12, { p: [x, y + h + 0.4, z], v: [0.18, 0.5], dye: 'brass' }); g.cyl(0.36, 0.36, 0.05, 12, { p: [x, y + h + 0.52, z], v: 0.05, dye: 'spire' });
@@ -281,7 +282,7 @@ function lamp(g, x, y, z, h = 1.5) {
 
 // A stretch of the great wall, in its own frame: along X, facing +Z, standing on y = 0. o: H how high, gaps: [[x, halfWidth], ...]
 // where something opens in it, ribs: every so many metres one that bends out over the hall.
-function wall(g, rng, w, o = {}) {
+export function wall(g, rng, w, o = {}) {
   const H = o.H ?? 21, gaps = o.gaps || [], free = (x, r) => gaps.every(([c, h]) => Math.abs(x - c) > h + r);
   for (const [a, b, v0, v1] of [[0, 0.42, 0.3, 0.13], [0.42, 1, 0.13, 0]]) g.box(w, H * (b - a), 0.9, { p: [0, H * (a + b) / 2, -0.62], v: [v0, v1], dye: 'wall', ink: 0 });
   // the foot: heavy blocks, no two alike
@@ -292,6 +293,7 @@ function wall(g, rng, w, o = {}) {
   for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * w, r = 0.2 + ((i * 7) % 5) * 0.035; if (!free(x, r)) continue; const top = H * (0.74 + ((i * 11) % 7) * 0.035); g.cyl(r * 0.9, r, top, 7, { p: [x, top / 2 + 0.4, -0.16], v: [0.38, 0.0], dye: i % 4 === 0 ? 'iron' : i % 4 === 2 ? 'wall' : 'spire', ink: 0.7 }); }
   for (const y of [3.1, 7.4]) { let a = -w / 2; for (const [c, h] of [...gaps, [w / 2 + 99, 99]]) { const b = Math.min(w / 2, c - h); if (b - a > 0.4 && (y < 7 || !o.low)) { g.box(b - a, 0.34, 0.34, { p: [(a + b) / 2, y, 0.06], v: y < 5 ? 0.3 : 0.16, dye: 'wall' }); g.box(b - a, 0.08, 0.4, { p: [(a + b) / 2, y + 0.2, 0.06], v: y < 5 ? 0.5 : 0.24, dye: 'brass' }); } a = c + h; } }
   // the ribs: up the wall, and over the hall into the dark
+  if (o.ribs === 0) return;
   const m = Math.max(1, Math.round(w / (o.ribs ?? 5.4)));
   for (let i = 0; i <= m; i++) {
     const x = (i / m - 0.5) * w; if (!free(x, 0.5)) continue;
@@ -508,33 +510,6 @@ function corners(g, B, rng) {
 }
 
 // ================================================================== light and water
-const WATER_V = /* glsl */`varying vec2 vU; varying vec3 vP; void main() { vU = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-// kind 0: the Well, rings run out from where the drops fall. 1: the runnel. 2: the fall off the edge. 3: the black water far below
-function water(kind) {
-  const u = { ...U, uColour: gfx.colour, uDrop: { value: 9 } };
-  return new THREE.ShaderMaterial({
-    uniforms: u, transparent: kind === 2, depthWrite: kind !== 2, vertexShader: WATER_V,
-    fragmentShader: /* glsl */`${HEAD}
-varying vec2 vU; varying vec3 vP; uniform float uColour, uDrop;
-const vec3 HOT = vec3(0.80, 1.0, 0.92), LIT = vec3(0.30, 0.80, 0.68), MID = vec3(0.045, 0.40, 0.36), LOW = vec3(0.004, 0.105, 0.125);
-void main() {
-  float a = 1.0, h; vec3 col;
-${kind === 0 ? `
-  float r = length(vP.xz); vec2 q = vP.xz * 0.11; float n = texture2D(uNoise, q + uTime * 0.013).r + texture2D(uNoise, q * 1.9 - uTime * 0.021).b - 1.0;
-  float ring = r - uDrop * 1.9, w = exp(-uDrop * 0.75) * smoothstep(0.5, 0.05, abs(ring)) + exp(-uDrop * 0.9) * smoothstep(0.35, 0.05, abs(ring + 0.75)) * 0.8;
-  h = 0.62 - r * 0.13 + n * 0.55 + w * 0.95;
-  float web = 1.0 - abs(texture2D(uNoise, q * 1.3 + n * 0.05 - uTime * 0.009).g - 0.5) * 2.0; h += smoothstep(0.86, 0.97, web) * 0.22;` : kind === 1 ? `
-  float n = texture2D(uNoise, vec2(vU.x * 0.9 - uTime * 0.07, vU.y * 0.16)).r; h = 0.22 + n * 0.62 - abs(vU.y - 0.5) * 0.7;` : kind === 2 ? `
-  float n = texture2D(uNoise, vec2(vU.x * 0.35, vU.y * 0.62 + uTime * 0.42)).r, m = texture2D(uNoise, vec2(vU.x * 0.9 + 0.3, vU.y * 1.3 + uTime * 0.6)).b;
-  h = 0.25 + n * 0.5 + m * 0.35 - abs(vU.x - 0.5) * 0.9; a = smoothstep(0.02, 0.75, vU.y) * ramp(0.12, 0.5 - abs(vU.x - 0.5) + (n - 0.5) * 0.24);` : `
-  vec2 q = vP.xz * 0.022; float n = texture2D(uNoise, q + uTime * 0.004).r, m = 1.0 - abs(texture2D(uNoise, q * 2.6 - uTime * 0.006).g - 0.5) * 2.0;
-  float pool = exp(-length(vP.xz - vec2(9.5, 9.5)) * 0.12); h = n * 0.16 + smoothstep(0.955, 0.998, m) * (0.05 + pool * 0.5) + pool * 0.26 - 0.05;`}
-  col = mix(mix(mix(${kind === 3 ? 'vec3(0.0007, 0.0013, 0.0042)' : 'LOW'}, MID * ${kind === 3 ? '0.34' : '1.0'}, ramp(0.26, h)), LIT, ramp(0.62, h)), HOT, ramp(0.98, h));
-  if (uColour < 0.5) col = vec3(dot(col, vec3(0.2126, 0.7152, 0.0722)));
-  gl_FragColor = vec4(col, a * ${kind === 2 ? '0.9' : kind === 3 ? '1.0' : 'uOwn'});
-  #include <colorspace_fragment>
-}` });
-}
 function waters(B) {
   const disc = new THREE.CircleGeometry(3.35, 48).rotateX(-HALF), pool = new THREE.Mesh(disc, water(0)); pool.position.y = 0.52; B.group.add(pool); B.pool = pool;
   const run = new THREE.Mesh(new THREE.PlaneGeometry(9.0, 0.92).rotateX(-HALF), water(1)); run.position.set(8.05 * Math.SQRT1_2, 0.03, 8.05 * Math.SQRT1_2); run.rotation.y = -PI / 4; B.group.add(run);

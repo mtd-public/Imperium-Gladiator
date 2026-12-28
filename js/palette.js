@@ -101,6 +101,12 @@ export const MOODS = {
   gore:   { shade: 0x40103c, light: 0xf6bcb2, k: 1.05, sky: 0x220c20, far: 0x9a4656, land: 0x44202e, haze: 0x4a2444, rim: 0xffd2c0 },                  // the inside of a throat
   throne: { shade: 0x123040, light: 0xffd68c, k: 0.75, sky: 0x122630, far: 0xd49a4c, land: 0x5a3e30, haze: 0x3c3c30, rim: 0xffe2a0 },                 // gold in the dark
   blind:  { shade: 0x0a3150, light: 0xf6dcb4, k: 0.40, sky: 0x02040d, far: 0xe0a070, land: 0x5b4148, haze: 0x1c3a46, rim: 0xd2f4e8 },                 // under the arena, where the Eye cannot see: lamplight and deep water
+  // the five places of the Gyre
+  cistern: { shade: 0x063a48, light: 0xd6ecd0, k: 0.42, sky: 0x01050a, far: 0x6fc0b0, land: 0x24505a, haze: 0x0e4450, rim: 0xc8fff0 },
+  ribs:    { shade: 0x2a2358, light: 0xffd9a0, k: 0.40, sky: 0x060409, far: 0xe0a070, land: 0x6a4a48, haze: 0x3a2440, rim: 0xffe6c0 },
+  foundry: { shade: 0x3a1434, light: 0xffc890, k: 0.44, sky: 0x080304, far: 0xff8a4a, land: 0x5a2a28, haze: 0x5a1c1a, rim: 0xffc48a },
+  warren:  { shade: 0x2c1460, light: 0xf0d2c0, k: 0.44, sky: 0x050209, far: 0xb080e0, land: 0x46305a, haze: 0x341a58, rim: 0xe2c8ff },
+  root:    { shade: 0x0c1c58, light: 0xffe0a8, k: 0.46, sky: 0x020309, far: 0x6fa8e0, land: 0x2a3c66, haze: 0x122058, rim: 0xffe9b8 },
   wrath:  { sky: 0x120222, far: 0x7c2440, land: 0x2c0a26, haze: 0x3a0e2c, rim: 0xffd27a },                                                            // only the air: the rest is printed in `wine` and `bane`
 };
 

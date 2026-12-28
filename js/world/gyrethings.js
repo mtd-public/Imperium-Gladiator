@@ -1,0 +1,177 @@
+// What stands in the Gyre and nowhere else: its fires, caskets, gates and levers, the lift, and the one great thing each of
+// its five places is known by.
+
+import { THREE, Geo, MAT } from '../core/gfx.js';
+import { ACCENT } from '../config.js';
+import { clamp01, lerp, makeRng, smooth, TAU } from '../core/util.js';
+import { lensShape } from './arena.js';
+import { byId, groundAt } from './gyremap.js';
+
+const PI = Math.PI, HALF = PI / 2;
+export const GAZE = { hot: 0xdcf6ff, core: 0x7cc4f0, mid: 0x2f7fc8, deep: 0x174a98 };           // the light in the Eye: colder and bluer than anything else down there
+const cached = {}, once = (key, fn) => (cached[key] ??= fn());
+const chain = (g, x, y0, y1, z, r = 0.13, v = 0.34) => { const n = Math.ceil((y1 - y0) / (r * 2.3)); for (let i = 0; i < n; i++) g.torus(r, r * 0.34, 4, 8, { p: [x, y0 + (i + 0.5) * r * 2.3, z], r: [0, i % 2 ? HALF : 0, 0], s: [0.72, 1.32, 1], v: v * Math.max(0.08, 1 - (i / n) ** 1.5), dye: 'iron' }); };
+
+// ---------------------------------------------------------------- the fires
+// A ring of iron leaves, closed over the embers like a seed. Whoever kneels before it opens it, and it burns until the turn ends.
+const LEAVES = 7;
+export function makeBonfire(x, y, z, stuff) {
+  const leaf = once('leaf', () => {
+    const g = new Geo({ dye: 'iron' });
+    g.sweep([[0, 0, 0], [0, 0.42, 0.17], [0, 0.95, 0.19], [0, 1.38, 0.02], [0, 1.66, -0.28], [0, 1.74, -0.5]], (t) => 0.215 * (0.55 + 1.5 * t * (1 - t) * 1.6) * (1 - t ** 3) + 0.02, { sides: 8, flat: [1, 0.42], v: (t) => 0.3 + 0.3 * t, up: [1, 0, 0], capB: true });
+    g.sweep([[0, 0.02, 0.09], [0, 0.42, 0.27], [0, 0.95, 0.285], [0, 1.38, 0.1], [0, 1.7, -0.3]], (t) => 0.05 * (1 - t * 0.7), { sides: 5, v: 0.62, dye: 'brass', ink: 0.6 });
+    return g.build();
+  });
+  const bed = once('bed', () => {
+    const g = new Geo({ dye: 'wall' }), rng = makeRng(8);
+    g.cyl(1.55, 1.7, 0.16, 28, { p: [0, 0.07, 0], v: [0.16, 0.44], dye: 'spire' }); g.torus(1.5, 0.075, 6, 36, { p: [0, 0.16, 0], r: [HALF, 0, 0], v: 0.62, dye: 'brass' });
+    g.cyl(1.0, 1.16, 0.2, 24, { p: [0, 0.24, 0], v: [0.14, 0.38], dye: 'iron' }); g.torus(0.98, 0.07, 6, 30, { p: [0, 0.35, 0], r: [HALF, 0, 0], v: 0.56, dye: 'brass' });
+    for (let i = 0; i < 26; i++) { const a = rng() * TAU, r = Math.sqrt(rng()) * 0.74; g.ico(rng.range(0.09, 0.2), 0, { p: [Math.cos(a) * r, 0.36 + rng() * 0.1 + (0.74 - r) * 0.2, Math.sin(a) * r], r: [rng() * 6, rng() * 6, 0], v: rng.range(0.1, 0.3), dye: 'basalt' }); }
+    return g.build();
+  });
+  const root = new THREE.Group(); root.position.set(x, y, z);
+  const b = new THREE.Mesh(bed, stuff); b.castShadow = b.receiveShadow = true; root.add(b);
+  const coal = once('coal', () => { const g = new Geo({ ink: 0 }), rng = makeRng(4); for (let i = 0; i < 22; i++) { const a = rng() * TAU, r = Math.sqrt(rng()) * 0.62; g.ico(rng.range(0.05, 0.12), 0, { p: [Math.cos(a) * r, 0.42 + (0.62 - r) * 0.24, Math.sin(a) * r], c: [ACCENT.fire.deep, ACCENT.fire.mid] }); } return g.build(); });
+  const c = new THREE.Mesh(coal, MAT.toon); c.scale.y = 0.4; root.add(c);
+  const leaves = []; for (let i = 0; i < LEAVES; i++) { const p = new THREE.Group(), m = new THREE.Mesh(leaf, stuff), a = (i / LEAVES) * TAU + 0.3; p.position.set(Math.cos(a) * 0.9, 0.3, Math.sin(a) * 0.9); p.rotation.y = HALF - a; m.castShadow = m.receiveShadow = true; p.add(m); root.add(p); leaves.push(m); }
+  const o = { x, y, z, root, k: 0, want: 0, flame: { x, y: y + 0.42, z, s: 0.95, k: 0 }, set(k) { this.k = k; const e = smooth(k); leaves.forEach((m, i) => { m.rotation.x = lerp(-0.06, 0.62 + (i % 2) * 0.16, e); }); c.visible = true; c.scale.y = lerp(0.25, 1, e); this.flame.k = 0.02 + 0.98 * e; } };
+  o.set(0); return o;
+}
+
+// ---------------------------------------------------------------- the caskets
+export function makeCasket(x, y, z, yaw, stuff, kind = 'epic') {
+  const L = 1.5, D = 0.86, relic = kind === 'relic';
+  const box = once('casket', () => {
+    const g = new Geo({ dye: 'iron' });
+    g.box(L + 0.3, 0.14, D + 0.3, { p: [0, 0.07, 0], v: [0.12, 0.34], dye: 'spire' });
+    g.sweep([[-L / 2, 0.42, 0], [L / 2, 0.42, 0]], 0.5, { sides: 20, sq: 0.42, flat: [0.62, 0.86], v: 0.4, dye: 'spire', capA: true, capB: true });
+    for (const s of [-0.62, 0, 0.62]) g.box(0.12, 0.62, D + 0.08, { p: [s, 0.42, 0], v: [0.3, 0.62], dye: 'brass' });
+    for (const s of [-1, 1]) g.torus(0.13, 0.035, 5, 12, { p: [s * (L / 2 + 0.05), 0.46, 0], r: [0, HALF, 0], v: 0.5, dye: 'brass' });
+    return g.build();
+  });
+  const lid = once('lid', () => {
+    const g = new Geo({ dye: 'iron' });                                    // hinged along its back edge
+    g.sweep([[-L / 2 - 0.06, 0.0, D / 2], [L / 2 + 0.06, 0.0, D / 2]], 0.5, { sides: 20, sq: 0.7, flat: [0.44, 0.92], v: 0.46, dye: 'spire', capA: true, capB: true });
+    for (const s of [-0.62, 0, 0.62]) g.torus(0.45, 0.055, 5, 16, { p: [s, -0.02, D / 2], r: [0, HALF, 0], s: [1.04, 0.54, 1], v: 0.6, dye: 'brass' }, PI);
+    g.extrude(lensShape(0.46, 0.2), 0.06, { p: [0, 0.02, D + 0.0], c: [ACCENT.gold.core, ACCENT.gold.hot], ink: 0.5 }, 'lidEye');
+    return g.build();
+  });
+  const root = new THREE.Group(), hinge = new THREE.Group(), a = new THREE.Mesh(box, stuff), b = new THREE.Mesh(lid, stuff);
+  a.castShadow = a.receiveShadow = b.castShadow = b.receiveShadow = true; hinge.position.set(0, 0.76, -D / 2); hinge.add(b); root.add(a, hinge); root.position.set(x, y, z); root.rotation.y = yaw;
+  if (relic) root.scale.setScalar(1.12);
+  return { x, y, z, yaw, root, k: 0, set(k) { this.k = k; hinge.rotation.x = -1.9 * smooth(k); } };
+}
+
+// ---------------------------------------------------------------- gates and levers
+// Bronze blades from the ground up, close beside each other. They sink.
+export function makeGate(x, y, z, axis, half, stuff) {
+  const g = new Geo({ dye: 'iron' }), n = Math.round(half * 2 / 0.46);
+  for (let i = 0; i < n; i++) { const u = ((i + 0.5) / n - 0.5) * half * 2, big = i % 2; g.sweep([[u, -0.3, 0], [u, 1.4, 0], [u, 2.6 + big * 0.3, 0], [u, 3.3 + big * 0.36, 0]], (t) => (t < 0.7 ? 0.2 : 0.2 * (1 - t) / 0.3 + 0.015), { sides: 6, flat: [1, 0.5], up: [1, 0, 0], v: (t) => 0.24 + 0.32 * t, dye: big ? 'iron' : 'brass' }); }
+  for (const h of [0.6, 1.9]) g.box(half * 2 + 0.2, 0.2, 0.24, { p: [0, h, 0], v: [0.34, 0.56], dye: 'brass' });
+  const m = g.mesh(stuff); m.position.set(x, y, z); m.rotation.y = axis === 'x' ? HALF : 0;
+  return { x, z, axis, half, root: m, k: 0, set(k) { this.k = k; m.position.y = y - 3.8 * smooth(k); m.visible = k < 0.999; } };
+}
+export function makeLever(x, y, z, yaw, stuff) {
+  const base = once('leverbase', () => { const g = new Geo({ dye: 'iron' }); g.cyl(0.42, 0.5, 0.2, 14, { p: [0, 0.1, 0], v: [0.14, 0.4], dye: 'spire' }); g.box(0.42, 0.7, 0.3, { p: [0, 0.5, 0], v: [0.24, 0.5] }); g.torus(0.3, 0.06, 6, 20, { p: [0, 0.86, 0], r: [0, HALF, 0], v: 0.6, dye: 'brass' }); return g.build(); });
+  const arm = once('leverarm', () => { const g = new Geo({ dye: 'iron' }); g.seg([0, 0, 0], [0, 0.95, 0], 0.055, 0.045, 7, { v: 0.5 }); g.sph(0.14, 10, 8, { p: [0, 1.02, 0], c: [ACCENT.gold.mid, ACCENT.gold.core], ink: 0.8 }); return g.build(); });
+  const root = new THREE.Group(), a = new THREE.Mesh(base, stuff), b = new THREE.Mesh(arm, stuff); a.castShadow = b.castShadow = true; b.position.y = 0.86; root.add(a, b); root.position.set(x, y, z); root.rotation.y = yaw;
+  return { x, y, z, root, k: 0, set(k) { this.k = k; b.rotation.x = lerp(-0.7, 0.7, smooth(k)); } };
+}
+
+// ---------------------------------------------------------------- the lift
+export const LIFT_R = 2.15;
+export function makeLift(stuff, up = 34) {
+  const g = new Geo({ dye: 'iron' });
+  g.cyl(LIFT_R, LIFT_R * 0.94, 0.2, 30, { p: [0, 0.03, 0], v: [0.12, 0.42], dye: 'spire' }); g.torus(LIFT_R - 0.05, 0.09, 6, 40, { p: [0, 0.12, 0], r: [HALF, 0, 0], v: 0.62, dye: 'brass' });
+  for (const r of [0.7, 1.35]) g.torus(r, 0.04, 5, 32, { p: [0, 0.13, 0], r: [HALF, 0, 0], v: 0.52, dye: 'brass', ink: 0 });
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; g.box(0.62, 0.05, 0.1, { p: [Math.cos(a) * 1.02, 0.125, Math.sin(a) * 1.02], r: [0, -a, 0], v: 0.36, dye: 'brass', ink: 0 }); }
+  for (const a of [PI * 1.25, PI * 0.72, PI * 1.78]) { const c = Math.cos(a), s = Math.sin(a), r = LIFT_R - 0.18; g.cyl(0.15, 0.2, 0.5, 8, { p: [c * r, 0.32, s * r], v: [0.2, 0.5] }); chain(g, c * r, 0.5, up, s * r, 0.13, 0.4); }
+  const m = g.mesh(stuff); m.userData.lift = true; return m;
+}
+
+// ================================================================ the great things
+export function landmarks(B, stuff) {
+  const parts = Array.from({ length: 5 }, () => new Geo({ dye: 'wall' })), water = [];
+  const [cis, rib, fou, war, roo] = parts, rng = makeRng(61);
+
+  { // the Cistern: the wheel of the sluice, and two pipes that have run into the pools for as long as anyone knows
+    const y = groundAt(26, 56), X = 17.1, Z = 56, H = y + 4.1;
+    cis.at([X, H, Z], [0, HALF, 0], (g) => {
+      g.torus(2.55, 0.24, 8, 48, { v: 0.52, dye: 'brass' }); g.torus(2.05, 0.09, 6, 40, { p: [0, 0, 0.06], v: 0.4, dye: 'verdigris' }); g.torus(0.62, 0.2, 7, 24, { v: 0.58, dye: 'brass' });
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.2, c = Math.cos(a), s = Math.sin(a); g.seg([c * 0.6, s * 0.6, 0], [c * 2.5, s * 2.5, 0], 0.15, 0.1, 7, { v: 0.44, dye: 'verdigris' }); g.sph(0.2, 8, 6, { p: [c * 2.78, s * 2.78, 0], v: 0.6, dye: 'brass' }); }
+      g.cyl(0.42, 0.42, 1.5, 14, { p: [0, 0, -0.5], r: [HALF, 0, 0], v: 0.3, dye: 'iron' }); g.sph(0.4, 12, 8, { p: [0, 0, 0.2], s: [1, 1, 0.7], v: 0.66, dye: 'brass' });
+    });
+    for (const [x, d] of [[13.4, 6.6], [27.2, 7.2]]) {
+      const P = [[x, 45.6, 13.2], [x, 45.7, 15.4], [x, 45.6, 14 + d - 1.2], [x, 45.2, 14 + d - 0.2], [x, 44.4, 14 + d]];
+      cis.sweep(P, 0.62, { sides: 14, v: (t) => 0.2 + 0.26 * t, dye: 'verdigris' }); cis.torus(0.66, 0.14, 7, 20, { p: [x, 44.4, 14 + d], r: [HALF, 0, 0], v: 0.6, dye: 'brass' }); cis.cyl(0.55, 0.55, 0.06, 14, { p: [x, 44.42, 14 + d], v: 0.03, dye: 'spire', ink: 0 });
+      for (const q of [0.3, 0.62]) cis.torus(0.68, 0.11, 6, 18, { p: [x, 45.66, lerp(14, 14 + d, q)], v: 0.5, dye: 'brass' });
+      water.push([x, 44.3, 14 + d, 0.92, 4.95]);
+    }
+  }
+  { // the Rib Road: one goes in by the mouth. A ring of teeth about the door, and behind it another
+    const y = groundAt(50, 56), Z = 56;
+    rib.at([42.5, y + 1.7, Z], [0, HALF, 0], (g) => {
+      for (const [R, w, z, n, l] of [[4.35, 0.62, 0, 27, 1.05], [5.2, 0.5, -0.5, 33, 0]]) {
+        g.torus(R, w, 9, 54, { p: [0, 0, z], v: l ? 0.62 : 0.44, dye: 'bone' });
+        for (let i = 0; i < n && l; i++) { const a = (i / n) * TAU, c = Math.cos(a), s = Math.sin(a); if (R * s < -2.4) continue; const k = l * (i % 3 ? 0.72 : 1.2), z1 = i % 2 ? 0.5 : 0.1; g.sweep([[c * (R - 0.3), s * (R - 0.3), z1], [c * (R - 0.3 - k * 0.5), s * (R - 0.3 - k * 0.5), z1 + 0.3], [c * (R - 0.3 - k), s * (R - 0.3 - k), z1 + 0.28]], (t) => 0.2 * (1 - t) + 0.015, { sides: 7, v: (t) => 0.6 + 0.24 * t, dye: 'chalk' }); }
+      }
+      for (let i = 0; i < 9; i++) { const a = -0.35 + (i / 8) * (PI + 0.7), c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 4.7, s * 4.7, -0.1], [c * 5.9, s * 5.9, 0.5], [c * 6.9, s * 6.9, 0.2], [c * 7.8, s * 7.8, -0.7]], (t) => 0.42 * (1 - t) + 0.05, { sides: 8, v: 0.5, dye: 'bone', capB: true }); }
+    });
+    // what the great beast of the Boneyard has left
+    for (let i = 0; i < 46; i++) { const a = rng.range(PI * 0.95, PI * 1.62), r = rng.range(10.6, 13.4), x = 120 + Math.cos(a) * r, z = 56 + Math.sin(a) * r, l = rng.range(0.6, 1.7), b = rng() * TAU, h = rng.range(0.05, 0.5); if (Math.abs(z - 56) < 4 || Math.abs(x - 120) < 4.5) continue; rib.seg([x - Math.cos(b) * l / 2, 31.55 + h, z - Math.sin(b) * l / 2], [x + Math.cos(b) * l / 2, 31.6 + h * 0.4, z + Math.sin(b) * l / 2], 0.09, 0.07, 6, { v: rng.range(0.44, 0.7), dye: 'bone' }); }
+  }
+  { // the Foundry: the crucible, that has been pouring ever since; and moulds for blades no hand could lift
+    const cx = 89, cz = 73, top = 32.6;
+    fou.at([cx, top, cz], [0, 0.6, 0.1], (g) => {
+      g.shell((u, a) => { const r = 3.3 * Math.sqrt(1 - (1 - u) ** 2.6 * 0.86); return [Math.cos(a) * r, -5.4 + u * 5.4, Math.sin(a) * r]; }, [0, 0.06, 0.16, 0.32, 0.55, 0.8, 1], 30, { v: [0.1, 0.4], dye: 'basalt' });
+      for (const q of [-0.1, -2.2]) g.torus(3.34, 0.2, 7, 44, { p: [0, q, 0], r: [HALF, 0, 0], v: 0.5, dye: 'brass' });
+      for (const s of [-1, 1]) { g.cyl(0.5, 0.5, 0.9, 12, { p: [s * 3.5, -1.2, 0], r: [0, 0, HALF], v: 0.46, dye: 'iron' }); chain(g, s * 3.7, -0.9, 20, 0, 0.32, 0.4); }
+      g.box(1.5, 0.5, 1.3, { p: [0, -0.35, 3.5], r: [0.35, 0, 0], v: 0.3, dye: 'basalt' });
+    });
+    B.pour = { x: cx + Math.sin(0.6) * 4.0, y: top - 0.5, z: cz + Math.cos(0.6) * 4.0 };
+    // the mould of a sword
+    fou.at([50.9, byId.mould.y, 82.8], [-0.12, 0.78, 0], (g) => {
+      g.box(3.7, 7.2, 0.7, { p: [0, 3.5, 0], v: [0.12, 0.4], dye: 'basalt' }); for (const s of [-1, 1]) g.box(0.24, 7.3, 0.84, { p: [s * 1.8, 3.5, 0], v: [0.24, 0.52], dye: 'brass' });
+      const E = { c: [ACCENT.fire.deep, ACCENT.fire.core], ink: 0 }, S = new THREE.Shape(); S.moveTo(-0.42, 4.5); S.bezierCurveTo(-0.55, 3.2, -0.62, 1.8, 0.24, 0.35); S.bezierCurveTo(0.72, 1.4, 0.6, 2.6, 0.3, 4.5); S.lineTo(1.0, 4.62); S.lineTo(1.12, 4.95); S.lineTo(0.16, 4.86); S.lineTo(0.2, 6.2); S.lineTo(-0.2, 6.2); S.lineTo(-0.16, 4.8); S.closePath(); g.extrude(S, 0.1, { p: [0, 0.2, 0.31], ...E }, 'mould');
+    });
+    // blades hung to cool over the casting hall
+    for (let i = 0; i < 4; i++) { const x = 70 + i * 2.7 + (i > 1 ? 11 : 0), y = groundAt(80, 130) + 4.3 + (i % 2) * 0.8; fou.at([x, y, 121.7], [0.06, 0, 0], (g) => { g.extrude(lensShape(6, 0.95), 0.14, { p: [0, 3, -0.07], r: [0, 0, HALF], v: [0.62, 0.34], dye: 'iron' }, 'hung'); g.box(1.3, 0.26, 0.4, { p: [0, 6.0, 0], v: 0.5, dye: 'brass' }); chain(g, 0, 6.1, 12, 0, 0.16, 0.3); }); }
+  }
+  { // the Warren: what is kept in the larder, and what lies in the well
+    const y = groundAt(138, 106);
+    for (let i = 0; i < 6; i++) { const a = PI * (0.94 + i * 0.13), r = 4.9, x = 138 + Math.cos(a) * r, z = 106.6 + Math.sin(a) * r, h = y + 1.5 + (i % 3) * 0.7, k = 1 + (i % 2) * 0.22; war.sph(0.62 * k, 14, 12, { p: [x, h, z], s: [0.9, 1.9, 0.9], v: [0.3, 0.6], dye: 'husk' }); for (let q = 0; q < 6; q++) war.torus(0.57 * k * Math.sqrt(1 - ((q - 2.5) / 3.4) ** 2), 0.06, 5, 16, { p: [x, h + (q - 2.5) * 0.36 * k, z], r: [HALF + (q % 2 ? 0.2 : -0.2), 0, 0.1], v: 0.62, dye: 'rag' }); war.sweep([[x, h + 1.05 * k, z], [x + 0.1, h + 4, z - 0.2], [x - 0.3, h + 9, z - 0.8]], 0.075, { sides: 5, v: (t) => 0.55 * (1 - t), dye: 'rag' }); war.extrude(lensShape(1.1, 0.24), 0.06, { p: [x + 0.4, h, z + 0.42], r: [0, 0.78, HALF], c: [ACCENT.brood.deep, ACCENT.brood.mid], ink: 0 }, 'coc'); }
+    const Y = groundAt(155, 157); for (let i = 0; i < 19; i++) { const x = rng.range(151.8, 157.2), z = rng.range(153.8, 160.2), r = rng.range(0.26, 0.5); if (Math.hypot(x - 154.6, z - 157) < 1.7) continue; war.sph(r, 12, 9, { p: [x, Y + r * 0.8, z], s: [1, 1.25, 1], c: [ACCENT.brood.deep, ACCENT.brood.core], ink: 0.7 }); war.torus(r * 0.9, r * 0.24, 6, 14, { p: [x, Y + 0.06, z], r: [HALF, 0, 0], v: 0.4, dye: 'husk' }); }
+  }
+  { // the Root: where the Eye comes down through the roof into the ground, and drinks
+    const c = [30, groundAt(30, 157), 157], w = 18.2, a0 = PI * 1.25, X = c[0] + Math.cos(a0) * (w - 0.5), Z = c[2] + Math.sin(a0) * (w - 0.5);
+    roo.at([X, c[1], Z], [0, HALF - a0 + PI, 0], (g) => {
+      // about the last gate
+      g.box(11.5, 13, 0.4, { p: [0, 6.4, -0.5], v: 0.03, dye: 'spire', ink: 0 });
+      g.torus(4.4, 0.34, 9, 60, { p: [0, 3.5, 0.9], s: [1, 0.76, 1], v: 0.6, dye: 'brass' }); g.torus(5.1, 0.24, 8, 60, { p: [0, 3.5, 0.6], s: [1, 0.79, 1], v: 0.4, dye: 'iron' });
+      // a trunk of pipes as thick as a tower comes down on the lens, parts, and goes round it into the floor
+      const bend = (q) => [[q * 0.42, 25, 5.4], [q * 0.44, 19, 3.1], [q * 0.5, 14, 1.7], [q * 0.62, 10.6, 1.2]];
+      for (let i = 0; i < 13; i++) {
+        const q = i - 6, a = Math.abs(q), s = Math.sign(q) || (i % 2 ? 1 : -1), n = (i * 5) % 7, wide = 3.6 + a * 0.62, low = 0.5 + ((i * 3) % 5) * 0.34, far = wide + 1.2 + a * 0.75 + (n % 3) * 0.7;
+        if (!q) { g.sweep([...bend(0), [0, 8.6, 1.3], [0, 7.5, 1.1]], (t) => 0.6 - 0.1 * t, { sides: 10, v: (t) => 0.06 + 0.36 * t, dye: 'iron' }); continue; }
+        g.loft([...bend(q).map((v, k) => [...v, 0.5 + (n % 3) * 0.09 + k * 0.02]), [s * wide * 0.62, 8.7 - a * 0.1, 1.25, 0.56], [s * wide * 1.02, 6.6 - a * 0.22, 1.2 + (n % 2) * 0.3, 0.52], [s * wide * 1.18, 4.0 - a * 0.1, 1.1 + a * 0.12, 0.46], [s * far, 1.5 + low * 0.5, 1.3 + a * 0.34, 0.44], [s * (far + 1.3), low * 0.3, 2.4 + a * 0.5, 0.34], [s * (far + 2.2 + n * 0.12), -0.3, 3.6 + a * 0.5, 0.16]], { sides: 9, n: 26, v: (t) => 0.08 + 0.54 * Math.min(1, t * 1.6) + 0.07 * (i % 2), dye: a % 3 === 1 ? 'brass' : 'iron' });
+      }
+      for (const [y, z, r] of [[12.2, 1.4, 3.3], [15.4, 2.1, 3.0], [18.8, 3.1, 2.8]]) g.torus(r, 0.3, 7, 36, { p: [0, y, z - 0.6], r: [HALF - 0.25, 0, 0], s: [1, 0.5, 1], v: 0.4 - (y - 12) * 0.03, dye: 'brass' });
+      for (const q of [-3.5, -1.5, 0.5, 2.5]) g.sweep([...bend(q), [q * 0.7, 8.9, 1.5]].map(([x, y, z]) => [x, y, z + 0.6]), (t) => 0.13 + 0.05 * Math.sin(t * 9 + q), { sides: 6, c: [GAZE.deep, GAZE.core], ink: 0 });
+    });
+    // its floor: rings of bronze let into the stone
+    for (const [r, t] of [[2.4, 0.12], [2.8, 0.05], [7.2, 0.08], [12.4, 0.12], [12.9, 0.05]]) roo.torus(r, t, 4, 96, { p: [c[0], c[1] + 0.01, c[2]], r: [HALF, 0, 0], s: [1, 1, 0.35], v: 0.56, dye: 'brass', ink: 0 });
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU, l = i % 2 ? 1.6 : 4.0; roo.box(l, 0.05, 0.12, { p: [c[0] + Math.cos(a) * (12.3 - l / 2), c[1] + 0.01, c[2] + Math.sin(a) * (12.3 - l / 2)], r: [0, -a, 0], v: 0.5, dye: 'brass', ink: 0 }); }
+  }
+  for (const g of parts) { const m = g.mesh(stuff); B.group.add(m); }
+  return water;
+}
+
+// The two lids of the last gate: shut until the First Victor has fallen.
+export function makeLids(stuff) {
+  const a0 = PI * 1.25, w = 18.2 - 0.5, x = 30 + Math.cos(a0) * w, z = 157 + Math.sin(a0) * w, y = groundAt(30, 157), root = new THREE.Group(); root.position.set(x, y, z); root.rotation.y = HALF - a0 + PI;
+  const lid = (s) => { const g = new Geo({ dye: 'iron' }), N = 13; for (let i = 0; i < N; i++) { const u = ((i + 0.5) / N) * 2 - 1, h = 3.35 * Math.sqrt(Math.max(0, 1 - u * u)); if (h < 0.4) continue; g.sweep([[u * 4.35, 0, 0.5], [u * 4.35, s * h * 0.55, 0.42], [u * 4.3, s * h, 0]], (t) => 0.36 - 0.06 * t, { sides: 7, v: (t) => (s > 0 ? 0.3 + 0.24 * t : 0.5 - 0.26 * t), dye: i % 3 ? 'iron' : 'brass' }); } g.sweep([[-4.3, 0, 0.3], [-2, s * 0.06, 0.72], [0, s * 0.08, 0.84], [2, s * 0.06, 0.72], [4.3, 0, 0.3]], 0.15, { sides: 7, v: 0.66, dye: 'brass' }); const m = g.mesh(stuff); m.position.y = 3.5; root.add(m); return m; };
+  const up = lid(1), down = lid(-1), glow = new Geo({ ink: 0 }); glow.cyl(4.3, 4.3, 0.05, 48, { p: [0, 3.5, 0.1], r: [HALF, 0, 0], s: [1, 1, 0.76], c: [GAZE.deep, GAZE.deep] }); glow.extrude(lensShape(7.4, 3.6), 0.05, { p: [0, 3.5, 0.18], c: [GAZE.mid, GAZE.core] }); glow.extrude(lensShape(5.2, 1.5), 0.05, { p: [0, 3.5, 0.26], c: [GAZE.core, GAZE.hot] });
+  const l = glow.mesh(MAT.toon, false); root.add(l);
+  const c = Math.cos(a0), s = Math.sin(a0);
+  return { root, x: 30 + c * 15.4, z: 157 + s * 15.4, y, k: 0, set(k) { this.k = k; const e = smooth(clamp01(k)); up.scale.y = down.scale.y = lerp(1, 0.16, e); up.position.y = 3.5 + 2.9 * e; down.position.y = 3.5 - 2.9 * e; l.visible = k > 0.01; } };
+}

@@ -31,7 +31,7 @@ export async function start(report) {
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) Audio.unlock();
-    else if (G.state === 'play') Game.setPaused(true);
+    else if (G.state === 'play' || G.state === 'rest') Game.setPaused(true);
   });
   // sound and a lit screen are given only to a hand: some browsers count it when it comes down, others when it lifts
   const hand = (e) => { Audio.unlock(e); Awake.tick(true); };
@@ -52,7 +52,7 @@ export async function start(report) {
     Game.update(realDt);
     Awake.tick(); UI.hush();
     render(); Jumbotron.film();
-    if ((G.state === 'play' || G.state === 'intro') && !G.paused) Pace.tick(took);
+    if ((G.state === 'play' || G.state === 'intro' || G.hall) && !G.paused) Pace.tick(took);
     endFrame();
   };
   requestAnimationFrame(frame);

@@ -4,7 +4,7 @@ import { padLayout } from './core/padmap.js';
 import { touchLayout } from './core/touchmap.js';
 
 export const G = {
-  state: 'boot',        // boot | title | intro | play | clear | armory | dead | victory
+  state: 'boot',        // boot | title | intro | play | clear | armory | dead | victory | rest
   paused: false,
   time: 0,              // game time (scaled)
   dt: 0, realDt: 0,
@@ -18,6 +18,7 @@ export const G = {
   platforms: null,      // active platform set in abyss rounds, else null
   run: null,            // current run (rounds, credits, upgrade levels, boons, stats)
   round: null,          // active round director
+  hall: null,           // while the gladiator rests under the arena: { name, where, prompt } (game/rest.js)
   settings: null,
   debug: false,
 };

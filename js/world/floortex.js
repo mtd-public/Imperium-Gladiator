@@ -241,6 +241,9 @@ function kerb(g, rng, v, k = 1) {
   g.lineWidth = 0.13; g.strokeStyle = hued(0.44, GOLD, 1, 1.1); g.beginPath(); g.arc(0, 0, 18.32, 0, TAU); g.stroke();
 }
 
+// The same pens and stones for a floor of another shape (blind.js).
+export const Pens = { g8, hued, soft, claw, stone, cut, CUTS, HUES, growth, pave, finish, DUNE, GOLD };
+
 // ------------------------------------------------------------------ stone
 export function makeFloorTexture(size = 2048, seed = 7) {
   const rng = makeRng(seed), { cv, g } = ground(size, 0.09);

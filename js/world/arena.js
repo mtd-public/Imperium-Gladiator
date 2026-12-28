@@ -61,7 +61,7 @@ export function buildArena() {
 
 // For a surface with a canvas on it. Paint, stains and cloth have a hue of their own there, on top of the dye; black and
 // white takes it away again.
-const painted = (dye) => (shader) => {
+export const painted = (dye) => (shader) => {
   firelit(shader); dyed(shader, dye);
   shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (uColour < 0.5) diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));');
 };
@@ -371,7 +371,7 @@ function buildSpires(A) {
 // ------------------------------------------------------------------ the Eye
 // The shrine of the all-seeing eye of the Imperium: a tall cowl of nested ribs in black chrome and gold, on a column of
 // vertebrae, with the pipes of an organ at its shoulders. The iris is a separate mesh so it can follow the gladiator.
-function lensShape(W, Hh) {
+export function lensShape(W, Hh) {
   const rho = (W * W / 4 + (Hh / 2) ** 2) / Hh, cy = rho - Hh / 2, a = Math.atan2(cy, W / 2);
   const s = new THREE.Shape();
   s.moveTo(W / 2, 0);

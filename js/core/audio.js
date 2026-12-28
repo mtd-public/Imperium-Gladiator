@@ -70,6 +70,11 @@ function noise(dur, vol, o = {}) {
 
 const SOUNDS = {
   swing: (p = 1) => noise(0.13, 0.22, { f0: 900 * p, f1: 2600 * p, q: 1.5 }),
+  anvil: (k = 1) => { tone('triangle', 1980, 1960, 0.9, 0.05 * k); tone('sine', 3130, 3120, 0.6, 0.03 * k); tone('square', 660, 640, 0.07, 0.03 * k); noise(0.05, 0.1 * k, { f0: 3200, q: 1 }); },      // the smith under the arena; k: how near
+  drip: (k = 1) => { const f = 900 + Math.random() * 500; tone('sine', f, f * 1.9, 0.09, 0.12 * k); tone('sine', f * 0.5, f * 0.86, 0.32, 0.05 * k, { delay: 0.05 }); },
+  above: () => { noise(3.2, 0.34, { f0: 170, f1: 90, type: 'lowpass', attack: 1.1 }); tone('sine', 44, 32, 2.6, 0.24, { attack: 0.8 }); },          // the stands, heard through all that stone
+  well: () => { [392, 523.3, 659.3, 784].forEach((f, i) => { tone('sine', f, f, 2.4, 0.07, { delay: i * 0.13, attack: 0.03 }); tone('triangle', f * 2, f * 2, 1.4, 0.02, { delay: i * 0.13 }); }); noise(1.4, 0.05, { f0: 1800, f1: 500, q: 0.8, attack: 0.3 }); },
+  staves: (k = 1) => { tone('triangle', 420, 250, 0.09, 0.2 * k); noise(0.05, 0.16 * k, { f0: 1500, q: 1.4 }); },
   heavySwing: () => noise(0.24, 0.3, { f0: 420, f1: 1500, q: 1.2 }),
   punch: () => { noise(0.07, 0.4, { f0: 500, type: 'lowpass' }); tone('sine', 170, 70, 0.1, 0.5); },
   hit: () => { noise(0.09, 0.5, { f0: 1700, f1: 500, q: 0.8 }); tone('triangle', 240, 80, 0.12, 0.45); },
@@ -158,6 +163,7 @@ export const Audio = {
     sfxBus.gain.value = s.sfx;
     musicBus.gain.value = s.music;
   },
+  below: 0,                    // 1 while the gladiator is under the arena
   play(name, arg) {
     if (!ctx || ctx.state !== 'running') return;
     const fn = SOUNDS[name];
@@ -187,14 +193,21 @@ export const Audio = {
     src.connect(bp); bp.connect(cg); cg.connect(out); src.start(); nodes.push(src);
     const lfo = ctx.createOscillator(), lg = ctx.createGain();
     lfo.frequency.value = 0.13; lg.gain.value = 0.022; lfo.connect(lg); lg.connect(cg.gain); lfo.start(); nodes.push(lfo);
-    ambient = { out, nodes, crowd: cg, timer: 0, step: 0 };
+    ambient = { out, nodes, lp, crowd: cg, timer: 0, step: 0 };
   },
   // called every frame: schedules choir chords and follows crowd excitement
   tick(realDt, excitement = 0, tense = 0) {
     if (!ctx || ctx.state !== 'running' || ctx.currentTime !== clock) { moved = performance.now(); clock = ctx ? ctx.currentTime : -1; }
     if (!ctx || !ambient || ctx.state !== 'running') return;
-    ambient.crowd.gain.setTargetAtTime(0.045 + excitement * 0.16, ctx.currentTime, 0.2);
+    ambient.crowd.gain.setTargetAtTime(this.below ? 0.012 : 0.045 + excitement * 0.16, ctx.currentTime, 0.2);
+    ambient.lp.frequency.setTargetAtTime(this.below ? 120 : 210, ctx.currentTime, 0.6);
     ambient.timer -= realDt;
+    if (ambient.timer <= 0 && this.below) {          // the hall: slow, open chords, and a few notes let fall into them
+      const chords = [[73.4, 110, 146.8, 174.6], [65.4, 98, 146.8, 164.8], [58.3, 87.3, 116.5, 174.6], [65.4, 98, 130.8, 196]], ch = chords[ambient.step++ % chords.length], dur = 8.5;
+      for (const f of ch) { tone('sine', f, f, dur, 0.075, { attack: 2.6, bus: musicBus }); tone('triangle', f * 2.003, f * 2.003, dur, 0.02, { attack: 3.2, bus: musicBus }); }
+      const scale = [293.7, 349.2, 392, 440, 523.3, 587.3]; let at = 1 + Math.random(); for (let i = 0; i < 3; i++) { const f = scale[Math.floor(Math.random() * scale.length)]; tone('triangle', f, f, 3.4, 0.05, { delay: at, attack: 0.02, bus: musicBus }); tone('sine', f * 2, f * 2, 1.8, 0.016, { delay: at, bus: musicBus }); at += 0.7 + Math.random() * 1.9; }
+      ambient.timer = 6.4;
+    }
     if (ambient.timer <= 0) {
       const chords = [[110, 130.8, 164.8], [98, 123.5, 146.8], [87.3, 110, 130.8], [82.4, 103.8, 123.5]];
       const ch = chords[ambient.step++ % chords.length];

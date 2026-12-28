@@ -32,13 +32,14 @@ import { TitleView } from '../world/titleview.js';
 import { planRun, makeRound, beginRound, updateRound, endRound, rung } from './rounds.js';
 import { TRACKS, rollBoons, rollSupplies } from './upgrades.js';
 import { Profile, STORE, laurelsFor } from './progress.js';
+import { Rest } from './rest.js';
 import { makeWeapon, rollEpic, GRENADES } from '../items/weapons.js';
 import { UI, resetHudCache } from '../ui/ui.js';
 
 const UP = { x: Math.cos(FAR_ANG), z: Math.sin(FAR_ANG) };   // up-screen on the ground
 const ACROSS = { x: -UP.z, z: UP.x };                         // and to the right
 const TO_US = FAR_ANG + Math.PI - 0.35;                       // facing the camera, a little aside
-const LIVE = new Set(['play', 'clear']);                    // the gladiator answers to the player (a cleared round can still be walked and looted)
+const LIVE = new Set(['play', 'clear', 'rest']);                    // the gladiator answers to the player (a cleared round can still be walked and looted)
 
 export const Game = {
   stateT: 0, introDur: 2.6, giftT: 14, titleT: 0,
@@ -62,7 +63,7 @@ export const Game = {
       recentre: () => { cam.panX = cam.panZ = 0; cam.zoomUser = 1; },
       abandon: () => { this.setPaused(false); this.toTitle(); },
       title: () => this.toTitle(),
-      nextRound: () => this.nextRound(), runPlus: () => this.runPlus(), dress: () => TitleView.dress(G.player),
+      nextRound: () => this.nextRound(), runPlus: () => this.runPlus(), rest: () => this.rest(), dress: () => TitleView.dress(G.player),
       pickBoon: (b) => { b.apply(G.player); G.run.boons.push(b.id); G.run.boonNames.push(b.name); },
     };
     Input.onDevice = () => { resetHudCache(); };
@@ -79,7 +80,7 @@ export const Game = {
   // ------------------------------------------------------------------ flow
   // an empty pit, no run: the ground both the title and the arms rack stand on
   outOfRun() {
-    TitleView.leave(G.player);
+    Rest.end(); TitleView.leave(G.player);
     this.clearWorld();
     G.run = null; G.round = null;
     G.player.root.visible = false; G.player.aura.material.opacity = 0;
@@ -218,13 +219,27 @@ export const Game = {
   // learned. Every round of them pays double, in credits and in laurels.
   runPlus() {
     const run = G.run, p = G.player;
-    if (!run || G.state !== 'victory' || run.round < run.rounds.length) return;
+    if (!run || (G.state !== 'victory' && G.state !== 'rest') || run.round < run.rounds.length) return;
     run.plus++; run.pay = 2;
     run.rounds.push(...planRun((run.seed + 7919 * run.plus) >>> 0, run.plus, run.rounds.slice(-RUN_LENGTH)));
     p.heal(p.maxHp);
     UI.closeAll(); UI.showHud(true);
     Crowd.cheer(1); Crowd.wave(); Audio.play('horn'); Audio.play('cheer');
     this.openArmory();
+  },
+
+  // The ten rounds are won, and the gladiator chooses to rest first: the pit is theirs until they have walked out of it.
+  rest() {
+    if (!G.run || G.state !== 'victory') return;
+    UI.closeAll(); UI.showHud(true); setDim(1);
+    this.setState('rest'); Rest.begin(this);
+    Crowd.cheer(0.8); Audio.play('cheer');
+  },
+  // back up the stair, onto clean sand
+  climb() {
+    const p = G.player, g = G.arena.gates[0];
+    this.setState('rest'); G.arena.setVariant('sand'); Terrain.syncTexture(); setDim(1);
+    p.place(g.x * 0.62, g.z * 0.62); p.facing = TO_US; cam.tx = p.x; cam.tz = p.z; cam.ty = 0; this.runPlus();
   },
 
   nextRound() {
@@ -294,10 +309,10 @@ export const Game = {
   epicTaken(w) { UI.toast(w.name, w.epic.desc, w.epic); },
   setWrath(on) { UI.setWrath(on); if (on) Crowd.cheer(1); },
 
-  togglePause() { if (G.state === 'play' || G.paused) this.setPaused(!G.paused); },
+  togglePause() { if (G.state === 'play' || G.state === 'rest' || G.paused) this.setPaused(!G.paused); },
   setPaused(on) {
     if (on === G.paused) return;
-    if (on && G.state !== 'play') return;
+    if (on && G.state !== 'play' && !(G.state === 'rest' && !UI.open && Rest.calm)) return;
     G.paused = on;
     Input.freeLook = on;
     Input.gameplay = !on && LIVE.has(G.state);
@@ -325,6 +340,11 @@ export const Game = {
     this.stateT += dt;
 
     const s = G.state;
+    if (G.hall) {                      // under the arena: nothing of the pit is there
+      Rest.tick(dt, realDt); if (!G.hall) return;
+      FX.update(dt, realDt); this.camera(realDt); UI.hud(realDt); Audio.tick(realDt, 0, 0);
+      return;
+    }
     if (s === 'title') { this.titleT += realDt; }
     else if (s === 'arms') {           // at the arms rack: hold up what was just chosen, then stand ready
       const A = p.rig.anim;
@@ -344,6 +364,9 @@ export const Game = {
         updateRound(G.round, dt);
         this.gifts(dt);
         if (G.round.done && p.alive) this.roundCleared();
+      } else if (s === 'rest') {
+        if (Rest.phase === 'gate') p.update(dt);
+        Rest.tickPit(dt); if (G.hall) { this.camera(realDt); return; }
       } else if (s === 'clear') {
         p.update(dt);
         // loose credit chits drift to the victor
@@ -386,6 +409,7 @@ export const Game = {
 
   camera(realDt) {
     const p = G.player, A = G.arena, s = G.state;
+    if (G.hall) { Rest.camera(realDt); return; }
     if (s === 'arms') updateLights(realDt, p.x, 0, p.z);
     if (s === 'title') {
       TitleView.update(realDt, p, A);
@@ -415,6 +439,10 @@ export const Game = {
       if (boss) { out += (24 - out) * k; lift = 38 * k; zoom += (0.35 - zoom) * k; }        // the last round begins with the Eye itself, then falls into the pit
       else { out += 12 * k; zoom *= 1 - 0.5 * k; }                                      // sweep down from the far wall to the gladiator
     } else if (s === 'dead' || s === 'victory') { zoom = 1.75; if (s === 'victory') { out = -0.4; over = 0; lift = 0.8; } else out = 1.4; }
+    else if (s === 'rest') {           // the gladiator and the open gate, both in the picture
+      const g = Rest.gate, dx = g.ix - f.x, dz = g.iz - f.z, u = dx * UP.x + dz * UP.z, a = dx * ACROSS.x + dz * ACROSS.z, full = cam.viewH * cam.zoom;
+      out = u * 0.5 + 1; over = a * 0.5; zoom = Math.max(0.42, Math.min(0.95, (full * 0.6) / (Math.abs(u) * 0.577 + 3), (full * 0.62 * gfx.w / gfx.h) / (Math.abs(a) + 4)));
+    }
     else if (p.exec) zoom *= p.exec.kind === 'beast' ? 1.28 : 1.34;           // leans in for the kill
     else if (p.wrath) zoom *= 1.06;
     const rate = s === 'intro' ? (this.cut ? 1e6 : 30) : 6.5;      // a round begins with a cut, not with a dash across the pit

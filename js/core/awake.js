@@ -12,7 +12,7 @@ export const Awake = {
   // once a frame; now: also when a hand is on the screen, for browsers that listen only then
   tick(now = false) {
     if (!navigator.wakeLock || asking) return;
-    const t = performance.now(), want = !document.hidden && t - Input.used < (G.state === 'play' && !G.paused ? FIGHT : MENU);
+    const t = performance.now(), want = !document.hidden && t - Input.used < ((G.state === 'play' || G.state === 'rest') && !G.paused ? FIGHT : MENU);
     if (!want) { if (lock) { const l = lock; lock = null; l.release().catch(() => {}); } return; }
     if (lock || (t < next && !now)) return;
     asking = true; next = t + 5000;

@@ -250,8 +250,9 @@ export function setLook(mode) {
 function setLights() {
   const wrath = gfx.look === 'wrath' && !gfx.colour.value, k = gfx.dim;
   gfx.sun.intensity = (wrath ? 3.3 : 2.9) * k; gfx.hemi.intensity = 1.15 * k; gfx.fill.intensity = 0.55 * k;
-  gfx.lamp.color.copy(gfx.sun.color); gfx.lamp.intensity = (gfx.colour.value ? 27 : 36) * (1 - k);      // always hung, if only at nothing: another light would mean other shaders, built in the middle of a fight
+  gfx.lamp.color.copy(gfx.sun.color); gfx.lamp.intensity = (gfx.colour.value ? 27 : 36) * (1 - k) * gfx.lampK;      // always hung, if only at nothing: another light would mean other shaders, built in the middle of a fight
 }
+gfx.lampK = 1;                         // under the arena the lamp over the gladiator burns low: there are others
 export function setDim(k) { gfx.dimTo = k; }
 export function updateLights(dt, x, y, z) {
   stepMood(dt);

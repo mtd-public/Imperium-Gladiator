@@ -151,7 +151,7 @@ export const Jumbotron = {
 
   // After the picture itself has been drawn: one more, through the drone's glass.
   film() {
-    if (!A || !this.live) return;
+    if (!A || !this.live || G.hall) return;
     const poor = gfx.quality === 'low' || (gfx.strain || 0) > 1, every = poor ? 1 / 7 : 1 / 14, size = poor ? '224x126' : gfx.quality === 'medium' ? '320x180' : '448x252';
     if (A.pics && A.size === size && A.t < A.next && A.cut < 0.95) return;
     A.next = A.t + every;

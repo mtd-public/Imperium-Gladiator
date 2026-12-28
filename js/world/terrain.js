@@ -152,7 +152,9 @@ export const Terrain = {
     for (const b of this.blocks) if (b.active && b.h > this.base + 0.02 && this.contains(b, x, z) && (!best || b.h > best.h)) best = b;
     return best;
   },
+  hall: null,                        // under the arena the ground is another (blind.js)
   heightAt(x, z) {
+    if (this.hall) return Math.max(-40, this.hall(x, z));
     if (this.blocks.length === 0) return this.base;
     const b = this.blockAt(x, z);
     return b ? b.h : this.base;

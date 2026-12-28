@@ -30,6 +30,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const stack = [];          // open screens, top last: { name, node, onBack, focusables(), focus }
 let D = null;              // cached HUD nodes
 let bannerT = 0, toastT = 0, last = {}, hushed = '', hushT = 0;
+let spoken = null;         // a line being spoken in the hall under the arena: { text, n (letters shown) }
 const CALM = 600;
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 10;      // 1 in a small window; the display grows with a large one (css/style.css)
 
@@ -45,7 +46,7 @@ export const UI = {
       hud: $('hud'), hpFill: $('hp-fill'), hpLag: $('hp-lag'), hpText: $('hp-text'), ultBar: $('ult-bar'), ultFill: $('ult-fill'), ultText: $('ult-text'),
       stBar: $('st-bar'), stFill: $('st-fill'), round: $('round-label'), objective: $('objective'), credits: $('credits-n'), creditsBox: $('credits'), weaponName: $('weapon-name'), weaponMeter: $('weapon-meter'), weaponCard: $('weapon-card'),
       surges: $('surges'), bagCard: $('bag-card'), bagCount: $('bag-count'), bagName: $('bag-name'), boss: $('boss'), bossName: $('boss-name'), bossFill: $('boss-fill'), bossLag: $('boss-lag'),
-      prompt: $('prompt'), banner: $('banner'), bSup: $('banner-sup'), bMain: $('banner-main'), bSub: $('banner-sub'), toast: $('toast'), toastMain: $('toast-main'), toastSub: $('toast-sub'), vfx: $('vfx'), screens: $('screens'),
+      prompt: $('prompt'), banner: $('banner'), bSup: $('banner-sup'), bMain: $('banner-main'), bSub: $('banner-sub'), toast: $('toast'), toastMain: $('toast-main'), toastSub: $('toast-sub'), vfx: $('vfx'), say: $('say'), sayName: $('say-name'), sayText: $('say-text'), sayMore: $('say-more'), fade: $('fade'), screens: $('screens'),
       touch: $('touch-buttons'), tbUlt: $('tb-ult'), tbPickup: $('tb-pickup'), tbGrenade: $('tb-grenade'),
     };
     D.touch.hidden = false;
@@ -58,6 +59,7 @@ export const UI = {
       const b = e.target.closest('[data-act]');
       if (b) { e.preventDefault(); e.stopPropagation(); pressAction(b.dataset.act); }
     });
+    D.say.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pressAction('pickup'); });
     $('pause-btn').addEventListener('click', () => UI.actions.pause && UI.actions.pause());
     layTouch();
   },
@@ -89,10 +91,11 @@ export const UI = {
     set('stSeg', (p.rollCost / p.maxStamina * 100).toFixed(1), (v) => { D.stBar.style.setProperty('--seg', v + '%'); });
     set('stS', (p.stamina < p.rollCost && !p.wrath ? 's' : '') + (p.stamFlash > 0 ? 'd' : ''), (v) => { D.stBar.classList.toggle('spent', v.includes('s')); D.stBar.classList.toggle('deny', v.includes('d')); });
     // round + objective
-    set('round', rd ? rd.i + '|' + rd.def.name : '', () => {
-      D.round.innerHTML = rd ? `${run.plus ? `<em>${runName(run.plus)}</em>` : ''}Round ${roman(rd.i)}<small>of ${roman(run.rounds.length)}</small>` : '';
+    const hall = G.hall;
+    set('round', rd ? rd.i + '|' + rd.def.name : hall ? hall.name : '', () => {
+      D.round.innerHTML = hall ? esc(hall.name) : rd ? `${run.plus ? `<em>${runName(run.plus)}</em>` : ''}Round ${roman(rd.i)}<small>of ${roman(run.rounds.length)}</small>` : '';
     });
-    set('obj', rd ? rd.objective || '' : '', (v) => { D.objective.textContent = v; FX.makeWay(); });
+    set('obj', rd ? rd.objective || '' : hall ? hall.where : '', (v) => { D.objective.textContent = v; FX.makeWay(); });
     set('credits', Math.floor(run.credits), (v) => {
       D.credits.textContent = v;
       D.creditsBox.classList.remove('bump'); void D.creditsBox.offsetWidth; D.creditsBox.classList.add('bump');
@@ -141,7 +144,7 @@ export const UI = {
       set('bossHp', k.toFixed(3), () => { D.bossFill.style.transform = `scaleX(${k})`; D.bossLag.style.transform = `scaleX(${k})`; });
     }
     // context prompt
-    const pr = (G.state === 'play' || G.state === 'clear') && p.alive ? p.prompt : null;
+    const pr = hall ? hall.prompt : (G.state === 'play' || G.state === 'clear' || G.state === 'rest') && p.alive ? p.prompt : null;
     set('prompt', pr ? Input.device + pr.key + pr.text + (pr.also ? pr.also.key + pr.also.text : '') : '', () => {
       D.prompt.hidden = !pr;
       // with a finger on the glass each half is itself the button: a tap that missed would strike whoever stands there
@@ -151,8 +154,9 @@ export const UI = {
       D.tbPickup.classList.toggle('off', !act);
       D.tbPickup.textContent = (act && !renamed('pickup') && pr.short) || touchLabel('pickup');
     });
+    if (spoken && spoken.n < spoken.text.length) { const n = Math.floor(spoken.n); spoken.n = Math.min(spoken.text.length, spoken.n + dt * 62); if (Math.floor(spoken.n) !== n) D.sayText.firstChild.textContent = spoken.text.slice(0, Math.floor(spoken.n)), D.sayText.lastChild.textContent = spoken.text.slice(Math.floor(spoken.n)); D.say.classList.toggle('said', spoken.n >= spoken.text.length); }
     // screen-edge moods
-    const mood = p.exec ? (p.wrath ? 'wrath exec' : 'exec') : p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
+    const mood = hall ? '' : p.exec ? (p.wrath ? 'wrath exec' : 'exec') : p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
     set('mood', mood, (v) => { D.vfx.className = v; });
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) { D.toast.hidden = true; FX.makeWay(); } }
     // banner timing
@@ -165,6 +169,16 @@ export const UI = {
     D.banner.style.animation = 'none'; void D.banner.offsetWidth; D.banner.style.animation = '';
     bannerT = dur; FX.quiet(); FX.hush = true;
   },
+  // Somebody in the hall speaks. The words come one after another; the box already has the size of all of them. more: there is another line after this one
+  say(name, text = '', more = false) {
+    spoken = name ? { text, n: 1 } : null; D.say.hidden = !name; document.body.classList.toggle('talking', !!name);
+    if (!name) return;
+    D.sayName.textContent = name; D.sayText.innerHTML = `<span>${esc(text.slice(0, 1))}</span><span class="unsaid">${esc(text.slice(1))}</span>`; D.say.classList.remove('said');
+    D.sayMore.innerHTML = (Input.device === 'touch' ? 'Tap' : cap(glyph('pickup'))) + (more ? ' ▸' : '');
+  },
+  // the rest of a line at once; false if it has been said already
+  sayAll() { if (!spoken || spoken.n >= spoken.text.length) return false; spoken.n = spoken.text.length - 0.01; return true; },
+  fade(on) { D.fade.classList.toggle('on', on); },
   hideBanner() { bannerT = 0; FX.hush = false; D.banner.hidden = true; document.body.classList.remove('bannered'); toastT = 0; D.toast.hidden = true; },
   // a short notice under the round number
   toast(main, sub = '', epic = null) {
@@ -385,18 +399,18 @@ export const UI = {
     const hint = Input.device === 'pad' ? `Right stick pans · ${padButton(6)} / ${padButton(7)} zoom · ${padButton(11)} recentres`
       : Input.device === 'touch' ? 'Drag to pan · pinch to zoom' : 'Drag or WASD to pan · wheel or + / − to zoom';
     n.innerHTML = `<div class="panel pause-panel">
-      <h2>Paused — Round ${roman(G.round ? G.round.i : 1)}</h2>
+      <h2>Paused — ${G.hall ? esc(G.hall.name) : `Round ${roman(G.round ? G.round.i : 1)}`}</h2>
       <p>${hint}</p><p data-hush>${hushed}</p>
       <div class="menu inline">
         <button type="button" class="btn small primary" data-a="resume">Resume</button>
         <button type="button" class="btn small" data-a="recentre">Recentre</button>
         <button type="button" class="btn small" data-a="settings">Settings</button>
-        <button type="button" class="btn small" data-a="abandon">Abandon</button>
+        <button type="button" class="btn small" data-a="abandon">${G.hall ? 'End the run' : 'Abandon'}</button>
       </div>
     </div>`;
     wire(n, {
       resume: () => UI.actions.resume(), recentre: () => UI.actions.recentre(), settings: () => UI.settings(),
-      abandon: () => UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon(), 'Keep fighting'),
+      abandon: () => (G.state === 'rest' ? UI.confirm('End this run?', 'Your victory stands, and your laurels are yours to keep.', 'End it', () => UI.actions.abandon(), 'Stay here') : UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon(), 'Keep fighting')),
     });
     UI.push('pause', n, { onBack: () => UI.actions.resume() });
   },
@@ -797,12 +811,13 @@ export const UI = {
       <div class="ending-foot">
         <div class="tallies"><div><b>${won ? run.round : run.round - 1}</b>of ${run.rounds.length} rounds</div><div><b>${st.kills}</b>${st.kills === 1 ? 'kill' : 'kills'}</div><div class="pay"><b><span class="laurel"></span>+${run.laurels}</b><span data-laurels></span></div></div>
         <div class="menu"><button type="button" class="btn primary" data-a="again">${won ? 'Fight again' : 'Return to the pit'}</button>
-          ${won ? `<button type="button" class="btn stay" data-a="plus"><b>${more}</b><span>Stay in the pit: ten harder rounds. Keep all you have; credits and laurels pay double.</span></button>` : ''}
+          ${won ? `<button type="button" class="btn stay" data-a="plus"><b>${more}</b><span>Stay in the pit for ten harder rounds. You keep all you have, and they pay double.</span></button>` : ''}
+          ${won ? `<button type="button" class="btn stay rest" data-a="rest"><b>Rest</b><span>Go down under the arena, to those who won before you. ${more} can wait at the top of the stair.</span></button>` : ''}
           <button type="button" class="btn" data-a="store">Store</button><button type="button" class="btn" data-a="deeds">Details</button><button type="button" class="btn" data-a="title">Title</button></div>
       </div>`;
     const purse = () => { n.querySelector('[data-laurels]').textContent = `laurels, ${Profile.d.laurels} to spend`; };
     purse();
-    wire(n, { again: () => UI.actions.play(), plus: () => UI.actions.runPlus(), store: () => UI.store(purse), deeds: () => UI.deeds(won), title: () => UI.actions.title() });
+    wire(n, { again: () => UI.actions.play(), plus: () => UI.actions.runPlus(), rest: () => UI.actions.rest(), store: () => UI.store(purse), deeds: () => UI.deeds(won), title: () => UI.actions.title() });
     UI.push('ending', n, { calm: true });
   },
   // everything that was counted on the way

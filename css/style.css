@@ -32,7 +32,7 @@ button { font: inherit; color: inherit; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 
 /* A frame with stepped corners, like everything else in a pixel picture: four shadows, one to each side. */
-.panel, .btn, .card, .bar, .track-line, .frame, kbd, #toast, #prompt, #gate-input {
+.panel, .btn, .card, .bar, .track-line, .frame, kbd, #toast, #prompt, #say, #gate-input {
   --edge: var(--line); --u: var(--frame);
   box-shadow: 0 calc(-1 * var(--u)) 0 var(--edge), 0 var(--u) 0 var(--edge), calc(-1 * var(--u)) 0 0 var(--edge), var(--u) 0 0 var(--edge);
 }
@@ -203,12 +203,31 @@ kbd.shape { font-family: system-ui, sans-serif; font-size: 1.45em; line-height: 
 #toast.epic b { color: var(--glow); }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-1rem); } to { opacity: 1; transform: none; } }
 
+/* ---------- under the arena: nothing to count down there but the names ---------- */
+body[data-hall] :is(#hud-tl, #hud-bl, #credits, #boss) { opacity: 0; transition: opacity 0.5s; }
+body[data-hall].mending #hud-tl { opacity: 1; }
+body[data-hall] #objective:not(:empty) { letter-spacing: 0.16em; }
+#say { position: fixed; left: 50%; bottom: calc(5vh + var(--sab)); transform: translateX(-50%); width: min(72rem, calc(100vw - 2.4rem - var(--sal) - var(--sar))); padding: 2.2rem 2.4rem 2rem; background: rgba(var(--shade), 0.92); --edge: var(--gold); touch-action: none; animation: sayIn 0.22s ease-out; }
+#say[hidden] { display: none; }
+#say b { position: absolute; left: 2rem; top: -1.7rem; padding: 0.3rem 1.2rem 0.5rem; background: var(--gold); color: var(--on-key); font: 400 2rem/1.1 var(--display); letter-spacing: 0.03em; white-space: nowrap; }
+#say p { margin: 0; max-width: none; font: 500 1.9rem/1.45 var(--text); color: var(--bone); text-align: left; text-wrap: pretty; }
+#say .unsaid { opacity: 0; }
+#say i { position: absolute; right: 1.4rem; bottom: -1.5rem; font: 800 1.2rem var(--caps); letter-spacing: 0.06em; color: var(--pale); opacity: 0; }
+#say.said i { opacity: 1; }
+#say kbd { min-width: 2.6rem; padding: 0.3rem 0.7rem; }
+body.paused #say { visibility: hidden; }
+body.talking :is(#prompt, #toast) { visibility: hidden; }
+@keyframes sayIn { from { opacity: 0; transform: translate(-50%, 1.2rem); } }
+#fade { position: fixed; inset: 0; background: #02040d; opacity: 0; pointer-events: none; transition: opacity 0.85s ease-in-out; }
+#fade.on { opacity: 1; }
+
 /* ---------- touch controls ---------- */
 #stick { position: fixed; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 #stick::before { content: ''; position: absolute; left: calc(-58px * var(--k, 1)); top: calc(-58px * var(--k, 1)); width: calc(116px * var(--k, 1)); height: calc(116px * var(--k, 1)); border-radius: 50%; border: 3px solid rgba(239, 231, 212, 0.45); background: rgba(var(--shade), 0.3); }
 #stick-knob { position: absolute; left: calc(-27px * var(--k, 1)); top: calc(-27px * var(--k, 1)); width: calc(54px * var(--k, 1)); height: calc(54px * var(--k, 1)); border-radius: 50%; background: rgba(239, 231, 212, 0.84); box-shadow: 0 0 0 3px #000; }
 #touch-buttons { position: fixed; inset: 0; display: none; pointer-events: none; }        /* each lies where core/touchmap.js puts it */
-body[data-device="touch"][data-state="play"] #touch-buttons, body[data-device="touch"][data-state="clear"] #touch-buttons { display: block; }
+body[data-device="touch"]:is([data-state="play"], [data-state="clear"], [data-state="rest"]) #touch-buttons { display: block; }
+body:is(.talking, .screened)[data-hall] #touch-buttons, body[data-hall] :is(#tb-grenade, #tb-ult) { display: none; }
 body.paused #touch-buttons, body.paused #stick { display: none !important; }
 body:is([data-device="touch"], .arranging) #pause-btn.placed { position: fixed; }
 body:not([data-device="touch"], .arranging) #pause-btn { width: 4.4rem !important; height: 4.4rem !important; }
@@ -252,6 +271,7 @@ body.arranging .tbtn { opacity: 1; animation: none; }
 
 /* ---------- banner (round titles): one band of shadow across the whole picture, above the fight ---------- */
 #banner { position: fixed; left: 0; right: 0; top: 13%; padding: 2rem 1.6rem 2.4rem; text-align: center; pointer-events: none; background: linear-gradient(rgba(var(--shade), 0), rgba(var(--shade), 0.86) 16%, rgba(var(--shade), 0.86) 84%, rgba(var(--shade), 0)); animation: bannerIn 0.45s cubic-bezier(0.2, 0.9, 0.2, 1); }
+body[data-hall] #banner { top: auto; bottom: 7%; background: linear-gradient(rgba(var(--shade), 0), rgba(var(--shade), 0.6) 40%, rgba(var(--shade), 0.6) 70%, rgba(var(--shade), 0)); }
 #banner.out { transition: opacity 0.5s, transform 0.5s; opacity: 0; transform: translateY(-1.4rem); }
 #banner-sup, #banner-sub { font-weight: 800; color: var(--pale); text-shadow: 0 1px 0.2rem #000; }
 #banner-sup:empty, #banner-sub:empty { display: none; }
@@ -490,7 +510,10 @@ body.arranging .tbtn { opacity: 1; animation: none; }
 .ending.won .tallies b, .tallies .pay b { color: var(--coin); }
 .ending .menu { margin-top: 0; grid-template-columns: 1.7fr 1fr 1fr 1fr; }
 .ending.won .ending-foot { width: min(100%, 104rem); }
-.ending.won .menu { grid-template-columns: 1.25fr 2.5fr 0.8fr 0.8fr 0.8fr; }
+.ending.won .menu { grid-template-columns: 1.7fr repeat(6, 1fr); }
+.ending.won .menu > * { grid-column: span 2; }
+.ending.won .menu .primary { grid-column: 1; grid-row: 1 / 3; }
+.ending.won .menu .stay { grid-column: span 3; }
 .btn.stay { --edge: var(--gold); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.2rem; text-align: left; }
 .btn.stay b { font: 400 2.6rem/1 var(--display); letter-spacing: 0.02em; text-transform: none; color: var(--gold); }
 .btn.stay span { font: 500 1.4rem/1.2 var(--text); letter-spacing: 0; text-transform: none; color: var(--pale); }
@@ -568,7 +591,8 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   .screen.ending { background: linear-gradient(rgba(var(--shade), 0.92), rgba(var(--shade), 0) 38%, rgba(var(--shade), 0) 56%, rgba(var(--shade), 0.94) 76%); }
   .ending .menu { grid-template-columns: 1fr 1fr 1fr; }
   .ending.won .menu { grid-template-columns: 1fr 1fr 1fr; }
-  .ending .menu :is(.primary, .stay) { grid-column: 1 / -1; }
+  .ending.won .menu > * { grid-column: auto; }
+  .ending.won .menu :is(.primary, .stay) { grid-column: 1 / -1; grid-row: auto; }
 }
 @media (max-aspect-ratio: 108/100) and (max-height: 700px) {        /* an upright phone under the bars of a browser */
   .title .version [data-offline] { display: none; }          /* Settings says it too */

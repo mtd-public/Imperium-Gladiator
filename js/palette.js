@@ -56,6 +56,8 @@ export const DYES = {
   // ---- the beasts ----
   ichor:   { 0: 0x07040b, 10: 0x180a1c, 20: 0x2c1230, 32: 0x4c1a48, 44: 0x7a2a62, 58: 0xb04a80, 72: 0xd88aa4, 86: 0xf2c8c8, 100: 0xfff2e2 },      // the Widow: aubergine, near black, wine where the light catches it
   resin:   { 0: 0x050807, 10: 0x0d1712, 20: 0x182a1c, 32: 0x2c4a24, 44: 0x54782c, 58: 0x8fb040, 72: 0xc8dc78, 86: 0xecf4b8, 100: 0xfdffe6 },      // the Goo Scarab: bottle glass, black until the light is behind it
+  umber:   { 0: 0x0a060b, 12: 0x1f1319, 24: 0x3b2526, 36: 0x5d3a31, 48: 0x815643, 60: 0xa67c5e, 74: 0xcfa983, 88: 0xeed6b4, 100: 0xfff4dc },      // skin: the victors under the arena are of every colour there is
+  sienna:  { 0: 0x0c070b, 12: 0x2a171b, 24: 0x51302c, 36: 0x804f3e, 48: 0xab7253, 60: 0xca9570, 74: 0xe6c096, 88: 0xf6e2c2, 100: 0xfff7e0 },
   umbra:   { 0: 0x04040c, 10: 0x0b0c22, 20: 0x151840, 32: 0x222c6c, 44: 0x3450a0, 58: 0x5c86cc, 72: 0x9cbfe6, 86: 0xd6e8f0, 100: 0xfbfbe8 },      // the Void Tiger: midnight, with a cold shine on it
   gum:     { 0: 0x0d060b, 12: 0x271924, 24: 0x4b3242, 36: 0x7a4c5a, 48: 0xa3696f, 60: 0xbf8989, 74: 0xe5b19f, 88: 0xf8dbc5, 100: 0xfff7df },
   shark:   { 0: 0x05080e, 10: 0x0e1724, 22: 0x213449, 36: 0x3d5770, 52: 0x688399, 68: 0xa3aeb0, 84: 0xd3d5c6, 100: 0xf8f6e2 },
@@ -98,6 +100,7 @@ export const MOODS = {
   night:  { shade: 0x06264c, light: 0xaed2e6, k: 0.70, sky: 0x050c1a, far: 0x1c4c62, land: 0x0c1c2c, haze: 0x142c42, rim: 0xc4e2ee },
   gore:   { shade: 0x40103c, light: 0xf6bcb2, k: 1.05, sky: 0x220c20, far: 0x9a4656, land: 0x44202e, haze: 0x4a2444, rim: 0xffd2c0 },                  // the inside of a throat
   throne: { shade: 0x123040, light: 0xffd68c, k: 0.75, sky: 0x122630, far: 0xd49a4c, land: 0x5a3e30, haze: 0x3c3c30, rim: 0xffe2a0 },                 // gold in the dark
+  blind:  { shade: 0x0a3150, light: 0xf6dcb4, k: 0.40, sky: 0x02040d, far: 0xe0a070, land: 0x5b4148, haze: 0x1c3a46, rim: 0xd2f4e8 },                 // under the arena, where the Eye cannot see: lamplight and deep water
   wrath:  { sky: 0x120222, far: 0x7c2440, land: 0x2c0a26, haze: 0x3a0e2c, rim: 0xffd27a },                                                            // only the air: the rest is printed in `wine` and `bane`
 };
 

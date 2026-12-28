@@ -10,7 +10,7 @@
 import { Strokes } from '../core/strokes.js';
 import { THREE, Geo, MAT } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
-import { damp, clamp01, smooth, lerp } from '../core/util.js';
+import { damp, clamp, clamp01, smooth, lerp } from '../core/util.js';
 import { makeBones, skinMesh, Dangle } from './rig.js';
 import { exoLayers } from './exo.js';
 
@@ -320,13 +320,18 @@ function buildModel(L) {
   } else if (L.skirt === 'rags') {
     const lens = [0.34, 0.22, 0.4, 0.27, 0.36, 0.2, 0.31, 0.42, 0.24, 0.35];
     lens.forEach((len, k) => { const th = ((k + 0.5) / lens.length) * PI * 2 - PI; if (Math.abs(th) > 0.36) hang(th, len, 0.085, CL * (k % 2 ? 1.5 : 1.1), { flare: 0.06, thick: 0.012 }); });
+  } else if (L.skirt === 'robe') {          // a gown to the ground, in long folds; whoever wears it stands, or seems to slide
+    const n = 20, ring = (y, r) => [0, y, 0, r];
+    g.loft([ring(1.0, 0.15), ring(0.82, 0.2), ring(0.55, 0.245), ring(0.28, 0.29), ring(0.05, 0.345)], { n: 8, sides: n, v: (t, i) => CL * (0.8 + 0.5 * t), dye: W.cl, bone: I.pelvis, capB: true });
+    for (let k = 0; k < n / 2; k++) { const a = (k / (n / 2)) * PI * 2, c = Math.sin(a), s = Math.cos(a); g.sweep([[c * 0.17, 0.93, s * 0.17], [c * 0.225, 0.7, s * 0.225], [c * 0.29, 0.32, s * 0.29], [c * 0.355, 0.05, s * 0.355]], (t) => 0.02 + 0.03 * t, { sides: 5, v: k % 2 ? CL * 1.25 : CL * 0.62, dye: W.cl, bone: I.pelvis, ink: 0.5, capB: true }); }
+    g.torus(0.35, 0.02, 5, 26, { p: [0, 0.055, 0], r: [PI / 2, 0, 0], v: TR, dye: W.tr, bone: I.pelvis, ink: 0.5 });
   } else if (L.skirt === 'coat') {
     [[-0.62, 0.3], [0.7, 0.42], [-1.15, 0.46], [1.25, 0.33], [-1.75, 0.36], [1.85, 0.48]].forEach(([th, len], k) => hang(th, len, 0.11, CL * (k % 2 ? 1.5 : 1.2), { flare: 0.07, thick: 0.014, w: 0.45 }));
   }
   // the cloth that hangs front and back: on springs
   {
-    const front = L.skirt === 'coat' ? 0 : L.skirt === 'tassets' ? 0.3 : L.skirt === 'loin' ? 0.36 : L.skirt === 'sash' ? 0.42 : 0.34;
-    const back = L.skirt === 'coat' ? 0.52 : L.skirt === 'tassets' ? 0.36 : L.skirt === 'sash' ? 0.3 : 0.38;
+    const front = L.skirt === 'coat' || L.skirt === 'robe' ? 0 : L.skirt === 'tassets' ? 0.3 : L.skirt === 'loin' ? 0.36 : L.skirt === 'sash' ? 0.42 : 0.34;
+    const back = L.skirt === 'robe' ? 0 : L.skirt === 'coat' ? 0.52 : L.skirt === 'tassets' ? 0.36 : L.skirt === 'sash' ? 0.3 : 0.38;
     const cv = L.skirt === 'tassets' ? CL * 1.6 : CL;
     const panel = (bone, o, len, wdt, dir) => {
       g.on(bone, o, () => {
@@ -471,6 +476,35 @@ function buildModel(L) {
         g.cyl(0.026, 0.03, 0.04, 7, { p: [0, 0.262, -0.118], r: [-0.9, 0, 0], v: TR, dye: W.tr, gloss: 1, ink: 0.6 });
         break;
       }
+      case 'bare': {            // off duty: a face like anybody's (victors.js). hd: how the hair is worn, beard, brow: a smoked plate pushed up out of the way, paint: a stripe of colour across the nose
+        const hd = L.hd || 'crop', F = [0, 0.13, 0.112];
+        for (const s of [-1, 1]) {
+          g.sph(0.022, 7, 5, { p: [s * 0.041, F[1], 0.106], s: [1.3, 0.72, 0.6], v: 0.04, sm: false, ink: 0 }); g.sph(0.0135, 6, 4, { p: [s * 0.04, F[1], 0.118], s: [1.3, L.sleepy ? 0.25 : 0.85, 0.6], v: 1.7, dye: W.ey, ink: 0 });
+          g.box(0.054, 0.016, 0.02, { p: [s * 0.042, 0.158, 0.112], r: [0, 0, s * (L.brow === 'kind' ? -0.22 : 0.12)], v: HR, dye: W.hr, sm: false, ink: 0 });
+          g.sph(0.027, 6, 5, { p: [s * 0.108, 0.114, -0.004], s: [0.5, 1.15, 0.8], v: SK, dye: W.sk, ink: 0.6 });
+          g.sph(0.03, 6, 4, { p: [s * 0.052, 0.092, 0.088], s: [1, 0.55, 0.6], v: SK * 1.12, dye: W.sk, ink: 0 });
+        }
+        if (L.paint) { g.box(0.17, 0.02, 0.02, { p: [0, 0.104, 0.108], v: 0.5, dye: L.paint, sm: false, ink: 0 }); for (const s of [-1, 1]) g.box(0.05, 0.02, 0.09, { p: [s * 0.084, 0.104, 0.062], r: [0, s * 0.35, 0], v: 0.5, dye: L.paint, sm: false, ink: 0 }); }
+        if (hd !== 'bald') { g.sph(0.115, 10, 7, { p: [0, 0.178, -0.018], s: [0.99, 0.95, 1.1], v: HR, dye: W.hr }); g.sph(0.112, 8, 6, { p: [0, 0.12, -0.034], s: [0.97, 0.9, 0.98], v: HR, dye: W.hr, ink: 0.6 }); for (let k = 0; k < 4; k++) g.cone(0.034, 0.09, 4, { p: [(k - 1.5) * 0.045, 0.226, 0.082 - Math.abs(k - 1.5) * 0.012], r: [1.35, 0, (k - 1.5) * -0.3], v: HR, dye: W.hr, sm: false, ink: 0.6 }); }
+        if (hd === 'bun') { g.sph(0.062, 8, 6, { p: [0, 0.285, -0.075], v: HR, dye: W.hr }); g.torus(0.04, 0.012, 5, 10, { p: [0, 0.247, -0.062], r: [PI / 2 - 0.4, 0, 0], v: TR, dye: W.tr, ink: 0.5 }); }
+        if (hd === 'long') g.sweep([[0, 0.2, -0.085], [0, 0.1, -0.122], [0, -0.02, -0.13], [0, -0.13, -0.11]], (t) => 0.115 - 0.035 * t, { sides: 7, flat: [0.5, 1], v: [HR, HR * 0.8], dye: W.hr, up: [0, 0, 1], capA: true, capB: true });
+        if (hd === 'bald') for (const s of [-1, 1]) g.sph(0.05, 6, 5, { p: [s * 0.08, 0.13, -0.052], s: [0.6, 0.8, 1], v: HR, dye: W.hr, ink: 0.5 });
+        if (L.beard) { g.sph(0.086, 9, 6, { p: [0, 0.042, 0.05], s: [1.0, 0.86, 0.92], v: HR, dye: W.hr }); g.cone(0.07, L.beard, 6, { p: [0, 0.02 - L.beard * 0.42, 0.072], r: [PI + 0.14, 0, 0], s: [1, 1, 0.62], v: HR, dye: W.hr, sm: false, ink: 0.7 }); g.box(0.1, 0.022, 0.03, { p: [0, 0.083, 0.114], v: HR, dye: W.hr, sm: false, ink: 0 }); g.torus(0.032, 0.01, 4, 8, { p: [0, 0.01 - L.beard * 0.5, 0.074], r: [PI / 2, 0, 0], v: TR, dye: W.tr, ink: 0 }); }
+        if (L.brow === 'plate') { g.sweep([[-0.12, 0.2, 0.03], [-0.075, 0.222, 0.1], [0, 0.23, 0.124], [0.075, 0.222, 0.1], [0.12, 0.2, 0.03]], 1, { sides: 4, phase: 0.5, flat: [0.016, 0.05], v: AR, dye: W.ar, gloss: 1, up: [0, 0.9, -0.5], capA: true, capB: true }); g.torus(0.122, 0.012, 4, 14, { p: [0, 0.19, -0.02], r: [PI / 2 - 0.12, 0, 0], s: [1, 1.08, 1], v: LE, dye: W.le, ink: 0.5 }); }
+        if (L.hood) { g.torus(0.13, 0.05, 6, 14, { p: [0, 0.012, -0.022], r: [PI / 2 - 0.25, 0, 0], s: [1.08, 1.1, 1], v: CL * 1.2, dye: W.cl }); g.sph(0.1, 8, 6, { p: [0, -0.01, -0.13], s: [1.05, 0.7, 0.8], v: CL, dye: W.cl, ink: 0.7 }); }
+        break;
+      }
+      case 'disc': {            // the Keeper of the Well: eyes bound, and over all of it a hat like a pool, that no eye above can see through
+        g.sph(0.124, 10, 8, { p: [0, 0.15, -0.022], s: [0.96, 1.0, 1.06], v: CL * 0.9, dye: W.cl }); g.sph(0.092, 8, 6, { p: [0, 0.066, 0.036], s: [0.96, 0.84, 0.98], v: SK, dye: W.sk, ink: 0.6 });
+        g.box(0.19, 0.052, 0.03, { p: [0, 0.132, 0.108], v: 0.6, dye: 'gilt', sm: false, ink: 0.5 }); for (const s of [-1, 1]) g.box(0.05, 0.052, 0.1, { p: [s * 0.098, 0.132, 0.056], r: [0, s * 0.3, 0], v: 0.6, dye: 'gilt', sm: false, ink: 0 });
+        g.box(0.026, 0.05, 0.03, { p: [0, 0.1, 0.126], r: [-0.3, 0, 0], v: SK, dye: W.sk, sm: false, ink: 0 }); g.box(0.05, 0.008, 0.01, { p: [0, 0.052, 0.122], v: SK * 0.35, dye: W.sk, sm: false, ink: 0 });
+        g.at([0, 0.262, -0.02], [-0.13, 0, 0], () => {
+          g.cyl(0.35, 0.37, 0.035, 26, { v: AR, dye: W.ar, sm: false }); g.torus(0.355, 0.016, 5, 28, { r: [PI / 2, 0, 0], v: TR, dye: W.tr, gloss: 1, ink: 0.6 });
+          for (const [r, v, d] of [[0.29, 0.52, 'gaze'], [0.21, 0.66, 'gaze'], [0.13, 0.5, 'gaze']]) g.torus(r, 0.017, 4, 26, { p: [0, 0.018, 0], r: [PI / 2, 0, 0], s: [1, 1, 0.5], v, dye: d, ink: 0 });
+          g.cyl(0.03, 0.075, 0.09, 10, { p: [0, 0.055, 0], v: TR, dye: W.tr, gloss: 1 }); g.sph(0.026, 7, 5, { p: [0, 0.115, 0], v: TR, dye: W.tr, gloss: 1, ink: 0.6 });
+        });
+        break;
+      }
       case 'crest': {           // a smooth helm with a broad brim to the neck, and over it a half disc of ribbed horn, as tall as the face
         const pl = L.plume ?? TR;
         g.sph(0.13, 12, 9, { p: [0, 0.16, 0.0], s: [0.98, 1.0, 1.14], v: AR, dye: W.ar, gloss: 1 });
@@ -608,6 +642,10 @@ function buildModel(L) {
     const pts = [hp(0, 0.262, -0.118), hp(0, 0.3, -0.165), hp(0, 0.285, -0.225), hp(0, 0.215, -0.262), hp(0, 0.14, -0.262)];
     tail('hair', pts, (t) => 0.042 * (1 - t * 0.85) * (0.6 + 0.6 * Math.sin(PI * Math.min(1, t + 0.25))) + 0.004, HR, W.hr, { stiff: 40, damp: 5.5, drag: 0.12, lag: 0.13, minX: -0.3, maxX: 1.3, minZ: -0.8, maxZ: 0.8 }, { bones: 2, up: [1, 0, 0] });
   }
+  if (L.helm === 'bare' && L.hd === 'braid') {
+    const pts = [hp(0, 0.16, -0.11), hp(0, 0.06, -0.165), hp(0, -0.06, -0.175), hp(0, -0.19, -0.16), hp(0, -0.32, -0.135), hp(0, -0.42, -0.12)];
+    tail('hair', pts, (t) => (0.044 - 0.014 * t) * (0.86 + 0.24 * Math.abs(Math.sin(t * PI * 5))), HR, W.hr, { stiff: 34, damp: 6, drag: 0.1, lag: 0.12, minX: -0.2, maxX: 1.2, minZ: -0.8, maxZ: 0.8 }, { bones: 3, sides: 7 });
+  }
   if (L.sash) {              // a long end of cloth from the knot at the hip, that writes every turn in the air behind
     const o = surf(1.0, PI - 0.75, 0.03), pts = [o, [o[0] - 0.01, o[1] - 0.08, o[2] - 0.12], [o[0] - 0.02, o[1] - 0.19, o[2] - 0.26], [o[0] - 0.02, o[1] - 0.32, o[2] - 0.38], [o[0] - 0.01, o[1] - 0.46, o[2] - 0.48]];
     g.sph(0.05, 7, 5, { p: o, s: [1, 0.8, 0.8], v: CL, dye: W.cl, bone: I.pelvis });
@@ -660,7 +698,7 @@ export function makeHumanoid(lookName, scale = 1) {
     root, sc, tumble, pelvis: J.pelvis, bones: J, mesh, meshes: [mesh],
     hand, handL, offhand: J.foreL, scale, look: L, height: M.top * scale,
     // animation inputs, set by the owner each frame
-    anim: { action: 'idle', u: 0, variant: 0, moving: 0, look: 0, kick: 1, phase: 0, armed: false, shield: false, twoHand: false, carry: 'blade', t: Math.random() * 10, snap: false, lookY: 0, speed: 0, pitch: 0.2 },
+    anim: { action: 'idle', u: 0, variant: 0, moving: 0, look: 0, nod: 0, seat: 0.5, kick: 1, phase: 0, armed: false, shield: false, twoHand: false, carry: 'blade', t: Math.random() * 10, snap: false, lookY: 0, speed: 0, pitch: 0.2 },
     held: null, shieldMesh: null, exo: null, grow: 1,
     // What its weapon paints in the air: { pal, rag, twin, to (metres from the hand), life }, or null for nothing (core/strokes.js).
     paint: null, stroke: null,
@@ -1001,6 +1039,52 @@ function computePose(a, P, M) {
       P.rSx = -0.12 + br * 0.015; P.rSz = -0.42; P.rSy = 0; P.rEl = 0.24; P.lSx = 0.02 + br * 0.015; P.lSz = 0.36; P.lSy = 0; P.lEl = 0.3; P.lWr = 0.2;
       if (a.carry === 'pole') { P.rSx = -0.25; P.rEl = 1.25; P.rSz = 0.2; P.rSy = -1.0; point(P, -1.5); } else point(P, a.carry === 'gun' ? 1.3 : 1.12);
       if (!a.armed) P.rWr = 0.15;
+      if (a.ease) { P.headX = 0.02 + br * 0.02; P.lean = 0.02; P.rSx = -0.04; P.rSz = -0.24; P.lSz = 0.22; }          // not before the Eye: merely standing about
+      break;
+    }
+    // ---- at rest, under the arena (game/rest.js). a.seat: how high what they sit on is, over the ground at their feet ----
+    case 'sit': case 'sup': case 'whet': case 'tell': {
+      const hip = a.seat + 0.13, th = Math.acos(clamp((hip - 0.47) / 0.417, -0.94, 0.9)), br = Math.sin(t * 1.5);
+      P.hy = hip - M.hip; P.pelY = 0; P.pelZ = 0; P.twist = 0; P.tilt = 0; P.rHip = -th; P.lHip = -th - 0.06; P.rKnee = th + 0.12; P.lKnee = th - 0.1; P.rHipZ = -0.2; P.lHipZ = 0.24; P.flat = 1; P.rAnk = P.lAnk = 0;
+      P.lean = 0.14 + br * 0.012; P.headX = 0.02 + a.nod * 0.12; P.rSx = -0.52; P.rSy = 0.05; P.rSz = -0.16; P.rEl = 0.82; P.rWr = 0; P.lSx = -0.52; P.lSy = -0.05; P.lSz = 0.16; P.lEl = 0.82;       // hands on the knees
+      if (a.action === 'sup') {            // at the table: a cup in one hand. Now and then they drink
+        const q = (t * 0.16) % 1, up = smooth(seg(q, 0.02, 0.09)) * (1 - smooth(seg(q, 0.24, 0.33)));
+        P.lean = 0.26 - 0.3 * up; P.rSx = lerp(-0.62, -1.02, up); P.rEl = lerp(1.15, 2.25, up); P.rSy = lerp(0.12, 0.42, up); P.rWr = lerp(0.55, 0.62, up); P.headX = lerp(P.headX, -0.34, up); P.lSx = -0.72; P.lEl = 1.1; P.lSy = -0.5;
+      } else if (a.action === 'whet') {    // a blade across the knees, and a stone along it, over and over
+        const q = Math.sin(t * 2.6); P.lean = 0.34; P.headX = 0.34; P.rSx = -0.42; P.rSy = 0.62; P.rEl = 1.32; P.rWr = P.rEl - P.rSx - P.lean + 0.02; P.lSx = -0.72 + q * 0.12; P.lSy = -0.42 - q * 0.3; P.lEl = 0.92 - q * 0.28; P.lSz = 0.1;
+      } else if (a.action === 'tell') {    // a long story, with both hands
+        const q = Math.sin(t * 2.1), w = Math.sin(t * 1.27 + 1); P.lean = 0.12 + 0.06 * q; P.twist = w * 0.14; P.headY += w * 0.1; P.rSx = -0.95 - 0.35 * q; P.rEl = 1.15 + 0.3 * w; P.rSy = -0.1 - 0.25 * w; P.lSx = -0.9 + 0.35 * w; P.lEl = 1.2 - 0.3 * q; P.lSy = 0.1 + 0.2 * q; P.rWr = P.lWr = -0.3;
+      }
+      break;
+    }
+    case 'ledge': {        // on the edge of a drop, the legs over it
+      const q = Math.sin(t * 1.4) * 0.16;
+      P.hy = 0.13 - M.hip; P.pelY = 0; P.pelZ = 0; P.twist = 0; P.rHip = -1.42; P.lHip = -1.46; P.rKnee = 1.3 + q; P.lKnee = 1.34 - q; P.rHipZ = -0.1; P.lHipZ = 0.12; P.flat = 0; P.rAnk = P.lAnk = 0.3;
+      P.lean = 0.2; P.headX = 0.12; P.rSx = 0.22; P.rSz = -0.3; P.rSy = 0; P.rEl = 0.06; P.lSx = 0.22; P.lSz = 0.3; P.lSy = 0; P.lEl = 0.06; P.rWr = P.lWr = -0.5;
+      break;
+    }
+    case 'loll': {         // on the ground, back against something warm, one knee up
+      const br = Math.sin(t * 1.1);
+      P.hy = 0; P.tumX = -0.62; P.tumY = 0.15 - M.hip; P.pelY = 0; P.pelZ = 0; P.twist = 0; P.lean = 0.16 + br * 0.015; P.headX = 0.3 + a.nod * 0.25; P.headY += 0.08;
+      P.rHip = -0.98; P.rKnee = 0.16; P.lHip = -1.62; P.lKnee = 1.5; P.rHipZ = -0.14; P.lHipZ = 0.2; P.flat = 0; P.rAnk = -0.1; P.lAnk = 0.1;
+      P.rSx = 0.1; P.rSz = -0.75; P.rSy = 0; P.rEl = 0.5; P.lSx = -0.85; P.lSy = -0.2; P.lEl = 0.5; P.lSz = 0.12;
+      break;
+    }
+    case 'fold': case 'cross': {           // standing about: hands in the sleeves, or arms crossed on the chest
+      const c = a.action === 'cross' ? 1 : 0, br = Math.sin(t * 1.3);
+      P.rHip = 0.02; P.lHip = -0.14 * c; P.rKnee = 0.03; P.lKnee = 0.2 * c; P.rHipZ = -0.08; P.lHipZ = 0.12; P.hy = -0.012; P.pelY = 0.08 * c; P.pelZ = -0.05 * c; P.tilt = 0.04 * c; P.lean = 0.03 + br * 0.012;
+      P.rSx = lerp(-0.42, -0.34, c); P.lSx = lerp(-0.42, -0.22, c); P.rSy = lerp(0.62, 1.12, c); P.lSy = lerp(-0.62, -1.12, c); P.rEl = lerp(1.3, 1.36, c); P.lEl = lerp(1.3, 1.24, c); P.rSz = -0.05; P.lSz = 0.05; P.rWr = P.lWr = 0;
+      break;
+    }
+    case 'forge': {        // at the anvil: up over the shoulder, and down, and look at it. u: once round for every blow
+      const w = smooth(seg(u, 0.1, 0.5)), st = out5(seg(u, 0.56, 0.64)), rec = smooth(seg(u, 0.7, 0.98)), up = w * (1 - st);
+      P.rSx = lerp(lerp(-0.7, -2.5, w), -0.86, st); P.rEl = lerp(lerp(0.8, 1.25, w), 0.42, st) + 0.25 * rec; P.rSy = 0.12; P.rSz = -0.12; point(P, lerp(lerp(0.0, -1.7, w), 0.3, st));
+      P.lean = lerp(0.24, 0.05, up) + 0.16 * st * (1 - rec); P.twist = lerp(0.12, -0.4, up); P.lSx = -0.86; P.lSy = -0.24; P.lEl = 0.62; P.headX = 0.3; P.headY = 0; P.hy -= 0.05 * st * (1 - rec); P.lHip -= 0.16; P.lKnee += 0.2;
+      break;
+    }
+    case 'bow': {          // on one knee at the water's edge, the arms over the other. look: 1 when the head comes up
+      kneel(P); P.pelY = 0; P.twist = 0; P.tilt = 0; P.lean = 0.42 + Math.sin(t * 1.4) * 0.014 - 0.2 * a.look; P.headX = 0.44 - 0.6 * a.look; P.headY = 0;
+      P.lSx = -0.86; P.lSy = -0.42; P.lEl = 0.95; P.lSz = 0; P.rSx = -0.98; P.rSy = 0.5; P.rEl = 0.72; P.rSz = 0; P.rWr = 0.2; P.lWr = 0.2;
       break;
     }
     case 'cheer':

@@ -574,10 +574,11 @@ export const Warnings = {
 // The toon materials read these (firelit() in gfx.js). Only the few that matter most are lit at once.
 const lights = [];
 export const Lights = {
+  below: false,              // under the arena: only the lights that belong there
   // o: { color, r (reach), power, dur (seconds; without it the light stays until .dead), flicker, keep }.
   // Returned so that it can be moved. keep: survives the clearing of the pit.
   add(x, y, z, o = {}) {
-    const l = { x, y, z, r: o.r ?? 5, col: tint(o.color ?? ACCENT.fire.light), power: o.power ?? 1.5, t: 0, dur: o.dur ?? 0, flicker: o.flicker || 0, ph: Math.random() * TAU, dead: false, keep: !!o.keep, now: 0, rank: 0 };
+    const l = { x, y, z, r: o.r ?? 5, col: tint(o.color ?? ACCENT.fire.light), power: o.power ?? 1.5, t: 0, dur: o.dur ?? 0, flicker: o.flicker || 0, ph: Math.random() * TAU, dead: false, below: !!o.below, keep: !!o.keep, now: 0, rank: 0 };
     lights.push(l);
     return l;
   },
@@ -590,7 +591,7 @@ export const Lights = {
     for (const l of lights) {
       const fade = l.dur ? Math.pow(1 - l.t / l.dur, 1.6) : clamp01(l.t / 0.25), d = Math.hypot(l.x - x, l.z - z);
       l.now = l.power * fade * (1 - l.flicker * (0.5 + 0.5 * Math.sin(T * 23 + l.ph) * Math.sin(T * 9.1 + l.ph * 2)));
-      l.rank = d - l.r > view ? 0 : (l.now * l.r) / (4 + d);
+      l.rank = l.below !== this.below || d - l.r > view ? 0 : (l.now * l.r) / (4 + d);
     }
     lights.sort((a, b) => b.rank - a.rank);
     const f = gfx.fire;

@@ -87,8 +87,28 @@ lighter or darker. On a slow device the picture is drawn a little coarser until 
 9. **Rest** opens a gate in the wall. Walk out through it and down under the arena, into the Blind, where those who won before
    you spend the time between matches. Talk to them, sit down with them, kneel at the Well to mend your wounds and your
    weapon, or let the smith open the Store. The door at the top of the stair leads back up to Run+; the Way Out ends the run.
+10. **Go deeper.** A lift in the Blind leads down into the Gyre (see below).
 
 Laurels outlive the run. Spend them in the **Store** on the title screen, on upgrades that are kept.
+
+## The Gyre
+
+A dungeon under the hall of victors, open only to whoever has won ten rounds and rests there. It is one large place built by
+hand, the same at every visit, so it can be learned: five regions, from the Cistern under the hall down to the Root.
+
+- **Six bonfires.** Resting at one heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
+  that you have kindled. Everyone you have slain stands up again, save the guardians.
+- **Shortcuts** open from the far side. Beyond every region, past its guardian, stands a chain lift: loose it, and it runs between there and
+  the Wheelhouse beside the first bonfire. A bridge cuts the way through the Foundry short. Nobody slain stands up again for a ride.
+- **Every region is harder** than the one above it, and deep down more foes strike at once.
+- **Death** does not end the run. You wake at the last bonfire. The credits you had not spent lie where you fell, and
+  are gone if you fall again before you reach them.
+- **Eleven caskets and four guardians** hold epic weapons, relics, credits and supplies. An epic brought up from the Gyre hangs on the rack in
+  the Blind for good, and any run can begin with it. Relics make every later run a little stronger, and add up.
+- **No end.** Past the last guardian a gate leads round to the first bonfire again. That is the next Turn: harder, with more foes, and with every
+  casket filled anew.
+- **Come and go.** Ride up to the Blind and down again as often as you like. The champion is saved: close the game, and
+  **Return to the Gyre** waits on the title screen. Climbing back to the pit for Run+, or taking the Way Out, ends the stay.
 
 Progress and settings are saved in the browser, on that device only.
 
@@ -117,6 +137,9 @@ screen.
 | `js/game/upgrades.js`, `progress.js` | Armory, boons, store |
 | `js/world/` | The arena, the crowd, the big screens, the ground, the desert and its sky |
 | `js/world/blind.js`, `js/actors/victors.js`, `js/game/rest.js` | The hall under the arena, the victors in it, and what they do and say |
+| `js/world/gyremap.js`, `js/game/gyreposts.js` | The Gyre: its map, and who and what stands where in it |
+| `js/world/gyre.js`, `gyrethings.js`, `js/game/descent.js`, `js/actors/victor.js` | How it looks, how it plays, and its last guardian |
+| `js/game/keep.js` | The champion who waits under the arena, saved in the browser |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |
 | `css/style.css` | Menus and the display over the arena |
 

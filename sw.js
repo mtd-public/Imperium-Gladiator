@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = 'b38a9af3a56f';
+const STAMP = '12512c599b58';
 const FILES = [
   './css/fonts.css',
   './css/style.css',
@@ -41,14 +41,17 @@ const FILES = [
   './js/game/beasts.js',
   './js/game/bosses.js',
   './js/game/combat.js',
+  './js/game/descent.js',
   './js/game/drones.js',
   './js/game/enemy.js',
   './js/game/epic.js',
   './js/game/execute.js',
   './js/game/game.js',
   './js/game/gladiators.js',
+  './js/game/gyreposts.js',
   './js/game/hazards.js',
   './js/game/items.js',
+  './js/game/keep.js',
   './js/game/kit.js',
   './js/game/player.js',
   './js/game/progress.js',
@@ -58,6 +61,7 @@ const FILES = [
   './js/game/scarabs.js',
   './js/game/strikes.js',
   './js/game/upgrades.js',
+  './js/game/victor.js',
   './js/game/warm.js',
   './js/items/models.js',
   './js/items/weapons.js',
@@ -72,6 +76,9 @@ const FILES = [
   './js/world/blind.js',
   './js/world/crowd.js',
   './js/world/floortex.js',
+  './js/world/gyre.js',
+  './js/world/gyremap.js',
+  './js/world/gyrethings.js',
   './js/world/jumbotron.js',
   './js/world/props.js',
   './js/world/scars.js',
@@ -79,6 +86,7 @@ const FILES = [
   './js/world/space.js',
   './js/world/terrain.js',
   './js/world/titleview.js',
+  './js/world/waters.js',
   './manifest.webmanifest',
   './vendor/three.module.min.js',
 ];

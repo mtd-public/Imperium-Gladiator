@@ -80,7 +80,6 @@ export const Descent = {
   // Everything of the Gyre is put away. Safe to call at any time.
   leave() {
     if (!S) return;
-    if (S.gift) Profile.find(S.gift.id);                    // whoever goes before it was handed over has it all the same
     if (p.mount) { const m = p.mount; p.mount = null; m.dispose(); }
     this.wipe(); this.dressGates(true); B.lift.position.y = Map.byId.landing.y;
     Gyre.leave(); setMood('plain'); gfx.lampK = 1; gfx.dim = 0; Map.shutGates.clear(); Scars.clear();
@@ -122,7 +121,7 @@ export const Descent = {
     this.dressGates(true);
   },
   man(M) {
-    const q = M.q, m = might(M.area, gy().turn), o = { silent: true, hpMul: m.hp * (q.hp || 1), dmgMul: m.dmg * (q.dmg || 1), speedMul: 1 + 0.03 * Math.min(6, gy().turn), size: q.elite ? 1.16 : 1 };
+    const q = M.q, m = might(M.area, gy().turn), o = { silent: true, hpMul: m.hp * (q.hp || 1), dmgMul: m.dmg * (q.dmg || 1), speedMul: 1 + 0.015 * M.area + 0.03 * Math.min(6, gy().turn), size: q.elite ? 1.16 : 1 };
     const e = M.e = spawnEnemy(q.type, M.x, M.z, o); e.man = M; e.post = { face: q.face }; e.facing = q.face; e.asleep = true; e.sync(0);
     if (q.elite) { crown(e); e.bounty = 24; armEpic(e); e.title = q.title; }
   },
@@ -167,7 +166,7 @@ export const Descent = {
     Profile.award(D.laurels + 2 * turn); G.run.laurels += D.laurels + 2 * turn;
     S.say = { t: 1.6, fn: () => { UI.banner(tamed ? `${D.name} is yours` : `${D.name} has fallen`, H.id === 'victor' ? 'The Last Gate Opens' : 'The Way Is Open', `+${D.laurels + 2 * turn} laurels`, 3.4); Audio.play('bell'); } };
     if (D.arms) { const E = epicOf(D.arms[turn % 2]); this.give(E, e.x, e.z, { x: e.x, y: e.y + 1.4, z: e.z }); }
-    if (D.relic) S.gift = { t: 4.6, id: D.relic };
+    if (D.relic) { const own = Profile.relic(D.relic) < RELIC_MAX; if (own) Profile.find(D.relic); S.gift = { t: 4.6, id: D.relic, own }; }          // theirs from this moment, whatever happens next; shown when the banner has gone
     if (!tamed) for (const q of G.enemies) if (q.alive && !q.guard && !q.man) q.hurt(1e4, { src: 'hazard', noReward: true });       // her brood goes with her
     this.save();
   },
@@ -178,10 +177,10 @@ export const Descent = {
     UI.toast(E.name, fresh ? `${E.desc}. It hangs on the rack in the Blind from now on` : E.desc, E); Audio.play('epic');
     if (!fresh) { Profile.award(5); G.run.laurels += 5; }
   },
-  relic(id) {
-    const r = relicOf(id), full = Profile.relic(id) >= RELIC_MAX;
+  relic(id, own = false) {
+    const r = relicOf(id), full = !own && Profile.relic(id) >= RELIC_MAX;
     if (full) { Profile.award(12); G.run.laurels += 12; UI.toast(r.name, 'You carry nine of them. This one is worth 12 laurels'); return; }
-    Profile.find(id);
+    if (!own) Profile.find(id);
     // one more of it than a moment ago: what nine of them do is not nine times one
     const probe = (n) => { const q = { mods: { ...p.mods } }; r.apply(q, n); return q.mods; }, n = Profile.relic(id), was = probe(n - 1), now = probe(n);
     for (const k in p.mods) if (now[k] !== was[k]) p.mods[k] = k === 'speed' || k === 'blast' || k === 'ultGain' || k === 'beast' || k === 'armor' ? p.mods[k] * (now[k] / was[k]) : p.mods[k] + now[k] - was[k];
@@ -199,6 +198,7 @@ export const Descent = {
     for (const l of B.levers) { l.want = has('open', l.id) ? 1 : 0; if (now) l.set(l.want); }
     for (const c of B.caskets) { c.want = has('taken', c.id) ? 1 : 0; if (now) c.set(c.want); }
     for (const f of B.fires) { f.want = has('lit', f.id) ? 1 : 0; if (now) f.set(f.want); }
+    for (const c of B.cages) { const on = has('open', c.id); c.low.set(0); c.high.set(0); c.high.root.visible = c.high.cab.visible = on; c.shaft.lamp(on ? 1 : 0); if (!on) Map.shutGates.add((c.hole ??= { x: c.top[0], z: c.top[1], r: 1.5 })); }
     B.lids.want = has('slain', 'victor') ? 1 : 0; if (now) B.lids.set(B.lids.want); B.fire.place();
   },
   shut(q) { q.want = 0; q.from = 0; Map.shutGates.add(q); Audio.play('gate'); },
@@ -235,6 +235,13 @@ export const Descent = {
     for (const f of B.fires) put(f.x, f.z, 2.7, has('lit', f.id) ? { text: 'Rest at the bonfire', short: 'Rest', fn: () => this.rest(f) } : { text: 'Kindle the bonfire', short: 'Kindle', fn: () => this.kindle(f) });
     for (const c of B.caskets) if (!has('taken', c.id)) put(c.x, c.z, 2.1, { text: 'Open the casket', short: 'Open', fn: () => this.lift(c) });
     for (const l of B.levers) if (!has('open', l.id)) put(l.x, l.z, 1.8, { text: 'Pull the lever', short: 'Pull', fn: () => this.pull(l) });
+    for (const c of B.cages) {
+      const on = has('open', c.id);
+      put(c.at[0], c.at[1], Map.CAGE_R - 0.1, on ? { text: 'Ride up to the Wheelhouse', short: 'Go up', fn: () => this.ride(c, true) } : { text: 'Loose the chain', short: 'Loose', fn: () => this.loose(c) });
+      if (on) put(c.top[0], c.top[1], Map.CAGE_R - 0.1, { text: `Ride down to ${c.name}`, short: 'Go down', fn: () => this.ride(c, false) });
+      else put(c.top[0], c.top[1], 2.5, { text: `To ${c.name}: held fast below`, short: 'Shut', fn: () => { Audio.play('deny'); UI.toast('The chain is held fast', `Reach ${c.name}, and loose it from there`); } });
+    }
+    for (const g of B.gates) if (g.far && !has('open', g.id) && q.x > g.x) put(g.x, g.z, 2.5, { text: 'It opens from the other side', short: 'Shut', fn: () => { Audio.play('deny'); } });
     if (Math.abs(q.y - Map.byId.landing.y) < 0.4) put(0, 0, LIFT_R - 0.3, { text: 'Ride up to the Blind', short: 'Go up', fn: () => this.goUp() });
     if (B.lids.want === 1) put(B.lids.x, B.lids.z, 3.6, { text: `Go through: ${turnName(gy().turn + 1)}`, short: 'Go on', fn: () => this.askOn() });
     return best;
@@ -246,8 +253,13 @@ export const Descent = {
   pull(l) {
     this.scene('pull', { l }); l.want = 1; note('open', l.id); Audio.play('clang'); rumble(0.3, 0.5, 120);
     for (const q of B.gates) if (q.lever && q.id === l.id) this.sink(q);
-    UI.toast('A gate has opened', `The way into ${l.name} is free`); this.save();
+    UI.toast(l.say ? 'A shortcut' : 'A gate has opened', l.say || `The way into ${l.name} is free`); this.save();
   },
+  // ---- the chain lifts: the short way back to wherever one has fought through to. Nobody stands up again for them, as they do for a fire
+  loose(c) {
+    this.scene('loose', { c }); note('open', c.id); Audio.play('clang'); rumble(0.3, 0.6, 160); this.save();
+  },
+  ride(c, up) { p.recover(); this.scene('ride', { c, up, at: up ? c.at : c.top, to: up ? c.top : c.at, gone: false }); Audio.play('gate'); },
   lift(c) { this.scene('open', { c, given: false }); c.want = 1; Audio.play('crumble'); },
   contents(c) {
     note('taken', c.id);
@@ -271,9 +283,14 @@ export const Descent = {
   },
   // the weapon is laid aside, for as long as they sit
   lower() { p.recover(); p.rig.setHeld(null); p.rig.anim.armed = false; p.rig.anim.shield = false; p.rig.anim.twoHand = false; p.rig.paint = null; S.bare = true; },
+  // The fire gives back the weapon they came with last, if it broke, or was thrown away empty: nobody is left with bare fists down there
+  rearm() {
+    p.recover(); const a = G.run.arm; if (p.weapon || !a) return; const w = p.weapon = makeWeapon(a.type, 1, a.epic); p.tune(w); if (!S.bare) p.setHeld();
+    UI.toast('Out of the fire', `Your ${w.name}, as good as new`);
+  },
   // all that a bonfire does by itself
   mend(f) {
-    p.recover(); const g = gy(), w = p.weapon; g.fire = f.id; note('lit', f.id);
+    this.rearm(); const g = gy(), w = p.weapon; g.fire = f.id; note('lit', f.id);
     p.heal(p.maxHp); p.stamina = p.maxStamina; if (w) { if (w.maxDur) w.dur = w.maxDur; if (w.maxAmmo) w.ammo = w.maxAmmo; } if (p.bag) p.bag.count = Math.max(p.bag.count, 3);
     S.bank = G.run.credits; this.save();
   },
@@ -298,6 +315,23 @@ export const Descent = {
       case 'away': A.action = 'bow'; if (Q.t > 0.75) { this.toBlind('lift'); return; } break;
       case 'on': A.action = 'idle'; if (Q.t > 0.9) { this.nextTurn(); return; } break;
       case 'pull': to(Q.l.x + Math.sin(Q.l.yaw ?? 0) * 0.95, Q.l.z + Math.cos(Q.l.yaw ?? 0) * 0.95, Q.l.x, Q.l.z); A.action = 'throw'; A.u = clamp01(Q.t / 0.7); if (Q.t > 0.8) this.play(); break;
+      case 'loose': {
+        const c = Q.c; to(c.at[0], c.at[1], c.at[0] + 1, c.at[1] + 1); A.action = 'throw'; A.u = clamp01(Q.t / 0.8);
+        if (Q.t > 0.55 && !Q.did) {
+          Q.did = true; this.dressGates(false); FX.shake(0.35); FX.dust(c.at[0], c.at[1], 12, c.low.y + 0.1, 4); FX.ring(c.at[0], c.at[1], 0.5, 3.4, 0.5, { y: c.low.y + 0.1, color: ACCENT.gold.core }); Audio.play('land'); Audio.play('bell');
+          UI.banner('Shortcut', 'The Chain Runs', `Between ${c.name} and the Wheelhouse, beside the first bonfire`, 3.2);
+        }
+        c.low.set(Q.did ? 0.16 * Math.sin(Math.min(1, (Q.t - 0.55) / 0.6) * Math.PI) : 0); if (Q.did) p.y += c.low.cab.position.y; if (Q.t > 1.25) { c.low.set(0); this.play(); } break;
+      }
+      case 'ride': {                          // up into the dark, or down into the shaft; and out again at the other end
+        const c = Q.c, HIGH = 7, DEEP = 3, one = Q.gone ? (Q.up ? c.high : c.low) : Q.up ? c.low : c.high, [x, z] = Q.gone ? Q.to : Q.at, k = clamp01(Q.gone ? 1 - (Q.t - 1.35) / 1.35 : Q.t / 1.3), h = (one === c.low ? HIGH : -DEEP) * (Q.gone ? k * k * (3 - 2 * k) : k * k);
+        p.x = damp(p.x, x, 8, dt); p.z = damp(p.z, z, 8, dt); one.set(h); p.y = one.y + 0.12 * Math.min(1, Math.abs(h)) + h; A.action = 'behold'; B.capstan.turn.rotation.y += dt * (Q.up ? 2.2 : -2.2);
+        if (!Q.gone && Q.t > 0.75 && !Q.dark) { Q.dark = true; UI.fade(true); }
+        if (!Q.gone && Q.t > 1.3) {
+          Q.gone = true; one.set(0); p.place(...Q.to); p.facing = Q.up ? -0.9 : 0.8; const o = Q.up ? c.high : c.low; o.set(Q.up ? -DEEP : HIGH); p.y = o.y + (Q.up ? -DEEP : HIGH); this.where(true); this.shot(1, true); UI.fade(false);
+        }
+        if (Q.gone && k <= 0) { one.set(0); p.y = one.y; Audio.play('land'); FX.dust(x, z, 8, one.y + 0.1, 4); FX.shake(0.2); this.save(); this.play(); } break;
+      }
       case 'open': { const c = Q.c, s = Math.sin(c.yaw), k = Math.cos(c.yaw); to(c.x + s * 1.35, c.z + k * 1.35, c.x, c.z); A.action = 'bow'; A.look = clamp01((Q.t - 0.5) * 2) * 0.6; if (Q.t > 0.9 && !Q.given) { Q.given = true; this.contents(c); } if (Q.t > 1.35) this.play(); break; }
       case 'kindle': {
         const f = Q.f; to(Q.x, Q.z, f.x, f.z); A.action = 'bow'; A.look = Q.t > 1.4 ? 0.7 : 0;
@@ -327,7 +361,7 @@ export const Descent = {
       go: (id) => this.travel(id), up: () => this.away(), bought: () => { S.bank = G.run.credits; },
     };
   },
-  toBlind() { const g = game; p.recover(); this.save(); this.leave(); g.toBlind('lift'); },
+  toBlind() { const g = game; p.recover(); if (S.gift) { const q = S.gift; S.gift = null; this.relic(q.id, q.own); } this.save(); this.leave(); g.toBlind('lift'); },
   nextTurn() {
     Profile.nextTurn(); S.phase = 'play'; S.scene = null; G.run.lost = null; S.bank = G.run.credits; Object.assign(G.round, this.stub());
     p.place(0, 0); this.lay(); this.where(true); this.save(); S.first = false;
@@ -350,7 +384,7 @@ export const Descent = {
   rise() {
     const g = gy(), f = g.fire && has('lit', g.fire) ? fireOf(g.fire) : null; UI.hideBanner(); game.setState('play'); S.phase = 'play'; S.t = 0; setDim(0.66);
     if (f) { const [x, z] = beside(f); p.place(x, z); p.facing = Math.atan2(f.z - z, f.x - x); } else p.place(1.4, 0);
-    p.recover(); p.hp = p.maxHp; p.ultT = 0; p.exec = null; p.shell = 0; const w = p.weapon; if (w) { if (w.maxDur) w.dur = w.maxDur; if (w.maxAmmo) w.ammo = w.maxAmmo; }
+    this.rearm(); p.hp = p.maxHp; p.ultT = 0; p.exec = null; p.shell = 0; const w = p.weapon; if (w) { if (w.maxDur) w.dur = w.maxDur; if (w.maxAmmo) w.ammo = w.maxAmmo; }
     p.setHeld(); this.lay(); this.where(true); this.save(); this.shot(1, true); UI.fade(false);
     if (f) { this.scene('travel', { f, gone: true, t: 0.4 }); S.scene.t = 0.4; }
   },
@@ -360,11 +394,12 @@ export const Descent = {
     S.t += realDt * (G.paused ? 0 : 1);
     if (S.hush > 0) { S.hush -= realDt; if (S.hush <= 0) UI.fade(false); }
     if (S.phase === 'down' && !S.scene) this.scene('down');
+    if (p.weapon && p.weapon !== S.held && p.weapon.type !== 'fists') { S.held = p.weapon; G.run.arm = { type: p.weapon.type, epic: p.weapon.epic ? p.weapon.epic.id : null }; }
     const want = S.phase === 'play' && !UI.open && !G.paused && p.alive && !(S.hush > 0); if (Input.gameplay !== want) { Input.gameplay = want; resetGameplayInput(); }
     if (dt > 0) {
       G.round.t += dt; G.run.stats.time += dt;
       if (S.say && (S.say.t -= dt) < 0) { const f = S.say.fn; S.say = null; f(); }
-      if (S.gift && S.phase === 'play' && p.alive && (S.gift.t -= dt) < 0) { const id = S.gift.id; S.gift = null; this.relic(id); }
+      if (S.gift && S.phase === 'play' && p.alive && (S.gift.t -= dt) < 0) { const q = S.gift; S.gift = null; this.relic(q.id, q.own); }
       if (S.phase === 'dead') this.dying(dt); else if (S.phase === 'play') p.update(dt); else { this.acting(dt); if (!S) return; }
       this.moving(dt); this.where(false); this.people(dt); this.trapping(dt);
       updateEnemies(dt); separate();
@@ -379,7 +414,7 @@ export const Descent = {
   where(now) {
     const at = p.mount || p, F = Map.floorAt(at.x, at.z); if (!F || F === S.floor) return; S.floor = F;
     if (F.name) S.where = F.name; else if (F.id === 'landing') S.where = 'The Chain Lift';
-    G.round.objective = S.where; const m = might(F.area, gy().turn); Object.assign(G.round, { i: Math.round(m.i), hpMul: m.hp, dmgMul: m.dmg });
+    G.round.objective = S.where; const m = might(F.area, gy().turn); Object.assign(G.round, { i: Math.round(m.i), hpMul: m.hp, dmgMul: m.dmg, tokens: 2 + (F.area > 2 ? 1 : 0) + Math.min(2, gy().turn) });          // deep down more of them strike at once
     if (F.area === S.area) return;
     const first = S.area < 0; S.area = F.area; setMood(Map.AREAS[F.area].mood, first || now ? 0 : 2.4);
     if (!first && !now && !S.ring) UI.banner(turnName(gy().turn), Map.AREAS[F.area].name, '', 2.2);
@@ -426,6 +461,8 @@ export const Descent = {
     else if (Q && S.phase === 'up') { y = Map.byId.landing.y + 0.6 + (p.y - Map.byId.landing.y) * 0.5; }
     else if (Q && Q.f && S.phase !== 'travel') { zoom = 1.3; x = (f.x + Q.f.x) / 2; z = (f.z + Q.f.z) / 2; out = 0; if (S.phase === 'kindle') y += 1.9;          // (the words stand above it)
        if (Q.menu && !Q.up) { const vh = Math.max(CAM.viewH, CAM.minViewW / wide) / zoom, d = wide > 1.08 ? screenToWorldDir(vh * wide * 0.24, 0) : screenToWorldDir(0, (-vh * 0.26) / 0.57735); x += d.x; z += d.z; } }
+    else if (Q && S.phase === 'ride') { const b = Q.gone === Q.up ? Q.c.high.y : Q.c.low.y; y = b + 0.6 + (p.y - b) * 0.35; zoom = 0.95; }
+    else if (Q && S.phase === 'loose') { zoom = 1.05; y += 1.2; }
     else if (Q && S.phase === 'open') { zoom = 1.25; out = 0.4; }
     else if (guard && guard.alive) {              // both of them, as far as that goes
       const dx = guard.x - f.x, dz = guard.z - f.z, l = Math.hypot(dx, dz) || 1, k = Math.min(0.34, 5 / l); x += dx * k; z += dz * k; out = 0.6; zoom = clamp(0.92 - l * 0.016, 0.56, guard.rig ? 0.84 : 0.72);

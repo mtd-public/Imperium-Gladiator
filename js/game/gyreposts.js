@@ -49,7 +49,7 @@ post('swordsman', 94.6, 159.8, -10, { g: 'n1', turn: 1, see: 8 }); post('firebra
 export const GUARDIANS = {
   night: { type: 'tiger', x: 122, z: 54, face: 180, size: 1.6, hp: 5.4, dmg: 1.35, speed: 1.08, name: 'Old Night', sub: 'First of its kind', room: [120, 56, 12.6], laurels: 8, pay: 60 },
   founder: { type: 'axeman', x: 80, z: 134.4, face: -90, size: 1.42, hp: 9, dmg: 1.3, speed: 1.24, name: 'The Founder', sub: 'Who cast the bells of the Imperium', room: [80, 131, 9.4, 13], laurels: 10, pay: 80, arms: ['furnace', 'faultline'] },
-  matriarch: { type: 'spider', x: 138, z: 160.5, face: -90, size: 1.42, hp: 5, dmg: 1.25, speed: 1.08, name: 'The Matriarch', sub: 'All of these are hers', room: [138, 157, 11.8], laurels: 12, pay: 100, brood: [0.75, 0.5, 0.25] },
+  matriarch: { type: 'spider', x: 138, z: 160.5, face: -90, size: 1.42, hp: 9.5, dmg: 1.5, speed: 1.16, name: 'The Matriarch', sub: 'All of these are hers', room: [138, 157, 11.8], laurels: 12, pay: 100, brood: [0.8, 0.6, 0.4, 0.2] },
   victor: { type: 'victor', x: 22.4, z: 157, face: 0, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The First Victor', sub: 'Who won ten rounds, and went down', room: [30, 157, 14.6], laurels: 25, pay: 200, arms: ['thirst', 'nettle'], relic: 'crown' },
 };
 
@@ -70,7 +70,7 @@ export const HOLDS = {
 };
 
 // ---- small things: they are back after every rest ----
-export const VIALS = [[33, 15.4], [44.6, 4.6], [21.4, 63.6], [82.6, 42.6], [98.4, 51.6], [132.6, 78], [50, 89], [84.2, 105.6], [143, 134.6], [84.6, 163.6], [109.4, 171.6]];
+export const VIALS = [[33, 15.4], [44.6, 4.6], [21.4, 63.6], [82.6, 42.6], [98.4, 51.6], [132.6, 78], [50, 89], [80.6, 114.4], [143, 134.6], [84.6, 163.6], [109.4, 171.6]];
 export const CLIPS = [[7.4, 39.6], [98.6, 60.4], [107.6, 90.6], [74.4, 107], [85, 150.6]];
 // kind, x, z, size: along the walls, where they are in nobody's way
 export const STUFF = [
@@ -84,7 +84,7 @@ export const STUFF = [
   ['jar', 117.4, 150.6, 1], ['jar', 116.2, 150.4, 0.8], ['stele', 88.4, 150.6, 1], ['crate', 92.6, 171.8, 1], ['stele', 70, 149.6, 1], ['jar', 59, 149.6, 1.1], ['jar', 60.2, 149.4, 0.8],
 ];
 
-// Those who come out of the dark when nobody stands in their way: how strong they are, by area
-export const might = (area, turn) => { const i = 8 + 1.5 * area + 8 * turn; return { i, hp: 1 + 0.06 * (i - 1), dmg: 1 + 0.045 * (i - 1) }; };
+// How strong they are: every place is harder than the one above it, and a new turn begins a little harder than the last one ended.
+export const might = (area, turn) => { const i = 8 + 2.2 * area + 9 * turn; return { i, hp: 1 + 0.06 * (i - 1), dmg: 1 + 0.045 * (i - 1) }; };
 const COUNT = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth'];
 export const turnName = (n) => (COUNT[n] ? `${COUNT[n]} Turn` : `Turn ${n + 1}`);

@@ -29,6 +29,9 @@ const stair = (id, area, axis, R, ya, yb) => { FLOORS.push({ id, area, axis, R, 
 
 room('landing', CISTERN, { D: [0, 0, 6], y: 46 });
 stair('s1', CISTERN, 'x', [5.4, 11.5, -2.2, 2.2], 46, 43);
+// the head of the chain lifts: they come up here from wherever one has got to
+stair('s0', CISTERN, 'z', [-2.2, 2.2, 5.3, 9.8], 46, 44);
+room('wheel', CISTERN, { R: [-12.4, 3, 9.8, 21.4], y: 44, name: 'The Wheelhouse' });
 room('court', CISTERN, { R: [11.5, 31, -9, 9], y: 43, name: 'The Cold Court' });
 room('vaultway', CISTERN, { R: [31, 36, -3, 1], y: 43 });
 room('vault', CISTERN, { R: [36, 46, -8, 6], y: 43, name: 'The Dry Vault' });
@@ -63,6 +66,10 @@ room('run2', FOUNDRY, { R: [60, 73.4, 84.9, 88.1], y: 25, open: 'zZ', name: 'The
 room('mould', FOUNDRY, { D: [54.6, 86.5, 6.4], y: 25, name: 'The Broken Mould' });
 room('run3', FOUNDRY, { R: [77.9, 82.1, 93, 103.4], y: 25, open: 'xX', name: 'The Runnels' });
 room('slag', FOUNDRY, { D: [80, 109, 6.8], y: 25, open: true, name: 'The Runnels' });
+// the short way, from the Cooling Floor straight over the lake. Its gate opens from the far end only
+stair('s15', FOUNDRY, 'z', [108.6, 112.4, 91.8, 97.8], 28, 25);
+room('landing2', FOUNDRY, { R: [106, 114, 97.8, 111], y: 25, name: 'The Short Way' });
+room('bridge', FOUNDRY, { R: [86, 106, 107.2, 110.4], y: 25, open: 'zZ', name: 'The Short Way' });
 stair('s8', FOUNDRY, 'z', [77.5, 82.5, 115.4, 121], 25, 22);
 room('casting', FOUNDRY, { R: [66, 94, 121, 141], y: 22, name: 'The Casting Hall' });
 room('cinder', FOUNDRY, { R: [58, 66, 127, 135], y: 22, name: 'The Casting Hall' });
@@ -116,6 +123,13 @@ export const CASKETS = [
   { id: 'tomb', x: 120, z: 36, yaw: 0 }, { id: 'mould', x: 54.6, z: 87.4, yaw: 0.8 }, { id: 'cinder', x: 60.4, z: 131, yaw: HALF }, { id: 'larder', x: 138, z: 104.6, yaw: 0 },
   { id: 'clutch', x: 154.6, z: 157, yaw: HALF }, { id: 'reliquary', x: 95.4, z: 173.4, yaw: 0 }, { id: 'altar', x: 105.6, z: 173.4, yaw: 0 },
 ];
+// The chain lifts, one from the beginning of every place but the first. at: where each of them stands down there; top: its
+// shaft in the Wheelhouse. Somebody has to loose the chain down there; from then on it runs both ways, until the turn ends.
+export const CAGES = [
+  { id: 'jaw', name: 'the Jaw', at: [45.4, 62], top: [-9.7, 12.9] }, { id: 'cooling', name: 'the Cooling Floor', at: [115, 89.4], top: [-9.7, 18.6] },
+  { id: 'husk', name: 'the Husk Hall', at: [108.6, 138], top: [-4.4, 18.6] }, { id: 'nave', name: 'the Long Nave', at: [110, 162.4], top: [0.4, 18.6] },
+];
+export const CAGE_R = 1.55, CAPSTAN = [-3.8, 13.4, 0.95];
 // Gates of blades. half: half their width. lever: opened by one. by: opened by the death of a guardian. ring: they rise about
 // a fight, and sink when it is over.
 export const GATES = [
@@ -123,12 +137,14 @@ export const GATES = [
   { id: 'tomb', x: 120, z: 41.6, axis: 'z', half: 4.2, by: 'night' }, { id: 'night1', x: 104.6, z: 56, axis: 'x', half: 3.2, ring: 'night' }, { id: 'night2', x: 120, z: 71.4, axis: 'z', half: 3.2, by: 'night' },
   { id: 'cinder', x: 66, z: 131, axis: 'x', half: 4.2, by: 'founder' }, { id: 'founder1', x: 80, z: 119.8, axis: 'z', half: 2.7, ring: 'founder' }, { id: 'founder2', x: 95.2, z: 131, axis: 'x', half: 3.2, by: 'founder' },
   { id: 'clutch', x: 151.3, z: 157, axis: 'x', half: 4.2, by: 'matriarch' }, { id: 'matriarch1', x: 138, z: 142.8, axis: 'z', half: 2.7, ring: 'matriarch' }, { id: 'matriarch2', x: 123.8, z: 157, axis: 'x', half: 3.2, by: 'matriarch' },
-  { id: 'victor1', x: 49.4, z: 157, axis: 'x', half: 3.2, ring: 'victor' },
+  { id: 'victor1', x: 49.4, z: 157, axis: 'x', half: 3.2, ring: 'victor' }, { id: 'bridge', x: 87.5, z: 108.8, axis: 'x', half: 1.7, lever: true, far: true },
 ];
-export const LEVERS = [{ id: 'vault', x: 7.2, z: 28, yaw: HALF, name: 'the Dry Vault' }, { id: 'reliquary', x: 141.8, z: 105, yaw: -0.8, name: 'the Reliquary' }];
+export const LEVERS = [{ id: 'vault', x: 7.2, z: 28, yaw: HALF, name: 'the Dry Vault' }, { id: 'reliquary', x: 141.8, z: 105, yaw: -0.8, name: 'the Reliquary' },
+  { id: 'bridge', x: 85, z: 106, yaw: -HALF, name: 'the short way', say: 'From the Cooling Floor straight over the lake: the short way is free' }];
 for (const f of FIRES) SOLIDS.push([f.x, f.z, 1.2]);
 for (const c of CASKETS) SOLIDS.push([c.x, c.z, 0.85]);
 for (const l of LEVERS) SOLIDS.push([l.x, l.z, 0.4]);
+SOLIDS.push([...CAPSTAN]); for (const c of CAGES) for (const s of [-1, 1]) SOLIDS.push([c.top[0] + s * 1.95, c.top[1], 0.24]);
 
 // ================================================================== the grid
 const C = 0.25, X0 = -22, Z0 = -26, W = 800, H = 880;               // 200 by 220 metres
@@ -222,12 +238,13 @@ export function beyond(x, z, r, shot, edge) {
     over = r - d; if (l > 1e-5) { edge.x = gx / l; edge.z = gz / l; } else { edge.x = 0; edge.z = 0; }
   }
   for (const g of shutGates) {
+    if (g.r) { const dx = x - g.x, dz = z - g.z, l = Math.hypot(dx, dz), o = g.r + r - l; if (o > over && !shot) { over = o; edge.x = l > 1e-4 ? dx / l : 1; edge.z = l > 1e-4 ? dz / l : 0; } continue; }          // an empty shaft
     const u = g.axis === 'x' ? x - g.x : z - g.z, w = g.axis === 'x' ? z - g.z : x - g.x; if (Math.abs(w) > g.half + r || Math.abs(u) > THICK + r) continue;
     const o = THICK + r - Math.abs(u); if (o > over) { const side = g.from && Math.abs(u) < 0.2 ? g.from : Math.sign(u) || 1; over = o; edge.x = g.axis === 'x' ? side : 0; edge.z = g.axis === 'x' ? 0 : side; }
   }
   return over;
 }
-const gated = (x, z) => { for (const g of shutGates) { const u = g.axis === 'x' ? x - g.x : z - g.z, w = g.axis === 'x' ? z - g.z : x - g.x; if (Math.abs(u) < 0.6 && Math.abs(w) < g.half + 0.4) return true; } return false; };
+const gated = (x, z) => { for (const g of shutGates) { if (g.r) continue; const u = g.axis === 'x' ? x - g.x : z - g.z, w = g.axis === 'x' ? z - g.z : x - g.x; if (Math.abs(u) < 0.6 && Math.abs(w) < g.half + 0.4) return true; } return false; };
 
 // Whether somebody of radius r could walk straight from one spot to the other.
 export function open(x0, z0, x1, z1, r = 0.4) {

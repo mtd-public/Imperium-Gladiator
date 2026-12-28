@@ -89,6 +89,47 @@ export function makeLift(stuff, up = 34) {
   const m = g.mesh(stuff); m.userData.lift = true; return m;
 }
 
+// ---------------------------------------------------------------- the chain lifts
+// Small platforms that run between the Wheelhouse and the places below. set(y): how high the platform is above its floor.
+export function makeCage(x, y, z, stuff, up = 0) {
+  const deck = once('cage', () => {
+    const g = new Geo({ dye: 'iron' }), R = 1.55;
+    g.cyl(R, R * 0.92, 0.18, 26, { p: [0, 0.02, 0], v: [0.12, 0.42], dye: 'spire' }); g.torus(R - 0.04, 0.08, 6, 34, { p: [0, 0.1, 0], r: [HALF, 0, 0], v: 0.62, dye: 'brass' }); g.torus(0.62, 0.04, 5, 26, { p: [0, 0.11, 0], r: [HALF, 0, 0], v: 0.54, dye: 'brass', ink: 0 });
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; g.box(0.72, 0.05, 0.09, { p: [Math.cos(a) * 1.04, 0.105, Math.sin(a) * 1.04], r: [0, -a, 0], v: 0.36, dye: 'brass', ink: 0 }); }
+    for (const s of [-1, 1]) { g.cyl(0.12, 0.16, 0.44, 8, { p: [s * (R - 0.14), 0.28, 0], v: [0.2, 0.5] }); g.seg([s * (R - 0.14), 0.48, 0], [s * 0.1, 3.3, 0], 0.05, 0.05, 6, { v: 0.5, dye: 'brass' }); }
+    g.torus(0.2, 0.07, 7, 16, { p: [0, 3.42, 0], v: 0.6, dye: 'brass' }); return g.build();
+  });
+  const line = once('cageline' + up, () => { const g = new Geo({ dye: 'iron' }); chain(g, 0, 3.5, 3.5 + (up || 2.2), 0, 0.12, 0.46); return g.build(); });
+  const root = new THREE.Group(), cab = new THREE.Group(), a = new THREE.Mesh(deck, stuff), b = new THREE.Mesh(line, stuff); a.castShadow = a.receiveShadow = true; b.userData.lift = true; cab.add(a, b); root.add(cab); root.position.set(x, y, z);
+  return { x, y, z, root, cab, set(h) { cab.position.y = h; } };
+}
+// Its shaft in the Wheelhouse: a collar about a hole, and the frame the chain runs over. lamp(k): a lens in the frame that lights up once it runs.
+export function makeShaft(x, y, z, stuff) {
+  const geo = once('shaft', () => {
+    const g = new Geo({ dye: 'iron' }), R = 1.72, H = 5.5;
+    for (const [r, v] of [[R, 0.1], [R * 0.84, 0.05], [R * 0.64, 0.015], [R * 0.44, 0]]) g.cyl(r, r, 0.02, 30, { p: [0, 0.015 + (R - r) * 0.012, 0], v, dye: 'spire', ink: 0 });
+    g.torus(R + 0.04, 0.13, 7, 40, { p: [0, 0.05, 0], r: [HALF, 0, 0], v: 0.6, dye: 'brass' });
+    for (const s of [-1, 1]) { g.cyl(0.3, 0.36, 0.26, 10, { p: [s * 1.95, 0.13, 0], v: [0.16, 0.4], dye: 'spire' }); g.sweep([[s * 1.95, 0.1, 0], [s * 2.02, 2.2, 0], [s * 1.7, 4.2, 0], [s * 0.86, 5.3, 0], [s * 0.1, H + 0.12, 0]], (t) => 0.19 - 0.05 * t, { sides: 8, v: (t) => 0.2 + 0.34 * t, dye: 'verdigris' }); for (const h of [1.1, 2.6]) g.torus(0.21, 0.055, 6, 14, { p: [s * lerp(1.98, 1.98, h), h, 0], r: [HALF, 0, 0], v: 0.58, dye: 'brass' }); }
+    g.torus(0.42, 0.1, 7, 26, { p: [0, H - 0.1, 0], v: 0.6, dye: 'brass' }); g.cyl(0.1, 0.1, 0.5, 8, { p: [0, H - 0.1, 0], r: [HALF, 0, 0], v: 0.5 });
+    return g.build();
+  });
+  const eye = (hot) => once('shaftlens' + hot, () => { const g = new Geo({ dye: 'iron' }); g.extrude(lensShape(0.9, 0.4), 0.1, { p: [0, 0, 0], ...(hot ? { c: [ACCENT.gold.core, ACCENT.gold.hot] } : { v: 0.12, dye: 'spire' }), ink: 0.6 }); return g.build(); });
+  const root = new THREE.Group(), a = new THREE.Mesh(geo, stuff), off = new THREE.Mesh(eye(0), stuff), on = new THREE.Mesh(eye(1), stuff); a.castShadow = a.receiveShadow = true;
+  for (const m of [off, on]) { m.position.set(0, 6.2, 0.1); m.rotation.y = PI / 4; root.add(m); } root.add(a); root.position.set(x, y, z);
+  const line = new THREE.Mesh(once('shaftline', () => { const g = new Geo({ dye: 'iron' }); chain(g, 0, 0.05, 5.2, 0, 0.11, 0.5); return g.build(); }), stuff); root.add(line);
+  return { x, y, z, root, lamp(k) { on.visible = !!k; off.visible = !k; line.visible = !k; } };
+}
+// What winds them: a drum on its end with six arms, and the chains that run to it over the floor.
+export function makeCapstan(x, y, z, stuff, to) {
+  const g = new Geo({ dye: 'iron' }), f = new Geo({ dye: 'iron' });
+  g.cyl(0.62, 0.72, 1.3, 18, { p: [0, 0.85, 0], v: [0.2, 0.46], dye: 'spire' }); for (const h of [0.4, 0.7, 1.0]) g.torus(0.72, 0.09, 6, 26, { p: [0, h, 0], r: [HALF, 0, 0], v: 0.5, dye: 'iron' });
+  g.cyl(0.95, 0.8, 0.26, 20, { p: [0, 1.6, 0], v: [0.3, 0.56], dye: 'brass' }); g.sph(0.42, 14, 8, { p: [0, 1.74, 0], s: [1, 0.6, 1], v: 0.6, dye: 'brass' });
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; g.seg([Math.cos(a) * 0.5, 1.6, Math.sin(a) * 0.5], [Math.cos(a) * 1.75, 1.56, Math.sin(a) * 1.75], 0.1, 0.07, 7, { v: 0.44, dye: 'rust' }); g.sph(0.12, 8, 6, { p: [Math.cos(a) * 1.8, 1.56, Math.sin(a) * 1.8], v: 0.6, dye: 'brass' }); }
+  f.cyl(1.15, 1.25, 0.16, 26, { p: [0, 0.06, 0], v: [0.14, 0.4], dye: 'spire' }); f.torus(1.12, 0.06, 6, 32, { p: [0, 0.15, 0], r: [HALF, 0, 0], v: 0.6, dye: 'brass' });
+  for (const [tx, tz] of to) { const dx = tx - x, dz = tz - z, l = Math.hypot(dx, dz), a = Math.atan2(dz, dx), n = Math.floor((l - 2.9) / 0.3); f.box(l - 2.8, 0.03, 0.42, { p: [(dx / l) * (l / 2 - 0.2), 0.012, (dz / l) * (l / 2 - 0.2)], r: [0, -a, 0], v: 0.1, dye: 'spire', ink: 0 }); for (let i = 0; i < n; i++) { const d = 1.1 + (i + 0.5) * 0.3; f.torus(0.13, 0.042, 4, 8, { p: [(dx / l) * d, 0.09, (dz / l) * d], r: [i % 2 ? HALF : 0.3, -a + (i % 2 ? 0 : 0), 0], s: [1.3, 0.72, 1], v: 0.46, dye: 'iron' }); } }
+  const root = new THREE.Group(), turn = g.mesh(stuff), base = f.mesh(stuff); base.receiveShadow = true; root.add(turn, base); root.position.set(x, y, z); return { root, turn };
+}
+
 // The other end of it, in the Blind: an arm out over the dark, a wheel, and as much chain as there is need of.
 // set(d): the platform hangs d metres below the floor
 export function makeHoist(stuff) {

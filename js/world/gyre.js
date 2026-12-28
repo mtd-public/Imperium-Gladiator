@@ -14,9 +14,9 @@ import { Pens } from './floortex.js';
 import { scarred } from './scars.js';
 import { hole, sill, flank, stair, lamp, wall, slab } from './blind.js';
 import { waterMaterial, pourMaterial } from './waters.js';
-import { landmarks, GAZE, makeBonfire, makeCasket, makeGate, makeLever, makeLift, makeLids } from './gyrethings.js';
+import { landmarks, GAZE, makeBonfire, makeCasket, makeGate, makeLever, makeLift, makeLids, makeCage, makeShaft, makeCapstan } from './gyrethings.js';
 import { standingFire, Lights, lavaMaterial } from '../core/sprites.js';
-import { byId, AREAS, FLOORS, SOLIDS, PILLARS, POOLS, FIRES, CASKETS, GATES, LEVERS, draw, groundAt, floorAt, maskAt, clear, VOID, LAVA_Y, POOL_Y } from './gyremap.js';
+import { byId, AREAS, FLOORS, SOLIDS, PILLARS, POOLS, FIRES, CASKETS, GATES, LEVERS, CAGES, CAPSTAN, draw, groundAt, floorAt, maskAt, clear, VOID, LAVA_Y, POOL_Y } from './gyremap.js';
 
 const PI = Math.PI, HALF = PI / 2, TILE = 16;
 const CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4;
@@ -275,9 +275,9 @@ function columns(B) {
 
 // Fires on posts, wherever somebody would have put one: beside the stairs, along the ways, in the corners.
 const LAMPS = [
-  [12.6, 3.1], [12.6, -3.1], [4.2, -3.6], [16.8, 8.2], [24.2, 8.2], [30.2, -7.9], [37, -7], [45, 5], [6.9, 14.9], [33.1, 14.9], [21.5, 18.4], [6.9, 40.1], [23.0, 40.1], [30.0, 40.1], [26.5, 47.6], [19.2, 62.2],
+  [12.6, 3.1], [12.6, -3.1], [4.2, -3.6], [-4, 10.7], [2.1, 14.2], [-11.5, 15.8], [-7, 20.6], [16.8, 8.2], [24.2, 8.2], [30.2, -7.9], [37, -7], [45, 5], [6.9, 14.9], [33.1, 14.9], [21.5, 18.4], [6.9, 40.1], [23.0, 40.1], [30.0, 40.1], [26.5, 47.6], [19.2, 62.2],
   [43, 48.2], [59.2, 48], [59.2, 64], [73, 51], [85, 51], [98.8, 51], [83.2, 42], [107.6, 50.4], [131, 65], [116.8, 34.4], [123.2, 34.4],
-  [107, 77.6], [133, 77.6], [133, 91], [107, 91], [86, 82.6], [74.4, 90.6], [50, 83], [76.0, 104.0], [84.6, 112.6], [67, 122], [93, 122], [67, 140], [93, 140], [59, 128],
+  [107, 77.6], [133, 77.6], [133, 91], [107, 91], [86, 82.6], [74.4, 90.6], [50, 83], [76.0, 104.0], [84.6, 112.6], [107, 98.8], [113.1, 110.1], [67, 122], [93, 122], [67, 140], [93, 140], [59, 128],
   [101, 126.2], [118.5, 135.4], [133.6, 127.2], [142.6, 134.6], [134, 103], [128, 149], [148.6, 163.6],
   [118, 150], [118, 164], [85.2, 150], [85.2, 164], [73, 149], [73, 165], [58, 149], [58, 165], [92, 172], [109, 172],
 ];
@@ -329,6 +329,8 @@ function build() {
   B.caskets = CASKETS.map((c) => { const o = makeCasket(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff); o.id = c.id; B.group.add(o.root); return o; });
   B.gates = GATES.map((c) => { const o = Object.assign(makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); B.group.add(o.root); return o; });
   B.levers = LEVERS.map((c) => { const o = Object.assign(makeLever(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff), c); o.set(0); B.group.add(o.root); return o; });
+  B.cages = CAGES.map((c) => { const low = makeCage(c.at[0], groundAt(...c.at), c.at[1], stuff, 30), high = makeCage(c.top[0], byId.wheel.y, c.top[1], stuff), shaft = makeShaft(c.top[0], byId.wheel.y, c.top[1], stuff); B.group.add(low.root, high.root, shaft.root); return { ...c, low, high, shaft }; });
+  B.capstan = makeCapstan(CAPSTAN[0], byId.wheel.y, CAPSTAN[1], stuff, CAGES.map((c) => c.top)); B.group.add(B.capstan.root);
   B.lids = makeLids(stuff); B.lids.set(0); B.group.add(B.lids.root);
   B.lift = makeLift(stuff); B.lift.position.set(0, byId.landing.y, 0); B.group.add(B.lift);
   B.fire = standingFire(B.flames); for (const q of B.flames) q.k ??= 1; B.fire.place(); B.group.add(B.fire.mesh); B.fire.mesh.frustumCulled = false;

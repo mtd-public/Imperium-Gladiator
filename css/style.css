@@ -767,7 +767,12 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   .title .btn.update.focus span { color: inherit; }
   .title .btn.update small { margin: 0; font: 800 1.4rem/1.2 var(--caps); letter-spacing: 0.06em; }
   .title-links { grid-column: 1 / -1; }
+  .title .menu:has(.update[data-a="back"]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.8rem; }
+  .title .menu:has([data-a="back"]) .btn { padding: 0 0.8rem; font-size: 1.5rem; letter-spacing: 0.04em; white-space: normal; }
+  .title .btn.update[data-a="back"] span { font: 800 1.4rem/1.15 var(--caps); letter-spacing: 0.04em; color: inherit; }
+  .title .btn.update[data-a="back"] small { display: none; }
 }
+@media (max-width: 345px) { .rack.full .arms .arm { flex-basis: calc(33.33% - 0.7rem); } }          /* the narrowest phones: three abreast, or the long names are cut */
 @media (pointer: coarse) and (max-height: 460px) { .row, .row .arrow { min-height: 4.2rem; } }       /* so that the next line looks out from under the button: there is more */
 @media (prefers-reduced-motion: reduce) {
   #vfx.wrath, #vfx.low, #ult-bar.ready, .tbtn.ready, #boss.beaten #boss-name::after { animation: none; }

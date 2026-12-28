@@ -29,7 +29,7 @@ import { AimLine } from './aim.js';
 import { Plate } from './execute.js';
 import { Hazards } from './hazards.js';
 import { TitleView } from '../world/titleview.js';
-import { planRun, makeRound, beginRound, updateRound, endRound } from './rounds.js';
+import { planRun, makeRound, beginRound, updateRound, endRound, rung } from './rounds.js';
 import { TRACKS, rollBoons, rollSupplies } from './upgrades.js';
 import { Profile, STORE, laurelsFor } from './progress.js';
 import { makeWeapon, rollEpic, GRENADES } from '../items/weapons.js';
@@ -274,7 +274,7 @@ export const Game = {
     else if (p.wrath) { mul += 0.2; tag = 'WRATH'; }
     if (!tag && perf.streak >= 2) tag = 'STREAK ×' + (perf.streak + 1);
     perf.streak++;
-    const worth = ((e.def.credits || 10) * (e.worth || 1) + (e.bounty || 0)) * (e.boss ? 1 : 1 + 0.04 * (rd.i - 1));
+    const worth = ((e.def.credits || 10) * (e.worth || 1) + (e.bounty || 0)) * (e.boss ? 1 : 1 + 0.04 * (rung(rd) - 1));
     this.addCredits(worth * mul, e.x, e.y + (e.height || 2) + (o.src !== 'execute' ? 0.9 : e.rig ? 1.2 : 2.4), e.z, tag);      // clear of a gladiator standing on it
   },
   // Round payout: graded on harm taken, speed against par, and flair.
@@ -285,7 +285,7 @@ export const Game = {
     const flair = Math.min(25, perf.flair * 5 + perf.dodges * 2.5 + perf.deflects * 2.5 + (perf.counters || 0) * 2.5);
     const score = Math.round(45 * vit + 30 * speed + flair);
     const grade = score >= 85 ? 'S' : score >= 68 ? 'A' : score >= 50 ? 'B' : score >= 32 ? 'C' : 'D';
-    const base = 18 + 5 * rd.i + (rd.def.boss ? 120 : 0);
+    const base = 18 + 5 * rung(rd) + (rd.def.boss ? 120 : 0);
     const fromKills = perf.earned;
     const amount = this.addCredits(base * (0.5 + (score / 100) * 1.5));
     return { grade, score, amount, fromKills, time: rd.t, taken: Math.round(perf.taken), kills: perf.kills, dodges: perf.dodges, deflects: perf.deflects, flair: perf.flair, untouched: perf.taken === 0 };

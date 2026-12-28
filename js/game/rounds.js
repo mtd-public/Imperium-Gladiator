@@ -19,6 +19,8 @@ import { Hazards, spikes, flameBars, saw, bombard, shockwave, turret } from './h
 
 export { planRun, roundDef, ROUND_IDS } from './roundlist.js';
 
+// what a round pays grows up to the tenth; past that, in Run+, it is doubled instead
+export const rung = (rd) => Math.min(rd.i, RUN_LENGTH);
 // what each foe is worth when a wave is being filled
 const COST = { scarab: 1.7, scarabMother: 4, brawler: 1.4, duelist: 1.5, swordsman: 2, spearman: 2, gunner: 2.2, firebrand: 2.5, tiger: 2.5, spider: 2.5, axeman: 3, shark: 3.2, breacher: 3.6, spiderRider: 3.6 };
 // mixed company, by how far into the run it is
@@ -131,7 +133,7 @@ function spawnOne(rd, s, at) {
     e = spawnEnemy(t, x, z, { ...o, y: 15, drop: true, silent: true });
   }
   if (s.elite) {
-    crown(e); e.bounty = s.bounty ?? 8 + 2 * rd.i;
+    crown(e); e.bounty = s.bounty ?? 8 + 2 * rung(rd);
     if (!s.plain) armEpic(e);
     if (s.title) { e.title = s.title; rd.bar = e; shout(s.title.toUpperCase()); Audio.play('horn'); Crowd.cheer(0.4); }
   }
@@ -179,7 +181,7 @@ function fight(rd, o) {
     else Object.assign(last[0], { elite: true, hp: 1.9 * (last[0].hp || 1), dmg: 1.12 * (last[0].dmg || 1), size: 1.17 });
   }
   // in Run+ every wave has someone crowned at the head of it
-  if (rd.plus && !o.list) for (const w of rd.waves) if (TYPES[w[0].t]?.pack) w[0] = { t: 'scarabMother', ...o.mob }; else if (!w[0].elite) Object.assign(w[0], { elite: true, plain: true, hp: 1.5 * (w[0].hp || 1), dmg: 1.08 * (w[0].dmg || 1), size: 1.13 });
+  if (rd.plus && !o.list) for (const w of rd.waves) if (TYPES[w[0].t]?.pack) w[0] = { t: 'scarabMother', ...o.mob }; else if (!w[0].elite) Object.assign(w[0], { elite: true, plain: true, hp: 1.5 * (w[0].hp || 1), dmg: 1.08 * (w[0].dmg || 1), size: 1.13, bounty: 8 });
   rd.par = 14 + rd.waves.reduce((s, w) => s + w.reduce((q, u) => q + COST[u.t] * (0.35 + 0.65 * (u.hp || 1)), 0), 0) * 6.5;
   rd.parts.push((dt) => {
     const alive = livingEnemies() + Drones.bringing() * (rd.entry === 'air' ? 1 : 0), last = rd.waveIdx >= rd.waves.length - 1;
@@ -346,7 +348,7 @@ const SETUP = {
     const n = d.trials || 1, names = rd.rng.shuffle([...CHAMPIONS]), list = [];
     for (let k = 0; k < n; k++) {
       const t = rivalFor(rd, k, n), light = COST[t] < 1.8;
-      list.push([{ t, elite: true, plain: k < n - 1, title: names[k], hp: (n > 1 ? 1.7 + k * 0.35 : 2.9) * (light ? 1.5 : COST[t] > 3.2 ? 0.8 : 1), dmg: 1.18, speed: 1.12, size: 1.2, bounty: (n > 1 ? 8 : 26) + 3 * rd.i }]);
+      list.push([{ t, elite: true, plain: k < n - 1, title: names[k], hp: (n > 1 ? 1.7 + k * 0.35 : 2.9) * (light ? 1.5 : COST[t] > 3.2 ? 0.8 : 1), dmg: 1.18, speed: 1.12, size: 1.2, bounty: (n > 1 ? 8 : 26) + 3 * rung(rd) }]);
     }
     fight(rd, { pool: [], list, alone: true });
     rd.begins.push(() => { dispense(rd); Crowd.cheer(0.6); });
@@ -356,7 +358,7 @@ const SETUP = {
   elder(rd, d) {
     rd.dressed = 'all';
     const pup = { t: d.beast, young: true, ...d.young }, more = rd.tier - 1;
-    const old = { t: d.beast, elite: true, title: d.title, size: d.size, hp: d.hp, dmg: 1.2, speed: 1.05, bounty: 30 + 3 * rd.i };
+    const old = { t: d.beast, elite: true, title: d.title, size: d.size, hp: d.hp, dmg: 1.2, speed: 1.05, bounty: 30 + 3 * rung(rd) };
     fight(rd, { pool: [], list: [[old, { ...pup }, { ...pup }], Array.from({ length: 2 + more }, () => ({ ...pup })), Array.from({ length: 3 + more }, () => ({ ...pup }))] });
     rd.zoom = 0.84;
     rd.begins.push(() => dispense(rd));
@@ -365,8 +367,8 @@ const SETUP = {
   // ---- mothers of scarabs, each larger than the last, and packs between them ----
   hive(rd) {
     rd.dressed = 'all';
-    const mum = (k) => ({ t: 'scarabMother', elite: true, plain: true, size: 1 + 0.14 * k, hp: 1.1 + 0.4 * k, dmg: 1 + 0.08 * k, bounty: 12 + 2 * rd.i }), pack = () => ({ t: 'scarab' });
-    fight(rd, { pool: [], list: [[mum(0), pack()], [mum(1), pack(), pack()], [{ ...mum(2), title: 'The Hive Mother', bounty: 26 + 3 * rd.i }, mum(0), pack()]] });
+    const mum = (k) => ({ t: 'scarabMother', elite: true, plain: true, size: 1 + 0.14 * k, hp: 1.1 + 0.4 * k, dmg: 1 + 0.08 * k, bounty: 12 + 2 * rung(rd) }), pack = () => ({ t: 'scarab' });
+    fight(rd, { pool: [], list: [[mum(0), pack()], [mum(1), pack(), pack()], [{ ...mum(2), title: 'The Hive Mother', bounty: 26 + 3 * rung(rd) }, mum(0), pack()]] });
     rd.zoom = 0.84;
     rd.begins.push(() => dispense(rd));
   },

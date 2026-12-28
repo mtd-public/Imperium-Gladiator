@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = '14942ea1e9c9';
+const STAMP = '7c045e67afec';
 const FILES = [
   './css/fonts.css',
   './css/style.css',
@@ -14,8 +14,11 @@ const FILES = [
   './icons/icon.svg',
   './icons/maskable-512.png',
   './index.html',
+  './js/actors/drone.js',
+  './js/actors/exo.js',
   './js/actors/humanoid.js',
   './js/actors/rig.js',
+  './js/actors/scarab.js',
   './js/actors/tiger.js',
   './js/actors/widow.js',
   './js/boot.js',
@@ -37,6 +40,7 @@ const FILES = [
   './js/game/beasts.js',
   './js/game/bosses.js',
   './js/game/combat.js',
+  './js/game/drones.js',
   './js/game/enemy.js',
   './js/game/epic.js',
   './js/game/execute.js',
@@ -49,6 +53,7 @@ const FILES = [
   './js/game/progress.js',
   './js/game/roundlist.js',
   './js/game/rounds.js',
+  './js/game/scarabs.js',
   './js/game/strikes.js',
   './js/game/upgrades.js',
   './js/game/warm.js',
@@ -64,6 +69,7 @@ const FILES = [
   './js/world/arena.js',
   './js/world/crowd.js',
   './js/world/floortex.js',
+  './js/world/jumbotron.js',
   './js/world/props.js',
   './js/world/scars.js',
   './js/world/shade.js',

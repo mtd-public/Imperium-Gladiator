@@ -417,7 +417,7 @@ export function clearEnemies() {
   G.enemies.length = 0; G.dying.length = 0;
 }
 // how many are left to beat (a saddled beast that waits to be ridden is not a foe)
-export const livingEnemies = () => { let n = 0; for (const e of G.enemies) if (e.alive && !e.gift) n++; return n; };
+export const livingEnemies = () => { let n = 0; for (const e of G.enemies) if (e.alive && !e.gift && !e.def.aside) n++; return n; };
 
 // An elite wears a ring of gilded thorns above the head, and is not put off its stroke by light blows.
 let CROWN = null;

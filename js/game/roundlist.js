@@ -41,6 +41,7 @@ export const ROUNDS = [
   { id: 'saddle', name: 'The Saddled Beast', sub: 'A mount waits for you. So does a mob', fam: 'fight', kind: 'saddle', from: 3, pool: ['duelist', 'swordsman', 'spearman', 'gunner'], waves: 3, load: 1.6, mob: { hp: 0.7, dmg: 0.75 } },
   { id: 'knuckles', name: 'Bare Knuckles', sub: 'Weapons stay outside', fam: 'fight', kind: 'knuckles', from: 2, pool: ['brawler'], load: 0.9 },
   { id: 'powder', name: 'Powder Day', sub: 'Grenades on the house', fam: 'fight', kind: 'powder', from: 3, pool: ['swordsman', 'duelist', 'axeman'], waves: 4, load: 1.5, mob: { hp: 0.75, dmg: 0.7 }, floor: 'stone' },
+  { id: 'airlift', name: 'From Above', sub: 'Every one of them comes by drone. Shoot, or wait', fam: 'fight', kind: 'fight', from: 3, pool: ['duelist', 'swordsman', 'spearman', 'gunner', 'scarab'], waves: 4, load: 1.25, mob: { hp: 0.8, dmg: 0.85 }, entry: 'air', mood: 'dusk' },
   { id: 'lightsout', name: 'Lights Out', sub: 'Watch for their eyes', fam: 'fight', kind: 'fight', from: 4, pool: ['duelist', 'spider', 'tiger', 'swordsman'], dark: 0.3, floor: 'stone' },
 
   // ---- elites ----

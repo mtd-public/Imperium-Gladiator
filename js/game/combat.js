@@ -105,8 +105,10 @@ export function nearestEnemy(x, z, maxDist, dirAng = null, cone = Math.PI) {
     if (dirAng !== null) {
       const off = Math.abs(angDiff(dirAng, Math.atan2(dz, dx)));
       if (off > cone && d > 0.8) continue;
+      if (e.def.aside && off > 0.32) continue;          // a drone is only ever aimed at on purpose
       score = d + off * 3.2;
     }
+    if (e.def.aside) { if (dirAng === null) continue; score += 5; }
     if (score < bs) { bs = score; best = e; }
   }
   return best;

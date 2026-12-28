@@ -25,6 +25,11 @@ function blade(g, z0, z1, w, o = {}) {
   g.sweep(pts, w, { sides: 4, flat: [o.thick ?? 0.26, 1], v: o.v ?? 0.96, capA: true, up: [0, 1, 0], sm: false });
 }
 
+function capsule(g) {
+  g.dye = 'brass';
+  for (const y of [-0.31, 0.31]) g.cyl(0.13, 0.13, 0.06, 10, { p: [0, y, 0], v: 0.6 });
+  for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + 0.4, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 0.11, -0.3, s * 0.11], [c * 0.25, -0.1, s * 0.25], [c * 0.25, 0.1, s * 0.25], [c * 0.11, 0.3, s * 0.11]], 0.02, { sides: 4, v: 0.7 }); }
+}
 const BUILDERS = {
   sword(g) {            // the gladius: a broad leaf blade with a ridge, a bar guard and a ball pommel
     blade(g, 0.12, 1.22, (t) => (t < 0.8 ? 0.05 + 0.02 * Math.sin((t / 0.8) * Math.PI) : 0.05 * (1 - (t - 0.8) / 0.2) + 0.002));
@@ -144,6 +149,20 @@ const BUILDERS = {
   vial(g) {
     g.octa(0.2, { s: [1, 1.5, 1], v: 2.1, dye: 'vitae' });
     g.torus(0.2, 0.03, 4, 10, { r: X90, v: 0.5, dye: 'brass' });
+  },
+  // the three surges: a brass cage, and in it what it gives
+  fury(g) {             // a coal split open
+    g.octa(0.17, { s: [1, 1.5, 1], v: 0.14, dye: 'basalt' });
+    for (const a of [0, 2.1, 4.2]) g.sweep([[Math.cos(a) * 0.13, -0.2, Math.sin(a) * 0.13], [Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17], [Math.cos(a) * 0.05, 0.26, Math.sin(a) * 0.05]], (t) => 0.045 * Math.sin(Math.PI * (0.1 + t * 0.85)), { sides: 4, c: [ACCENT.fire.mid, ACCENT.fire.hot], sm: false });
+    capsule(g);
+  },
+  haste(g) {            // three darts, one behind another
+    for (const y of [-0.17, 0, 0.17]) g.cone(0.13, 0.2, 4, { p: [0, y, 0], r: [0, y * 3, 0], c: [ACCENT.las.mid, ACCENT.las.hot] });
+    capsule(g);
+  },
+  aegis(g) {            // a round shield, seen from both sides
+    g.sph(0.2, 10, 8, { s: [1, 1, 0.45], c: [ACCENT.boon.mid, ACCENT.boon.core] }); g.sph(0.08, 8, 6, { s: [1, 1, 1.5], c: ACCENT.boon.hot });
+    capsule(g);
   },
   credit(g) {
     g.dye = 'gilt';

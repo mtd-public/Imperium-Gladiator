@@ -2,7 +2,7 @@
 
 import { THREE, gfx, MAT, hue, screenToWorldDir, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { PLAYER, FAR_ANG, ACCENT } from '../config.js';
+import { PLAYER, FAR_ANG, ACCENT, RAMP } from '../config.js';
 import { Input, rumble, glyph } from '../core/input.js';
 import { clamp, clamp01, damp, angDamp, angDiff, rand, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -16,6 +16,7 @@ import { Crowd } from '../world/crowd.js';
 import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle, hitOne, beyond } from './combat.js';
 import { spawnProjectile, returnShot, throwGrenade, Pickups, Stuck, flying, shotLook, tinted, muzzleFlash, traceShot, traceGrenade } from './items.js';
 import { AimLine } from './aim.js';
+import { SURGES } from './drones.js';
 import { Epic, shimmer } from './epic.js';
 import { victimNear, beginExecution, tickExecution } from './execute.js';
 import { Profile, CLAIM_LAURELS } from './progress.js';
@@ -69,6 +70,7 @@ export class Player {
   reset() {
     this.mods = { ...BASE_MODS };
     this.maxHp = PLAYER.hp; this.hp = this.maxHp; this.shownHp = this.hp;
+    this.surge = { fury: 0, haste: 0 }; this.shell = 0;          // what the drones have dropped them (drones.js)
     this.weapon = null; this.bag = null;
     this.ult = 0; this.ultT = 0; this.ultDur = ULT_TIME; this.oathUsed = false;
     this.wearKit(0);
@@ -149,8 +151,8 @@ export class Player {
     this.iT -= dt; this.hurtT -= dt; this.slowT -= dt; this.dodgeT -= dt; this.dodgedT -= dt; this.fireT -= dt; this.jumpBuf -= dt;
     this.stamT -= dt; this.stamFlash -= dt; this.raiseT -= dt; this.counterT -= dt; this.windT -= dt; this.lowT -= dt; this.shotT += dt; this.floatT -= dt;
     if (!this.atk) this.chainT -= dt;
-    if (this.stamT <= 0 && this.stamina < this.maxStamina) this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER.staminaRegen * this.mods.staminaRegen * dt);
-    this.updateWrath(dt);
+    if (this.stamT <= 0 && this.stamina < this.maxStamina) this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER.staminaRegen * this.mods.staminaRegen * (this.surge.haste > 0 ? 2.5 : 1) * dt);
+    this.updateWrath(dt); this.updateSurges(dt);
     this.poise(dt);
     if (Input.ult && !this.exec) this.activateUlt();
     if (Input.dropped) {              // a pause or a menu took the controls: lower whatever was being aimed
@@ -206,7 +208,7 @@ export class Player {
     const readied = this.bagAim > TAP || !!(this.atk && this.atk.held > 0);      // walking slowly behind an aimed throw
 
     // ---- move ----
-    const speed = PLAYER.speed * this.mods.speed * (this.wrath ? 1.22 : 1) * (this.slowT > 0 ? 0.55 : 1);
+    const speed = PLAYER.speed * this.mods.speed * (this.wrath ? 1.22 : 1) * (this.surge.haste > 0 ? 1.25 : 1) * (this.slowT > 0 ? 0.55 : 1);
     let vx = 0, vz = 0;
     if (this.rolling) {
       const ro = this.rolling;
@@ -497,7 +499,7 @@ export class Player {
     }
   }
 
-  dmgMul(kind) { return (kind === 'melee' ? this.mods.melee : this.mods.ranged) * this.mods.power * (this.wrath ? 2 : 1); }
+  dmgMul(kind) { return (kind === 'melee' ? this.mods.melee : this.mods.ranged) * this.mods.power * (this.wrath ? 2 : 1) * (this.surge.fury > 0 ? 1.5 : 1); }
   // what a blow or shot of this make is worth, wherever it comes from
   worth(M, way, kind = 'melee') {
     return M.dmg * (M.mul ?? 1) * this.dmgMul(kind) * (M.weak ? WINDED.weak : 1) * (M.counter ? COUNTER.mul : 1) * (way === 'above' ? this.mods.high : way === 'below' ? this.mods.low : M.fin ? this.mods.fin : 1);
@@ -663,6 +665,10 @@ export class Player {
       const d = e ? Math.max(0.6, Math.hypot(e.x - h.x, e.z - h.z)) : 6, ty = e ? e.y + (e.height || 2) * 0.5 : Terrain.heightAt(this.x, this.z) + 0.2, k = Math.hypot(d, h.y - ty);
       o.vy = ((ty - h.y) / k) * def.speed; o.speed = (d / k) * def.speed;                  // as fast as ever, whichever way it points
     } else if (way === 'below') o.y -= 0.55;
+    else if (e && (e.def.aloft || e.y > this.y + 1.2)) {      // at what hangs in the air, or stands far above
+      const d = Math.max(0.6, Math.hypot(e.x - h.x, e.z - h.z)), up = e.y + (e.height || 2) * 0.5 - h.y, k = Math.hypot(d, up);
+      o.vy = (up / k) * def.speed; o.speed = (d / k) * def.speed;
+    }
     return o;
   }
   shoot(def, a) {
@@ -671,7 +677,7 @@ export class Player {
     const way = a.way, ang = this.facing + rand(-0.015, 0.015);
     w.ammo--; this.shotT = 0;
     const e = a.target && a.target.alive ? a.target : null, o = this.gunShot(def, ang, e, way);
-    a.pitch = this.rig.anim.pitch = way === 'above' ? Math.atan2(-o.vy, o.speed) : 0;
+    a.pitch = this.rig.anim.pitch = o.vy ? Math.atan2(-o.vy, o.speed) : 0;
     spawnProjectile(o);
     muzzleFlash(o.x, o.y, o.z, this.facing, o.epic ? tinted(shotLook(def.proj, 'player'), o.epic) : shotLook(def.proj, 'player'), def.proj === 'bolt' ? 7 : 4);
     Audio.play(def.sound); FX.kick(this.facing + Math.PI, def.proj === 'bolt' ? 0.2 : 0.05);
@@ -830,6 +836,7 @@ export class Player {
         if (!w || !w.maxAmmo || w.ammo >= w.maxAmmo) return false;
         w.ammo = w.maxAmmo; FX.text(this.x, this.y + 2.2, this.z, 'RELOADED', 'dim'); Audio.play('pickup'); return true;
       }
+      case 'surge': this.surged(p.data.id); return true;
       case 'bag':
         if (this.bag && this.bag.type !== p.data.type) return false;
         this.take(p); return true;
@@ -953,6 +960,24 @@ export class Player {
     }
   }
 
+  // Fury and Haste run out; Aegis lasts until it is broken, or the round is won
+  updateSurges(dt) {
+    const s = this.surge;
+    for (const k of ['fury', 'haste']) if (s[k] > 0 && (s[k] -= dt) <= 0) { s[k] = 0; Audio.play('ultEnd'); }
+    if (dt <= 0) return;
+    const c = this.mount || this;
+    if (s.fury > 0 && Math.random() < dt * 22) { const h = this.handPos(this.facing + 0.5); FX.spawn(h.x + rand(-0.3, 0.3), h.y + rand(-0.3, 0.3), h.z + rand(-0.3, 0.3), 0, rand(1, 2.4), 0, 0.4, rand(0.07, 0.15), 1, -2, this.y, RAMP.fire.from, RAMP.fire.to); }
+    if (s.haste > 0 && this.speedNow > 2 && Math.random() < dt * 26) FX.spawn(this.x + rand(-0.3, 0.3), this.y + rand(0.1, 1.6), this.z + rand(-0.3, 0.3), -this.moveX * 1.5, 0.2, -this.moveZ * 1.5, 0.3, rand(0.07, 0.13), 1, 0, this.y, RAMP.las.from, RAMP.las.to);
+    if (this.shell > 0 && Math.random() < dt * 16) { const a = G.time * 5 + (Math.random() < 0.5 ? Math.PI : 0); FX.spawn(c.x + Math.cos(a) * 0.85, c.y + rand(0.3, 1.7), c.z + Math.sin(a) * 0.85, 0, 0.3, 0, 0.45, rand(0.08, 0.14), 1, 0, c.y, RAMP.boon.from, RAMP.boon.to); }
+  }
+  surged(id) {
+    const S = SURGES[id];
+    if (S.shell) this.shell = S.shell; else this.surge[id] = S.t;
+    if (id === 'haste') this.stamina = this.maxStamina;
+    FX.text(this.x, this.y + 2.8, this.z, S.name.toUpperCase(), 'word'); FX.ring(this.x, this.z, 0.4, 3.2, 0.4, { y: this.y, color: hue(S.acc.core) }); FX.light(this.x, this.y + 1, this.z, { color: S.acc.core, r: 6, power: 2, dur: 0.4 });
+    Audio.play('epic'); Crowd.cheer(0.3);
+  }
+
   // ---------------------------------------------------------------- damage
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
 
@@ -975,6 +1000,12 @@ export class Player {
     dmg *= this.mods.armor * (this.wrath ? 0.5 : 1);
     if (TRAPS.has(o.src) && G.round) dmg *= G.round.trapMul;      // traps bite harder in the later rounds
     dmg = Math.max(1, Math.round(dmg));
+    if (this.shell > 0) {             // Aegis takes it instead
+      const took = Math.min(this.shell, dmg); this.shell -= took; dmg -= took;
+      FX.ring(this.x, this.z, 0.6, 1.8, 0.25, { y: this.y + 1, color: hue(ACCENT.boon.core) }); FX.star(this.x, this.y + 1.1, this.z, 1.1, 'boon', { dur: 0.1, points: 8 }); Audio.play('clang');
+      if (this.shell <= 0) { this.shell = 0; FX.text(this.x, this.y + 2.6, this.z, 'AEGIS BROKEN', 'dim'); Audio.play('break'); FX.burst(this.x, this.y + 1.1, this.z, { n: 16, speed: 7, up: 5, size: 0.14, life: 0.5, ramp: RAMP.boon }); }
+      if (dmg <= 0) { if (!o.noIFrames) this.iT = Math.max(this.iT, 0.4); return true; }
+    }
     this.hp -= dmg;
     if (G.run) G.run.stats.taken += dmg;
     if (G.round) { G.round.perf.taken += dmg; G.round.perf.streak = 0; }

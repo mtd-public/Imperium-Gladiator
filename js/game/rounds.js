@@ -12,6 +12,7 @@ import { Crowd } from '../world/crowd.js';
 import { TYPES, spawnEnemy, crown, livingEnemies } from './enemy.js';
 import { armEpic } from './gladiators.js';
 import { hatch } from './scarabs.js';
+import { Drones } from './drones.js';
 import { Pickups, spawnProjectile, FirePools, shotLook, muzzleFlash } from './items.js';
 import { makeWeapon, rollEpic, WEAPON_POOL, GRENADES } from '../items/weapons.js';
 import { Hazards, spikes, flameBars, saw, bombard, shockwave, turret } from './hazards.js';
@@ -48,7 +49,11 @@ export function makeRound(def) {
     finish() { rd.done = true; },
   };
   if (def.mob) rd.tokens++;                  // weaker foes, but more of them at once
+  // whoever a drone brings: to order, or somebody nobody asked for
+  rd.deliver = (s, x, y, z) => spawnOne(rd, s, [x, y, z]);
+  rd.stranger = () => ({ t: rd.rng.pick(rd.i < 4 ? ['duelist', 'scarab', 'swordsman', 'brawler'] : ['duelist', 'swordsman', 'spearman', 'scarab', 'scarab', 'gunner', 'axeman', ...(rd.tier > 2 ? ['firebrand', 'tiger'] : [])]) });
   SETUP[def.kind](rd, def);
+  Drones.direct(rd);
   return rd;
 }
 
@@ -92,24 +97,31 @@ export function endRound(rd) {
 
 // ---------------------------------------------------------------- spawning
 // s: a type name, or { t, hp, dmg, speed, size (multipliers), elite, title, bounty, young }
-function spawnOne(rd, s) {
+function spawnOne(rd, s, at) {
   if (typeof s === 'string') s = { t: s };
   const o = { hpMul: rd.hpMul * (s.hp || 1), dmgMul: rd.dmgMul * (s.dmg || 1), speedMul: (s.speed || 1) * (1 + 0.05 * Math.min(3, rd.plus)), size: s.size || 1 };
   let t = s.t;
   if (t === 'spiderRider') { t = 'spider'; o.rider = true; }
+  if (rd.entry === 'air' && !at) {            // by drone: it can still be shot down
+    const from = rd.dropSpot ? rd.dropSpot(t) : openSpot(5, 13, 6);
+    Drones.send('carrier', { cargo: s, at: from });
+    return null;
+  }
   if (TYPES[t].pack) {                       // a pack, all at once, out of the floor
-    const [x, z] = rd.dropSpot ? rd.dropSpot(t) : openSpot(5, 14, 5);
+    const [x, z] = at ? [at[0], at[2]] : rd.dropSpot ? rd.dropSpot(t) : openSpot(5, 14, 5);
     const pack = hatch(x, z, TYPES[t].pack + (rd.i >= 6 ? 1 : 0) + (rd.plus ? 1 : 0), o);
     if (s.hp < 1) for (const q of pack) q.worth = 0.35 + 0.65 * s.hp;
     return pack[0];
   }
-  const style = rd.entry || (t === 'shark' ? 'burrow' : t === 'spider' ? 'drop' : 'gate');
+  const style = at ? 'at' : rd.entry || (t === 'shark' ? 'burrow' : t === 'spider' ? 'drop' : 'gate');
   let e;
   if (style === 'gate') {
     const A = G.arena, gi = Math.floor(Math.random() * A.gates.length), gate = A.gates[gi];
     if (gate.target === 0) Audio.play('gate');
     gate.target = 1; rd.gateT[gi] = 2.6;
     e = spawnEnemy(t, gate.ix, gate.iz, { ...o, gate });
+  } else if (style === 'at') {
+    e = spawnEnemy(t, at[0], at[2], { ...o, y: at[1], drop: true, silent: true });
   } else if (style === 'burrow') {
     const [x, z] = pol(rand(0, TAU), R - 3.5);
     e = spawnEnemy(t, x, z, o);
@@ -158,6 +170,7 @@ function fillWaves(rd, pool, n, points, mob) {
 function fight(rd, o) {
   const pool = typeof o.pool === 'string' ? POOLS[o.pool](rd) : o.pool;
   const n = o.waves || (rd.tier === 1 ? 2 : 3);
+  if (o.entry) rd.entry = o.entry;
   rd.waves = o.list || fillWaves(rd, pool, n, (3.2 + Math.min(rd.i, 10) * 0.75 + Math.max(0, rd.i - 10) * 0.3) * (o.load || 1), o.mob);
   // a gang brings its captain with the last wave
   if (!o.list && pool.length === 1 && rd.i >= 3) {
@@ -169,7 +182,7 @@ function fight(rd, o) {
   if (rd.plus && !o.list) for (const w of rd.waves) if (TYPES[w[0].t]?.pack) w[0] = { t: 'scarabMother', ...o.mob }; else if (!w[0].elite) Object.assign(w[0], { elite: true, plain: true, hp: 1.5 * (w[0].hp || 1), dmg: 1.08 * (w[0].dmg || 1), size: 1.13 });
   rd.par = 14 + rd.waves.reduce((s, w) => s + w.reduce((q, u) => q + COST[u.t] * (0.35 + 0.65 * (u.hp || 1)), 0), 0) * 6.5;
   rd.parts.push((dt) => {
-    const alive = livingEnemies(), last = rd.waveIdx >= rd.waves.length - 1;
+    const alive = livingEnemies() + Drones.bringing() * (rd.entry === 'air' ? 1 : 0), last = rd.waveIdx >= rd.waves.length - 1;
     if (!rd.pending.length && alive <= (last || o.alone ? 0 : 1)) {
       if (last) { if (rd.waveIdx >= 0) rd.finish(); }
       else {

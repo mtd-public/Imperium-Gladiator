@@ -126,6 +126,7 @@ const SOUNDS = {
   gas: () => noise(1.4, 0.2, { f0: 3600, f1: 1400, q: 0.6, attack: 0.3 }),
   slide: () => { noise(0.3, 0.3, { f0: 900, f1: 260, q: 0.7, attack: 0.02 }); noise(0.18, 0.2, { f0: 2600, f1: 1200, q: 1 }); },
   return: () => { tone('triangle', 520, 1040, 0.2, 0.16); noise(0.24, 0.2, { f0: 500, f1: 2600, q: 1, attack: 0.08 }); },
+  drone: () => { tone('sawtooth', 210, 150, 0.7, 0.1, { attack: 0.2 }); tone('sawtooth', 214, 152, 0.7, 0.1, { attack: 0.2 }); noise(0.7, 0.1, { f0: 900, q: 3, attack: 0.2 }); },
   epic: () => { for (const [f, d] of [[294, 0], [440, 0.07], [587, 0.14], [880, 0.24]]) { tone('triangle', f, f, 0.7, 0.16, { delay: d, attack: 0.01 }); tone('sine', f * 2, f * 2, 0.9, 0.07, { delay: d, attack: 0.01 }); } noise(0.6, 0.14, { f0: 1200, f1: 5200, q: 0.8, attack: 0.1 }); },
   whoosh: () => noise(0.36, 0.3, { f0: 300, f1: 1900, q: 0.9, attack: 0.08 }),
   cheer: () => { noise(1.6, 0.34, { f0: 950, f1: 1500, q: 0.5, attack: 0.3 }); noise(1.4, 0.18, { f0: 2500, q: 0.8, attack: 0.4 }); },

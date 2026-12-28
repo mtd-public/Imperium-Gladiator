@@ -11,6 +11,7 @@ import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { TYPES, spawnEnemy, crown, livingEnemies } from './enemy.js';
 import { armEpic } from './gladiators.js';
+import { hatch } from './scarabs.js';
 import { Pickups, spawnProjectile, FirePools, shotLook, muzzleFlash } from './items.js';
 import { makeWeapon, rollEpic, WEAPON_POOL, GRENADES } from '../items/weapons.js';
 import { Hazards, spikes, flameBars, saw, bombard, shockwave, turret } from './hazards.js';
@@ -18,13 +19,13 @@ import { Hazards, spikes, flameBars, saw, bombard, shockwave, turret } from './h
 export { planRun, roundDef, ROUND_IDS } from './roundlist.js';
 
 // what each foe is worth when a wave is being filled
-const COST = { brawler: 1.4, duelist: 1.5, swordsman: 2, spearman: 2, gunner: 2.2, firebrand: 2.5, tiger: 2.5, spider: 2.5, axeman: 3, shark: 3.2, breacher: 3.6, spiderRider: 3.6 };
+const COST = { scarab: 1.7, scarabMother: 4, brawler: 1.4, duelist: 1.5, swordsman: 2, spearman: 2, gunner: 2.2, firebrand: 2.5, tiger: 2.5, spider: 2.5, axeman: 3, shark: 3.2, breacher: 3.6, spiderRider: 3.6 };
 // mixed company, by how far into the run it is
 const POOLS = {
-  beasts: (rd) => (rd.i === 1 ? ['tiger', 'spider'] : ['tiger', 'tiger', 'spider', 'shark', 'spiderRider']),
+  beasts: (rd) => (rd.i === 1 ? ['tiger', 'spider', 'scarab'] : ['tiger', 'tiger', 'spider', 'shark', 'spiderRider', 'scarab', 'scarab', ...(rd.tier > 1 ? ['scarabMother'] : [])]),
   rivals: (rd) => (rd.i === 1 ? ['swordsman', 'duelist', 'spearman'] : ['swordsman', 'swordsman', 'duelist', 'spearman', 'axeman', 'gunner', ...(rd.tier > 1 ? ['firebrand'] : []), ...(rd.tier > 2 ? ['breacher'] : [])]),
-  mixed: (rd) => ['tiger', 'spider', 'spiderRider', 'shark', 'swordsman', 'duelist', 'spearman', 'axeman', 'gunner', ...(rd.tier > 1 ? ['firebrand'] : []), ...(rd.tier > 2 ? ['breacher'] : [])],
-  terrain: () => ['swordsman', 'duelist', 'spearman', 'gunner', 'tiger', 'spider', 'axeman'],
+  mixed: (rd) => ['tiger', 'spider', 'spiderRider', 'shark', 'scarab', 'scarab', 'swordsman', 'duelist', 'spearman', 'axeman', 'gunner', ...(rd.tier > 1 ? ['firebrand'] : []), ...(rd.tier > 2 ? ['breacher'] : [])],
+  terrain: () => ['swordsman', 'duelist', 'spearman', 'gunner', 'tiger', 'spider', 'axeman', 'scarab'],
 };
 const CHAMPIONS = ['Varro Half-Face', 'Sister Ash', 'Brother Mourn', 'Kest the Unburied', 'Nine-Finger Orso', 'The Widow Corvane', 'Old Thessaly', 'Lady Gallows', 'Dravik Bonelight', 'The Quiet Twin'];
 const DOWN = FAR_ANG + Math.PI;          // toward the camera
@@ -63,7 +64,10 @@ export function updateRound(rd, dt) {
   // staggered spawning
   if (rd.pending.length) {
     rd.spawnT -= dt;
-    if (rd.spawnT <= 0) { spawnOne(rd, rd.pending.shift()); rd.spawnT = 0.6; }
+    if (rd.spawnT <= 0) {
+      if (TYPES[rd.pending[0].t]?.pack && G.enemies.length > 22) rd.spawnT = 0.5;          // the next pack waits until there is room to swing
+      else { spawnOne(rd, rd.pending.shift()); rd.spawnT = 0.6; }
+    }
   }
   const A = G.arena;
   for (let g = 0; g < A.gates.length; g++) { if (rd.gateT[g] > 0) { rd.gateT[g] -= dt; if (rd.gateT[g] <= 0) { A.gates[g].target = 0; Audio.play('gate'); } } }
@@ -93,6 +97,12 @@ function spawnOne(rd, s) {
   const o = { hpMul: rd.hpMul * (s.hp || 1), dmgMul: rd.dmgMul * (s.dmg || 1), speedMul: (s.speed || 1) * (1 + 0.05 * Math.min(3, rd.plus)), size: s.size || 1 };
   let t = s.t;
   if (t === 'spiderRider') { t = 'spider'; o.rider = true; }
+  if (TYPES[t].pack) {                       // a pack, all at once, out of the floor
+    const [x, z] = rd.dropSpot ? rd.dropSpot(t) : openSpot(5, 14, 5);
+    const pack = hatch(x, z, TYPES[t].pack + (rd.i >= 6 ? 1 : 0) + (rd.plus ? 1 : 0), o);
+    if (s.hp < 1) for (const q of pack) q.worth = 0.35 + 0.65 * s.hp;
+    return pack[0];
+  }
   const style = rd.entry || (t === 'shark' ? 'burrow' : t === 'spider' ? 'drop' : 'gate');
   let e;
   if (style === 'gate') {
@@ -152,10 +162,11 @@ function fight(rd, o) {
   // a gang brings its captain with the last wave
   if (!o.list && pool.length === 1 && rd.i >= 3) {
     const last = rd.waves[rd.waves.length - 1];
-    Object.assign(last[0], { elite: true, hp: 1.9 * (last[0].hp || 1), dmg: 1.12 * (last[0].dmg || 1), size: 1.17 });
+    if (TYPES[last[0].t]?.pack) last[0] = { t: 'scarabMother' };
+    else Object.assign(last[0], { elite: true, hp: 1.9 * (last[0].hp || 1), dmg: 1.12 * (last[0].dmg || 1), size: 1.17 });
   }
   // in Run+ every wave has someone crowned at the head of it
-  if (rd.plus && !o.list) for (const w of rd.waves) if (!w[0].elite) Object.assign(w[0], { elite: true, plain: true, hp: 1.5 * (w[0].hp || 1), dmg: 1.08 * (w[0].dmg || 1), size: 1.13 });
+  if (rd.plus && !o.list) for (const w of rd.waves) if (TYPES[w[0].t]?.pack) w[0] = { t: 'scarabMother', ...o.mob }; else if (!w[0].elite) Object.assign(w[0], { elite: true, plain: true, hp: 1.5 * (w[0].hp || 1), dmg: 1.08 * (w[0].dmg || 1), size: 1.13 });
   rd.par = 14 + rd.waves.reduce((s, w) => s + w.reduce((q, u) => q + COST[u.t] * (0.35 + 0.65 * (u.hp || 1)), 0), 0) * 6.5;
   rd.parts.push((dt) => {
     const alive = livingEnemies(), last = rd.waveIdx >= rd.waves.length - 1;
@@ -171,7 +182,7 @@ function fight(rd, o) {
         }
       }
     }
-    const foes = alive + rd.pending.length;
+    const foes = alive + rd.pending.reduce((n, u) => n + (TYPES[u.t]?.pack || 1), 0);
     rd.tally = `${rd.waves.length > 1 ? `${o.alone ? 'Trial' : 'Wave'} ${Math.max(1, rd.waveIdx + 1)} of ${rd.waves.length} · ` : ''}${foes} ${foes === 1 ? 'foe' : 'foes'}`;
     if (!rd.objLock) rd.objective = rd.tally;
   });
@@ -334,6 +345,15 @@ const SETUP = {
     const pup = { t: d.beast, young: true, ...d.young }, more = rd.tier - 1;
     const old = { t: d.beast, elite: true, title: d.title, size: d.size, hp: d.hp, dmg: 1.2, speed: 1.05, bounty: 30 + 3 * rd.i };
     fight(rd, { pool: [], list: [[old, { ...pup }, { ...pup }], Array.from({ length: 2 + more }, () => ({ ...pup })), Array.from({ length: 3 + more }, () => ({ ...pup }))] });
+    rd.zoom = 0.84;
+    rd.begins.push(() => dispense(rd));
+  },
+
+  // ---- mothers of scarabs, each larger than the last, and packs between them ----
+  hive(rd) {
+    rd.dressed = 'all';
+    const mum = (k) => ({ t: 'scarabMother', elite: true, plain: true, size: 1 + 0.14 * k, hp: 1.1 + 0.4 * k, dmg: 1 + 0.08 * k, bounty: 12 + 2 * rd.i }), pack = () => ({ t: 'scarab' });
+    fight(rd, { pool: [], list: [[mum(0), pack()], [mum(1), pack(), pack()], [{ ...mum(2), title: 'The Hive Mother', bounty: 26 + 3 * rd.i }, mum(0), pack()]] });
     rd.zoom = 0.84;
     rd.begins.push(() => dispense(rd));
   },

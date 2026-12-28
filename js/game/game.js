@@ -19,6 +19,7 @@ import { Player } from './player.js';
 import { updateEnemies, clearEnemies } from './enemy.js';
 import './gladiators.js';
 import './beasts.js';
+import './scarabs.js';
 import './bosses.js';
 import { separate } from './combat.js';
 import { Epic } from './epic.js';

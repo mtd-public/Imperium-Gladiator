@@ -523,10 +523,11 @@ function crowded(x, z) {
 export const FirePools = {
   list: [],
   // fire: burning pitch under standing flames. acid: a film of the Devourer's green that bubbles.
+  // goo: what runs out of a scarab. It hardly burns, but whoever stands in it wades.
   add(x, z, r, dur, owner = 'player', kind = 'fire', dmg = 9) {
-    const y = Terrain.heightAt(x, z), fire = kind === 'fire';
-    const mark = Marks.add(fire ? BED : POOL, x, y + 0.045, z, r * 1.12, { pal: kind });
-    const lamp = FX.light(x, y + 1.1, z, fire ? { r: r * 2.3, power: 1.5, flicker: 0.35 } : { color: ACCENT.acid.core, r: r * 1.7, power: 0.8, flicker: 0.1 });
+    const y = Terrain.heightAt(x, z), fire = kind === 'fire', thick = kind === 'goo';
+    const mark = Marks.add(fire ? BED : POOL, x, y + 0.045, z, r * 1.12, { pal: thick ? 'acid' : kind });
+    const lamp = FX.light(x, y + 1.1, z, fire ? { r: r * 2.3, power: 1.5, flicker: 0.35 } : { color: ACCENT.acid.core, r: r * 1.7, power: thick ? 0.5 : 0.8, flicker: 0.1 });
     // y follows the ground so the fire is drawn on it; burnY is where it was lit, and only that height burns the player
     this.list.push({ x, z, y, burnY: y, r, t: dur, dur, owner, kind, dmg, tick: 0, mark, lamp });
   },
@@ -542,7 +543,7 @@ export const FirePools = {
       if (gy !== f.y) { f.y = gy; f.mark.y = gy + 0.045; }
       const heat = 0.4 + 0.6 * clamp01(f.t / 1.2);          // the flames sink as the pool burns out
       f.lamp.y = gy + 1.1; f.lamp.power = (fire ? 1.5 : 0.8) * lit * heat;
-      const n = Math.min(12, perFrame(f.r * f.r * dt * (fire ? 7.5 : 2)));
+      const n = Math.min(12, perFrame(f.r * f.r * dt * (fire ? 7.5 : f.kind === 'goo' ? 1.2 : 2)));
       for (let i = 0; i < n; i++) {
         const a = Math.random() * TAU, u = Math.sqrt(Math.random()), px = f.x + Math.cos(a) * u * f.r, pz = f.z + Math.sin(a) * u * f.r;
         if (fire) {   // tongues of flame, tallest in the middle, with embers and smoke climbing out of them
@@ -551,14 +552,18 @@ export const FirePools = {
           if (Math.random() < 0.07) FX.smoke(px, f.y + 1.2, pz, rand(0.22, 0.36), rand(0.8, 1.2), { vy: 1.8, vx: 0.4, vz: -0.4, h: 1.2 });
         } else {
           FX.spawn(px, f.y + 0.1, pz, 0, rand(1.6, 3), 0, rand(0.35, 0.55), rand(0.1, 0.17), 0.9, 11, f.y, RAMP.acid.from, RAMP.acid.to, 'drop');
-          if (Math.random() < 0.3) FX.smoke(px, f.y + 0.3, pz, rand(0.14, 0.24), rand(0.6, 0.9), { pal: 'dust', vy: 1, h: 0.3 });      // it eats into the stone
+          if (f.kind === 'acid' && Math.random() < 0.3) FX.smoke(px, f.y + 0.3, pz, rand(0.14, 0.24), rand(0.6, 0.9), { pal: 'dust', vy: 1, h: 0.3 });      // it eats into the stone
         }
       }
       if (f.tick <= 0) {
         f.tick = 0.38;
         if (f.owner === 'player') hitEnemiesInCircle(f.x, f.z, f.r, f.dmg, { src: 'fire', quiet: true, y: f.y });
         if (pl && pl.alive && Math.hypot(pl.x - f.x, pl.z - f.z) < f.r && pl.y < f.burnY + 0.9) {
-          pl.hurt(f.owner === 'player' ? 4 : f.dmg, { src: f.kind, pierce: true, quiet: true, noIFrames: true });
+          if (f.kind !== 'goo') pl.hurt(f.owner === 'player' ? 4 : f.dmg, { src: f.kind, pierce: true, quiet: true, noIFrames: true });
+          else if (!pl.mount) {                            // however many lie on top of each other, it is one goo
+            if (!(G.time - pl.gooAt < 0.36)) { pl.gooAt = G.time; pl.hurt(f.dmg, { src: 'goo', pierce: true, quiet: true, noIFrames: true }); }
+            pl.slowT = Math.max(pl.slowT, 0.45);
+          }
         }
       }
     }

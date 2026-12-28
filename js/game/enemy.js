@@ -12,7 +12,7 @@ import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { moveEntity, beyond } from './combat.js';
 import { dropLoot } from './items.js';
-import { ACCENT } from '../config.js';
+import { ACCENT, RAMP } from '../config.js';
 import { makeWeapon, rollEpic } from '../items/weapons.js';
 
 export const TYPES = {};
@@ -71,7 +71,7 @@ export class Enemy {
     if (this.boss) return true;
     if (G.player.exec) return false;                 // nobody steps in on an execution
     let n = 0;
-    for (const e of G.enemies) if (e.alive && e.atk && !e.boss) n++;
+    for (const e of G.enemies) if (e.alive && e.atk && !e.boss) n += e.def.weight || 1;      // small things may come several at a time
     return n < (G.round ? G.round.tokens || 2 : 2);
   }
   // a: { name, windup, recover, strike(e), tele?: handle, track (turn rate during windup), anim, lunge }
@@ -112,9 +112,10 @@ export class Enemy {
     if (this.atk && !this.atk.struck && !this.def.poise && (o.heavy || o.stun || (this.mass < 2.5 && !this.elite))) this.endAttack(0.7);
     if (!o.quiet) {
       const at = o.part || this;
-      FX.blood(at.x, at.y + at.height * 0.55, at.z, dx, dz, o.heavy ? 12 : 7);
+      if (this.def.bleeds) FX.burst(at.x, at.y + at.height * 0.5, at.z, { n: 6, speed: 6, up: 4.5, size: 0.14, life: 0.5, grav: 16, dirX: dx, dirZ: dz, cone: 0.9, ramp: RAMP[this.def.bleeds] });
+      else FX.blood(at.x, at.y + at.height * 0.55, at.z, dx, dz, o.heavy ? 12 : 7);
       if (BY_HAND.has(o.src) || o.src === 'thrown') mark(at, dx, dz, dmg, o.cut, o.heavy);
-      if (o.heavy || dmg > 24 || Math.random() < 0.45) spill(at.x, at.z, at.y, Math.atan2(dz, dx), o.heavy ? 1.15 : 0.8);
+      if (!this.def.bleeds && (o.heavy || dmg > 24 || Math.random() < 0.45)) spill(at.x, at.z, at.y, Math.atan2(dz, dx), o.heavy ? 1.15 : 0.8);
       if (this.rig) this.rig.squash = -0.14;
       const m = o.part ? o.part.mul : 1;
       if (G.settings.damageNumbers) FX.tally(at, at.x, at.y + at.height + 0.3, at.z, dmg, dmg >= 40 || m > 1 ? 'crit' : m < 1 ? 'dim' : '');
@@ -175,11 +176,11 @@ export class Enemy {
     this.atk = null; this.noCollide = true;
     if (this.crown) { this.root.remove(this.crown); this.crown = null; FX.burst(this.x, this.y + this.height + 0.6, this.z, { n: 14, speed: 5, up: 5, size: 0.13, life: 0.6, grey: 1, grav: 12 }); }
     if (this.def.onDeath) this.def.onDeath(this, o);
-    Audio.play(this.boss ? 'bossRoar' : 'death');
-    FX.blood(this.x, this.y + this.height * 0.5, this.z, 0, 0, 14);
+    Audio.play(this.boss ? 'bossRoar' : this.def.cry || 'death');
+    if (!this.def.bleeds) FX.blood(this.x, this.y + this.height * 0.5, this.z, 0, 0, 14);
     if (this.tamed) { if (!G.dying.includes(this)) G.dying.push(this); }   // no longer in G.enemies: keep it updating while it falls
     else {
-      Crowd.cheer(this.boss ? 1 : 0.16 + this.mass * 0.03);
+      Crowd.cheer(this.boss ? 1 : this.def.small ? 0.06 : 0.16 + this.mass * 0.03);
       if (!o.noReward) G.game.enemyDefeated(this, o);          // credits, scaled by how well it was done
       if (!o.noLoot) this.spill();
       if (G.round && G.round.onKill) G.round.onKill(this, o);

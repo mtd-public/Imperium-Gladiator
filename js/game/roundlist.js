@@ -20,6 +20,7 @@ export const ROUNDS = [
   { id: 'shieldwall', name: 'The Shield Wall', sub: 'Break the line, or go around it', fam: 'gang', kind: 'fight', open: true, pool: ['swordsman'] },
   { id: 'javelins', name: 'The Javelin Line', sub: 'Keep moving', fam: 'gang', kind: 'fight', from: 2, pool: ['spearman'] },
   { id: 'brood', name: 'The Brood', sub: 'Widows, from above', fam: 'gang', kind: 'fight', from: 2, pool: ['spider'], mood: 'moon' },
+  { id: 'swarm', name: 'The Swarm', sub: 'Goo Scarabs. Never let them close the ring', fam: 'gang', kind: 'fight', from: 2, open: true, pool: ['scarab'], load: 1.15, mood: 'moon' },
   { id: 'headsmen', name: 'The Headsmen', sub: 'Slow, enormous, and many', fam: 'gang', kind: 'fight', from: 3, pool: ['axeman'] },
   { id: 'firingsquad', name: 'The Crossfire', sub: 'Gunners. Close the distance', fam: 'gang', kind: 'fight', from: 3, pool: ['gunner'] },
   { id: 'arsonists', name: 'The Arsonists', sub: 'They came to burn it all', fam: 'gang', kind: 'fight', from: 3, pool: ['firebrand'], floor: 'stone', mood: 'lava' },
@@ -47,6 +48,8 @@ export const ROUNDS = [
   { id: 'trials', name: 'Three Trials', sub: 'One at a time, each worse', fam: 'elite', kind: 'elite', from: 5, trials: 3 },
   { id: 'alpha', name: 'King of Beasts', sub: 'The old tiger, and its young', fam: 'elite', kind: 'elder', from: 4, beast: 'tiger', title: 'Old Hunger', size: 1.42, hp: 3.0, young: { size: 0.74, hp: 0.42, dmg: 0.6, speed: 1.08 } },
   { id: 'broodmother', name: 'The Broodmother', sub: 'Everything here is hers', fam: 'elite', kind: 'elder', from: 5, beast: 'spider', mood: 'moon', title: 'Mother of Widows', size: 1.36, hp: 2.7, young: { size: 0.6, hp: 0.3, dmg: 0.5, speed: 1.1 }, floor: 'stone' },
+
+  { id: 'hive', name: 'The Hive', sub: 'Break her, and she is ten of them', fam: 'elite', kind: 'hive', from: 4, floor: 'stone', mood: 'gas' },
 
   // ---- traps ----
   { id: 'gauntlet', name: 'The Gauntlet', sub: 'No foe but the floor', fam: 'trap', kind: 'gauntlet', from: 2, calm: true },

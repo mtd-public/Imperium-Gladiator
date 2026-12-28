@@ -117,6 +117,7 @@ const BITS = {
   plank: () => geo('wood', (g) => { g.box(0.5, 0.05, 0.12, { v: 0.4 }); g.cone(0.06, 0.16, 3, { p: [0.31, 0, 0], r: [0, 0, -Math.PI / 2], s: [1, 1, 0.8], v: 0.62 }); }),
   metal: () => geo('verdigris', (g) => { g.box(0.3, 0.05, 0.2, { v: 0.42 }); g.torus(0.13, 0.04, 5, 8, { p: [0, 0.05, 0], v: 0.5 }, Math.PI); }, 0.5),
   rock: () => geo('stone', (g) => g.add(new THREE.IcosahedronGeometry(0.17, 0), { s: [1.2, 0.8, 1], v: [0.34, 0.6], sm: false })),
+  glass: () => geo('resin', (g) => { g.sph(0.2, 6, 4, { s: [1.1, 0.3, 0.75], v: 0.14, sm: true }); g.box(0.26, 0.03, 0.04, { p: [0, 0.05, 0.1], v: 0.6 }); }, 0.9),
   basalt: () => geo('basalt', (g) => g.add(new THREE.IcosahedronGeometry(0.15, 0), { s: [1.3, 0.7, 1], v: [0.4, 0.66], sm: false })),
   leaf: () => geo('boon', (g) => { g.sph(0.11, 6, 4, { s: [1.5, 0.5, 0.9], v: 0.6 }); g.sph(0.09, 6, 4, { p: [0.14, 0.02, 0], v: 0.68, dye: 'maw' }); }),
   bone: () => geo('bone', (g) => { g.cyl(0.035, 0.04, 0.3, 5, { r: [0, 0, Math.PI / 2], v: 0.7 }); for (const s of [-1, 1]) for (const k of [-1, 1]) g.sph(0.05, 5, 4, { p: [s * 0.16, 0, k * 0.035], v: 0.76 }); }),

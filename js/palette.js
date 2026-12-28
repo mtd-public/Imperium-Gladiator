@@ -55,6 +55,7 @@ export const DYES = {
 
   // ---- the beasts ----
   ichor:   { 0: 0x07040b, 10: 0x180a1c, 20: 0x2c1230, 32: 0x4c1a48, 44: 0x7a2a62, 58: 0xb04a80, 72: 0xd88aa4, 86: 0xf2c8c8, 100: 0xfff2e2 },      // the Widow: aubergine, near black, wine where the light catches it
+  resin:   { 0: 0x050807, 10: 0x0d1712, 20: 0x182a1c, 32: 0x2c4a24, 44: 0x54782c, 58: 0x8fb040, 72: 0xc8dc78, 86: 0xecf4b8, 100: 0xfdffe6 },      // the Goo Scarab: bottle glass, black until the light is behind it
   umbra:   { 0: 0x04040c, 10: 0x0b0c22, 20: 0x151840, 32: 0x222c6c, 44: 0x3450a0, 58: 0x5c86cc, 72: 0x9cbfe6, 86: 0xd6e8f0, 100: 0xfbfbe8 },      // the Void Tiger: midnight, with a cold shine on it
   gum:     { 0: 0x0d060b, 12: 0x271924, 24: 0x4b3242, 36: 0x7a4c5a, 48: 0xa3696f, 60: 0xbf8989, 74: 0xe5b19f, 88: 0xf8dbc5, 100: 0xfff7df },
   shark:   { 0: 0x05080e, 10: 0x0e1724, 22: 0x213449, 36: 0x3d5770, 52: 0x688399, 68: 0xa3aeb0, 84: 0xd3d5c6, 100: 0xf8f6e2 },

@@ -64,7 +64,7 @@ export const chance = (p) => Math.random() < p;
 export const perFrame = (want) => Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
 
 export function roman(n) {
-  const t = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  const t = [[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
   let s = '';
   for (const [v, r] of t) while (n >= v) { s += r; n -= v; }
   return s || 'N';

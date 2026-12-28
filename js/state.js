@@ -56,6 +56,8 @@ export function loadBest() {
   try { return JSON.parse(localStorage.getItem(BEST) || 'null'); } catch (e) { return null; }
 }
 export function clearBest() { try { localStorage.removeItem(BEST); } catch (e) { /* storage unavailable */ } }
+// what a run is called once its first ten rounds are won and the gladiator stays: Run+, Run++, ...
+export const runName = (plus) => (plus > 3 ? `Run+${plus}` : 'Run' + '+'.repeat(plus));
 export function saveBest(b) {
   try { localStorage.setItem(BEST, JSON.stringify(b)); } catch (e) { /* storage unavailable */ }
 }

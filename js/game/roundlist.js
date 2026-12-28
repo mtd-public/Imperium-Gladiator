@@ -92,25 +92,27 @@ export function roundDef(id, i, seed) {
 
 // Ten rounds from a seed. Every run holds four or all five of the set pieces (traps, void, gas, lava,
 // shifting ground), at least one gang, at most one elite round, and mixed fights for the rest.
-export function planRun(seed) {
-  const rng = makeRng(seed), mid = RUN_LENGTH - 2;
+// Run+: ten more for whoever stays in the pit when it is won (lap 1, 2, ...). They count on from the last; `before` is what was
+// fought in the lap just over. Nothing gentle, always an elite, no round twice running, and the other of the two finals.
+export function planRun(seed, lap = 0, before = []) {
+  const rng = makeRng(seed), mid = RUN_LENGTH - 2, plus = lap > 0, base = lap * RUN_LENGTH, had = new Set(before.map((d) => d.id));
   let plan = [];
   for (let tries = 0; tries < 500; tries++) {
     const fams = rng.shuffle(['trap', 'leap', 'gas', 'lava', 'rise']).slice(0, rng.chance(0.55) ? 5 : 4);
     fams.push('gang');
-    if (rng.chance(0.65)) fams.push('elite');
+    if (plus || rng.chance(0.65)) fams.push('elite');
     while (fams.length < mid) fams.push(rng.pick(['gang', 'fight', 'fight']));
     rng.shuffle(fams);
-    plan = [rng.pick(ROUNDS.filter((r) => r.open))];
+    plan = [rng.pick(ROUNDS.filter((r) => (plus ? !r.open && !had.has(r.id) && (r.fam === 'gang' || r.fam === 'fight') : r.open)))];
     for (const fam of fams) {
-      const i = plan.length + 1, fit = ROUNDS.filter((r) => r.fam === fam && !plan.includes(r) && i >= (r.from || 2));
+      const i = base + plan.length + 1, all = ROUNDS.filter((r) => r.fam === fam && !plan.includes(r) && i >= (r.from || 2)), fresh = plus ? all.filter((r) => !had.has(r.id)) : all, fit = fresh.length ? fresh : all;
       if (!fit.length) break;
       plan.push(rng.pick(fit));
     }
     if (plan.length === mid + 1 && paced(plan)) break;
   }
-  plan.push(rng.pick(FINALS));
-  return plan.map((r, k) => roundDef(r.id, k + 1, Math.floor(rng() * 1e9)));
+  plan.push(rng.pick(plus ? FINALS.filter((r) => r.id !== before[before.length - 1].id) : FINALS));
+  return plan.map((r, k) => roundDef(r.id, base + k + 1, Math.floor(rng() * 1e9)));
 }
 // no two rounds without a foe back to back, never three gangs running, and something to fight before the end
 function paced(plan) {

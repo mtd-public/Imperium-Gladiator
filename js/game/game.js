@@ -1,7 +1,7 @@
 // Game controller: owns the world, the run and the state machine
 //   title -> arms -> intro -> play -> clear -> armory -> intro -> ... -> victory | dead
 
-import { G, saveBest, loadBest } from '../state.js';
+import { G, saveBest, loadBest, runName } from '../state.js';
 import { RUN_LENGTH, FAR_ANG, CAM } from '../config.js';
 import { gfx, cam, screenToWorldDir, updateCamera, clampPan, updateLights, setDim } from '../core/gfx.js';
 import { Input, resetGameplayInput } from '../core/input.js';
@@ -60,7 +60,7 @@ export const Game = {
       recentre: () => { cam.panX = cam.panZ = 0; cam.zoomUser = 1; },
       abandon: () => { this.setPaused(false); this.toTitle(); },
       title: () => this.toTitle(),
-      nextRound: () => this.nextRound(), dress: () => TitleView.dress(G.player),
+      nextRound: () => this.nextRound(), runPlus: () => this.runPlus(), dress: () => TitleView.dress(G.player),
       pickBoon: (b) => { b.apply(G.player); G.run.boons.push(b.id); G.run.boonNames.push(b.name); },
     };
     Input.onDevice = () => { resetHudCache(); };
@@ -120,7 +120,7 @@ export const Game = {
     UI.closeAll(); TitleView.leave(G.player);
     const s = seed ?? ((Math.random() * 2 ** 31) | 0);
     G.run = {
-      seed: s, rng: makeRng(s ^ 0x9e3779b9), rounds: planRun(s), round: 0, boons: [], boonNames: [], boonChoices: 3, reinforced: 0,
+      seed: s, rng: makeRng(s ^ 0x9e3779b9), rounds: planRun(s), round: 0, plus: 0, pay: 1, boons: [], boonNames: [], boonChoices: 3, reinforced: 0,
       epics: [], credits: 0, earned: 0, levels: { health: 0, stamina: 0, weapon: 0, armor: 0, durability: 0 }, lastPay: null,
       laurels: 0, claims: [],
       stats: { kills: 0, executions: 0, dealt: 0, taken: 0, time: 0, mounts: 0, deflects: 0 },
@@ -166,7 +166,7 @@ export const Game = {
     this.cut = true;
     this.setState('intro');
     this.introDur = def.boss ? 3.4 : 2.6;
-    UI.banner(def.boss ? 'The final round' : `Round ${roman(i)} of ${roman(RUN_LENGTH)}`, def.name, def.sub, this.introDur + 0.4);
+    UI.banner((run.plus ? runName(run.plus) + ' · ' : '') + (def.boss ? 'The final round' : `Round ${roman(i)} of ${roman(run.rounds.length)}`), def.name, def.sub, this.introDur + 0.4);
     Audio.play(def.boss ? 'bossRoar' : 'horn');
     Crowd.cheer(0.5);
     this.giftT = 12;
@@ -181,7 +181,7 @@ export const Game = {
     Terrain.setFlood('none', 0);
     const pay = this.payout(rd);
     run.lastPay = pay;
-    pay.laurels = laurelsFor(pay.grade, rd.def.boss);
+    pay.laurels = laurelsFor(pay.grade, rd.def.boss) * run.pay;
     run.laurels += pay.laurels; Profile.award(pay.laurels);
     rd.objective = rd.def.boss ? 'Champion' : 'Round survived';
     G.slowmo = 0.7;
@@ -196,12 +196,12 @@ export const Game = {
     const p = G.player;
     if (p.mount) p.dismount(false);
     if (p.wrath) { p.ultT = 0; p.ult = 0; this.setWrath(false); }
-    Terrain.steady(p);
+    Terrain.steady(p); p.recover();
   },
 
   openArmory() {
     const run = G.run, p = G.player;
-    this.standDown(); p.recover();
+    this.standDown();
     this.setState('armory'); setDim(0.46);                  // the pit sinks away, and the light stays on whoever won
     UI.hideBanner();
     const next = run.rounds[run.round];
@@ -209,6 +209,19 @@ export const Game = {
       boons: rollBoons(run.rng, run.boons, run.boonChoices), supplies: rollSupplies(run.rng, run), pay: run.lastPay,
       nextLabel: next.boss ? 'Face the final round' : `Enter round ${roman(run.round + 1)}`, next,
     });
+  },
+
+  // The ten rounds are won, and the gladiator chooses to stay: ten more, harder ones, with everything they carry and have
+  // learned. Every round of them pays double, in credits and in laurels.
+  runPlus() {
+    const run = G.run, p = G.player;
+    if (!run || G.state !== 'victory' || run.round < run.rounds.length) return;
+    run.plus++; run.pay = 2;
+    run.rounds.push(...planRun((run.seed + 7919 * run.plus) >>> 0, run.plus, run.rounds.slice(-RUN_LENGTH)));
+    p.heal(p.maxHp);
+    UI.closeAll(); UI.showHud(true);
+    Crowd.cheer(1); Crowd.wave(); Audio.play('horn'); Audio.play('cheer');
+    this.openArmory();
   },
 
   nextRound() {
@@ -223,7 +236,7 @@ export const Game = {
 
   finishRun(won) {
     const run = G.run, st = run.stats, best = loadBest();
-    const mine = { round: won ? RUN_LENGTH + 1 : run.round, won, kills: st.kills };
+    const mine = { round: won ? run.round + 1 : run.round, won: won || run.plus > 0, kills: st.kills };
     if (won) { Profile.d.wins++; Profile.save(); }
     if (!best || mine.round > best.round || (mine.round === best.round && mine.kills > best.kills)) saveBest(mine);
     UI.hideBanner(); if (won) setDim(0.34);
@@ -236,7 +249,7 @@ export const Game = {
   addCredits(n, x, y, z, tag) {
     const run = G.run;
     if (!run) return 0;
-    n = Math.max(1, Math.round(n * G.player.mods.credits));
+    n = Math.max(1, Math.round(n * G.player.mods.credits * run.pay));
     run.credits += n; run.earned += n;
     if (G.round) G.round.perf.earned += n;
     if (x !== undefined) FX.text(x, y, z, `+${n}${tag ? '  ' + tag : ''}`, 'credit');
@@ -338,7 +351,7 @@ export const Game = {
         if (trophy && this.stateT > 0.8) G.round.objective = 'Claim ' + (trophy.data.weapon.epic ? '' : 'the ') + trophy.data.weapon.name;
         else if (!trophy && G.round.objective.startsWith('Claim')) G.round.objective = 'Round survived';
         else if (!trophy && Pickups.prize()) G.round.objective = Pickups.prize().data.weapon.name + ' lies in the sand';
-        if (this.stateT > (trophy ? 16 : Pickups.prize() ? 8 : 3) && p.raiseT <= 0) { if (G.run.round >= RUN_LENGTH) { this.standDown(); this.setState('victory'); this.finishRun(true); } else this.openArmory(); }
+        if (this.stateT > (trophy ? 16 : Pickups.prize() ? 8 : 3) && p.raiseT <= 0) { if (G.run.round >= G.run.rounds.length) { this.standDown(); this.setState('victory'); this.finishRun(true); } else this.openArmory(); }
       } else if (s === 'dead') {
         p.update(dt);
         if (this.stateT > 2.4 && !UI.open) this.finishRun(false);

@@ -2,7 +2,7 @@
 // and decides when the round is won. What each round *is* lives in roundlist.js; how it works is here.
 
 import { G } from '../state.js';
-import { ARENA_R as R, FAR_ANG, CAM, ACCENT } from '../config.js';
+import { ARENA_R as R, FAR_ANG, CAM, ACCENT, RUN_LENGTH } from '../config.js';
 import { THREE, gfx, MAT, hue, setDim } from '../core/gfx.js';
 import { makeRng, TAU, rand, pick, chance, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -34,9 +34,9 @@ const shout = (text) => { const p = G.player; FX.text(p.x, p.y + 3, p.z, text, '
 
 // ---------------------------------------------------------------- director
 export function makeRound(def) {
-  const i = def.i, tier = i <= 3 ? 1 : i <= 6 ? 2 : 3;
+  const i = def.i, tier = i <= 3 ? 1 : i <= 6 ? 2 : 3, plus = Math.floor((i - 1) / RUN_LENGTH);          // plus: how often they have stayed on (Run+)
   const rd = {
-    i, def, tier, trapMul: [0.75, 1, 1.15][tier - 1], rng: makeRng(def.seed), t: 0, objective: '', boss: null, bar: null, tokens: tier >= 3 ? 3 : 2, done: false,
+    i, def, tier, plus, trapMul: [0.75, 1, 1.15][tier - 1] + 0.12 * Math.min(3, plus), rng: makeRng(def.seed), t: 0, objective: '', boss: null, bar: null, tokens: (tier >= 3 ? 3 : 2) + Math.min(2, plus), done: false,
     hpMul: 1 + 0.06 * (i - 1), dmgMul: 1 + 0.045 * (i - 1), hazardMul: 1,
     zoom: CAM.play, start: pol(DOWN, 3.5), entry: null, pending: [], spawnT: 0, gateT: [0, 0, 0, 0], idleT: 0,
     waves: [], waveIdx: -1, waveGap: 0, parts: [], begins: [], ends: [],
@@ -90,7 +90,7 @@ export function endRound(rd) {
 // s: a type name, or { t, hp, dmg, speed, size (multipliers), elite, title, bounty, young }
 function spawnOne(rd, s) {
   if (typeof s === 'string') s = { t: s };
-  const o = { hpMul: rd.hpMul * (s.hp || 1), dmgMul: rd.dmgMul * (s.dmg || 1), speedMul: s.speed || 1, size: s.size || 1 };
+  const o = { hpMul: rd.hpMul * (s.hp || 1), dmgMul: rd.dmgMul * (s.dmg || 1), speedMul: (s.speed || 1) * (1 + 0.05 * Math.min(3, rd.plus)), size: s.size || 1 };
   let t = s.t;
   if (t === 'spiderRider') { t = 'spider'; o.rider = true; }
   const style = rd.entry || (t === 'shark' ? 'burrow' : t === 'spider' ? 'drop' : 'gate');
@@ -148,12 +148,14 @@ function fillWaves(rd, pool, n, points, mob) {
 function fight(rd, o) {
   const pool = typeof o.pool === 'string' ? POOLS[o.pool](rd) : o.pool;
   const n = o.waves || (rd.tier === 1 ? 2 : 3);
-  rd.waves = o.list || fillWaves(rd, pool, n, (3.2 + rd.i * 0.75) * (o.load || 1), o.mob);
+  rd.waves = o.list || fillWaves(rd, pool, n, (3.2 + Math.min(rd.i, 10) * 0.75 + Math.max(0, rd.i - 10) * 0.3) * (o.load || 1), o.mob);
   // a gang brings its captain with the last wave
   if (!o.list && pool.length === 1 && rd.i >= 3) {
     const last = rd.waves[rd.waves.length - 1];
     Object.assign(last[0], { elite: true, hp: 1.9 * (last[0].hp || 1), dmg: 1.12 * (last[0].dmg || 1), size: 1.17 });
   }
+  // in Run+ every wave has someone crowned at the head of it
+  if (rd.plus && !o.list) for (const w of rd.waves) if (!w[0].elite) Object.assign(w[0], { elite: true, plain: true, hp: 1.5 * (w[0].hp || 1), dmg: 1.08 * (w[0].dmg || 1), size: 1.13 });
   rd.par = 14 + rd.waves.reduce((s, w) => s + w.reduce((q, u) => q + COST[u.t] * (0.35 + 0.65 * (u.hp || 1)), 0), 0) * 6.5;
   rd.parts.push((dt) => {
     const alive = livingEnemies(), last = rd.waveIdx >= rd.waves.length - 1;

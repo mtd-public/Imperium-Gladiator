@@ -2,7 +2,7 @@
 // be driven by mouse, touch, keyboard or gamepad (focus navigation).
 
 import { Pace } from '../core/pace.js';
-import { G, saveSettings, loadBest, clearBest } from '../state.js';
+import { G, saveSettings, loadBest, clearBest, runName } from '../state.js';
 import { VERSION, BUILD_DATE, BUILD_NAME, PIGMENTS, RUN_LENGTH } from '../config.js';
 import { Input, glyph, padButton, padGlyph, nextPadButton, pressAction, releaseAction } from '../core/input.js';
 import { PAD_ACTIONS, padBind, padDefaults } from '../core/padmap.js';
@@ -88,7 +88,7 @@ export const UI = {
     set('stS', (p.stamina < p.rollCost && !p.wrath ? 's' : '') + (p.stamFlash > 0 ? 'd' : ''), (v) => { D.stBar.classList.toggle('spent', v.includes('s')); D.stBar.classList.toggle('deny', v.includes('d')); });
     // round + objective
     set('round', rd ? rd.i + '|' + rd.def.name : '', () => {
-      D.round.innerHTML = rd ? `Round ${roman(rd.i)}<small>of ${roman(RUN_LENGTH)}</small>` : '';
+      D.round.innerHTML = rd ? `${run.plus ? `<em>${runName(run.plus)}</em>` : ''}Round ${roman(rd.i)}<small>of ${roman(run.rounds.length)}</small>` : '';
     });
     set('obj', rd ? rd.objective || '' : '', (v) => { D.objective.textContent = v; FX.makeWay(); });
     set('credits', Math.floor(run.credits), (v) => {
@@ -225,7 +225,7 @@ export const UI = {
       <h1 class="sr">Imperium Gladiator</h1>
       <div class="title-main">
       <canvas class="wordmark" aria-hidden="true"></canvas>
-      <p class="boast">${best ? `${best.won ? 'Champion of the pit' : `Furthest: round ${roman(Math.min(RUN_LENGTH, best.round))}`} · ${best.kills} kills` : 'Ten rounds in the pit · one champion'}</p>
+      <p class="boast">${best ? `${best.won ? 'Champion of the pit' + (best.round > RUN_LENGTH + 1 ? `, as far as round ${roman(best.round % RUN_LENGTH === 1 ? best.round - 1 : best.round)}` : '') : `Furthest: round ${roman(Math.min(RUN_LENGTH, best.round))}`} · ${best.kills} kills` : 'Ten rounds in the pit · one champion'}</p>
       <div class="menu">
         <button type="button" class="btn update" data-a="update" hidden><span>A new version is ready</span><small>Restart</small></button>
         <button type="button" class="btn primary" data-a="play">Enter the Pit</button>
@@ -704,6 +704,7 @@ export const UI = {
           <dt class="fine">Kill pay</dt><dd class="pay fine">+${pay.fromKills}</dd>
           <dt>Round pay</dt><dd class="pay">+${pay.amount}</dd>
           <dt>Laurels</dt><dd class="pay">+${pay.laurels}</dd>
+          ${run.pay > 1 ? `<dt class="double">${runName(run.plus)} pays double</dt>` : ''}
         </dl>
       </div>
       <div class="wares-side">
@@ -783,16 +784,18 @@ export const UI = {
   // ---- end of run ----
   ending(won, info) {
     const run = G.run, st = run.stats, n = el('div', 'ending' + (won ? ' won' : ''));
-    n.innerHTML = `<header><h1>${won ? 'Champion of the Pit' : 'You Died'}</h1>
+    const title = ['Champion of the Pit', 'Twice Champion', 'Thrice Champion'][run.plus] || 'Undying Champion', more = runName(run.plus + 1);
+    n.innerHTML = `<header><h1>${won ? title : 'You Died'}</h1>
         <p class="how">${won ? 'The Eye closes. The crowd will not forget.' : esc(info || '')}</p></header>
       <div class="ending-foot">
-        <div class="tallies"><div><b>${won ? RUN_LENGTH : run.round - 1}</b>of ${RUN_LENGTH} rounds</div><div><b>${st.kills}</b>${st.kills === 1 ? 'kill' : 'kills'}</div><div class="pay"><b><span class="laurel"></span>+${run.laurels}</b><span data-laurels></span></div></div>
+        <div class="tallies"><div><b>${won ? run.round : run.round - 1}</b>of ${run.rounds.length} rounds</div><div><b>${st.kills}</b>${st.kills === 1 ? 'kill' : 'kills'}</div><div class="pay"><b><span class="laurel"></span>+${run.laurels}</b><span data-laurels></span></div></div>
         <div class="menu"><button type="button" class="btn primary" data-a="again">${won ? 'Fight again' : 'Return to the pit'}</button>
+          ${won ? `<button type="button" class="btn stay" data-a="plus"><b>${more}</b><span>Stay in the pit: ten harder rounds. Keep all you have; credits and laurels pay double.</span></button>` : ''}
           <button type="button" class="btn" data-a="store">Store</button><button type="button" class="btn" data-a="deeds">Details</button><button type="button" class="btn" data-a="title">Title</button></div>
       </div>`;
     const purse = () => { n.querySelector('[data-laurels]').textContent = `laurels, ${Profile.d.laurels} to spend`; };
     purse();
-    wire(n, { again: () => UI.actions.play(), store: () => UI.store(purse), deeds: () => UI.deeds(won), title: () => UI.actions.title() });
+    wire(n, { again: () => UI.actions.play(), plus: () => UI.actions.runPlus(), store: () => UI.store(purse), deeds: () => UI.deeds(won), title: () => UI.actions.title() });
     UI.push('ending', n, { calm: true });
   },
   // everything that was counted on the way
@@ -801,7 +804,7 @@ export const UI = {
     const mm = Math.floor(st.time / 60), ss = String(Math.floor(st.time % 60)).padStart(2, '0');
     n.innerHTML = `<div class="panel deeds"><h2>The Record</h2>
       <dl class="kv">
-        <dt>Rounds survived</dt><dd>${won ? RUN_LENGTH : run.round - 1} of ${RUN_LENGTH}</dd>
+        <dt>Rounds survived</dt><dd>${won ? run.round : run.round - 1} of ${run.rounds.length}</dd>
         <dt>Time in the pit</dt><dd>${mm}:${ss}</dd>
         <dt>Kills</dt><dd>${st.kills}</dd>
         <dt>Executions</dt><dd>${st.executions}</dd>

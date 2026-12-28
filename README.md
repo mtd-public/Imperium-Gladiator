@@ -32,7 +32,7 @@ node tools/mac.mjs
 This writes `imperium-gladiator-<version>-mac.zip`: the game as an app of its own, for macOS 12 and later and for Macs with
 an Intel or an Apple chip alike. It needs neither a browser nor a connection, and it keeps its own progress. It can be
 made on a Mac or on Linux; the top of `tools/mac.mjs` says what that takes. GitHub makes one too, whenever the app's own
-files change, and tries it on real Macs: **Actions, Mac app**, then the newest run, **Artifacts**.
+files change or on demand (**Run workflow**), and tries it on real Macs: **Actions, Mac app**, then the newest run, **Artifacts**.
 
 The app carries no Apple developer's name, so the first time it takes a Control-click on it and **Open**. The read-me next
 to it says so too.

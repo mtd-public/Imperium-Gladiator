@@ -10,8 +10,9 @@ The app does not carry the name of a developer registered with Apple, so your Ma
    (If that window has no Open button, close it and do step 2 once more.)
 From then on a double-click is enough.
 
-On macOS 15 and later: double-click it once and close the warning. Then open System Settings, Privacy & Security,
-scroll down, and choose Open Anyway.
+If your Mac still refuses, or if it has macOS 15 or later: double-click the app once and close the warning. Then open
+System Settings, Privacy & Security, scroll down, and choose Open Anyway. (On macOS 12 that is System Preferences,
+Security & Privacy, General.)
 
 THE PASSWORD
 Whoever gave you this app knows it.

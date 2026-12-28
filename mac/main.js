@@ -66,7 +66,6 @@ else {
   app.setAboutPanelOptions({ applicationName: about.productName, applicationVersion: about.version, version: about.build, copyright: 'An offline game. Progress is saved on this Mac.' });
   app.whenReady().then(() => {
     const s = session.defaultSession;
-    s.setSpellCheckerEnabled(false);          // it would fetch a dictionary
     s.setPermissionRequestHandler((page, what, answer) => answer(MAY.has(what)));
     s.setPermissionCheckHandler((page, what) => MAY.has(what));
     s.webRequest.onBeforeRequest((ask, answer) => answer({ cancel: !/^(file|data|blob|devtools|chrome-extension):/.test(ask.url) }));

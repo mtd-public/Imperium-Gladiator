@@ -10,7 +10,7 @@
 //
 // The app is signed "ad hoc", without a developer's name, so a Mac asks before it opens it for the first time. On Linux
 // that takes rcodesign, from github.com/indygreg/apple-platform-rs:   RCODESIGN=/path/to/rcodesign node tools/mac.mjs
-// With the same signer both make the same zip, byte for byte; .github/workflows/mac.yml relies on it.
+// With the same signer the app comes out the same on both, byte for byte; "files" in the last line is the sum of it all.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, lutimesSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';

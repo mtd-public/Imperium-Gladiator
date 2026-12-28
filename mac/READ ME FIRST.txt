@@ -7,6 +7,7 @@ THE FIRST TIME
 The app does not carry the name of a developer registered with Apple, so your Mac asks once whether you trust it.
 1. Drag "Imperium Gladiator" into your Applications folder. (It also runs from anywhere else.)
 2. Hold the Control key, click the app, and choose Open. In the window that appears, choose Open again.
+   (If that window has no Open button, close it and do step 2 once more.)
 From then on a double-click is enough.
 
 On macOS 15 and later: double-click it once and close the warning. Then open System Settings, Privacy & Security,

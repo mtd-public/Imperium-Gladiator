@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: mac-app
+  cancel-in-progress: true
+
 jobs:
   mac:
     name: ${{ matrix.chip }} chip
@@ -19,7 +23,7 @@ jobs:
       matrix:
         include:
           - { chip: Apple, on: macos-15 }
-          - { chip: Intel, on: macos-15-intel }
+          - { chip: Intel, on: macos-15-intel, draw: --use-angle=swiftshader }          # that one has no graphics chip
     runs-on: ${{ matrix.on }}
     timeout-minutes: 30
     steps:
@@ -27,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: What building away from a Mac signs with, so that the app is the same file wherever it is made
+      - name: What building away from a Mac signs with, so that the app comes out the same wherever it is made
         run: |
           curl -fsSL -o "$RUNNER_TEMP/signer.tgz" "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-macos-universal.tar.gz"
           echo "d98372d5524226ccf9dc0eda03d4e4f5826182dabb2fc3f2bd303ed9113a748d  $RUNNER_TEMP/signer.tgz" | shasum -a 256 -c
@@ -36,7 +40,7 @@ jobs:
       - name: Build it
         run: |
           RCODESIGN="$RUNNER_TEMP/signer/rcodesign" node tools/mac.mjs out | tee built.txt
-          echo "::notice title=Built on ${{ matrix.on }}::$(grep '^zip' built.txt)  $(grep '^files' built.txt)"
+          echo "::notice title=Built on ${{ matrix.on }}::$(grep '^files' built.txt)"
       - name: Unpack it as the Finder does, and check the seal
         run: |
           ditto -x -k out/*-mac.zip unpacked
@@ -44,6 +48,12 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$APP"
           find "$APP" -type f -perm +111 -print0 | while IFS= read -r -d '' f; do if file -b "$f" | grep -q Mach-O; then codesign --verify --strict "$f"; echo "$(lipo -archs "$f")  oldest macOS $(vtool -show-build "$f" | awk '/minos/ {print $2}' | sort -u | xargs)  $(basename "$f")"; fi; done
           find "$APP" -name Info.plist -print0 | xargs -0 plutil -lint
+          echo "--- and as a Mac judges it when it comes from the internet: not known to Apple, but whole"
+          spctl --status || true
+          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;" "$APP"
+          spctl --assess --type execute --verbose=4 "$APP" 2>&1 | tee judged.txt || true
+          if grep -qi "sealed\|invalid\|modified\|damaged" judged.txt; then exit 1; fi
+          xattr -dr com.apple.quarantine "$APP"
       - name: It starts, and asks for the word
         run: PW="$RUNNER_TEMP/pw" node mac/try.mjs "unpacked/Imperium Gladiator for Mac/Imperium Gladiator.app"
       - name: A copy with a word of its own, signed by Apple's tool, is played
@@ -51,7 +61,7 @@ jobs:
           node tools/set-password.mjs try
           node tools/mac.mjs played --app
           codesign --verify --deep --strict "played/Imperium Gladiator.app"
-          PW="$RUNNER_TEMP/pw" node mac/try.mjs "played/Imperium Gladiator.app" try pictures
+          DRAW="${{ matrix.draw }}" PW="$RUNNER_TEMP/pw" node mac/try.mjs "played/Imperium Gladiator.app" try pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:

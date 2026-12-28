@@ -1,30 +1,39 @@
 // Does the Mac app start, play, and remember?   PW=<folder where playwright-core is installed> node mac/try.mjs "<the app>" [word] [folder for pictures]
 // GitHub's Macs run it (.github/workflows/mac.yml). Without a word it goes as far as the gate; to be played, a copy is built
-// with a word of its own (tools/set-password.mjs).
+// with a word of its own (tools/set-password.mjs). A Mac that is lent out may have no graphics chip and draw a picture in
+// seconds, so there is patience in here, a small window, and DRAW=<switch> for another way of drawing.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const { _electron } = createRequire(`${resolve(process.env.PW || '.')}/`)('playwright-core');
 const [APP, WORD, SHOTS = 'pictures'] = process.argv.slice(2), said = [];
 const check = (what, good, more) => { said.push(!!good); console.log(`${good ? 'ok  ' : 'FAIL'} ${what}${more === undefined ? '' : `  ${JSON.stringify(more)}`}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const diary = join(mkdtempSync(join(tmpdir(), 'imperium-try-')), 'network.json');          // everything the app asks of the network, written by itself
 let app, page, errs;
 process.on('uncaughtException', (e) => { console.log(`FAIL ${String(e.message).slice(0, 1500)}`); try { app.process().kill('SIGKILL'); } catch (x) { /* it never started */ } process.exit(1); });
 async function start() {
-  app = await _electron.launch({ executablePath: join(APP, 'Contents/MacOS/Imperium Gladiator'), timeout: 90000 });
-  page = await app.firstWindow(); errs = [];
+  app = await _electron.launch({ executablePath: join(APP, 'Contents/MacOS/Imperium Gladiator'), args: [`--log-net-log=${diary}`, ...(process.env.DRAW ? [process.env.DRAW] : [])], timeout: 90000 });
+  page = await app.firstWindow(); page.setDefaultTimeout(240000); errs = [];
   page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await page.waitForSelector('#gate-input', { timeout: 60000 });
 }
-async function quit() { const p = app.process(), gone = new Promise((r) => p.once('exit', r)); await app.evaluate(({ app }) => { setTimeout(() => app.quit(), 50); }); await Promise.race([gone, wait(20000).then(() => { check('it quits', false); p.kill('SIGKILL'); })]); }
+async function quit() { const p = app.process(), gone = new Promise((r) => p.once('exit', r)); await app.evaluate(({ app }) => { setTimeout(() => app.quit(), 50); }); await Promise.race([gone, wait(60000).then(() => { check('it quits', false); p.kill('SIGKILL'); })]); }
 // a small copy goes into the log, where it can be looked at without downloading anything
 async function shot(name) {
-  mkdirSync(SHOTS, { recursive: true }); const f = join(SHOTS, `${name}.png`), s = join(SHOTS, `${name}.jpg`);
-  await page.screenshot({ path: f }); execFileSync('sips', ['-Z', '900', '-s', 'format', 'jpeg', '-s', 'formatOptions', '45', f, '--out', s], { stdio: 'ignore' });
+  mkdirSync(SHOTS, { recursive: true }); const f = join(SHOTS, `${name}.png`);
+  await page.screenshot({ path: f }); print(name);
+}
+function print(name) {
+  const f = join(SHOTS, `${name}.png`), s = join(SHOTS, `${name}.jpg`); execFileSync('sips', ['-Z', '1100', '-s', 'format', 'jpeg', '-s', 'formatOptions', '50', f, '--out', s], { stdio: 'ignore' });
   console.log(`::group::picture ${name}`); for (const line of readFileSync(s).toString('base64').match(/.{1,3000}/g)) console.log(`PIC ${name} ${line}`); console.log('::endgroup::'); rmSync(s);
 }
+
+// the whole screen, with the window as the Mac frames it and the icon in the Dock; a Mac may refuse to be photographed
+function desk(name) { try { mkdirSync(SHOTS, { recursive: true }); execFileSync('screencapture', ['-x', join(SHOTS, `${name}.png`)], { stdio: 'ignore' }); print(name); } catch (e) { console.log(`no picture of the screen: ${String(e.message).slice(0, 200)}`); } }
 
 await start();
 const mac = await app.evaluate(({ app, screen }) => ({ macOS: process.getSystemVersion(), chip: process.arch, translated: app.runningUnderARM64Translation, name: app.getName(), version: app.getVersion(), data: app.getPath('userData'), display: screen.getPrimaryDisplay().size }));
@@ -35,9 +44,10 @@ const gl = await page.evaluate(() => { const g = document.createElement('canvas'
 check('it can draw', gl, gl); await shot(WORD ? 'gate' : 'gate-of-the-real-one');
 
 if (WORD) {
-  const state = (s) => page.waitForFunction((q) => document.body.dataset.state === q, s, { timeout: 180000 });
-  await page.fill('#gate-input', WORD); await page.press('#gate-input', 'Enter'); await state('title'); await page.waitForSelector('.title', { timeout: 60000 }); await wait(3000);
-  check('the title', true, (await page.innerText('.title')).replace(/\s+/g, ' ')); await shot('title');
+  const state = (s) => page.waitForFunction((q) => document.body.dataset.state === q, s);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1060, 680)); await wait(500);
+  await page.fill('#gate-input', WORD); await page.press('#gate-input', 'Enter'); await state('title'); await page.waitForSelector('.title'); await wait(3000);
+  check('the title', true, (await page.innerText('.title')).replace(/\s+/g, ' ')); await shot('title'); desk('screen');
   await page.keyboard.press('Enter'); await state('arms'); await wait(1200); await page.keyboard.press('Enter'); await state('play');
   // a fight of twelve seconds: round the pit, striking
   await page.evaluate(() => { window.tryFrames = 0; const lap = () => { window.tryFrames++; requestAnimationFrame(lap); }; lap(); }); const t0 = Date.now();
@@ -52,6 +62,8 @@ if (WORD) {
   check('it remembers up to the last moment', back[0] === '1' && back[1] === 'kept', back); check('it opens full screen again', was);
 }
 await quit();
+const told = readFileSync(diary, 'utf8'), hosts = [...new Set([...told.matchAll(/"(?:url|host|hostname)":\s*"(?:https?:\/\/)?([^"\/]+)/g)].map((m) => m[1]).filter((h) => h.includes('.') && !/^(127\.|localhost)/.test(h)))];
+check('it asks nothing of the network', !hosts.length, hosts.length ? hosts : `${told.length} letters of diary`);
 let asked = true; try { execFileSync('security', ['find-generic-password', '-s', 'Imperium Gladiator Safe Storage'], { stdio: 'ignore' }); } catch (e) { asked = false; }
 check('it leaves the keychain alone', !asked);
 const good = said.every(Boolean); console.log(`::notice title=${WORD ? 'Played' : 'Started'} on macOS ${mac.macOS}, ${mac.chip}::${good ? `all ${said.length} checks passed` : 'NOT everything passed'}, drawn by ${gl}`);

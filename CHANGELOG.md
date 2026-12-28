@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1, 28 December 2026
+
+- On a slow device the picture now gets coarser within seconds, from the first round's opening on. In 1.5.0 it took much longer, and a very
+  slow device got no help at all.
+
 ## 1.5.0 "Ink and Ember", 28 December 2026
 
 The whole game is cel shaded now: ink outlines, light in flat bands and strong painted colour, at full resolution. Pixel art and

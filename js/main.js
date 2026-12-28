@@ -51,7 +51,7 @@ export async function start(report) {
     Game.update(realDt);
     Awake.tick(); UI.hush();
     render();
-    if (G.state === 'play' && !G.paused) Pace.tick(took);
+    if ((G.state === 'play' || G.state === 'intro') && !G.paused) Pace.tick(took);
     endFrame();
   };
   requestAnimationFrame(frame);

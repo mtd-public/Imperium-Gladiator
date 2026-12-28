@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = '3148af3ed5c5';
+const STAMP = '5609fac5bb5b';
 const FILES = [
   './css/fonts.css',
   './css/style.css',
@@ -26,9 +26,11 @@ const FILES = [
   './js/core/gfx.js',
   './js/core/input.js',
   './js/core/offline.js',
+  './js/core/pace.js',
   './js/core/padmap.js',
   './js/core/pixels.js',
   './js/core/sprites.js',
+  './js/core/strokes.js',
   './js/core/touchmap.js',
   './js/core/util.js',
   './js/game/aim.js',
@@ -47,6 +49,7 @@ const FILES = [
   './js/game/progress.js',
   './js/game/roundlist.js',
   './js/game/rounds.js',
+  './js/game/strikes.js',
   './js/game/upgrades.js',
   './js/game/warm.js',
   './js/items/models.js',
@@ -61,6 +64,8 @@ const FILES = [
   './js/world/arena.js',
   './js/world/crowd.js',
   './js/world/floortex.js',
+  './js/world/props.js',
+  './js/world/scars.js',
   './js/world/shade.js',
   './js/world/space.js',
   './js/world/terrain.js',

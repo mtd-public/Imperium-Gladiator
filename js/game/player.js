@@ -125,6 +125,8 @@ export class Player {
   }
 
   get hand() { return this.weapon ? Object.keys(WEAPONS).find((k) => WEAPONS[k] === this.weapon.def) : 'fists'; }
+  // what the blow under way was begun with: the weapon can change, or break, before it lands
+  get striking() { const h = (this.atk && this.atk.hand) || this.hand; return HANDS[h] ? h : 'fists'; }
   setHeld() {
     const w = this.weapon;
     this.rig.setHeld(w && w.def.model ? weaponModel(modelOf(w)) : null, 1.12);
@@ -420,7 +422,7 @@ export class Player {
     const target = this.aim(melee ? near : 24, way === 'below' && !melee ? Math.PI : melee ? (way ? 1.1 : 1.35) : 0.5, mv, ml);
     const T = M.time / spd;
     // `waits`: how long a throw may be held back to aim. A clip that ran dry under a held trigger goes by itself.
-    const a = this.atk = { def: M, t: 0, dur: T, hit: false, way, variant: M.v ?? (this.combo++ % 2 ? -1 : 1), lunge: 0, target, held: 0, waits: way ? 0 : M.kind === 'thrown' || (M.kind === 'toss' && fresh) ? Infinity : M.kind === 'toss' ? 0.4 : 0 };
+    const a = this.atk = { def: M, hand: this.hand, t: 0, dur: T, hit: false, way, variant: M.v ?? (this.combo++ % 2 ? -1 : 1), lunge: 0, target, held: 0, waits: way ? 0 : M.kind === 'thrown' || (M.kind === 'toss' && fresh) ? Infinity : M.kind === 'toss' ? 0.4 : 0 };
     if (M.kind === 'gun') { a.dur = Math.max(0.12, T * 0.8); this.fireT = T; }
     if (way === 'below') this.slideInto(M, target);
     if (way === 'above') {
@@ -482,7 +484,7 @@ export class Player {
   blow(M, o = {}) {
     const way = o.way, bare = M.name === WEAPONS.fists.name, w = this.weapon, E = w && w.epic, f = o.ang ?? this.facing, c = Math.cos(f), s = Math.sin(f), x = o.x ?? this.x, z = o.z ?? this.z, y = this.y;
     const reach = this.mods.reach, big = !!(M.fin || way), base = this.worth(M, way) * (bare ? this.mods.fist : 1) * (o.k ?? 1);
-    const T = this.hand, cut = o.ghost ? null : { type: T, dir: this.atk ? this.atk.variant : 1, up: M.upright || M.anim === 'xUpper', way, fin: M.fin, stab: M.anim === 'stab' || M.anim === 'xThrust', pal: E ? E.pal : T === 'fists' ? null : HANDS[T] && HANDS[T].pal };
+    const T = this.striking, cut = o.ghost ? null : { type: T, dir: this.atk ? this.atk.variant : 1, up: M.upright || M.anim === 'xUpper', way, fin: M.fin, stab: M.anim === 'stab' || M.anim === 'xThrust', pal: E ? E.pal : T === 'fists' ? null : HANDS[T] && HANDS[T].pal };
     const H = { cut, kb: M.kb * (bare ? this.mods.fist : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip };
     const cx = x + c * (M.ahead || 0), cz = z + s * (M.ahead || 0), R = (M.r || 0) * reach, range = M.range * reach;
     let stabbed = false;
@@ -495,7 +497,7 @@ export class Player {
     if (o.ghost) { if (hits.length) Audio.play('hit'); return hits; }
     if (hits.length) {
       Audio.play(M.hit || 'hit');
-      const P = HANDS[T] || HANDS.sword;
+      const P = HANDS[T];
       FX.impact(P.stop * (big ? 1.35 : 1)); FX.kick(f, P.kick * (big ? 1.6 : 1)); this.rig.squash = 0.06;
       if (stabbed) FX.text(x, y + 2.4, z, 'BACKSTAB', 'word');
       if (M.counter) { FX.text(x, y + 3, z, 'COUNTER', 'word gold'); Crowd.cheer(0.2); G.slowmo = Math.max(G.slowmo, 0.12); this.addUlt(5); if (G.round) G.round.perf.counters = (G.round.perf.counters || 0) + 1; }
@@ -513,7 +515,7 @@ export class Player {
       if (down) FX.ring(b.cx, b.cz, 0.3, b.R || 1.6, 0.26, { y, color: b.tint });
       return;
     }
-    swing(this.hand, M, { ...b, y, dir, pal });
+    swing(this.striking, M, { ...b, y, dir, pal });
     if (b.way === 'above' || (M.r && M.upright)) { Audio.play('heavyHit'); this.rig.squash = -0.2; }
   }
 

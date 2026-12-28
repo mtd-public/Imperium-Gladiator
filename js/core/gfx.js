@@ -933,7 +933,7 @@ export function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   gfx.w = w; gfx.h = h;
   const cap = Pixels.on ? 3 : gfx.quality === 'low' ? 1.25 : gfx.quality === 'medium' ? 1.75 : 2;       // big square pixels cost next to nothing to put on a fine screen
-  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap) * (Pixels.on ? 1 : [1, 0.8, 0.66, 0.54][gfx.strain || 0]));       // strain: pace.js
   r.setSize(w, h, false);
   updateFrustum();
   if (Pixels.on) Pixels.resize(r.domElement.width, r.domElement.height, r.domElement.height / Math.max(CAM.viewH, CAM.minViewW * h / w));

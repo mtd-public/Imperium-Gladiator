@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.5.0 "Ink and Ember", 28 December 2026
+
+The whole game is cel shaded now: ink outlines, light in flat bands and strong painted colour, at full resolution. Pixel art and
+big pixels are still in Settings, Picture.
+
+**The arena**
+- Repainted floors of sand and stone, and a paved rim round the pit.
+- Jars, crates, canisters, planted spears, bones, standing rocks and desert plants stand about the pit, and break when they are hit.
+
+**Weapons**
+- Every blow is painted along the real path of the blade, and each weapon has its own hand: two lines for the sword, needles for
+  the dagger, a heavy stroke with grit for the axe, rings of bored air for the spear, a wave of air for the fists.
+- New swings: the body winds up, steps in and follows through, and the camera leans into every hit.
+- The bolt gun vents fire at the sides and throws its casings; shots leave holes where they land.
+
+**The ground remembers**
+- Swords cut furrows, axes and heavy landings crack the floor and throw rock, blasts leave craters and soot, slides plough
+  the sand, and everyone leaves tracks.
+
+**The fighters**
+- Every rival has been redrawn with a bigger head, hands and shoulders, and one loud colour: blue for the sword, red for the axe,
+  lime for the knives, coral for the spears, violet for the guns, orange for the fire, saffron for the fists.
+- Enemy blows are painted in red, and a glint on the weapon warns an instant before each one lands.
+- Beasts rake with three claws and leave paw prints; the shark and the Devourer plough up the ground.
+- The gladiator has a long turquoise sash that follows every turn.
+
+**On slower devices**
+- If most frames come late, the picture is drawn a little coarser until the fight runs smoothly.
+
 ## 1.4.0 "Chrome and Sand", 25 December 2026
 
 The whole game has been redrawn, inspired by David Lynch's *Dune*, H. R. Giger and Moebius. The curls, crooked spires,

@@ -1,5 +1,6 @@
 // Bootstrap and frame loop. Imported by boot.js only after the gate opens.
 
+import { Pace } from './core/pace.js';
 import { G, loadSettings } from './state.js';
 import { initGfx, applyPigment, render, resize } from './core/gfx.js';
 import { Pixels } from './core/pixels.js';
@@ -42,7 +43,7 @@ export async function start(report) {
   let last = performance.now();
   const frame = (now) => {
     requestAnimationFrame(frame);
-    const realDt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    const took = now - last, realDt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
     if (G.debug && G.debug.frozen) return;       // tests drive the loop by hand
     pollInput(realDt);
@@ -50,6 +51,7 @@ export async function start(report) {
     Game.update(realDt);
     Awake.tick(); UI.hush();
     render();
+    if (G.state === 'play' && !G.paused) Pace.tick(took);
     endFrame();
   };
   requestAnimationFrame(frame);

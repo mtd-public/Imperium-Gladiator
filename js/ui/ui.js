@@ -1,6 +1,7 @@
 // Interface: HUD, banners, and every menu screen. Menus are plain DOM and can
 // be driven by mouse, touch, keyboard or gamepad (focus navigation).
 
+import { Pace } from '../core/pace.js';
 import { G, saveSettings, loadBest, clearBest } from '../state.js';
 import { VERSION, BUILD_DATE, BUILD_NAME, PIGMENTS, RUN_LENGTH } from '../config.js';
 import { Input, glyph, padButton, padGlyph, nextPadButton, pressAction, releaseAction } from '../core/input.js';
@@ -886,7 +887,7 @@ function applySetting(k) {
   const S = G.settings;
   if (k === 'master' || k === 'sfx' || k === 'music') Audio.applyVolumes();
   if (k === 'colour') { applyPigment(S.colour); if (gfx.look === 'wrath') setLook('wrath'); UI.wordmark(); }
-  if (k === 'quality') setQuality(S.quality);
-  if (k === 'picture') { setPicture(S.picture); UI.wordmark(); }
+  if (k === 'quality') { Pace.reset(); setQuality(S.quality); }
+  if (k === 'picture') { Pace.reset(); setPicture(S.picture); UI.wordmark(); }
   if (k === 'bright') Pixels.bright.value = S.bright;
 }

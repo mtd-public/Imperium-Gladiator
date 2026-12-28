@@ -30,7 +30,7 @@ export const LOOKS = {
   axeman: { skin: 0.52, armor: 0.3, trim: 0.74, leather: 0.16, cloth: 0.36, dark: 0.05, helm: 'slab', pauldron: 'L', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'cloth', bulk: 1.62, gut: 1.2, glow: 2.2, hands: 1.15,
     dye: { sk: 'pallor', cl: 'crimson', tr: 'chalk' } },
   // knives, thin and quick, two long ends of cloth streaming behind
-  duelist: { skin: 0.46, armor: 0.2, trim: 0.76, leather: 0.13, cloth: 0.34, dark: 0.05, helm: 'veil', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.86, glow: 2.6, scarf: [0.62, 0.4], tails: 2,
+  duelist: { skin: 0.46, armor: 0.2, trim: 0.76, leather: 0.13, cloth: 0.48, dark: 0.05, helm: 'veil', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.86, glow: 2.6, scarf: [0.7, 0.52], tails: 2,
     dye: { sk: 'pallor', cl: 'venom', tr: 'iron', sf: 'venom' } },
   spearman: { skin: 0.5, armor: 0.34, trim: 0.8, leather: 0.17, cloth: 0.84, dark: 0.05, helm: 'crest', plume: 0.5, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 1.05, quiver: true, crest: 1.35, hem: 'coral',
     dye: { sk: 'pallor', tr: 'chalk', cl: 'chalk', pl: 'coral', lg: 'pallor' } },

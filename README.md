@@ -49,10 +49,10 @@ While paused, pan with the right stick, a drag, or W A S D, and zoom with LT and
 mouse wheel. Every gamepad button and the stick can be changed under **Settings, Gamepad buttons**; on a phone or
 tablet, **Settings, On-screen buttons** moves, resizes and renames the buttons on the glass.
 
-The game is drawn as pixel art in muted colour, so that fire, shots and glowing eyes are the brightest
-things in it. **Settings, Colour** shows it in black and white instead, where only those keep their colour.
-**Settings, Picture** also offers bigger pixels, and the smooth look of the 3D models; **Settings, Brightness**
-makes everything lighter or darker.
+The game is cel shaded: ink outlines, flat bands of light and strong colour, with fire, shots and glowing eyes the
+brightest things in it. **Settings, Colour** shows it in black and white instead, where only those keep their colour.
+**Settings, Picture** also offers pixel art, in small pixels or big ones; **Settings, Brightness** makes everything
+lighter or darker. On a slow device the picture is drawn a little coarser until the fight runs smoothly.
 
 - **Aim a throw:** hold attack with a spear or an empty gun, and let go to throw.
 - **Keep a rhythm:** every blow costs stamina. Blows struck in time make a chain, and the last of it is the heaviest.
@@ -101,6 +101,7 @@ screen.
 | `js/items/weapons.js`, `js/game/epic.js` | Weapons, their moves, the epic ones and what they do; grenades |
 | `js/game/roundlist.js` | The forty rounds and the two bosses |
 | `js/game/gladiators.js`, `beasts.js`, `bosses.js` | Enemies: looks, numbers, behaviour |
+| `js/game/strikes.js`, `js/core/strokes.js` | What each weapon paints in the air and leaves on the ground |
 | `js/game/upgrades.js`, `progress.js` | Armory, boons, store |
 | `js/world/` | The arena, the crowd, the ground, the desert and its sky |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |

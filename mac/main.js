@@ -1,6 +1,6 @@
 // The Mac app: one window with the game in it. It shows the same page as the zip (tools/pack.mjs), read from inside the
 // app, so it needs neither a browser nor a connection. Put together by tools/mac.mjs.
-const { app, BrowserWindow, Menu, screen, session } = require('electron');
+const { app, BrowserWindow, Menu, nativeTheme, screen, session } = require('electron');
 const { join } = require('node:path');
 const fs = require('node:fs');
 const about = require('./package.json');
@@ -31,7 +31,8 @@ function keep() {
 function open() {
   const was = place();
   win = new BrowserWindow({
-    ...was.bounds, minWidth: 480, minHeight: 320, fullscreen: !!was.full, show: false, backgroundColor: '#0b0b12', title: about.productName,
+    ...was.bounds, minWidth: 480, minHeight: 320, show: false, backgroundColor: '#0b0b12', title: about.productName,
+    ...(was.full ? { fullscreen: true } : {}),          // never `false`: on a Mac that takes full screen away altogether
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' },          // sound from the first moment, also for a gamepad
   });
   if (was.wide && !was.full) win.maximize();
@@ -69,6 +70,7 @@ else {
     s.setPermissionRequestHandler((page, what, answer) => answer(MAY.has(what)));
     s.setPermissionCheckHandler((page, what) => MAY.has(what));
     s.webRequest.onBeforeRequest((ask, answer) => answer({ cancel: !/^(file|data|blob|devtools|chrome-extension):/.test(ask.url) }));
+    nativeTheme.themeSource = 'dark';          // the bar over the window as dark as the game
     menu();
     open();
   });

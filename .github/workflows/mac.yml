@@ -53,6 +53,7 @@ jobs:
           xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;" "$APP"
           spctl --assess --type execute --verbose=4 "$APP" 2>&1 | tee judged.txt || true
           if grep -qi "sealed\|invalid\|modified\|damaged" judged.txt; then exit 1; fi
+          syspolicy_check distribution "$APP" || true
           xattr -dr com.apple.quarantine "$APP"
       - name: It starts, and asks for the word
         run: PW="$RUNNER_TEMP/pw" node mac/try.mjs "unpacked/Imperium Gladiator for Mac/Imperium Gladiator.app"

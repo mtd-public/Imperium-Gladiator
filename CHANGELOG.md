@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.3 "The Gyre", 28 December 2026
+
+- Mac app: full screen works, by the green button or Control + Command + F, and the app remembers it. The bar over the window is dark.
+
 ## 1.9.2 "The Gyre", 28 December 2026
 
 - There is a Mac app: the game in a window of its own, for macOS 12 and later, on Intel and Apple chips. It needs no browser and no connection.

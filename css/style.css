@@ -216,7 +216,7 @@ body[data-hall] #objective:not(:empty) { letter-spacing: 0.16em; }
 #say.said i { opacity: 1; }
 #say kbd { min-width: 2.6rem; padding: 0.3rem 0.7rem; }
 body.paused #say { visibility: hidden; }
-body.talking :is(#prompt, #toast) { visibility: hidden; }
+body.talking :is(#prompt, #toast), body.bannered[data-hall] #prompt { visibility: hidden; }
 @keyframes sayIn { from { opacity: 0; transform: translate(-50%, 1.2rem); } }
 #fade { position: fixed; inset: 0; background: #02040d; opacity: 0; pointer-events: none; transition: opacity 0.85s ease-in-out; }
 #fade.on { opacity: 1; }
@@ -590,7 +590,8 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   .onward .btn { padding-inline: 0.8rem; font-size: 1.5rem; letter-spacing: 0.06em; }
   .screen.ending { background: linear-gradient(rgba(var(--shade), 0.92), rgba(var(--shade), 0) 38%, rgba(var(--shade), 0) 56%, rgba(var(--shade), 0.94) 76%); }
   .ending .menu { grid-template-columns: 1fr 1fr 1fr; }
-  .ending.won .menu { grid-template-columns: 1fr 1fr 1fr; }
+  .ending.won .menu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ending.won .menu .btn:not(.stay) { padding-inline: 0.4rem; }
   .ending.won .menu > * { grid-column: auto; }
   .ending.won .menu :is(.primary, .stay) { grid-column: 1 / -1; grid-row: auto; }
 }

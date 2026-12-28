@@ -898,6 +898,16 @@ const reading = (row, d) => { const L = [...row.parentElement.children].filter((
 function neighbour(list, cur, dx, dy) {
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best = null, bs = 1e9;
+  // what truly lies beside it comes first: the nearest, and of those the one most nearly level with it
+  for (const o of list) {
+    if (o === cur) continue;
+    const b = o.getBoundingClientRect(), gap = dx > 0 ? b.left - a.right : dx < 0 ? a.left - b.right : dy > 0 ? b.top - a.bottom : a.top - b.bottom;
+    if (gap < -4) continue;
+    const off = dx ? Math.max(0, b.top - a.bottom, a.top - b.bottom) : Math.max(0, b.left - a.right, a.left - b.right), mid = dx ? Math.abs(b.top + b.height / 2 - ay) : Math.abs(b.left + b.width / 2 - ax);
+    const score = gap + off * 2.5 + mid * 0.1;
+    if (score < bs) { bs = score; best = o; }
+  }
+  if (best) return best;
   for (const o of list) {
     if (o === cur) continue;
     const b = o.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;

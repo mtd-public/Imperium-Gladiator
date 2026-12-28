@@ -25,12 +25,25 @@ function blade(g, z0, z1, w, o = {}) {
   g.sweep(pts, w, { sides: 4, flat: [o.thick ?? 0.26, 1], v: o.v ?? 0.96, capA: true, up: [0, 1, 0], sm: false });
 }
 
+// the power armour, folded up and waiting: breastplate, shoulders, and the reactor's light
+function exo(g) {
+  const L = ACCENT.las;
+  g.loft([[0, -0.26, 0, 0.13], [0, -0.08, 0, 0.2, 1.1, 0.85], [0, 0.12, 0, 0.26, 1.1, 0.8], [0, 0.26, 0, 0.17, 1.1, 0.8]], { n: 8, sides: 12, v: 0.62, dye: 'hero', capA: true, capB: true });
+  g.octa(0.09, { p: [0, 0.08, 0.2], s: [0.8, 1.15, 0.6], c: [L.mid, L.hot], sm: false });
+  for (const s of [-1, 1]) {
+    g.sph(0.17, 10, 7, { p: [s * 0.33, 0.2, 0], s: [1, 0.75, 1.15], v: 0.6, dye: 'hero' }); g.torus(0.16, 0.026, 5, 14, { p: [s * 0.36, 0.14, 0], r: [Math.PI / 2, 0, s * 0.3], v: 0.86, dye: 'bone' });
+    g.seg([s * 0.36, 0.08, 0], [s * 0.34, -0.22, 0.04], 0.05, 0.045, 7, { v: 0.26, dye: 'iron' }); g.box(0.13, 0.15, 0.17, { p: [s * 0.34, -0.3, 0.05], v: 0.26, dye: 'iron', sm: false });
+    g.sweep([[s * 0.17, 0.22, 0.13], [s * 0.1, 0.05, 0.22], [s * 0.05, -0.18, 0.15]], 0.02, { sides: 4, v: 0.86, dye: 'bone', sm: false });
+  }
+  g.torus(0.16, 0.035, 6, 14, { p: [0, -0.28, 0], r: [Math.PI / 2, 0, 0], v: 0.26, dye: 'iron' }); g.cyl(0.1, 0.1, 0.09, 10, { p: [0, 0.1, -0.23], r: [Math.PI / 2, 0, 0], c: [L.mid, L.core] });
+}
 function capsule(g) {
   g.dye = 'brass';
   for (const y of [-0.31, 0.31]) g.cyl(0.13, 0.13, 0.06, 10, { p: [0, y, 0], v: 0.6 });
   for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + 0.4, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 0.11, -0.3, s * 0.11], [c * 0.25, -0.1, s * 0.25], [c * 0.25, 0.1, s * 0.25], [c * 0.11, 0.3, s * 0.11]], 0.02, { sides: 4, v: 0.7 }); }
 }
 const BUILDERS = {
+  exo,
   sword(g) {            // the gladius: a broad leaf blade with a ridge, a bar guard and a ball pommel
     blade(g, 0.12, 1.22, (t) => (t < 0.8 ? 0.05 + 0.02 * Math.sin((t / 0.8) * Math.PI) : 0.05 * (1 - (t - 0.8) / 0.2) + 0.002));
     g.box(0.022, 0.034, 0.66, { p: [0, 0, 0.5], v: 0.62, ink: 0 });                    // the fuller

@@ -16,6 +16,7 @@ import { Crowd } from '../world/crowd.js';
 import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle, hitOne, beyond } from './combat.js';
 import { spawnProjectile, returnShot, throwGrenade, Pickups, Stuck, flying, shotLook, tinted, muzzleFlash, traceShot, traceGrenade } from './items.js';
 import { AimLine } from './aim.js';
+import { Shards } from '../world/props.js';
 import { SURGES } from './drones.js';
 import { Epic, shimmer } from './epic.js';
 import { victimNear, beginExecution, tickExecution } from './execute.js';
@@ -38,6 +39,8 @@ export const BASE_MODS = {
 const ULT_TIME = 9;
 // A gun with an empty clip is a thing to throw.
 const TOSS = { ...WEAPONS.spear, name: 'Empty gun', kind: 'toss', time: 0.32, pierce: 0, stam: 7, rest: 0 };
+// The power armour: what it can take, how much of it must be left at the end of a round to be worn into the next, and what it adds.
+export const EXO = { plate: 130, keep: 0.25, blow: 1.35, jump: 1.12, fist: 1.6 };
 const COCKED = 0.45;                  // how far into the throwing motion the arm is fully drawn back
 const HOLD = 0.2;                      // a blow held back longer than this becomes a throw, if the weapon can be thrown
 const TAP = 0.12;                     // a grenade button held longer than this is being aimed
@@ -71,7 +74,7 @@ export class Player {
     this.mods = { ...BASE_MODS };
     this.maxHp = PLAYER.hp; this.hp = this.maxHp; this.shownHp = this.hp;
     this.surge = { fury: 0, haste: 0 }; this.shell = 0;          // what the drones have dropped them (drones.js)
-    this.weapon = null; this.bag = null;
+    this.weapon = null; this.bag = null; this.exo = null;
     this.ult = 0; this.ultT = 0; this.ultDur = ULT_TIME; this.oathUsed = false;
     this.wearKit(0);
     this.setHeld();
@@ -117,7 +120,7 @@ export class Player {
     gfx.scene.remove(old.root); disposeTree(old.root);
     this.rig = rig; this.root = rig.root; this.height = rig.height;
     gfx.scene.add(this.root);
-    this.setHeld(); this.sync(0);
+    this.setHeld(); this.dressExo(); this.sync(0);
   }
 
   // begin with this weapon in hand ('fists' for none)
@@ -133,10 +136,54 @@ export class Player {
   setHeld() {
     const w = this.weapon;
     this.rig.setHeld(w && w.def.model ? weaponModel(modelOf(w)) : null, 1.12);
-    this.root.traverse((m) => { if (m.material === MAT.toon) m.material = MAT.own; });       // Wrath turns the world, not them
+    this.ownLight();
     this.rig.anim.armed = !!w;
     this.rig.anim.twoHand = !!(w && (w.def.heavy || w.def.pole)); this.rig.anim.heavy = !!(w && w.def.proj === 'bolt');
     this.rig.paint = paintOf(this.hand, w ? w.def.range || 2.4 : 1.5, w && w.epic);
+  }
+
+  ownLight() { this.root.traverse((m) => { if (m.material === MAT.toon) m.material = MAT.own; }); }       // Wrath turns the world, not them
+  dressExo() { this.rig.setExo(this.exo ? (this.exo.plate > this.exo.max * 0.6 ? 3 : this.exo.plate > EXO.keep * this.exo.max ? 2 : 1) : 0); this.ownLight(); }
+
+  // ---------------------------------------------------------------- power armour
+  // It closes over whoever touches it, and is hurt in their place until it is torn off. What is left of it comes along into the next round.
+  wearExo() {
+    const had = this.exo, max = EXO.plate;
+    if (had && had.plate >= had.max) return false;
+    this.exo = { plate: max, max }; if (G.run) G.run.exos = (G.run.exos || 0) + (had ? 0 : 1);
+    this.dressExo(); this.iT = Math.max(this.iT, 0.8); this.raiseT = had ? 0 : Math.max(this.raiseT, 0.7); this.rig.squash = 0.2;
+    const c = this.mount || this;
+    FX.text(c.x, c.y + 3.2, c.z, had ? 'REPAIRED' : 'POWER ARMOUR', had ? 'dim' : 'word big'); FX.ring(c.x, c.z, 0.4, 5, 0.5, { y: c.y, color: hue(ACCENT.las.core) }); FX.star(c.x, c.y + 1.2, c.z, 2.2, 'las', { dur: 0.14, points: 11 });
+    FX.sparks(c.x, c.y + 1.2, c.z, 16, 0, 0, 7); FX.light(c.x, c.y + 1, c.z, { color: ACCENT.las.core, r: 9, power: 3, dur: 0.5 }); FX.shake(0.3); rumble(0.7, 0.4, 180);
+    Audio.play('clang'); Audio.play('ult'); Crowd.cheer(0.8);
+    if (!had && !this.mount) hitEnemiesInCircle(this.x, this.z, 3.4, 10, { kb: 14, stun: 0.7, src: 'plunge', y: this.y });
+    return true;
+  }
+  // it takes the blow. Plates fly off it on the way down
+  strikeExo(dmg, o) {
+    const E = this.exo, was = this.exoStage; E.plate -= dmg;
+    const dx = (o.fromX ?? this.x) - this.x, dz = (o.fromZ ?? this.z) - this.z, l = Math.hypot(dx, dz) || 1, x = this.x + (dx / l) * 0.4, z = this.z + (dz / l) * 0.4;
+    FX.sparks(x, this.y + 1.2, z, o.quiet ? 3 : 10, dx / l, dz / l, 6);
+    if (!o.quiet) { Audio.play('clang'); FX.shake(0.22); FX.hitstop(0.03); rumble(0.5, 0.3, 90); }
+    if (E.plate <= 0) { this.loseExo(); return; }
+    if (this.exoStage < was) {
+      this.dressExo(); Shards.throw('metal', x, this.y + 1.2, z, 7, { speed: 6 }); Audio.play('break'); FX.smoke(this.x, this.y + 1.2, this.z, 0.5, 0.8, { vy: 1.4 });
+      if (this.exoStage === 1) { FX.text(this.x, this.y + 3, this.z, 'ARMOUR FAILING', 'dim'); }
+    }
+  }
+  get exoStage() { const E = this.exo; return !E ? 0 : E.plate > E.max * 0.6 ? 3 : E.plate > E.max * EXO.keep ? 2 : 1; }
+  // torn off, or too far gone to be taken along
+  loseExo(quiet) {
+    this.exo = null; this.dressExo(); this.iT = Math.max(this.iT, 1);
+    Shards.throw('metal', this.x, this.y + 1.2, this.z, 16, { speed: 7 }); FX.smoke(this.x, this.y + 1, this.z, 0.9, 1, { vy: 1.2 });
+    FX.text(this.x, this.y + 3, this.z, 'ARMOUR LOST', 'word'); Audio.play('break'); Audio.play('crate');
+    if (!quiet) { FX.fireball(this.x, this.y + 1, this.z, 1.7, { soot: true, floorY: this.y, ringY: this.y + 0.1 }); hitEnemiesInCircle(this.x, this.z, 3.6, 22, { kb: 16, stun: 0.8, src: 'plunge', y: this.y }); FX.shake(0.6); FX.hitstop(0.08); G.slowmo = Math.max(G.slowmo, 0.35); Crowd.gasp(1); }
+  }
+  tickExo(dt) {
+    if (!this.exo || dt <= 0) return;
+    const c = Math.cos(this.facing), s = Math.sin(this.facing), back = (x, y) => [this.x - c * 0.42 - s * x, this.y + y, this.z - s * 0.42 + c * x];
+    if (this.rolling || !this.grounded) for (const x of [-0.24, 0.24]) if (Math.random() < dt * 60) { const p = back(x, 1.05); FX.spawn(p[0], p[1], p[2], -c * 4 + rand(-0.6, 0.6), this.rolling ? 0.5 : -4, -s * 4 + rand(-0.6, 0.6), 0.22, rand(0.12, 0.24), 1, 0, this.y, RAMP.las.from, RAMP.las.to); }
+    if (this.exoStage === 1 && Math.random() < dt * 7) { const p = back(rand(-0.3, 0.3), rand(0.5, 1.5)); if (Math.random() < 0.5) FX.sparks(p[0], p[1], p[2], 4); else FX.smoke(p[0], p[1], p[2], 0.24, 0.7, { vy: 1.6 }); }
   }
 
   // ---------------------------------------------------------------- per frame
@@ -152,7 +199,7 @@ export class Player {
     this.stamT -= dt; this.stamFlash -= dt; this.raiseT -= dt; this.counterT -= dt; this.windT -= dt; this.lowT -= dt; this.shotT += dt; this.floatT -= dt;
     if (!this.atk) this.chainT -= dt;
     if (this.stamT <= 0 && this.stamina < this.maxStamina) this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER.staminaRegen * this.mods.staminaRegen * (this.surge.haste > 0 ? 2.5 : 1) * dt);
-    this.updateWrath(dt); this.updateSurges(dt);
+    this.updateWrath(dt); this.updateSurges(dt); this.tickExo(dt);
     this.poise(dt);
     if (Input.ult && !this.exec) this.activateUlt();
     if (Input.dropped) {              // a pause or a menu took the controls: lower whatever was being aimed
@@ -185,7 +232,7 @@ export class Player {
     // ---- jump ----
     if (this.jumpBuf > 0 && (this.grounded || this.airT < 0.1) && (!this.rolling || (this.rolling.slide && this.rolling.t > 0.16)) && this.vy <= 0.1) {
       if (this.rolling || (this.atk && this.atk.hit && this.atk.def.kind === 'melee')) { this.rolling = null; this.atk = null; }                    // up out of a slide, or a blow that has landed
-      this.vy = PLAYER.jumpVel; this.grounded = false; this.jumpBuf = 0; this.airT = 1;
+      this.vy = PLAYER.jumpVel * (this.exo ? EXO.jump : 1); this.grounded = false; this.jumpBuf = 0; this.airT = 1;
       Audio.play('jump'); FX.dust(this.x, this.z, 4, this.y + 0.1); this.rig.squash = 0.22; FX.ring(this.x, this.z, 0.2, 0.9, 0.18, { y: this.y, opacity: 0.45 });
     }
     this.grenades(dt, mv, ml);
@@ -499,7 +546,7 @@ export class Player {
     }
   }
 
-  dmgMul(kind) { return (kind === 'melee' ? this.mods.melee : this.mods.ranged) * this.mods.power * (this.wrath ? 2 : 1) * (this.surge.fury > 0 ? 1.5 : 1); }
+  dmgMul(kind) { return (kind === 'melee' ? this.mods.melee * (this.exo ? EXO.blow : 1) : this.mods.ranged) * this.mods.power * (this.wrath ? 2 : 1) * (this.surge.fury > 0 ? 1.5 : 1); }
   // what a blow or shot of this make is worth, wherever it comes from
   worth(M, way, kind = 'melee') {
     return M.dmg * (M.mul ?? 1) * this.dmgMul(kind) * (M.weak ? WINDED.weak : 1) * (M.counter ? COUNTER.mul : 1) * (way === 'above' ? this.mods.high : way === 'below' ? this.mods.low : M.fin ? this.mods.fin : 1);
@@ -509,9 +556,9 @@ export class Player {
   // o: { way, skip (whom a slide has struck already), k (a share of the weight), x, z, ang (struck from elsewhere: an echo), ghost }
   blow(M, o = {}) {
     const way = o.way, bare = M.name === WEAPONS.fists.name, w = this.weapon, E = w && w.epic, f = o.ang ?? this.facing, c = Math.cos(f), s = Math.sin(f), x = o.x ?? this.x, z = o.z ?? this.z, y = this.y;
-    const reach = this.mods.reach, big = !!(M.fin || way), base = this.worth(M, way) * (bare ? this.mods.fist : 1) * (o.k ?? 1);
+    const reach = this.mods.reach, big = !!(M.fin || way), base = this.worth(M, way) * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1) * (o.k ?? 1);
     const T = this.striking, cut = o.ghost ? null : { type: T, dir: this.atk ? this.atk.variant : 1, up: M.upright || M.anim === 'xUpper', way, fin: M.fin, stab: M.anim === 'stab' || M.anim === 'xThrust', pal: E ? E.pal : T === 'fists' ? null : HANDS[T] && HANDS[T].pal };
-    const H = { cut, kb: M.kb * (bare ? this.mods.fist : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip };
+    const H = { cut, kb: M.kb * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip };
     const cx = x + c * (M.ahead || 0), cz = z + s * (M.ahead || 0), R = (M.r || 0) * reach, range = M.range * reach;
     let stabbed = false;
     const worth = (e) => {
@@ -837,6 +884,7 @@ export class Player {
         w.ammo = w.maxAmmo; FX.text(this.x, this.y + 2.2, this.z, 'RELOADED', 'dim'); Audio.play('pickup'); return true;
       }
       case 'surge': this.surged(p.data.id); return true;
+      case 'exo': return this.wearExo();
       case 'bag':
         if (this.bag && this.bag.type !== p.data.type) return false;
         this.take(p); return true;
@@ -997,6 +1045,7 @@ export class Player {
       }
       return false;
     }
+    if (this.exo && o.src === 'gas') return false;           // sealed
     dmg *= this.mods.armor * (this.wrath ? 0.5 : 1);
     if (TRAPS.has(o.src) && G.round) dmg *= G.round.trapMul;      // traps bite harder in the later rounds
     dmg = Math.max(1, Math.round(dmg));
@@ -1005,6 +1054,12 @@ export class Player {
       FX.ring(this.x, this.z, 0.6, 1.8, 0.25, { y: this.y + 1, color: hue(ACCENT.boon.core) }); FX.star(this.x, this.y + 1.1, this.z, 1.1, 'boon', { dur: 0.1, points: 8 }); Audio.play('clang');
       if (this.shell <= 0) { this.shell = 0; FX.text(this.x, this.y + 2.6, this.z, 'AEGIS BROKEN', 'dim'); Audio.play('break'); FX.burst(this.x, this.y + 1.1, this.z, { n: 16, speed: 7, up: 5, size: 0.14, life: 0.5, ramp: RAMP.boon }); }
       if (dmg <= 0) { if (!o.noIFrames) this.iT = Math.max(this.iT, 0.4); return true; }
+    }
+    if (this.exo && o.src !== 'fall') {
+      this.strikeExo(dmg, o); if (G.round) { G.round.perf.taken += dmg * 0.25; G.round.perf.streak = 0; }
+      if (!o.noIFrames) this.iT = Math.max(this.iT, 0.5);
+      if (this.mods.thorns && o.attacker && o.attacker.alive && o.src !== 'shot') o.attacker.hurt(this.mods.thorns, { src: 'thorns', quiet: true });
+      return true;
     }
     this.hp -= dmg;
     if (G.run) G.run.stats.taken += dmg;

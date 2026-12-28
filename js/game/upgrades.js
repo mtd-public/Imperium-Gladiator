@@ -82,6 +82,12 @@ export function rollSupplies(rng, run) {
       can: () => p.hp < p.maxHp,
       buy() { p.heal(40); },
     },
+    ...(p.exo ? [{
+      id: 'weld', name: 'Weld the exo-skeleton', cost: 45, model: 'exo',
+      note: () => `Plating ${Math.round((p.exo.plate / p.exo.max) * 100)}% → 100%`,
+      can: () => p.exo && p.exo.plate < p.exo.max,
+      buy() { p.exo.plate = p.exo.max; p.dressExo(); },
+    }] : []),
     {
       id: 'bag', name: bagLabel(bag), cost: 35,
       note: () => (p.bag && p.bag.type !== gType ? 'Replaces your ' + GRENADES[p.bag.type].name : gType === 'frag' ? 'Timed fuse, wide blast' : gType === 'flame' ? 'Bursts into burning ground' : 'Clings to what it hits'),

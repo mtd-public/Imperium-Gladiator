@@ -8,10 +8,11 @@
 // Held weapons sit in the grip with their business end along +Z.
 
 import { Strokes } from '../core/strokes.js';
-import { THREE, Geo } from '../core/gfx.js';
+import { THREE, Geo, MAT } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { damp, clamp01, smooth, lerp } from '../core/util.js';
 import { makeBones, skinMesh, Dangle } from './rig.js';
+import { exoLayers } from './exo.js';
 
 const HIP = 0.93;
 const PI = Math.PI;
@@ -660,7 +661,7 @@ export function makeHumanoid(lookName, scale = 1) {
     hand, handL, offhand: J.foreL, scale, look: L, height: M.top * scale,
     // animation inputs, set by the owner each frame
     anim: { action: 'idle', u: 0, variant: 0, moving: 0, look: 0, kick: 1, phase: 0, armed: false, shield: false, twoHand: false, carry: 'blade', t: Math.random() * 10, snap: false, lookY: 0, speed: 0, pitch: 0.2 },
-    held: null, shieldMesh: null,
+    held: null, shieldMesh: null, exo: null, grow: 1,
     // What its weapon paints in the air: { pal, rag, twin, to (metres from the hand), life }, or null for nothing (core/strokes.js).
     paint: null, stroke: null,
     squash: 0,                 // below zero pressed flat, above it drawn out: a push that springs back by itself
@@ -670,6 +671,12 @@ export function makeHumanoid(lookName, scale = 1) {
       rig.held = m;
       if (m) hand.add(m);
       rig.anim.carry = (m && m.userData.carry) || 'blade';        // how the thing is carried at rest: blade, pole, gun or heavy
+    },
+    // The power armour closes over them: how many of its three layers still hold (exo.js). 0: none
+    setExo(n) {
+      if (n && !rig.exo) rig.exo = exoLayers(M.table).map((geo) => { const m = new THREE.SkinnedMesh(geo, MAT.toon); m.castShadow = true; m.userData.sharedGeo = true; m.boundingSphere = mesh.boundingSphere; m.bind(mesh.skeleton, mesh.bindMatrix); sc.add(m); return m; });
+      rig.grow = n ? 1.16 : 1;
+      if (rig.exo) rig.exo.forEach((m, i) => { m.visible = i < n; });
     },
     setShield(m) {
       if (rig.shieldMesh) J.foreL.remove(rig.shieldMesh);
@@ -685,7 +692,7 @@ export function makeHumanoid(lookName, scale = 1) {
       for (const key of POSE_KEYS) cur[key] = key === 'tumX' ? tgt[key] : damp(cur[key], tgt[key], k, dt);
       a.snap = false;
       const c = cur, breath = Math.sin(a.t * 1.9) * 0.014;
-      const Q = rig.squash; rig.squash = damp(Q, 0, 13, dt); sc.scale.set(scale * (1 - Q * 0.45), scale * (1 + Q), scale * (1 - Q * 0.45));
+      const Q = rig.squash; rig.squash = damp(Q, 0, 13, dt); { const S = scale * rig.grow; sc.scale.set(S * (1 - Q * 0.45), S * (1 + Q), S * (1 - Q * 0.45)); }
       const cutting = !!busy && a.u >= busy[0] && a.u <= busy[1];
       if (rig.held) { const L = busy ? 1 + (busy[2] || 0) * Math.sin(clamp01((a.u - busy[0]) / (busy[1] - busy[0])) * PI) : 1; rig.held.scale.set(rig.big, rig.big, rig.big * L); }      // the smear: a blade at full speed is longer than it is
       J.pelvis.position.y = c.hy;

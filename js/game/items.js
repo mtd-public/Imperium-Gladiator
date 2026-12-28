@@ -583,13 +583,13 @@ export const Pickups = {
   // A trophy is an unclaimed weapon where its bearer fell: it stands in a shaft of light until it is claimed.
   spawn(kind, x, z, data = {}, o = {}) {
     const grp = new THREE.Group();
-    const model = weaponModel(kind === 'weapon' ? modelOf(data.weapon) : kind === 'bag' ? GRENADES[data.type].model : kind === 'surge' ? data.id : MODEL[kind]);
+    const model = weaponModel(kind === 'weapon' ? modelOf(data.weapon) : kind === 'bag' ? GRENADES[data.type].model : kind === 'surge' ? data.id : kind === 'exo' ? 'exo' : MODEL[kind]);
     const inner = new THREE.Group();
     if (o.planted !== undefined) { inner.rotation.set(data.weapon.type === 'spear' ? 0.85 : 1.1, Math.PI / 2 - o.planted, 0, 'YXZ'); model.scale.setScalar(1.12); }
     else if (kind === 'weapon') { model.rotation.x = -Math.PI / 2; model.position.y = data.weapon.type === 'spear' ? 0.9 : 0.25; inner.rotation.z = 0.35; }
     if (kind === 'bag') { const sack = weaponModel('bag'); sack.scale.setScalar(1.5); inner.add(sack); model.position.set(0.12, 0.44, 0.1); model.scale.setScalar(1.15); }
     if (kind === 'relic') model.scale.setScalar(1.2);
-    if (kind === 'surge') { model.scale.setScalar(1.35); model.position.y = 0.35; }
+    if (kind === 'surge' || kind === 'exo') { model.scale.setScalar(kind === 'exo' ? 1.6 : 1.35); model.position.y = kind === 'exo' ? 0.55 : 0.35; }
     inner.add(model);
     grp.add(inner);
     // everything that lies there to be taken is ringed in the same sea-green; what is won, a trophy or credits, in gold
@@ -600,7 +600,7 @@ export const Pickups = {
     grp.add(ring);
     const halo = (size, hex) => { const m = lit(glowSprite(size, 0.5, 0xffffff, false), hex); m.material.userData.halo = true; m.position.y = 0.9; return m; };
     if (kind === 'relic' || kind === 'vial') grp.add(halo(kind === 'relic' ? 3.4 : 1.8, kind === 'vial' ? ACCENT.vita.mid : A.mid));
-    if (kind === 'surge') { const S = SURGE_HUE[data.id]; grp.add(halo(2.2, S.mid)); }
+    if (kind === 'surge' || kind === 'exo') grp.add(halo(kind === 'exo' ? 3.4 : 2.2, (kind === 'exo' ? ACCENT.las : SURGE_HUE[data.id]).mid));
     if (data.trophy || E) {
       const shaft = lit(glowSprite(1, 0.55), A.hot);
       shaft.scale.set(1.5, 9, 1); shaft.position.y = 3.2;

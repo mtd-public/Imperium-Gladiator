@@ -15,7 +15,7 @@ import { Terrain } from '../world/terrain.js';
 import { Shade } from '../world/shade.js';
 import { Scars } from '../world/scars.js';
 import { Props } from '../world/props.js';
-import { Player } from './player.js';
+import { Player, EXO } from './player.js';
 import { updateEnemies, clearEnemies } from './enemy.js';
 import './gladiators.js';
 import './beasts.js';
@@ -177,7 +177,7 @@ export const Game = {
     const run = G.run, rd = G.round, p = G.player;
     this.setState('clear');
     Hazards.retire(); FX.clearTeles();
-    for (const e of G.enemies) if (e.alive && !e.gift) e.die({ noLoot: true, noReward: true });
+    for (const e of G.enemies) if (e.alive && !e.gift && !e.def.aside) e.die({ noLoot: true, noReward: true });        // (a drone flies off by itself)
     if (rd.onClear) rd.onClear();
     Terrain.setFlood('none', 0);
     const pay = this.payout(rd);
@@ -198,6 +198,7 @@ export const Game = {
     if (p.mount) p.dismount(false);
     if (p.wrath) { p.ultT = 0; p.ult = 0; this.setWrath(false); }
     Terrain.steady(p); p.recover();
+    if (p.exo && p.exo.plate < p.exo.max * EXO.keep) { p.loseExo(true); UI.toast('Exo-skeleton lost', 'Too badly damaged to be worn into another round'); }        // too far gone to be worn into the next round
   },
 
   openArmory() {

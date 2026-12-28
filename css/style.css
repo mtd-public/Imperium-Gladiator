@@ -166,6 +166,9 @@ body[data-device="touch"] #weapon-name em { display: none; }
 .surge i { position: absolute; left: 0; bottom: 0; height: 0.3rem; width: 100%; background: var(--c); transform: scaleX(var(--k)); transform-origin: left; }
 .surge.haste { --c: #22e0ff; }
 .surge.aegis { --c: #9ceadb; }
+.surge.exo { --c: #22e0ff; min-width: 16rem; padding-bottom: 1.05rem; }
+.surge.exo i { height: 0.6rem; background: repeating-linear-gradient(90deg, var(--c) 0 1rem, #0008 1rem 1.2rem); clip-path: inset(0 calc(100% - var(--k) * 100%) 0 0); transform: none; }
+.surge.exo.low { --c: #ff5a4a; }
 .mono .surge { --c: #fff; }
 body[data-device="touch"] #surges { order: 3; }
 #bag-card { display: flex; align-items: baseline; gap: 0.9rem; border-left-color: #ff7d12; font-size: 1.3rem; font-weight: 800; letter-spacing: 0.06em; }

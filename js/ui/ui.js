@@ -19,6 +19,7 @@ import { Profile, ARMS, STORE, storeCost } from '../game/progress.js';
 import { WEAPONS } from '../items/weapons.js';
 import { weaponIcon, wareIcon } from './icons.js';
 import { SURGES } from '../game/drones.js';
+import { EXO } from '../game/player.js';
 import { TOUCH, SMALLEST, LARGEST, cleanLabel, touchLayout, touchLabel, renamed, attackSide, layButton } from '../core/touchmap.js';
 import { Offline } from '../core/offline.js';
 
@@ -120,8 +121,8 @@ export const UI = {
       D.weaponCard.dataset.shot = !p.mount && w && (w.def.proj || (E ? 'epic' : '')) || ''; D.weaponCard.classList.toggle('epic', !!E); D.weaponCard.style.setProperty('--glow', E ? css(E.acc.core) : '');
     });
     // what the drones have given them, for as long as it lasts
-    const S = p.surge, on = [S.fury > 0 && ['fury', S.fury / 12], S.haste > 0 && ['haste', S.haste / 12], p.shell > 0 && ['aegis', p.shell / 45]].filter(Boolean);
-    set('surges', on.map((q) => q[0] + q[1].toFixed(2)).join(), () => { D.surges.innerHTML = on.map(([id, k]) => `<span class="surge ${id}">${SURGES[id].name}<i style="--k:${k.toFixed(2)}"></i></span>`).join(''); });
+    const S = p.surge, on = [p.exo && ['exo', Math.ceil((p.exo.plate / p.exo.max) * 50) / 50, 'Exo-skeleton', p.exo.plate <= p.exo.max * EXO.keep], S.fury > 0 && ['fury', S.fury / 12], S.haste > 0 && ['haste', S.haste / 12], p.shell > 0 && ['aegis', p.shell / 45]].filter(Boolean);
+    set('surges', on.map((q) => q[0] + q[1].toFixed(2) + (q[3] ? '!' : '')).join(), () => { D.surges.innerHTML = on.map(([id, k, name, low]) => `<span class="surge ${id}${low ? ' low' : ''}">${name || SURGES[id].name}<i style="--k:${k.toFixed(2)}"></i></span>`).join(''); });
     // grenade bag
     const b = p.bag;
     set('bag', b ? b.type + b.count : '', () => {

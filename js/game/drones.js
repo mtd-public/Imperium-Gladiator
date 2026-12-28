@@ -206,7 +206,8 @@ export const Drones = {
       const add = (k, c) => { for (let i = 0; i < Math.round(c * 2); i++) bag.push(k); };
       add('fuel', w ? 1 + worn * 6 : 0.5); add('surge', 2 + (p.hp < p.maxHp * 0.5 ? 2 : 0)); add('arms', w ? 1.5 : 6);
       if (!lone && rd.i >= 2 && n !== 1) add('carrier', Math.min(4, 0.6 + rd.tier + rd.plus));
-      const k = pick(bag);
+      // power armour comes once in most runs, never before round three, and again only if it was lost
+      const seen = G.run ? G.run.exos || 0 : 0, k = rd.i >= 3 && !p.exo && !G.pickups.some((q) => q.kind === 'exo' && !q.dead) && chance(seen ? 0.06 : 0.1 + 0.07 * (rd.i - 3)) ? 'exo' : pick(bag);
       if (k === 'carrier') { if (rd.stranger) Drones.send('carrier', { cargo: rd.stranger() }); } else Drones.send(k);
     });
   },

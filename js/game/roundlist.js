@@ -10,7 +10,7 @@
 // mood    the light it is fought in (MOODS in palette.js), if not the usual one for its floor
 // kind    the builder in rounds.js that sets it up; every other key is an option for that builder
 
-import { RUN_LENGTH } from '../config.js';
+import { RUN_LENGTH, FUMES } from '../config.js';
 import { makeRng } from '../core/util.js';
 
 export const ROUNDS = [
@@ -82,6 +82,8 @@ export const FINALS = [
 const SANDY = new Set(['gang', 'fight', 'elite']);
 // and every kind of ground has a light of its own
 const MOOD = { gas: 'gas', lava: 'lava', leap: 'void' };
+// The colour of the gas is a matter of chance, and the air of the round goes with it.
+const HUES = Object.keys(FUMES), AIR = { green: 'gas', violet: 'gasViolet', red: 'gasRed' };
 
 export const ROUND_IDS = [...ROUNDS, ...FINALS].map((r) => r.id);
 const byId = new Map([...ROUNDS, ...FINALS].map((r) => [r.id, r]));
@@ -91,7 +93,8 @@ export function roundDef(id, i, seed) {
   const r = byId.get(id);
   if (!r) throw new Error('unknown round ' + id);
   const floor = r.floor || (SANDY.has(r.fam) ? 'sand' : 'stone');
-  return { boss: false, ...r, i, seed, floor, mood: r.mood || (r.dark ? 'night' : MOOD[r.fam] || (floor === 'sand' ? 'sand' : 'moon')) };
+  const fume = r.fam === 'gas' ? HUES[(seed >>> 4) % HUES.length] : null;
+  return { boss: false, ...r, i, seed, floor, fume, mood: (fume && AIR[fume]) || r.mood || (r.dark ? 'night' : MOOD[r.fam] || (floor === 'sand' ? 'sand' : 'moon')) };
 }
 
 // Ten rounds from a seed. Every run holds four or all five of the set pieces (traps, void, gas, lava,

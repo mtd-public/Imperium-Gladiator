@@ -12,7 +12,7 @@
 
 import { THREE, gfx, tint, dyeAt, FIRES, everywhere } from './gfx.js';
 import { Pixels } from './pixels.js';
-import { ACCENT } from '../config.js';
+import { ACCENT, FUMES } from '../config.js';
 import { TAU, clamp01 } from './util.js';
 import { pages, FLIP, PAGE } from './puffs.js';
 
@@ -50,6 +50,7 @@ const PALS = {
   white: [0x9b9ba0, 0xe4e4e8, 0xffffff, 0xffffff],
   // what a blade paints into the air: sword and dagger, axe, fist and shaft, and those of the enemy
   steel: [0x1f6f8c, 0x7fd8dc, 0xf4fff6, 0xffffff], grit: [0x8c3f22, 0xeb9c4e, 0xfff0c8, 0xffffff], gust: [0xa8814e, 0xecd09a, 0xfff8e2, 0xffffff], ire: [0x5a0a2a, 0xd62a4c, 0xff9c84, 0xfff2dc],
+  ...Object.fromEntries(Object.entries(FUMES).map(([k, a]) => ['fume_' + k, four(a)])),
   chalk: [0x5a5a60, 0x8c8c92, 0xb8b8be, 0xdcdce0], spice: [0x8a3a1e, 0xd8692a, 0xf6a23c, 0xffd884], coral: [0x5c2a52, 0xb0506a, 0xe88a78, 0xffc8a4],
 };
 // In colour, what is only smoke, dust or steel takes its tones from the dyes of palette.js, and so from the mood of the round.

@@ -284,20 +284,26 @@ export function updateLights(dt, x, y, z) {
 
 // ---------- the two ways to shade ----------
 // Every material is known from the first time it is built. When the picture changes to or from the 64-bit one, each is built
-// again by the other set of rules: three.js keeps both, so the second time costs nothing.
+// again by the other set of rules: three.js keeps both programs, so the second time costs nothing; but it keeps only one table
+// of the values they are given, the last one made, so the other's is kept here.
 gfx.low = false;
-const known = new Set(), forget = (e) => known.delete(e.target);
+const known = new Set(), given = new WeakMap(), forget = (e) => known.delete(e.target);
 THREE.Material.prototype.customProgramCacheKey = function () {
   if (!known.has(this)) { known.add(this); this.addEventListener('dispose', forget); }
   return this.onBeforeCompile.toString() + this.userData.key + (gfx.low ? '|64' : '');
 };
 THREE.ShaderMaterial.prototype.onBeforeCompile = function (shader) { if (gfx.low) { shader.fragmentShader = '#define RETRO\n' + shader.fragmentShader; shader.vertexShader = '#define RETRO\n' + shader.vertexShader; } };
+gfx.before = [];                                                 // called before every picture
 gfx.onLow = [];                                                  // called when the picture changes from one set to the other
 function setLow(on) {
   if (gfx.low === on) return;
   gfx.low = on; Twins.set(on);
   if (gfx.sun) gfx.sun.castShadow = !on;
-  for (const m of known) m.needsUpdate = true;
+  const P = gfx.renderer && gfx.renderer.properties, was = on ? 0 : 1, is = on ? 1 : 0;
+  for (const m of known) {
+    if (P) { const p = P.get(m), g = given.get(m) || [null, null]; g[was] = p.uniforms; given.set(m, g); if (g[is]) p.uniforms = g[is]; }
+    m.needsUpdate = true;
+  }
   for (const fn of gfx.onLow) fn(on);
 }
 // Which tile each dye wears on the ground, and how many of them go to a metre (in hundredths).
@@ -1081,6 +1087,7 @@ export function worldToScreen(x, y, z) {
 export function inPicture(x, y, z) { const p = worldToScreen(x, y + 1, z); return p.x > 0 && p.x < gfx.w && p.y > 0 && p.y < gfx.h; }
 
 export function render() {
+  for (const fn of gfx.before) fn();
   const F = gfx.fire, c = gfx.camera;
   if (F.n.value) {
     c.updateMatrixWorld();

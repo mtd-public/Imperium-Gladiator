@@ -68,6 +68,12 @@ export const ACCENT = {
   vita: { hot: 0xffd9cf, core: 0xff7f7a, mid: 0xd8404f, deep: 0x7e1c38 },                   // blood given back
   gold: { hot: 0xfff2c4, core: 0xffd277, mid: 0xd99c3c, deep: 0x7d4f1c },                   // credits, trophies, and the crowns of the few
 };
+// Poison: green, violet or red, as chance will have it (world/fumes.js).
+export const FUMES = {
+  green:  { hot: 0xeaffa0, core: 0x8fe034, mid: 0x2f9422, deep: 0x0b3414 },
+  violet: { hot: 0xf6d2ff, core: 0xb866f2, mid: 0x6a28b2, deep: 0x210a40 },
+  red:    { hot: 0xffd6a4, core: 0xf2523a, mid: 0xac1826, deep: 0x3c0614 },
+};
 // Particle ramps: a particle starts on a random `from` colour and cools to `to` over its life. `pal` is the
 // palette of the fire and smoke that go with it (sprites.js), `shape` what it flies as if not a spark.
 export const RAMP = {

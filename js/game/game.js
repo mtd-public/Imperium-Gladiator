@@ -184,7 +184,7 @@ export const Game = {
     run.round = i;
     const def = run.rounds[i - 1];
     G.arena.setPyres(true);
-    G.arena.setVariant(def.floor, def.mood); Terrain.syncTexture();
+    G.arena.setVariant(def.floor, def.mood); Terrain.syncTexture(); Terrain.hue = def.fume || 'green';
     const rd = makeRound(def);
     G.round = rd;
     p.place(rd.start[0], rd.start[1]);

@@ -95,6 +95,8 @@ export const MOODS = {
   dusk:   { shade: 0x0f3450, light: 0xffd8a4, k: 0.30, sky: 0x0f3d4c, far: 0xe88f68, land: 0x74464e, haze: 0x3a5a5c, rim: 0xffdca0 },                 // the title
   moon:   { shade: 0x173a5a, light: 0xd8ecd2, k: 0.36, sky: 0x0f2f44, far: 0x6fb0a4, land: 0x2d4f58, haze: 0x2c4c56, rim: 0xe0f4de },                 // turquoise stone in a clear evening
   gas:    { shade: 0x123f34, light: 0xdce6a0, k: 0.62, sky: 0x12382c, far: 0xa8b45e, land: 0x3c5238, haze: 0x33503a, rim: 0xe8f7ac },                 // bottle-green air
+  gasViolet: { shade: 0x10304a, light: 0xe6e8b0, k: 0.55, sky: 0x180c30, far: 0x9a7ac0, land: 0x3a3054, haze: 0x2c2450, rim: 0xf0dcff },
+  gasRed: { shade: 0x0c3444, light: 0xe8dcc0, k: 0.55, sky: 0x1c0a14, far: 0xb06a5c, land: 0x4a2c34, haze: 0x3a1c28, rim: 0xffdcb8 },
   lava:   { shade: 0x34142e, light: 0xf0ccb8, k: 0.50, sky: 0x1c1420, far: 0x8c4448, land: 0x3c2028, haze: 0x40282f, rim: 0xffc98a },                 // burnt plum; the only orange is the lava
   void:   { shade: 0x102c6a, light: 0xd6d4f0, k: 0.52, sky: 0x101c50, far: 0xc88ca8, land: 0x35407c, haze: 0x28407a, rim: 0xd4e4ff },                 // ultramarine and rose, the round out of a dream
   night:  { shade: 0x06264c, light: 0xaed2e6, k: 0.70, sky: 0x050c1a, far: 0x1c4c62, land: 0x0c1c2c, haze: 0x142c42, rim: 0xc4e2ee },

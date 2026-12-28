@@ -9,6 +9,7 @@
 
 import { THREE, gfx, cam, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir, everywhere } from './gfx.js';
 import { Blobs, Bits, Marks, Warnings, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN, SLIT, SPRAY, GUST, SHELL } from './sprites.js';
+import { Fumes } from '../world/fumes.js';
 import { Strokes, initStrokes } from './strokes.js';
 import { ACCENT, RAMP } from '../config.js';
 import { G } from '../state.js';
@@ -80,7 +81,7 @@ const roofFor = (f) => roofOver(f.sx, f.w * 0.65) + f.h * 0.65 + 3;
 export const FX = {
   ready: false,
   init() {
-    initSprites(); initStrokes();
+    initSprites(); initStrokes(); Fumes.init();
     gfx.onMood.push(() => greys.clear());
     floatLayer = document.getElementById('floaters');
     flashEl = document.getElementById('flash');
@@ -460,6 +461,7 @@ export const FX = {
     for (const t of teles) if (!t.done) updateTele(t, dt);
     for (let i = teles.length - 1; i >= 0; i--) if (teles[i].done) teles.splice(i, 1);
     Strokes.update(dt);
+    Fumes.update(dt);
     updateSprites(dt, cam.tx + cam.panX, cam.tz + cam.panZ, Math.max(cam.viewW, cam.viewH) * 0.6);
 
     for (const f of flares) {
@@ -487,7 +489,7 @@ export const FX = {
   onPlate(layer) { spritesOnLayer(layer); Strokes.layer(layer); FX.layer = layer; },
 
   reset() {
-    clearSprites(); Strokes.clear(); rings.length = scorches.length = 0;
+    clearSprites(); Strokes.clear(); Fumes.clear(); rings.length = scorches.length = 0;
     for (const f of flares) { f.t = 0; f.mesh.visible = false; }
     for (const s of splats) { s.t = 0; s.mesh.visible = false; }
     for (const t of teles) t.cancel();

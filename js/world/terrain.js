@@ -6,7 +6,8 @@
 // so a raised block reads as a piece of the ground that has lifted.
 
 import { THREE, Geo, MAT, gfx, lin, glowSprite } from '../core/gfx.js';
-import { lavaMaterial, gasMaterial } from '../core/sprites.js';
+import { lavaMaterial } from '../core/sprites.js';
+import { Fumes } from './fumes.js';
 import { PLAIN } from './floortex.js';
 import { ARENA_R as R, PIT_DEPTH, ACCENT } from '../config.js';
 import { G } from '../state.js';
@@ -71,7 +72,7 @@ export const Terrain = {
   base: 0,                 // height of the open pit floor: 0, or -PIT_DEPTH once it has dropped
   mode: 'solid',           // solid | void
   flood: { type: 'none', level: 0, target: 0, t: 0 },
-  group: null, lava: null, gas: [], topMat: null,
+  group: null, lava: null, gas: null, hue: 'green', topMat: null,      // hue: the colour of this round's gas (world/fumes.js)
 
   init() {
     const A = G.arena;
@@ -88,12 +89,6 @@ export const Terrain = {
     this.lavaGlow = glowSprite(70, 0, ACCENT.fire.mid); this.lavaGlow.position.set(0, 0.5, 0); this.lavaGlow.visible = false;
     this.lavaGlow.material.depthTest = false;
     gfx.scene.add(this.lavaGlow);
-    for (let i = 0; i < 2; i++) {            // two sheets of vapour, one over the other
-      const m = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 64), gasMaterial(i ? 0.021 : 0.03, i ? [-0.016, 0.01] : [0.013, 0.017]));
-      m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 5 + i;
-      gfx.scene.add(m);
-      this.gas.push({ m });
-    }
   },
 
   syncTexture() { if (this.topMat) { this.topMat.map = G.arena.floorMat.map; this.topMat.needsUpdate = true; } },
@@ -103,8 +98,10 @@ export const Terrain = {
     this.blocks.length = 0; if (G.arena) G.arena.relief = 0;
     this.base = 0; this.mode = 'solid';
     this.flood.type = 'none'; this.flood.level = 0; this.flood.target = 0;
-    if (this.lava) { this.lava.visible = false; this.lavaGlow.visible = false; gfx.fire.lava.value.y = 0; for (const g of this.gas) g.m.visible = false; }
+    if (this.lava) { this.lava.visible = false; this.lavaGlow.visible = false; gfx.fire.lava.value.y = 0; }
+    this.clearAir();
   },
+  clearAir() { if (this.gas) this.gas.dead = true; this.gas = null; },
 
   // o: { h: starting height, target, depth, speed, spin, crumble, tag, plain }
   addSector(r0, r1, a0, span, o = {}) { return this._add({ kind: 'sector', r0, r1, a0, span }, o); },
@@ -270,13 +267,10 @@ export const Terrain = {
           }
         }
       } else if (f.type === 'gas') {
-        this.gas.forEach((g, i) => {
-          g.m.visible = f.level > 0.01;
-          g.m.position.y = 0.1 + f.level * (GAS_TOP - 0.1) - i * 0.18;
-          g.m.material.uniforms.uK.value = clamp01(f.level * 1.1);
-        });
+        if (!this.gas || this.gas.dead) this.gas = Fumes.add(0, 0, 0, { r: R, high: 1.26, even: true, hue: this.hue });
+        this.gas.k = clamp01(f.level * 1.04);
       }
-      if (f.target === 0 && f.level < 0.01) { f.type = 'none'; f.level = 0; this.lava.visible = false; this.lavaGlow.visible = false; gfx.fire.lava.value.y = 0; for (const g of this.gas) g.m.visible = false; }
+      if (f.target === 0 && f.level < 0.01) { f.type = 'none'; f.level = 0; this.lava.visible = false; this.lavaGlow.visible = false; gfx.fire.lava.value.y = 0; this.clearAir(); }
     }
   },
 

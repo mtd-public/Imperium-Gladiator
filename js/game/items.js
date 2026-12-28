@@ -4,7 +4,7 @@
 import { THREE, gfx, MAT, Geo, hue, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
 import { ACCENT, RAMP } from '../config.js';
-import { rand, TAU, clamp01, perFrame } from '../core/util.js';
+import { rand, TAU, clamp01, angDiff, perFrame } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Marks, BED, POOL } from '../core/sprites.js';
 import { Audio } from '../core/audio.js';
@@ -99,7 +99,7 @@ function dress(p) {
   gfx.scene.add(p.mesh, p.halo);
 }
 // o: { kind, x, y, z, ang, speed, vy, owner, from (who fired it), dmg, pierce, grav, life, kb, stun, weapon, r, slow, pool,
-//      way ('above' or 'below'), epic (an entry of EPICS), shard (a half of a bolt that broke), splash (radius of the burst where it strikes), but (whom it cannot hit) }
+//      spin (turns end over end), backstab (what it is worth in the back), way ('above' or 'below'), epic (an entry of EPICS), shard (a half of a bolt that broke), splash (radius of the burst where it strikes), but (whom it cannot hit) }
 export function spawnProjectile(o) {
   let mesh = null;
   const k = o.kind, look = shotLook(k, o.owner || 'enemy');
@@ -116,7 +116,7 @@ export function spawnProjectile(o) {
     kind: k, x: o.x, y: o.y ?? 1.1, z: o.z, vx: Math.cos(o.ang) * o.speed, vz: Math.sin(o.ang) * o.speed, vy: o.vy ?? 0,
     owner: o.owner || 'enemy', dmg: o.dmg ?? 10, pierce: o.pierce ?? 0, grav: o.grav ?? 0, life: o.life ?? 2.2,
     kb: o.kb ?? 4, stun: o.stun ?? 0, weapon: o.weapon || null, r: o.r ?? 0.35, slow: o.slow || 0, pool: o.pool || 0,
-    mesh, hit: new Set(), spin: k === 'thrown' ? rand(14, 20) : 0, t: 0, dead: false, src: o.src || 'shot', onLand: o.onLand || null,
+    mesh, hit: new Set(), spin: k === 'thrown' ? rand(14, 20) : o.spin || 0, backstab: o.backstab || 0, t: 0, dead: false, src: o.src || 'shot', onLand: o.onLand || null,
     look: null, halo: null, lamp: null, seed: rand(0, 40), from: o.from || null, mark: null,
     way: o.way || null, epic: o.epic || null, shard: !!o.shard, splash: o.splash || 0, back: false, prey: null,
   };
@@ -179,12 +179,13 @@ function killProjectile(p, landed) {
   if (landed) shotImpact(p, p.kind === 'spit' ? 12 : 5);
   if (p.onLand && landed) p.onLand(p);
   if (p.kind === 'spear' && p.weapon) {
-    // the spear survives a few throws, then lies where it fell
-    if (!p.back) p.weapon.dur -= 1;
-    if (p.weapon.dur > 0) Pickups.spawn('weapon', p.x, p.z, { weapon: p.weapon });
-    else { FX.debris(p.x, p.y, p.z, 6, [0.3, 0.9]); Audio.play('break'); }
-  } else if (p.kind === 'spear' && p.owner === 'enemy' && landed && Math.random() < 0.3) {
-    Pickups.spawn('weapon', p.x, p.z, { weapon: makeWeapon('spear', 0.5) });
+    // a throw wears it a little; then it lies where it fell, or stands in whoever it hit
+    if (!p.back) p.weapon.dur -= p.weapon.def.toss.wear;
+    if (p.weapon.dur <= 0) { FX.debris(p.x, p.y, p.z, 6, [0.3, 0.9]); Audio.play('break'); }
+    else if (p.into) Stuck.add(p);
+    else lodge(p);
+  } else if (p.kind === 'spear' && p.owner === 'enemy' && landed && Math.random() < 0.55) {
+    p.weapon = makeWeapon('spear', 0.4); lodge(p);
   } else if (p.kind === 'thrown') {
     Audio.play('clang');
     const w = p.weapon;
@@ -195,6 +196,16 @@ function killProjectile(p, landed) {
   if (p.pool) FirePools.add(p.x, p.z, p.pool, 4, p.owner, 'acid');
 }
 
+// A blade that hit nobody stands in the ground at the slant it came down with. One that went over the edge, or into the lava,
+// is not lost: it comes down on solid ground, as near as there is any.
+function lodge(p) {
+  const y = Terrain.heightAt(p.x, p.z), pl = G.player, from = { x: p.x, y: p.y, z: p.z };
+  let to = null;
+  if (y < -3) to = pl;
+  else if (Terrain.flood.type === 'lava' && y < 0.3) { const b = Terrain.nearestSafe(p.x, p.z); to = b ? Terrain.centreOf(b) : pl; }
+  if (to) Pickups.spawn('weapon', to.x, to.z, { weapon: p.weapon }, { from });
+  else Pickups.spawn('weapon', p.x, p.z, { weapon: p.weapon }, { planted: Math.atan2(p.vz, p.vx) });
+}
 // a slug fired down from the air bursts where it strikes, and stings whoever stands about
 function spatter(p, e) {
   const y = Terrain.heightAt(p.x, p.z), L = p.look;
@@ -210,7 +221,7 @@ function strikes(p, e) {
 // Homeward: when its flight is over it comes back to the hand that threw it, through whoever is between.
 function turnBack(p) {
   p.back = true; p.life = 4; p.grav = 0; p.pierce = 99; p.hit.clear(); p.dmg *= 0.6; p.stun = 0.2;
-  p.weapon.dur -= 1;
+  p.weapon.dur -= p.weapon.def.toss.wear;
   FX.star(p.x, p.y, p.z, 0.8, p.epic.pal, { dur: 0.12 }); Audio.play('return');
 }
 function comeBack(p, dt) {
@@ -223,6 +234,48 @@ function comeBack(p, dt) {
   p.vx = (dx / d) * sp; p.vy = (dy / d) * sp; p.vz = (dz / d) * sp;
   return false;
 }
+
+// ------------------------------------------------------------------ thrown blades standing in the bodies they hit
+// They go where the body goes. When it falls the blade can be picked up off it; while it stands, the gladiator can tear the
+// blade out (Player.pullOut); and in the end it works loose of itself.
+export const Stuck = {
+  list: [],
+  add(p) {
+    const e = p.into, w = p.weapon, mesh = weaponModel(modelOf(w)), f = e.facing || 0, v = Math.hypot(p.vx, p.vy, p.vz) || 1, h = Math.atan2(p.vz, p.vx), deep = w.type === 'spear' ? 0.35 : 0.05;
+    const dx = p.x + (p.vx / v) * deep - e.x, dz = p.z + (p.vz / v) * deep - e.z, d = Math.min(Math.hypot(dx, dz), e.r * 0.75), a = Math.atan2(dz, dx) - f;
+    mesh.userData.sharedGeo = true; mesh.castShadow = true; mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(1.12);
+    gfx.scene.add(mesh);
+    const top = (e.height || 2) * 0.72, s = { e, weapon: w, mesh, d, a, y: Math.min(top, Math.max(0.5, p.y - e.y)), turn: h - f, pitch: -Math.asin(p.vy / v), t: 0 };
+    this.list.push(s); this.place(s);
+  },
+  place(s) {
+    const e = s.e, f = e.facing || 0, m = s.mesh, q = Math.min(1, s.t * 4), shake = Math.sin(s.t * 60) * 0.09 * (1 - q);        // it quivers where it struck
+    m.position.set(e.x + Math.cos(f + s.a) * s.d, e.y + s.y * (e.dazeT > 0 || e.downT > 0 ? 0.75 : 1), e.z + Math.sin(f + s.a) * s.d);
+    m.rotation.set(s.pitch + shake, Math.PI / 2 - (f + s.turn), 0);
+  },
+  take(s) { gfx.scene.remove(s.mesh); this.list.splice(this.list.indexOf(s), 1); },
+  // out of the body and onto the ground beside it
+  drop(s, fling) {
+    const m = s.mesh.position, e = s.e, k = fling ? e.r + rand(0.6, 1.2) : 0, a = rand(0, TAU);
+    this.take(s);
+    Pickups.spawn('weapon', e.x + Math.cos(a) * k, e.z + Math.sin(a) * k, { weapon: s.weapon }, fling ? { from: { x: m.x, y: m.y, z: m.z } } : {});
+  },
+  near(pl, reach) {
+    let best = null, bd = reach;
+    for (const s of this.list) { const d = Math.hypot(s.e.x - pl.x, s.e.z - pl.z) - s.e.r; if (s.e.alive && d < bd && Math.abs(s.e.y - pl.y) < 1.6) { bd = d; best = s; } }
+    return best;
+  },
+  update(dt) {
+    for (const s of [...this.list]) {
+      const e = s.e, body = e.proxy || e;
+      s.t += dt;
+      if (!body.alive) { if (body.deadT > 0.35 || !G.enemies.includes(e)) this.drop(s, false); else this.place(s); }
+      else if (!G.enemies.includes(e) || e.untargetable || e.gift || s.t > 9) this.drop(s, true);       // ridden away, gone under, or shaken loose
+      else this.place(s);
+    }
+  },
+  clear() { for (const s of this.list) gfx.scene.remove(s.mesh); this.list.length = 0; },
+};
 
 // does a player's shot at (x,y,z) with radius r touch this foe?
 const touches = (e, x, y, z, r) => Math.hypot(e.x - x, e.z - z) <= e.r + r && y >= e.y - 0.3 && y <= e.y + (e.height || 2) + 0.4;
@@ -278,7 +331,7 @@ export function updateProjectiles(dt) {
       FX.tail(p.x, p.y, p.z, p.vx, p.vy, p.vz, 2.6, 0.32, p.epic.pal, p.seed);
       shimmer(p.epic, p.x, p.y, p.z, dt * 3);
     }
-    const gy = Terrain.heightAt(p.x, p.z), homes = p.epic && p.epic.mod === 'return' && p.weapon && p.weapon.dur > 1 && !p.back;
+    const gy = Terrain.heightAt(p.x, p.z), homes = p.epic && p.epic.mod === 'return' && p.weapon && p.weapon.dur > p.weapon.def.toss.wear && !p.back;
     if (p.life <= 0) { if (homes) { turnBack(p); continue; } killProjectile(p, false); continue; }
     if (beyond(p.x, p.z, 0.2) > 0 && !p.back) {
       if (homes) { turnBack(p); continue; }
@@ -305,10 +358,12 @@ export function updateProjectiles(dt) {
         if (!e.alive || e.untargetable || p.hit.has(e) || (e.proxy && p.hit.has(e.proxy))) continue;
         if (!touches(e, p.x, p.y, p.z, p.r)) continue;
         p.hit.add(e); if (e.proxy) p.hit.add(e.proxy);
-        e.hurt(p.dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, stun: p.stun, src: p.src, way: p.way });
+        let dmg = p.dmg;
+        if (p.backstab && e.facing !== undefined && p.way !== 'above' && Math.abs(angDiff(e.facing, Math.atan2(p.vz, p.vx))) < 1) { dmg *= p.backstab; FX.text(e.x, e.y + (e.height || 2) + 0.9, e.z, 'BACKSTAB', 'word'); }
+        const bit = e.hurt(dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, stun: p.stun, src: p.src, way: p.way });
         if (p.kind === 'spear') { const v = Math.hypot(p.vx, p.vy, p.vz) || 1, ux = p.vx / v, uy = p.vy / v, uz = p.vz / v; FX.cut(p.x + ux, p.y + uy, p.z + uz, ux, uy, uz, 2.2, p.epic ? p.epic.pal : 'gust', { wide: 0.1, dur: 0.2 }); FX.spray(p.x, p.y, p.z, 1.3, 'white', { n: 11, dur: 0.16 }); FX.gust(p.x + ux * 0.8, p.y, p.z + uz * 0.8, ux, uy, uz, 0.8, 'gust', { dur: 0.26, vx: ux * 5, vz: uz * 5 }); if (p.owner === 'player') { FX.kick(Math.atan2(uz, ux), 0.26); FX.hitstop(0.05); } }
         if (p.owner === 'player') strikes(p, e);
-        if (p.pierce-- <= 0) { if (homes) { turnBack(p); break; } killProjectile(p, true); break; }
+        if (p.pierce-- <= 0) { if (homes) { turnBack(p); break; } if (bit) p.into = e; killProjectile(p, true); break; }      // into: a shield that turned it keeps nothing
         shotImpact(p, 3);   // punched straight through: mark the hit and fly on
       }
     } else if (pl && pl.alive) {
@@ -323,8 +378,15 @@ export function updateProjectiles(dt) {
   }
   for (let i = list.length - 1; i >= 0; i--) if (list[i].dead) list.splice(i, 1);
 }
+// the blade the gladiator has in the air, taken out of it
+export function flying() {
+  const p = G.projectiles.find((q) => q.kind === 'spear' && q.weapon && q.owner === 'player' && !q.dead && q.weapon.dur > 0);
+  if (!p) return null;
+  p.dead = true; gfx.scene.remove(p.mesh); dropHalo(p);
+  return p.weapon;
+}
 export function clearProjectiles() {
-  for (const p of G.projectiles) if (p.kind === 'spear' && p.weapon && p.epic && p.weapon.dur > 0) G.player.catchBack(p.weapon);        // an epic spear still in the air when the round ends
+  for (const p of G.projectiles) if (p.kind === 'spear' && p.weapon && !p.dead && p.weapon.dur > 0) G.player.catchBack(p.weapon);        // a thrown blade still in the air when the round ends
   for (const p of G.projectiles) { gfx.scene.remove(p.mesh); dropHalo(p); }
   G.projectiles.length = 0;
 }
@@ -517,7 +579,8 @@ export const Pickups = {
     const grp = new THREE.Group();
     const model = weaponModel(kind === 'weapon' ? modelOf(data.weapon) : kind === 'bag' ? GRENADES[data.type].model : MODEL[kind]);
     const inner = new THREE.Group();
-    if (kind === 'weapon') { model.rotation.x = -Math.PI / 2; model.position.y = data.weapon.type === 'spear' ? 0.9 : 0.25; inner.rotation.z = 0.35; }
+    if (o.planted !== undefined) { inner.rotation.set(data.weapon.type === 'spear' ? 0.85 : 1.1, Math.PI / 2 - o.planted, 0, 'YXZ'); model.scale.setScalar(1.12); }
+    else if (kind === 'weapon') { model.rotation.x = -Math.PI / 2; model.position.y = data.weapon.type === 'spear' ? 0.9 : 0.25; inner.rotation.z = 0.35; }
     if (kind === 'bag') { const sack = weaponModel('bag'); sack.scale.setScalar(1.5); inner.add(sack); model.position.set(0.12, 0.44, 0.1); model.scale.setScalar(1.15); }
     if (kind === 'relic') model.scale.setScalar(1.2);
     inner.add(model);
@@ -538,7 +601,7 @@ export const Pickups = {
     gfx.scene.add(grp);
     const over = beyond(x, z, 1.2);                          // within reach, not under the wall
     if (over > 0) { x += edge.x * over; z += edge.z * over; }
-    const p = { kind, x, z, y: 0, data, grp, inner, ring, shine, t: rand(0, 6), age: 0, dead: false, life: o.life ?? (kind === 'credit' ? 14 : kind === 'vial' ? 30 : 1e9), from: o.from || null, hop: o.from ? 0 : 1, block: o.block || null };
+    const p = { kind, x, z, y: 0, data, grp, inner, ring, shine, t: rand(0, 6), age: 0, dead: false, life: o.life ?? (kind === 'credit' ? 14 : kind === 'vial' ? 30 : 1e9), planted: o.planted !== undefined ? (data.weapon.type === 'spear' ? 0.62 : 0.32) : 0, from: o.from || null, hop: o.from ? 0 : 1, block: o.block || null };
     if (o.from) { p.fx = o.from.x; p.fy = o.from.y; p.fz = o.from.z; }
     G.pickups.push(p);
     return p;
@@ -564,8 +627,8 @@ export const Pickups = {
       p.y = gy;
       if (gy < -3 && p.kind !== 'relic') p.life = 0;                  // fell into the void
       p.grp.position.set(x, y + 0.05, z);
-      p.inner.position.y = 0.45 + Math.sin(p.t * 2.4) * 0.12;
-      p.inner.rotation.y = p.t * 1.4;
+      if (p.planted) { p.inner.position.y = p.planted; p.inner.rotation.z = Math.sin(p.age * 48) * 0.16 * Math.max(0, 1 - p.age * 3); }     // it quivers, and is still
+      else { p.inner.position.y = 0.45 + Math.sin(p.t * 2.4) * 0.12; p.inner.rotation.y = p.t * 1.4; }
       p.ring.material.opacity = 0.35 + Math.sin(p.t * 4) * 0.2;
       if (p.life < 3) p.grp.visible = Math.sin(p.age * 22) > -0.3;
       p.life -= dt;

@@ -146,7 +146,7 @@ export function initDebug(Game, q) {
     for (const e of G.enemies) { if (!e.alive || e.untargetable) continue; const d = Math.hypot(e.x - me.x, e.z - me.z) - e.r; if (d < fd) { fd = d; foe = e; } }
     const relic = G.pickups.find((k) => k.kind === 'relic');
     const loot = G.pickups.find((k) => (k.kind === 'weapon' && !p.weapon) || k.kind === 'vial' || k.kind === 'credit' || (k.kind === 'bag' && !p.bag));
-    const w = p.weapon, gun = w && (w.def.kind === 'gun' || w.def.kind === 'thrown');
+    const w = p.weapon, gun = w && w.def.kind === 'gun';
     const reach = p.mount ? p.mount.r + 2 : gun ? 9 : (w ? w.def.range : 1.4);
     let mx = 0, mz = 0;
     const stone = G.round.goal && G.round.goal(me);        // rounds won by standing somewhere say where
@@ -189,7 +189,10 @@ export function initDebug(Game, q) {
     if (spry && p.stamina > p.rollCost + 10 && Math.random() < dt * 0.4) Input.roll = true;
     const strike = p.mount || gun || p.wrath || !p.grounded || p.rolling || p.stamina > (B.rest ? 55 : 14);
     B.rest = !strike;
-    const lob = p.weapon && (p.weapon.def.kind === 'thrown' || (p.weapon.def.ammo && p.weapon.ammo <= 0));      // held, a throw is only aimed: tap it
+    const lob = p.weapon && p.weapon.def.ammo && p.weapon.ammo <= 0;      // held, a throw is only aimed: tap it
+    // a spear or a dagger is thrown now and then at whoever keeps their distance: held a moment, then let go
+    if (!p.mount && w && w.def.toss && foe && fd > 3.5 && fd < 13 && !(B.toss > 0) && Math.random() < dt * 0.9) { B.toss = 0.55; Input.attack = true; }
+    if (B.toss > 0) { B.toss -= dt; Input.attackHeld = B.toss > 0; return; }
     if (foe && fd < reach + (p.grounded && !p.rolling ? 0.6 : 3) && strike) { Input.attack = true; Input.attackHeld = !lob; }
     else if (foe && gun) { Input.attack = Math.random() < 0.2; Input.attackHeld = !lob; }
     for (const e of G.enemies) if (e.alive && e.atk && !e.atk.struck && e.atk.t > e.atk.windup - 0.18 && Math.hypot(e.x - me.x, e.z - me.z) < 4.2 && Math.random() < 0.6) Input.roll = true;

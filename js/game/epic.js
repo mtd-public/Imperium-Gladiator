@@ -98,6 +98,7 @@ export const Epic = {
     if (mod === 'furnace') { if (b.down) { FirePools.add(b.x, b.z, 2.1, 3, 'player', 'fire', 9); FX.firewash(b.x, Terrain.heightAt(b.x, b.z), b.z, 2.1); Audio.play('fire'); } else for (const e of hits) ignite(e, 7, 1.6); return; }
     if (mod === 'echo') { if (b.again) after(0.17, () => b.again(0.5)); return; }
     if (!hits.length) return;
+    if (mod === 'thunder') { if (b.big) Epic.thunder(hits[0].x, hits[0].z, hits[0], b.dmg * 0.7); return; }      // its thrust, and its fall from above
     if (mod === 'ember') for (const e of hits) ignite(e, b.big ? 12 : 8, 3);
     else if (mod === 'storm') { if (b.big || !(p.stormT > 0)) { p.stormT = 0.3; leap(hits[0], b.dmg * (b.big ? 0.6 : 0.5), b.big ? 4 : 2); } }
     else if (mod === 'leech' && p.hp < p.maxHp) {
@@ -106,16 +107,20 @@ export const Epic = {
       for (let k = 0; k < 5; k++) FX.spawn(hits[0].x, mid(hits[0]), hits[0].z, (p.x - hits[0].x) * 3 + rand(-1, 1), rand(1, 3), (p.z - hits[0].z) * 3 + rand(-1, 1), 0.34, 0.12, 1, 5, p.y, ACCENT.vita.core, ACCENT.vita.mid);
     }
   },
+  // out of a clear sky, onto whoever was struck (or the bare ground), and all those about them
+  thunder(x, z, e, dmg) {
+    const y = Terrain.heightAt(x, z);
+    if (y < -3) return;
+    lightning(x + rand(-2, 2), y + 13, z + rand(-2, 2), x, e ? mid(e) : y + 0.1, z, 0.24);
+    hitEnemiesInCircle(x, z, 2.4, dmg, { src: 'storm', kb: 5, stun: 0.5 });
+    FX.ring(x, z, 0.3, 2.4, 0.3, { y, color: ACCENT.las.core }); FX.scorch(x, y, z, 1.3, { pal: 'las', dur: 3 }); FX.shake(0.3); FX.flash(0.05, '#c8f8ff'); Audio.play('explode', 1.7);
+  },
   // q: the projectile. e: whom it hit, or null where it came to rest
   shot(q, e) {
     const mod = q.epic.mod;
-    if (mod === 'thunder') {
-      const x = e ? e.x : q.x, z = e ? e.z : q.z, y = Terrain.heightAt(x, z);
-      if (y < -3) return;
-      lightning(x + rand(-2, 2), y + 13, z + rand(-2, 2), x, e ? mid(e) : y + 0.1, z, 0.24);
-      hitEnemiesInCircle(x, z, 2.4, q.dmg * 0.55, { src: 'storm', kb: 5, stun: 0.5 });
-      FX.ring(x, z, 0.3, 2.4, 0.3, { y, color: ACCENT.las.core }); FX.scorch(x, y, z, 1.3, { pal: 'las', dur: 3 }); FX.shake(0.3); FX.flash(0.05, '#c8f8ff'); Audio.play('explode', 1.7);
-    } else if (mod === 'burst') burstAt(q.x, q.y, q.z, 2.4, q.dmg * 0.6, e);
+    if (mod === 'thunder') Epic.thunder(e ? e.x : q.x, e ? e.z : q.z, e, q.dmg * 0.55);
+    else if (mod === 'leech' || mod === 'storm') { if (e) Epic.struck(G.player, q.epic, [e], { dmg: q.dmg, big: true }); }
+    else if (mod === 'burst') burstAt(q.x, q.y, q.z, 2.4, q.dmg * 0.6, e);
     else if (mod === 'stasis' && e) numb(e);
     else if (mod === 'split' && e && !q.shard) return [-0.6, 0.6];          // items.js looses the two halves
     return null;

@@ -316,7 +316,7 @@ export const UI = {
     const tell = (a) => {
       const w = WEAPONS[a.id], own = Profile.has(a.id);
       note.innerHTML = `<b>${esc(w.name)}</b><span>${esc(own ? a.note : `Carried by the ${a.holder}. Fell one, then claim it where it lies.`)}</span>
-        <div class="arm-stats"><span>Damage ${pips(five(w.dmg / 46))}</span><span>Pace ${pips(five(0.16 / w.time))}</span><span>Lasts ${pips(a.id === 'fists' ? 5 : five(w.dur ? (w.kind === 'thrown' ? 0.4 : w.dur / 52) : w.ammo / 40))}</span></div>`;
+        <div class="arm-stats"><span>Damage ${pips(five(w.dmg / 46))}</span><span>Pace ${pips(five(0.16 / w.time))}</span><span>Lasts ${pips(a.id === 'fists' ? 5 : five(w.dur ? w.dur / 52 : w.ammo / 40))}</span></div>`;
     };
     for (const a of ARMS) {
       const w = WEAPONS[a.id], own = Profile.has(a.id), b = el('button', 'card arm' + (own ? '' : ' locked'));

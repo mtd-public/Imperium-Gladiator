@@ -259,13 +259,13 @@ TYPES.spearman = {
   id: 'spearman', name: 'Javelineer', r: 0.52, mass: 2, hp: 44, speed: 3.5, credits: 10,
   build(e) { buildHumanoid(e, 'spearman', 1.05, 'spear'); },
   ai: spearAI, animate: animHumanoid,
-  arms: 'spear', loot: (e) => lootWeapon('spear', 0.55, e),
+  arms: 'spear', loot: (e) => lootWeapon('spear', 1, e),
 };
 TYPES.rider = {
   id: 'rider', name: 'Widow Rider', r: 0.5, mass: 1.9, hp: 34, speed: 3.9, credits: 8,
   build(e) { buildHumanoid(e, 'rider', 1, 'spear'); },
   ai: spearAI, animate: animHumanoid,
-  arms: 'spear', loot: (e) => lootWeapon('spear', 0.5, e),
+  arms: 'spear', loot: (e) => lootWeapon('spear', 0.85, e),
 };
 
 // ---------------------------------------------------------------- gunner

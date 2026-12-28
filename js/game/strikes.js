@@ -16,7 +16,7 @@ export const HANDS = {
   sword: { pal: 'steel', life: 0.2, twin: true, from: 0.32, off: 0.62, kick: 0.16, stop: 1 },
   dagger: { pal: 'steel', life: 0.13, from: 0.2, off: 0.62, kick: 0.1, stop: 0.7 },
   axe: { pal: 'grit', life: 0.27, rag: 0.8, from: 0.62, off: 0.55, kick: 0.34, stop: 1.7 },
-  spear: { pal: 'gust', life: 0.16, from: 0.5, off: 0.6, kick: 0.2, stop: 1.1 },
+  spear: { pal: 'gust', life: 0.18, from: 1.3, off: 0.5, kick: 0.2, stop: 1 },
 };
 // What a rig paints with: `range` is how far the blow reaches from the middle of whoever strikes it.
 export function paintOf(type, range, E, foe = false) {

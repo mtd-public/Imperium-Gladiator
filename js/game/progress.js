@@ -10,9 +10,9 @@ const KEY = 'imperium-gladiator.profile.v1';
 // carries it, then take it from where they fell.
 export const ARMS = [
   { id: 'fists', note: 'No reach, no wear. Foes go reeling.' },
-  { id: 'dagger', note: 'Very quick. More than double damage from behind.' },
+  { id: 'dagger', note: 'Very quick. Double damage from behind. Hold to throw it.' },
   { id: 'sword', holder: 'Shieldbearer', note: 'A wide, even cut. Good at everything.' },
-  { id: 'spear', holder: 'Javelineer', note: 'Thrown. Runs through two foes; fetch it back.' },
+  { id: 'spear', holder: 'Javelineer', note: 'Sweeps wide, thrusts far. Hold to throw it; fetch it back.' },
   { id: 'axe', holder: 'Executioner', note: 'Slow and enormous. Breaks any guard.' },
   { id: 'laser', holder: 'Gunner', note: 'Rapid bolts of light. Hurl it when the clip runs dry.' },
   { id: 'boltgun', holder: 'Breacher', note: 'A few heavy bolts that punch straight through.' },

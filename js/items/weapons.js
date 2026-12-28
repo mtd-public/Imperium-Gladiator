@@ -8,6 +8,8 @@
 //   air     from a jump: it comes down on them from above, and no shield is held that high.
 //   slide   from a roll: the roll becomes a slide along the ground, and the blow goes in under the guard.
 // Each is laid over the weapon itself, so it only names what is different. mul: times the weapon's damage.
+// `toss`: a weapon to strike with that can also be thrown (hold the button: see Player.toThrow). It stays in whoever it hits
+//         until they fall, or until it is pulled out, and is never used up by a throw: it only wears by `wear`.
 // `stam`: stamina a blow costs. A gun costs none: it has `time` between shots, and a clip.
 // Epic weapons (EPICS, at the end) are these same weapons with one special modifier; what each does is in game/epic.js.
 
@@ -31,6 +33,11 @@ export const WEAPONS = {
     chain: [{ v: 1 }, { anim: 'slash', arc: 1.9, v: -1 }, { v: 1 }, { anim: 'xThrust', mul: 2.6, time: 0.4, hitAt: 0.38, range: 2.4, arc: 0.9, kb: 5, lunge: 8.5, stun: 0.25, stam: 11, rest: 0.16, fin: true }],
     air: { anim: 'dStab', mul: 3.4, r: 1.5, one: true, stun: 0.5, kb: 3, stam: 10 },
     slide: { anim: 'slideCut', mul: 1.9, r: 1.45, stun: 0.2, kb: 1, stam: 6 },
+    toss: {
+      kind: 'thrown', anim: 'throw', dmg: 30, time: 0.36, hitAt: 0.55, speed: 38, pierce: 0, kb: 3, stun: 0.25, stam: 8, rest: 0.05, sound: 'throw', wear: 2, spin: 24,
+      air: { anim: 'airThrow', time: 0.3, mul: 1.4, speed: 40, stun: 0.8 },
+      slide: { anim: 'slideThrow', time: 0.26, hitAt: 0.4, mul: 1.2, speed: 42, stun: 0.4 },
+    },
   },
   axe: {
     name: 'War Axe', kind: 'melee', anim: 'slash', dmg: 38, range: 2.6, arc: 2.9, time: 0.58, hitAt: 0.35, kb: 11, lunge: 2.2, dur: 28, heavy: true, stam: 17, sound: 'heavySwing', hit: 'heavyHit', model: 'axe',
@@ -39,9 +46,15 @@ export const WEAPONS = {
     slide: { anim: 'slideReap', mul: 1.05, r: 2.8, stun: 0.6, kb: 12, stam: 15, spin: true },
   },
   spear: {
-    name: 'Spear', kind: 'thrown', anim: 'throw', dmg: 46, time: 0.46, hitAt: 0.55, dur: 6, speed: 32, pierce: 2, stam: 13, rest: 0.1, sound: 'throw', model: 'spear',
-    air: { anim: 'airThrow', time: 0.36, mul: 1.45, speed: 36, pierce: 1, stun: 1.2 },
-    slide: { anim: 'slideThrow', time: 0.3, hitAt: 0.4, mul: 1.15, speed: 38, pierce: 5, stun: 0.6 },
+    name: 'Spear', kind: 'melee', anim: 'slash', dmg: 17, range: 3.05, arc: 2.1, time: 0.42, hitAt: 0.35, kb: 6, lunge: 2.4, dur: 40, pole: true, stam: 10, sound: 'swing', hit: 'hit', model: 'spear',
+    chain: [{ v: 1 }, { v: -1 }, { anim: 'xThrust', mul: 2.3, time: 0.5, hitAt: 0.38, range: 3.9, arc: 0.7, kb: 12, lunge: 7, stun: 0.45, stam: 15, rest: 0.2, fin: true }],
+    air: { anim: 'dStab', mul: 2.6, r: 1.9, stun: 0.7, kb: 7, stam: 15 },
+    slide: { anim: 'slideCut', mul: 1.5, r: 2.5, stun: 0.55, kb: 5, stam: 9 },
+    toss: {
+      kind: 'thrown', anim: 'throw', dmg: 50, time: 0.46, hitAt: 0.55, speed: 32, pierce: 0, kb: 8, stun: 0.3, stam: 13, rest: 0.1, sound: 'throw', wear: 2,
+      air: { anim: 'airThrow', time: 0.36, mul: 1.45, speed: 36, stun: 1.2 },
+      slide: { anim: 'slideThrow', time: 0.3, hitAt: 0.4, mul: 1.15, speed: 38, pierce: 5, stun: 0.6 },           // low, through every leg in its way
+    },
   },
   laser: {
     name: 'Laser Pistol', kind: 'gun', anim: 'shoot', dmg: 13, time: 0.17, ammo: 18, speed: 48, proj: 'laser', sound: 'laser', model: 'laser',
@@ -66,8 +79,8 @@ export const EPICS = [
   E('nettle', 'dagger', 'Nettle', 'storm', 'Arcs', 'Lightning leaps from whoever it cuts to those nearby', 'las'),
   E('faultline', 'axe', 'Faultline', 'quake', 'Splits earth', 'Its last blow, and any from above, splits the ground open ahead', 'gold'),
   E('furnace', 'axe', 'Furnace', 'furnace', 'Scorches', 'Leaves the ground burning where it comes down', 'fire'),
-  E('homeward', 'spear', 'Homeward', 'return', 'Returns', 'Flies back to your hand, through whoever is in the way', 'gold'),
-  E('thunderhead', 'spear', 'Thunderhead', 'thunder', 'Thunders', 'Calls lightning down where it strikes', 'las'),
+  E('homeward', 'spear', 'Homeward', 'return', 'Returns', 'Thrown, it flies back to your hand through whoever is in the way', 'gold'),
+  E('thunderhead', 'spear', 'Thunderhead', 'thunder', 'Thunders', 'A throw or a thrust calls lightning down where it strikes', 'las'),
   E('swarm', 'laser', 'The Swarm', 'seek', 'Hunts', 'Its bolts turn in the air and hunt', 'gold'),
   E('prism', 'laser', 'Prism', 'split', 'Splits', 'Its bolts break in two on whoever they hit, and fly on', 'boon'),
   E('verdict', 'boltgun', 'Verdict', 'burst', 'Explodes', 'Its bolts explode', 'fire'),

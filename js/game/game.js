@@ -22,7 +22,7 @@ import './beasts.js';
 import './bosses.js';
 import { separate } from './combat.js';
 import { Epic } from './epic.js';
-import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups } from './items.js';
+import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups, Stuck } from './items.js';
 import { AimLine } from './aim.js';
 import { Plate } from './execute.js';
 import { Hazards } from './hazards.js';
@@ -143,7 +143,7 @@ export const Game = {
     if (G.round) endRound(G.round);
     const m = G.player.mount;                               // a ridden beast is in no list: it goes with its rider
     if (m) { G.player.mount = null; m.dispose(); }
-    clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
+    Stuck.clear(); clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
     Terrain.clear(); Scars.clear(); Props.clear();
     if (Terrain.mode === 'void' || G.arena.floorTarget !== 0) Terrain.dropFloor(false);
     FX.reset(); Plate.clear(); G.player.exec = null;
@@ -201,7 +201,7 @@ export const Game = {
 
   openArmory() {
     const run = G.run, p = G.player;
-    this.standDown();
+    this.standDown(); p.recover();
     this.setState('armory'); setDim(0.46);                  // the pit sinks away, and the light stays on whoever won
     UI.hideBanner();
     const next = run.rounds[run.round];
@@ -331,7 +331,8 @@ export const Game = {
       } else if (s === 'clear') {
         p.update(dt);
         // loose credit chits drift to the victor
-        for (const k of G.pickups) if (k.kind === 'credit' && k.hop >= 1) { const dx = p.x - k.x, dz = p.z - k.z, d = Math.hypot(dx, dz) || 1; k.x += (dx / d) * 22 * dt; k.z += (dz / d) * 22 * dt; k.life = Math.max(k.life, 1); }
+        // ... and so does the blade they threw last
+        for (const k of G.pickups) if ((k.kind === 'credit' || (this.stateT > 1.2 && k.kind === 'weapon' && k.data.weapon.mine && !p.weapon)) && k.hop >= 1) { const dx = p.x - k.x, dz = p.z - k.z, d = Math.hypot(dx, dz) || 1; k.x += (dx / d) * 22 * dt; k.z += (dz / d) * 22 * dt; k.life = Math.max(k.life, 1); }
         // a weapon not yet claimed holds the gate open a while: walk over and take it
         const trophy = Pickups.trophy();
         if (trophy && this.stateT > 0.8) G.round.objective = 'Claim ' + (trophy.data.weapon.epic ? '' : 'the ') + trophy.data.weapon.name;
@@ -350,7 +351,7 @@ export const Game = {
       if (s !== 'intro') {
         updateEnemies(dt);
         if (s === 'play') separate();
-        updateProjectiles(dt); updateGrenades(dt); Epic.update(dt); FirePools.update(dt); Hazards.update(dt);
+        updateProjectiles(dt); Stuck.update(dt); updateGrenades(dt); Epic.update(dt); FirePools.update(dt); Hazards.update(dt);
       }
       Pickups.update(dt);
       Terrain.update(dt);

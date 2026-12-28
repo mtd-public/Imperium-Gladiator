@@ -385,7 +385,7 @@ export const UI = {
   // ---- the rack in the Blind: epic weapons from the Gyre ----
   armsRack(o) {
     const n = el('div', 'side'), have = o.list.map(epicOf).filter(Boolean);
-    n.innerHTML = `<div class="panel rack">
+    n.innerHTML = `<div class="panel rack${have.length > 8 ? ' full' : ''}">
       <h2>The Rack</h2>
       <p class="lede">Brought up out of the Gyre: take one, as often as you like</p>
       <div class="arms epics"></div><div class="arm-note"></div>

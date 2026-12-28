@@ -55,7 +55,7 @@ export const Descent = {
   get on() { return !!S; },
   get phase() { return S ? S.phase : null; },
   get calm() { return !!S && S.phase === 'play' && !(S.hush > 0); },        // a moment that may be stopped
-  get beset() { return !!S && (!!S.ring || G.enemies.some((e) => e.alive && !e.asleep && !e.tamed && Math.hypot(e.x - p.x, e.z - p.z) < 18)); },
+  get beset() { return !!S && (!!S.ring || G.enemies.some((e) => e.alive && !e.asleep && !e.tamed && Math.abs(e.y - p.y) < 3 && Math.hypot(e.x - p.x, e.z - p.z) < 13)); },
   get place() { return S ? S.where : ''; },
   // What will be needed, made while there is time for it
   make() { B = Gyre.make(); },
@@ -163,6 +163,7 @@ export const Descent = {
     const H = S.guards[e.guard]; if (!H || H.dead) return;
     const D = H.D, turn = gy().turn; H.dead = true; S.ring = null; G.round.boss = null; note('slain', H.id);
     for (const q of B.gates) if (q.ring === H.id || q.by === H.id) this.sink(q);
+    if (H.id === 'victor') B.lids.want = 1;
     Profile.award(D.laurels + 2 * turn); G.run.laurels += D.laurels + 2 * turn;
     S.say = { t: 1.6, fn: () => { UI.banner(tamed ? `${D.name} is yours` : `${D.name} has fallen`, H.id === 'victor' ? 'The Last Gate Opens' : 'The Way Is Open', `+${D.laurels + 2 * turn} laurels`, 3.4); Audio.play('bell'); } };
     if (D.arms) { const E = epicOf(D.arms[turn % 2]); this.give(E, e.x, e.z, { x: e.x, y: e.y + 1.4, z: e.z }); }

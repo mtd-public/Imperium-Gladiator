@@ -330,7 +330,10 @@ export class Player {
   }
 
   vertical(dt) {
-    const gy = Terrain.heightAt(this.x, this.z);
+    let gy = Terrain.heightAt(this.x, this.z);
+    if (Terrain.deep && !this.grounded) {          // whoever is falling past a floor's edge meets its side, and is not lifted onto it
+      if (gy > this.y + 0.9) { this.x = this.freeX; this.z = this.freeZ; gy = Terrain.heightAt(this.x, this.z); } else { this.freeX = this.x; this.freeZ = this.z; }
+    } else { this.freeX = this.x; this.freeZ = this.z; }
     if (this.grounded) {
       if (gy < this.y - 0.06) { this.grounded = false; this.airT = 0; }
       else this.y = gy;

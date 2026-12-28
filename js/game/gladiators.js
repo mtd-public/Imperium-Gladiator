@@ -13,6 +13,7 @@ import { Profile } from './progress.js';
 import { TYPES, stalk, nearWall } from './enemy.js';
 import { hurtPlayerArc, hurtPlayerCircle } from './combat.js';
 import { spawnProjectile, shotLook, muzzleFlash, throwGrenade } from './items.js';
+import { foeSwing, paintOf, pound } from './strikes.js';
 
 // ---------------------------------------------------------------- shared rig glue
 export function buildHumanoid(e, look, scale = 1, held = null, shield = false) {
@@ -20,7 +21,9 @@ export function buildHumanoid(e, look, scale = 1, held = null, shield = false) {
   e.rig = rig;
   e.root.add(rig.root);
   e.meshes.push(...rig.meshes);
-  if (held) { rig.setHeld(weaponModel(held)); rig.anim.armed = true; }
+  if (held) { rig.setHeld(weaponModel(held), held === 'maul' ? 1 : 1.18); rig.anim.armed = true; }
+  const arms = WEAPONS[held] ? held : held === 'maul' ? 'axe' : null;
+  if (arms) rig.paint = paintOf(arms, (WEAPONS[arms].range || 2.4) * scale, null, true);
   if (shield) { rig.setShield(weaponModel('shield')); rig.anim.shield = true; }
   e.height = rig.height;
 }
@@ -41,7 +44,7 @@ export function animHumanoid(e, dt) {
   A.moving = damp(A.moving, e.alive && !e.atk && e.stunT <= 0 && e.downT <= 0 ? clamp01(e.speedNow / 3.2) : 0, 12, dt);
   e.seatBob = damp(e.seatBob || 0, e.alive && e.downT > 0 ? -0.72 * e.rig.scale : 0, 12, dt);      // whatever hangs over the head sinks with it
   if (!(e.downT > 0)) A.look = 0;
-  e.rig.update(dt, e.speedNow);
+  e.rig.update(dt, e.speedNow); e.rig.brush();
 }
 
 // A telegraphed melee blow in front of the attacker.
@@ -59,10 +62,10 @@ export function meleeAttack(e, o) {
       Audio.play(o.sound || 'swing');
       if (o.circle) {
         const cx = tele.x, cz = tele.z;
-        FX.ring(cx, cz, 0.3, o.circle, 0.28, { y: en.y }); FX.dust(cx, cz, 8, en.y + 0.1, 4); FX.shake(0.3);
+        pound(cx, cz, en.y, o.circle, { pal: 'ire' }); FX.shake(0.4); en.rig && (en.rig.squash = -0.15);
         hurtPlayerCircle(cx, cz, o.circle, o.dmg * en.dmgMul, { kb: o.kb, y: en.y, attacker: en, src: 'melee' });
       } else {
-        FX.slash(en.x, en.y + 1.05 * (en.rig ? en.rig.scale : 1), en.z, en.facing, reach, o.arc, { dir: en.atk.variant, opacity: 0.6, foe: true });
+        foeSwing(en, o.anim, reach, o.arc, en.atk.variant);
         hurtPlayerArc(en.x, en.z, en.facing, reach, o.arc, o.dmg * en.dmgMul, { kb: o.kb, y: en.y, attacker: en, src: 'melee' });
       }
     },
@@ -100,7 +103,7 @@ export function armEpic(e) {
   const type = e.def.arms;
   if (!type) return;
   e.epic = rollEpic(type, G.run ? G.run.epics : []);
-  e.rig.setHeld(weaponModel(modelOf({ def: WEAPONS[type], epic: e.epic })));
+  e.rig.setHeld(weaponModel(modelOf({ def: WEAPONS[type], epic: e.epic })), 1.18); e.rig.paint = paintOf(type, WEAPONS[type].range || 2.4, e.epic, true);
 }
 const lootWeapon = (type, p, e) => {
   if (e && e.epic) return { weapon: makeWeapon(type, rand(0.85, 1), e.epic), prize: true, trophy: !Profile.has(type) };

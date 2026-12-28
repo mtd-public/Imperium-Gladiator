@@ -8,7 +8,7 @@
 // ACCENT / RAMP in config.js.
 
 import { THREE, gfx, cam, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir } from './gfx.js';
-import { Blobs, Bits, Marks, Warnings, Arcs, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN, SLIT, SPRAY, GUST } from './sprites.js';
+import { Blobs, Bits, Marks, Warnings, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN, SLIT, SPRAY, GUST } from './sprites.js';
 import { Strokes, initStrokes } from './strokes.js';
 import { ACCENT, RAMP } from '../config.js';
 import { G } from '../state.js';
@@ -143,10 +143,10 @@ export const FX = {
   },
 
   // ---- blade arcs: one stroke of a brush from end to end of the swing ----
-  // o: { dir (1 or -1: which way it runs), dur, opacity, inner (where the stroke begins, a share of the reach), tilt,
-  //      tint (the light of an epic blade), upright (brought down from overhead instead of across) }
+  // o: { dir (1 or -1: which way it runs), dur, inner (where the stroke begins, a share of the reach), tilt, foe,
+  //      pal (the light of an epic blade), rag, upright (brought down from overhead instead of across) }
   slash(x, y, z, ang, radius, arc, o = {}) {
-    return Arcs.add(x, y, z, radius * 1.06, ang, Math.min(arc * 1.12, 6.2), o.dir ?? 1, (o.dur ?? 0.16) * 1.35, o);
+    return Strokes.sweep(x, y, z, ang, radius * 1.04, Math.min(arc * 1.1, 6.2), o.dir ?? 1, { ...o, dur: Math.min(0.09, (o.dur ?? 0.16) * 0.4), pal: o.pal ?? (o.foe ? 'ire' : 'steel'), life: (o.dur ?? 0.16) * 1.25 });
   },
   // ---- the star of a blow that lands ----
   star(x, y, z, size = 0.8, pal = 'white', o = {}) { Blobs.add(STAR, pal, x, y, z, size, o.dur ?? 0.1, { rot: rand(0, TAU), wide: o.points ?? 9, grow: o.grow ?? 1.3 }); },

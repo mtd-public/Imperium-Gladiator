@@ -6,6 +6,8 @@
 // for a few seconds the gladiator can climb on and ride it against everything
 // else in the pit (def.ride drives it; attack = its natural weapon, roll = def.dash).
 
+import { rake, pound } from './strikes.js';
+import { Scars, PIT, CLAWS, TROUGH } from '../world/scars.js';
 import { THREE, gfx, Geo, MAT, disposeTree, glowSprite, ISO_DIR } from '../core/gfx.js';
 import { G } from '../state.js';
 import { ACCENT } from '../config.js';
@@ -73,7 +75,7 @@ function steer(e, dt, mv, speed, turn) {
 function mountStrike(e, rider, range, arc, dmg, o = {}) {
   const reach = range + e.r;
   const hits = hitEnemiesInArc(e.x, e.z, e.facing, reach, arc, riderDmg(rider, dmg), { kb: o.kb ?? 10, src: 'mount', heavy: true, stun: o.stun ?? 0.3, y: e.y, reach: 3 });
-  FX.slash(e.x, e.y + 1.0, e.z, e.facing, reach, arc, { dur: 0.2, dir: o.dir ?? 1 });
+  rake(e, reach, arc, o.dir ?? 1);
   if (hits.length) { Audio.play('heavyHit'); FX.impact(1.3); } else Audio.play('heavySwing');
   return hits;
 }
@@ -325,7 +327,7 @@ function startLeap(e, dist, dmg) {
   const dur = clamp(dist / 18, 0.28, 0.72);
   e.leap = { t: 0, dur, speed: dist / dur, ang: e.facing, hit: new Set(), dmg };
   e.vy = 12 * dur + 1.5; e.grounded = false;        // comes down as the leap ends
-  FX.dust(e.x, e.z, 8, e.y + 0.1, 5);
+  FX.dust(e.x, e.z, 8, e.y + 0.1, 5); for (const q of [-0.3, 0.3]) Scars.add(CLAWS, e.x - Math.cos(e.facing + q) * 0.8, e.z - Math.sin(e.facing + q) * 0.8, e.facing, 0.7, 0.35, 1);
 }
 function tickLeap(e, dt, ridden) {
   const L = e.leap;
@@ -333,7 +335,7 @@ function tickLeap(e, dt, ridden) {
   e.advance(L.speed, dt, L.ang);
   if (ridden) trample(e, L.hit, L.dmg, { kb: 14 });
   else if (!L.hit.size && hurtPlayerCircle(e.x + Math.cos(L.ang) * 0.6, e.z + Math.sin(L.ang) * 0.6, e.r + 0.35, L.dmg, { kb: 13, y: e.y, height: 2, attacker: e, src: 'melee' })) L.hit.add(e);
-  if ((L.t >= L.dur && e.grounded) || L.t > L.dur + 0.5) { e.leap = null; FX.dust(e.x, e.z, 8, e.y + 0.1, 4); Audio.play('land'); }
+  if ((L.t >= L.dur && e.grounded) || L.t > L.dur + 0.5) { e.leap = null; FX.dust(e.x, e.z, 8, e.y + 0.1, 4); Scars.add(TROUGH, e.x, e.z, L.ang, 1.3, 0.8, 1); FX.shake(0.15); Audio.play('land'); }
 }
 function tigerSwipe(e) {
   const reach = 2.2 + e.r;
@@ -343,7 +345,7 @@ function tigerSwipe(e) {
     during(en, dt, k) { if (k > 0.5) en.advance(3.5, dt); },
     strike(en) {
       Audio.play('heavySwing');
-      FX.slash(en.x, en.y + 1.0, en.z, en.facing, reach, 2.0, { dir: en.atk.variant, opacity: 0.7, foe: true });
+      rake(en, reach, 2.0, en.atk.variant);
       hurtPlayerArc(en.x, en.z, en.facing, reach, 2.0, 15 * en.dmgMul, { kb: 9, y: en.y, attacker: en, src: 'melee' });
     },
   });
@@ -361,7 +363,7 @@ function tigerPounce(e, P) {
 }
 
 TYPES.tiger = {
-  id: 'tiger', name: 'Void Tiger', shade: [1.75, 0.95], r: 0.95, mass: 5, height: 1.9, hp: 96, speed: 5.4, credits: 18, mount: true, dash: 'Pounce', kbMul: 0.8,
+  id: 'tiger', trail: 'paw', name: 'Void Tiger', shade: [1.75, 0.95], r: 0.95, mass: 5, height: 1.9, hp: 96, speed: 5.4, credits: 18, mount: true, dash: 'Pounce', kbMul: 0.8,
   build: buildTiger,
   ai(e, dt) {
     e.cd -= dt;
@@ -618,7 +620,7 @@ function sharkBreach(e) {
       en.x = spot.x; en.z = spot.z;
       sharkMode(en, 'air', 9);
       en.depth = 0.85; en.vy = 12.5; en.grounded = false;
-      FX.ring(spot.x, spot.z, 0.5, 3.2, 0.35, { y }); FX.debris(spot.x, y + 0.2, spot.z, 14, [0.2, 0.6]); FX.dust(spot.x, spot.z, 16, y + 0.1, 7);
+      pound(spot.x, spot.z, y, 3.2); FX.debris(spot.x, y + 0.2, spot.z, 8, [0.2, 0.6]);
       FX.shake(0.9); Audio.play('heavyHit'); Audio.play('roar');
       hurtPlayerCircle(spot.x, spot.z, 2.7, 30 * en.dmgMul, { kb: 15, y, height: 2.6, attacker: en, src: 'melee' });
       en.endAttack(0.6);
@@ -637,7 +639,7 @@ function sharkBite(e) {
 
 TYPES.shark = {
   unmoved: true,                    // goes on circling whatever lies on the sand
-  id: 'shark', name: 'Land Shark', shade: [2, 1.05], r: 1.25, mass: 8, height: 1.9, hp: 150, speed: 5.2, credits: 26, mount: true, dash: 'Rush',
+  id: 'shark', trail: 'furrow', name: 'Land Shark', shade: [2, 1.05], r: 1.25, mass: 8, height: 1.9, hp: 150, speed: 5.2, credits: 26, mount: true, dash: 'Rush',
   noHop: true, poise: true, kbMul: 0.5, stunMul: 0.6,
   build: buildShark,
   init(e, o) {
@@ -822,7 +824,7 @@ function animSpider(e, dt) {
       st.u += dt / stepDur;
       const u = Math.min(1, st.u), gy = footY(hx, hz, e);
       L.fx = lerp(st.x, hx, u); L.fz = lerp(st.z, hz, u); L.fy = lerp(st.y, gy, u) + Math.sin(u * PI) * 0.55 * S;
-      if (st.u >= 1) { L.step = null; L.fy = gy; stepping[L.group]--; if (chance(0.2)) FX.dust(L.fx, L.fz, 1, gy + 0.05, 1); }
+      if (st.u >= 1) { L.step = null; L.fy = gy; Scars.add(PIT, L.fx, L.fz, 0, 0.17, 0.17, 1); stepping[L.group]--; if (chance(0.2)) FX.dust(L.fx, L.fz, 1, gy + 0.05, 1); }
     } else if (Math.hypot(L.fx - hx, L.fz - hz) > 0.8 * S && stepping[1 - L.group] === 0) {
       L.step = { u: 0, x: L.fx, y: L.fy, z: L.fz }; stepping[L.group]++;
     }
@@ -959,7 +961,7 @@ TYPES.spider = {
     if (!e.landed) {                          // dropping out of the dark above
       if (!e.grounded) return;
       e.landed = true;
-      FX.dust(e.x, e.z, 12, e.y + 0.1, 5); FX.shake(0.3); Audio.play('land'); Audio.play('hiss');
+      pound(e.x, e.z, e.y, 1.9, { soft: true }); FX.shake(0.3); Audio.play('land'); Audio.play('hiss');
       hurtPlayerCircle(e.x, e.z, 1.7, 12 * e.dmgMul, { y: e.y, height: 2.2, kb: 9, attacker: e, src: 'melee' });
     }
     e.cd -= dt; e.modeT -= dt;

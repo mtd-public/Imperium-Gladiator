@@ -7,7 +7,7 @@
 // is: ink lies behind everything, and the white heart of a fire in front of it all.
 //
 // Instanced meshes, one draw call each: Blobs (they face the camera), Bits (small things that fly), Marks
-// (they lie on the ground), Warnings (where a blow is about to land) and Arcs (blades). fx.js is the way in
+// (they lie on the ground), Warnings (where a blow is about to land). What a blade paints is in strokes.js. fx.js is the way in
 // for the rest of the game.
 
 import { THREE, gfx, tint, dyeAt, FIRES } from './gfx.js';
@@ -570,67 +570,6 @@ export const Warnings = {
   clear() { for (const w of W.list) w.dead = true; this.update(); },
 };
 
-// ---------------------------------------------------------------- Arcs: the path of a blade
-const MAXA = 20, SEG = 26;
-const A = { list: [], set: null };
-const ARC_VERT = /* glsl */`
-attribute vec4 aPos;              // centre, reach
-attribute vec4 aDat;              // direction, width of the arc, which way it runs, age 0..1
-attribute vec4 aExt;              // opacity (below zero: a foe's), seed, inner edge (share of the reach), tilt
-attribute vec4 aTnt;              // a light of its own (black: none), and whether it stands upright
-varying vec2 vU; flat varying vec4 vDat; flat varying vec4 vExt; flat varying float vR; flat varying vec3 vTnt;
-void main() {
-  vU = position.xy; vDat = aDat; vExt = aExt; vR = aPos.w; vTnt = aTnt.rgb;
-  float r = aPos.w * mix(aExt.z, 1.0, position.y), a = aDat.x + aDat.z * (position.x - 0.5) * aDat.y;
-  vec3 p = aPos.xyz + vec3(cos(a) * r, (position.x - 0.5) * aExt.w * r, sin(a) * r);
-  if (aTnt.w > 0.5) {               // a blow brought down: it runs from overhead to the ground in front
-    float b = 0.5 * aDat.y - position.x * aDat.y + 0.35;
-    p = aPos.xyz + vec3(cos(aDat.x) * cos(b) * r, sin(b) * r, sin(aDat.x) * cos(b) * r);
-  }
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-}`;
-const ARC_FRAG = /* glsl */`${HEAD}
-varying vec2 vU; flat varying vec4 vDat; flat varying vec4 vExt; flat varying float vR; flat varying vec3 vTnt;
-void main() {
-  float k = vDat.w, u = vU.x, v = vU.y;
-  float head = min(1.0, 0.3 + k * 3.4), tail = smoothstep(0.2, 1.0, k) * 0.98;            // drawn in a flash, then eaten from behind
-  float s = (u - tail) / max(head - tail, 0.02);
-  if (s < 0.0 || u > head) discard;
-  float n = texture2D(uNoise, vec2(u * vDat.y * 0.1 + vExt.y, v * 0.55)).r, m = texture2D(uNoise, vec2(u * vDat.y * 0.05 + vExt.y * 2.0, v * 1.7)).g;
-  float thick = pow(s, 0.85) * (1.0 - pow(s, 9.0)) * (1.0 - 0.45 * k);                     // a needle behind, broad just behind the edge
-  float inner = 1.0 - thick * 0.95, f = v - inner - (n - 0.5) * 0.3 * (1.0 - s);
-  float hair = ramp(0.62 + 0.3 * s - k * 0.3, m);                                          // hairs of the brush
-  float body = ramp(0.0, f) * max(hair, ramp(0.5, (f + 0.12) / max(thick, 0.05)));
-  float ink = ramp(-0.05 / (vR * (1.0 - vExt.z)), f) * ramp(0.955, v);
-  float a = max(body, ink * 0.9) * abs(vExt.x);
-  if (a < 0.02) discard;
-  vec3 col = vExt.x < 0.0 ? mix(uWarn, uHatch, 0.45) : uWarn;
-  if (dot(vTnt, vec3(1.0)) > 0.0) { col = mix(vTnt, uWarn, ramp(0.62, v - inner * 0.4)); ink *= 0.5; }      // lit along its edge
-  gl_FragColor = vec4(mix(col, uInk, ink), a);
-  #include <colorspace_fragment>
-}`;
-export const Arcs = {
-  add(x, y, z, reach, ang, arc, dir, dur, o = {}) {
-    if (A.list.length >= MAXA) A.list.shift();
-    const a = { x, y, z, r: reach, ang, arc, dir, t: 0, dur, op: (o.opacity ?? 1) * (o.foe ? -1 : 1), seed: seedOf(), inner: o.inner ?? 0.42, tilt: o.tilt ?? 0, c: o.tint === undefined ? null : tint(o.tint), up: o.upright ? 1 : 0 };
-    A.list.push(a);
-    return a;
-  },
-  update(dt) {
-    const l = A.list, [p, d, e, n] = A.set.a;
-    for (let i = l.length - 1; i >= 0; i--) if ((l[i].t += dt) >= l[i].dur) l.splice(i, 1);
-    l.forEach((s, i) => {
-      const q = i * 4;
-      p[q] = s.x; p[q + 1] = s.y; p[q + 2] = s.z; p[q + 3] = s.r;
-      d[q] = s.ang; d[q + 1] = s.arc; d[q + 2] = s.dir; d[q + 3] = s.t / s.dur;
-      e[q] = s.op; e[q + 1] = s.seed; e[q + 2] = s.inner; e[q + 3] = s.tilt;
-      n[q] = s.c ? s.c.r : 0; n[q + 1] = s.c ? s.c.g : 0; n[q + 2] = s.c ? s.c.b : 0; n[q + 3] = s.up;
-    });
-    A.set.send(l.length);
-  },
-  clear() { A.list.length = 0; A.set.send(0); },
-};
-
 // ---------------------------------------------------------------- Lights: what fire throws on the set
 // The toon materials read these (firelit() in gfx.js). Only the few that matter most are lit at once.
 const lights = [];
@@ -714,14 +653,11 @@ export function initSprites() {
   U.uPal.value = Object.values(PALS).flat().map(() => new THREE.Vector3());
   mixPalettes(); gfx.onMood.push(mixPalettes);
   U.uInvDepth.value = 1 / (gfx.camera.far - gfx.camera.near);
-  const strip = [], ix = [];
-  for (let i = 0; i <= SEG; i++) { strip.push(i / SEG, 0, 0, i / SEG, 1, 0); if (i < SEG) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   M.set = instanced(MAXM, ['aPos', 'aDat', 'aCol'], SQUARE, MARK_VERT, MARK_FRAG, OVERLAY, 1.2);
   B.set = instanced(MAXB + ONCE, ['aPos', 'aDat', 'aExt'], SQUARE, BLOB_VERT, BLOB_FRAG, OPAQUE, 3);
   P.set = instanced(MAXP, ['aPos', 'aDir', 'aCol'], SQUARE, BIT_VERT, BIT_FRAG, OPAQUE, 3);
   W.set = instanced(MAXW, ['aPos', 'aDat', 'aExt'], SQUARE, WARN_VERT, WARN_FRAG, OVERLAY, 2.5);
-  A.set = instanced(MAXA, ['aPos', 'aDat', 'aExt', 'aTnt'], [strip, ix], ARC_VERT, ARC_FRAG, OVERLAY, 6);
-  for (const q of [M, B, P, W, A]) gfx.scene.add(q.set.mesh);
+  for (const q of [M, B, P, W]) gfx.scene.add(q.set.mesh);
 }
 // While the game is held (dt 0), so is the picture.
 let clock = 0;
@@ -731,8 +667,8 @@ export function updateSprites(dt, x, z, view) {
   U.uTime.value = Pixels.on ? Math.floor(clock * BEAT) / BEAT : clock;
   U.uDim.value = 0.2 + 0.8 * gfx.dim;
   Lights.update(dt, x, z, view);
-  if (dt > 0) { Bits.update(dt); Blobs.update(dt); Marks.update(); Warnings.update(); Arcs.update(dt); } else once.length = 0;
+  if (dt > 0) { Bits.update(dt); Blobs.update(dt); Marks.update(); Warnings.update(); } else once.length = 0;
 }
-export function clearSprites() { Blobs.clear(); Bits.clear(); Marks.clear(); Warnings.clear(); Arcs.clear(); Lights.clear(); }
+export function clearSprites() { Blobs.clear(); Bits.clear(); Marks.clear(); Warnings.clear(); Lights.clear(); }
 // what flies is also drawn on this layer of the scene
 export function spritesOnLayer(layer) { B.set.mesh.layers.enable(layer); P.set.mesh.layers.enable(layer); }

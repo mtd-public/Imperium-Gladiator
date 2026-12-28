@@ -2,7 +2,7 @@
 // short of death: large beasts are dazed (and can be mounted), rivals go down on one knee. Either can be
 // executed (execute.js). Types live in gladiators.js, beasts.js and bosses.js and register themselves in TYPES.
 
-import { mark, spill } from './strikes.js';
+import { mark, spill, track, pound } from './strikes.js';
 import { THREE, gfx, Geo, MAT, disposeTree, inPicture } from '../core/gfx.js';
 import { G } from '../state.js';
 import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
@@ -19,6 +19,7 @@ export const TYPES = {};
 const GRAV = 24;
 const BY_HAND = new Set(['melee', 'plunge', 'slide']);
 
+const _g = new THREE.Vector3();
 export class Enemy {
   constructor(def, x, z, o = {}) {
     this.def = def; this.type = def.id;
@@ -298,7 +299,7 @@ export class Enemy {
       return;
     }
     const px = this.x, pz = this.z;
-    this.seen = inPicture(px, this.y, pz);
+    track(this, dt); this.seen = inPicture(px, this.y, pz);
     if (this.entering) {
       const g = this.entering, dx = g.x - this.x, dz = g.z - this.z, d = Math.hypot(dx, dz);
       this.facing = Math.atan2(dz, dx);
@@ -343,6 +344,7 @@ export class Enemy {
     if (!a.struck) {
       if (a.track) { const P = this.toPlayer(); this.face(P.ang, a.track, dt); }
       if (a.during) a.during(this, dt, a.t / a.windup);
+      if (!a.told && a.t > a.windup - 0.2) { a.told = true; this.glint(); }
       if (a.t >= a.windup) {
         a.struck = true;
         if (a.tele) a.tele.cancel();
@@ -352,6 +354,17 @@ export class Enemy {
       if (a.after) a.after(this, dt, (a.t - a.windup) / a.recover);
       if (a.t >= a.windup + a.recover) this.endAttack(a.cd ?? 1);
     }
+  }
+
+  // Light runs along the edge an instant before the blow: the moment to roll, or to swing back
+  glint() {
+    if (this.seen === false) return;
+    const h = this.rig && this.rig.held;
+    if (h) { h.updateWorldMatrix(true, false); _g.set(0, 0, 0.75).applyMatrix4(h.matrixWorld); }
+    else { const k = this.r * 0.9; _g.set(this.x + Math.cos(this.facing) * k, this.y + this.height * 0.72, this.z + Math.sin(this.facing) * k); }
+    const s = 0.55 + 0.3 * Math.min(2.4, this.r);
+    FX.star(_g.x, _g.y, _g.z, s, 'white', { points: 4, dur: 0.16, grow: 1.5 });
+    if (this.rig) this.rig.squash = Math.min(this.rig.squash, -0.07);
   }
 
   // The gladiator is down: step back from the body, then let the crowd see who did it.

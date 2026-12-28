@@ -18,35 +18,37 @@ const PI = Math.PI;
 
 // skin/armor/trim/leather/cloth/dark are greys, and `dye` says what they are made of (see W in buildModel). `glow` is a white
 // self-lit grey (eyes, slits), `glowC` an accent colour for the same. bulk: muscle. The rest pick the kit.
-// The gladiator is warm and light; these are cold and dark, dead-pale skin and black plate with a thin bright edge, so that nobody has to
-// look twice. The free fighters each keep to a cloth of their own; what the Imperium made is husk, bone and aubergine.
-// Every trade has its own cloth, and none of it as dark as the shade it steps out of: blue for the sword, red for the axe,
-// grey for the knives, white for the spears, violet for the guns, rust for the fire, brown for the fists.
+// Drawn for a camera that looks down from far off: big heads, hands and boots, wide shoulders, short legs, and one loud colour
+// to a trade that nobody else wears, so that a glance across the pit is enough. Blue for the sword, red for the axe, lime for the
+// knives, white and coral for the spears, violet for the guns, orange for the fire, bare slate skin and saffron for the fists.
+// The gladiator alone is warm skin and turquoise.
 export const LOOKS = {
-  // the chaser, behind a round shield: black iron edged with old brass
-  swordsman: { skin: 0.46, armor: 0.23, trim: 0.7, leather: 0.13, cloth: 0.4, dark: 0.05, helm: 'visor', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.06, glow: 2.4,
-    dye: { sk: 'pallor', cl: 'indigo' } },
-  axeman: { skin: 0.5, armor: 0.18, trim: 0.64, leather: 0.13, cloth: 0.27, dark: 0.05, helm: 'slab', pauldron: 'L', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'cloth', bulk: 1.3, gut: 1, glow: 2.2,
+  // the chaser, behind a round shield: blue iron edged with brass, a tall blue comb over the helm
+  swordsman: { skin: 0.46, armor: 0.36, trim: 0.78, leather: 0.17, cloth: 0.44, dark: 0.05, helm: 'visor', pauldron: 'both', chest: 'plate', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.2, glow: 2.4,
+    dye: { sk: 'pallor', cl: 'cobalt', pl: 'cobalt' } },
+  // the headsman: a barrel of a body, and no face
+  axeman: { skin: 0.52, armor: 0.3, trim: 0.74, leather: 0.16, cloth: 0.36, dark: 0.05, helm: 'slab', pauldron: 'L', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'cloth', bulk: 1.62, gut: 1.2, glow: 2.2, hands: 1.15,
     dye: { sk: 'pallor', cl: 'crimson', tr: 'chalk' } },
-  duelist: { skin: 0.46, armor: 0.17, trim: 0.72, leather: 0.11, cloth: 0.3, dark: 0.05, helm: 'veil', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.84, glow: 2.6, scarf: [0.78, 0.5],
-    dye: { sk: 'pallor', cl: 'iron', tr: 'iron', sf: 'chalk' } },
-  spearman: { skin: 0.5, armor: 0.27, trim: 0.74, leather: 0.13, cloth: 0.8, dark: 0.05, helm: 'crest', plume: 0.86, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 0.97, quiver: true,
-    dye: { sk: 'pallor', tr: 'chalk', cl: 'chalk', pl: 'chalk' } },
-  gunner: { skin: 0.44, armor: 0.27, trim: 0.66, leather: 0.11, cloth: 0.38, dark: 0.05, helm: 'husk', pauldron: 'R', chest: 'vest', skirt: 'coat', greaves: 'none', legs: 'wraps', bulk: 1, glowC: ACCENT.foe.core, pack: true,   // eyes lit in the colour of their shots
+  // knives, thin and quick, two long ends of cloth streaming behind
+  duelist: { skin: 0.46, armor: 0.2, trim: 0.76, leather: 0.13, cloth: 0.34, dark: 0.05, helm: 'veil', pauldron: 'none', chest: 'wraps', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 0.86, glow: 2.6, scarf: [0.62, 0.4], tails: 2,
+    dye: { sk: 'pallor', cl: 'venom', tr: 'iron', sf: 'venom' } },
+  spearman: { skin: 0.5, armor: 0.34, trim: 0.8, leather: 0.17, cloth: 0.84, dark: 0.05, helm: 'crest', plume: 0.5, pauldron: 'L', chest: 'harness', skirt: 'pteruges', greaves: 'L', legs: 'bare', bulk: 1.05, quiver: true, crest: 1.35, hem: 'coral',
+    dye: { sk: 'pallor', tr: 'chalk', cl: 'chalk', pl: 'coral', lg: 'pallor' } },
+  gunner: { skin: 0.44, armor: 0.36, trim: 0.76, leather: 0.14, cloth: 0.4, dark: 0.05, helm: 'husk', pauldron: 'R', chest: 'vest', skirt: 'coat', greaves: 'none', legs: 'wraps', bulk: 1.05, glowC: ACCENT.foe.core, pack: true,   // eyes lit in the colour of their bolts
     dye: { sk: 'pallor', ar: 'husk', tr: 'chalk', cl: 'tyrian', dk: 'husk' } },
   // a walking wall behind a bolt gun
-  breacher: { skin: 0.4, armor: 0.27, trim: 0.7, leather: 0.1, cloth: 0.36, dark: 0.05, helm: 'husk', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.3, glowC: ACCENT.foe.core, pack: true,
+  breacher: { skin: 0.4, armor: 0.36, trim: 0.8, leather: 0.13, cloth: 0.38, dark: 0.05, helm: 'husk', pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.6, glowC: ACCENT.foe.core, pack: true, hands: 1.12,
     dye: { sk: 'pallor', ar: 'husk', tr: 'chalk', cl: 'tyrian', dk: 'husk' } },
   // an arsonist in a smelter's mask, a pilot flame burning at their ear
-  firebrand: { skin: 0.42, armor: 0.24, trim: 0.62, leather: 0.17, cloth: 0.33, dark: 0.05, helm: 'pilot', pauldron: 'none', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'wraps', bulk: 0.94, glowC: ACCENT.fire.core, scarf: true, satchel: true,
-    dye: { sk: 'pallor', cl: 'rust', ar: 'rust' } },
-  // fists and nothing else: a shaven head bolted into an iron muzzle, studded wraps on the knuckles
-  brawler: { skin: 0.52, armor: 0.2, trim: 0.66, leather: 0.15, cloth: 0.31, dark: 0.05, helm: 'muzzle', pauldron: 'none', chest: 'bare', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 1.26, glow: 2.6, cestus: true,
-    dye: { sk: 'pallor', cl: 'husk', tr: 'iron' } },
+  firebrand: { skin: 0.42, armor: 0.3, trim: 0.7, leather: 0.2, cloth: 0.42, dark: 0.05, helm: 'pilot', pauldron: 'none', chest: 'straps', skirt: 'rags', greaves: 'none', legs: 'wraps', bulk: 1.02, glowC: ACCENT.fire.core, scarf: true, satchel: true, headSize: 1.42,
+    dye: { sk: 'pallor', cl: 'cinder', ar: 'iron' } },
+  // fists and nothing else: a shaven head bolted into an iron muzzle, bone studs on the knuckles
+  brawler: { skin: 0.5, armor: 0.26, trim: 0.74, leather: 0.2, cloth: 0.56, dark: 0.05, helm: 'muzzle', pauldron: 'none', chest: 'bare', skirt: 'sash', greaves: 'none', legs: 'wraps', bulk: 1.66, glow: 2.6, cestus: true, hands: 1.35, headSize: 1.12,
+    dye: { sk: 'slab', cl: 'saffron', le: 'saffron', tr: 'iron' } },
   // painted with red earth, a long red cloth at the neck: on the Widow's pale bones they are the one thing that is warm
-  rider: { skin: 0.36, armor: 0.2, trim: 0.86, leather: 0.12, cloth: 0.38, dark: 0.05, helm: 'skull', pauldron: 'none', chest: 'bones', skirt: 'loin', greaves: 'none', legs: 'bare', bulk: 0.9, scarf: [0.44, 0.34],
+  rider: { skin: 0.42, armor: 0.24, trim: 0.9, leather: 0.15, cloth: 0.42, dark: 0.05, helm: 'skull', pauldron: 'none', chest: 'bones', skirt: 'loin', greaves: 'none', legs: 'bare', bulk: 0.98, scarf: [0.5, 0.38],
     dye: { sk: 'rust', cl: 'crimson', tr: 'chalk' } },
-  champion: { skin: 0.4, armor: 0.26, trim: 0.8, leather: 0.1, cloth: 0.35, dark: 0.05, helm: 'cowl', headSize: 1.2, glowC: 0xb9c4ff, pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.42, cape: 'tatters', spikes: true,        // the light in his eyes is that of the Eye he serves
+  champion: { skin: 0.4, armor: 0.32, trim: 0.84, leather: 0.12, cloth: 0.37, dark: 0.05, helm: 'cowl', headSize: 1.3, glowC: 0xb9c4ff, pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.7, cape: 'tatters', spikes: true, hands: 1.1, legs_k: 1.04,
     dye: { sk: 'pallor', cl: 'tyrian' } },
 };
 
@@ -98,9 +100,8 @@ function buildModel(L) {
     return names.map((n) => I[n]);
   };
 
-  // The figure is modelled to life and then stretched: the camera looks down on the pit and
-  // squashes everything that stands, so the legs are drawn long and the frame a little narrow.
-  const KL = L.legs_k ?? 1.17, KU = L.body_k ?? 1.05, KX = L.slim ?? 0.97;
+  // The figure is modelled to life and then drawn broader: see LOOKS.
+  const KL = L.legs_k ?? 0.98, KU = L.body_k ?? 1.04, KX = L.slim ?? 1.12;
   const ry = (y) => (y <= HIP ? y * KL : HIP * KL + (y - HIP) * KU);
   const rigid = [];                              // [from, to, origin]: parts that move with the stretch but keep their own shape
   const g = new Geo({ ink: L.ink ?? 0.021, smooth: true, skin: true });
@@ -203,7 +204,7 @@ function buildModel(L) {
     // the fist: fingers wrapped around a grip that runs along Z
     const h0 = g.P.length / 3;
     g.on(H, wr, () => {
-      const hs = 1.1 * (0.8 + 0.2 * b), gv = L.gauntlet ? AR : SK;
+      const hs = 1.42 * (0.8 + 0.2 * b) * (L.hands ?? 1), gv = L.gauntlet ? AR : SK;
       g.sph(0.056 * hs, 8, 6, { p: [0, -0.06, 0.01], s: [0.8, 1.0, 1.0], v: gv , dye: gv === SK ? W.sk : W.ar});
       g.box(0.03 * hs, 0.072 * hs, 0.088 * hs, { p: [s * 0.034 * hs, -0.064, 0.012], v: gv === SK ? SK * 0.92 : AR, dye: gv === SK ? W.sk : W.ar, sm: false });      // knuckles
       g.seg([-s * 0.022, -0.028, 0.042], [-s * 0.012, -0.076, 0.062], 0.02 * hs, 0.016 * hs, 5, { v: gv , dye: gv === SK ? W.sk : W.ar});                              // thumb
@@ -269,13 +270,13 @@ function buildModel(L) {
     // the foot: a boot along +Z, toes turned a little out
     const bootV = L.boot ?? (L.legs === 'bare' ? LE * 1.25 : LE * 1.5);
     g.on(Fo, an, () => {
-      g.at([0, 0, 0], [0, s * 0.1, 0], () => {
+      g.at([0, 0.012, 0], [0, s * 0.16, 0], () => {
         g.loft([[0, -0.032, -0.062, 0.042, 1, 0.92], [0, -0.03, -0.01, 0.052, 1, 0.95], [0, -0.04, 0.08, 0.05, 0.86, 1.08], [0, -0.05, 0.16, 0.04, 0.72, 1.1], [0, -0.056, 0.212, 0.024, 0.7, 1.0]],
           { n: 9, sides: 8, v: bootV, dye: W.bt, capA: true, capB: true });
         g.box(0.105 * lm, 0.024, 0.285, { p: [0, -0.073, 0.072], v: DK, dye: W.dk, sm: false });                                     // sole
         g.cyl(0.05 * lm, 0.047 * lm, 0.07, 8, { p: [0, 0.03, 0], v: bootV , dye: W.bt});                                                // cuff
         if (L.legs === 'bare') for (let k = 0; k < 2; k++) g.torus(0.047, 0.008, 4, 8, { p: [0, -0.035, 0.03 + k * 0.07], r: [0.15, 0, 0], s: [1, 0.86, 1], v: DK, dye: W.dk, ink: 0 });   // sandal straps
-      });
+      }, 1.24);
     });
     // greaves: a shin plate with a ridge and a flared knee cop
     if (L.greaves === 'both' || L.greaves === S) {
@@ -311,7 +312,7 @@ function buildModel(L) {
     for (let k = 0; k < n; k++) {
       const th = ((k + 0.5) / n) * PI * 2 - PI;
       if (Math.abs(th) < 0.42 || Math.abs(th) > PI - 0.3) continue;       // the loincloth hangs front and back
-      hang(th, k % 2 ? 0.2 : 0.235, 0.062, k % 2 ? LE * 1.5 : LE, { tip: TR, dye: W.le });
+      hang(th, k % 2 ? 0.22 : 0.26, 0.068, L.hem ? (k % 2 ? 0.56 : 0.42) : k % 2 ? LE * 1.5 : LE, { tip: TR, dye: L.hem || W.le });
     }
   } else if (L.skirt === 'tassets') {
     for (const th of [-0.78, 0.78, -1.75, 1.75, -2.65, 2.65]) hang(th, Math.abs(th) < 1 ? 0.25 : 0.2, 0.125, AR, { thick: 0.026, flare: 0.16, tip: TR, w: 0.5, dye: W.ar });
@@ -444,7 +445,7 @@ function buildModel(L) {
   }
 
   // ---- the head ----
-  const hs = L.headSize ?? (1.06 - 0.07 * (b - 1));
+  const hs = L.headSize ?? (1.34 - 0.1 * (b - 1));
   const HB = B.head;
   g.on(I.head, HB, () => g.at([0, 0, 0], null, () => {
     const plain = L.helm !== 'skull' && L.helm !== 'cowl' && L.helm !== 'visor' && L.helm !== 'husk' && L.helm !== 'slab';
@@ -477,9 +478,9 @@ function buildModel(L) {
         for (const s of [-1, 1]) g.box(0.044, 0.013, 0.014, eye({ p: [s * 0.043, 0.112, 0.136], sm: false }));
         g.sweep([[-0.12, 0.06, 0.03], [-0.07, 0.036, 0.11], [0, 0.026, 0.135], [0.07, 0.036, 0.11], [0.12, 0.06, 0.03]], 0.034, { sides: 6, v: AR * 1.2, dye: W.ar, gloss: 1 });              // a guard over the jaw
         g.cyl(0.15, 0.235, 0.075, 14, { p: [0, 0.055, -0.045], s: [0.94, 1, 1.0], v: [AR * 0.8, AR * 1.4], dye: W.ar, gloss: 1 });
-        const D = new THREE.Shape(), r = 0.24; D.moveTo(0.13, 0); D.absarc(-0.03, 0, r, 0.12, PI * 1.08, false); D.lineTo(-0.1, 0); D.absarc(-0.03, 0, 0.11, PI, 0, true);
+        const D = new THREE.Shape(), r = 0.24 * (L.crest ?? 1); D.moveTo(0.13, 0); D.absarc(-0.03, 0, r, 0.12, PI * 1.08, false); D.lineTo(-0.1, 0); D.absarc(-0.03, 0, 0.11, PI, 0, true);
         g.extrude(D, 0.03, { p: [0.015, 0.17, 0], r: [0, -PI / 2, 0], v: pl, dye: W.pl, sm: false });
-        for (let k = 0; k < 6; k++) { const a = 0.32 + k * 0.5, c = Math.cos(a), q = Math.sin(a); g.seg([0, 0.17 + q * 0.12, -0.03 + c * 0.12], [0, 0.17 + q * 0.235, -0.03 + c * 0.235], 0.0215, 0.018, 4, { v: pl * 0.62, dye: W.pl, ink: 0 }); }      // its ribs
+        for (let k = 0; k < 6; k++) { const a = 0.32 + k * 0.5, c = Math.cos(a), q = Math.sin(a); g.seg([0, 0.17 + q * 0.12, -0.03 + c * 0.12], [0, 0.17 + q * r * 0.98, -0.03 + c * r * 0.98], 0.0215, 0.018, 4, { v: pl * 0.62, dye: W.pl, ink: 0 }); }      // its ribs
         break;
       }
       case 'visor': {           // a chaser's helm: a long smooth egg of iron, one slit from ear to ear, a low blade over the crown
@@ -488,7 +489,7 @@ function buildModel(L) {
         g.sweep([[-0.118, 0.15, 0.02], [-0.085, 0.152, 0.1], [0, 0.152, 0.148], [0.085, 0.152, 0.1], [0.118, 0.15, 0.02]], 0.024, { sides: 5, v: 0.03, ink: 0 });
         g.sweep([[-0.108, 0.152, 0.055], [-0.07, 0.153, 0.126], [0, 0.153, 0.163], [0.07, 0.153, 0.126], [0.108, 0.152, 0.055]], 0.0115, eye({ sides: 4 }));
         for (let k = 0; k < 4; k++) g.box(0.055 - k * 0.006, 0.008, 0.02, { p: [0, 0.098 - k * 0.02, 0.166 - k * 0.012], v: DK, dye: W.dk, sm: false, ink: 0 });                             // breaths
-        g.sweep([[0, 0.232, 0.11], [0, 0.288, 0.03], [0, 0.312, -0.07], [0, 0.306, -0.17], [0, 0.268, -0.27], [0, 0.225, -0.34]], 1, { sides: 4, phase: 0.5, up: [1, 0, 0], flat: (t) => [(0.022 + 0.03 * Math.sin(PI * t)) * 1.42, 0.014], v: [TR * 0.8, TR * 1.15], dye: 'brass', gloss: 1, sm: false, ink: 0.7 });
+        g.sweep([[0, 0.232, 0.11], [0, 0.288, 0.03], [0, 0.312, -0.07], [0, 0.306, -0.17], [0, 0.268, -0.27], [0, 0.225, -0.34]], 1, { sides: 4, phase: 0.5, up: [1, 0, 0], flat: (t) => [(0.022 + 0.03 * Math.sin(PI * t)) * 1.42, 0.014], v: [0.36, 0.52], dye: W.pl, gloss: 1, sm: false, ink: 0.7 });
         for (const s of [-1, 1]) g.cyl(0.04, 0.04, 0.03, 9, { p: [s * 0.128, 0.142, -0.03], r: [0, 0, PI / 2], v: TR, dye: 'brass', gloss: 1, ink: 0.6 });
         break;
       }
@@ -606,9 +607,14 @@ function buildModel(L) {
     const pts = [hp(0, 0.262, -0.118), hp(0, 0.3, -0.165), hp(0, 0.285, -0.225), hp(0, 0.215, -0.262), hp(0, 0.14, -0.262)];
     tail('hair', pts, (t) => 0.042 * (1 - t * 0.85) * (0.6 + 0.6 * Math.sin(PI * Math.min(1, t + 0.25))) + 0.004, HR, W.hr, { stiff: 40, damp: 5.5, drag: 0.12, lag: 0.13, minX: -0.3, maxX: 1.3, minZ: -0.8, maxZ: 0.8 }, { bones: 2, up: [1, 0, 0] });
   }
-  if (L.scarf) {
-    const pts = [hp(-0.07, 0.03, -0.09), hp(-0.1, -0.02, -0.2), hp(-0.12, -0.1, -0.33), hp(-0.12, -0.2, -0.45), hp(-0.1, -0.31, -0.55), hp(-0.08, -0.4, -0.6)];
-    tail('scarf', pts, (t) => 0.05 * (1 - t * 0.6), L.scarf === true ? [CL * 2.2, CL * 1.5] : L.scarf, W.sf, { stiff: 26, damp: 4.5, drag: 0.14, lag: 0.16, minX: -0.6, maxX: 1.2, minZ: -0.9, maxZ: 0.9 }, { parent: 'chest', bones: 3, flat: [0.22, 1], up: [0, 1, 0.4], sides: 4 });
+  if (L.sash) {              // a long end of cloth from the knot at the hip, that writes every turn in the air behind
+    const o = surf(1.0, PI - 0.75, 0.03), pts = [o, [o[0] - 0.01, o[1] - 0.08, o[2] - 0.12], [o[0] - 0.02, o[1] - 0.19, o[2] - 0.26], [o[0] - 0.02, o[1] - 0.32, o[2] - 0.38], [o[0] - 0.01, o[1] - 0.46, o[2] - 0.48]];
+    g.sph(0.05, 7, 5, { p: o, s: [1, 0.8, 0.8], v: CL, dye: W.cl, bone: I.pelvis });
+    tail('sash', pts, (t) => 0.062 * (1 - t * 0.45), [CL, CL * 0.75], W.cl, { stiff: 22, damp: 4, drag: 0.16, lag: 0.17, minX: -0.5, maxX: 1.3, minZ: -1, maxZ: 1 }, { parent: 'pelvis', bones: 3, flat: [0.2, 1], up: [0, 1, 0.4], sides: 4 });
+  }
+  if (L.scarf) for (let k = 0; k < (L.tails || 1); k++) {
+    const q = k ? -1.1 : 1, far = L.tails ? 1.35 : 1.1, pts = [hp(-0.07 * q, 0.03, -0.09), hp(-0.1 * q, -0.02, -0.2 * far), hp(-0.12 * q, -0.1, -0.33 * far), hp(-0.12 * q, -0.2, -0.45 * far), hp(-0.1 * q, -0.31, -0.55 * far), hp(-0.08 * q, -0.4, -0.6 * far)];
+    tail('scarf' + (k || ''), pts, (t) => 0.05 * (1 - t * 0.6), L.scarf === true ? [CL * 2.2, CL * 1.5] : L.scarf, W.sf, { stiff: 26, damp: 4.5, drag: 0.14, lag: 0.16, minX: -0.6, maxX: 1.2, minZ: -0.9, maxZ: 0.9 }, { parent: 'chest', bones: 3, flat: [0.22, 1], up: [0, 1, 0.4], sides: 4 });
   }
 
   g.warp((x, y, z, i, o) => { o[0] = x * KX; o[1] = ry(y); o[2] = z * KX; });
@@ -658,8 +664,9 @@ export function makeHumanoid(lookName, scale = 1) {
     // What its weapon paints in the air: { pal, rag, twin, to (metres from the hand), life }, or null for nothing (core/strokes.js).
     paint: null, stroke: null,
     squash: 0,                 // below zero pressed flat, above it drawn out: a push that springs back by itself
-    setHeld(m) {
+    setHeld(m, big = 1) {
       if (rig.held) hand.remove(rig.held);
+      rig.big = big; if (m) m.scale.setScalar(big);
       rig.held = m;
       if (m) hand.add(m);
       rig.anim.carry = (m && m.userData.carry) || 'blade';        // how the thing is carried at rest: blade, pole, gun or heavy
@@ -680,7 +687,7 @@ export function makeHumanoid(lookName, scale = 1) {
       const c = cur, breath = Math.sin(a.t * 1.9) * 0.014;
       const Q = rig.squash; rig.squash = damp(Q, 0, 13, dt); sc.scale.set(scale * (1 - Q * 0.45), scale * (1 + Q), scale * (1 - Q * 0.45));
       const cutting = !!busy && a.u >= busy[0] && a.u <= busy[1];
-      if (rig.held) { const L = busy ? 1 + (busy[2] || 0) * Math.sin(clamp01((a.u - busy[0]) / (busy[1] - busy[0])) * PI) : 1; rig.held.scale.set(1, 1, L); }      // the smear: a blade at full speed is longer than it is
+      if (rig.held) { const L = busy ? 1 + (busy[2] || 0) * Math.sin(clamp01((a.u - busy[0]) / (busy[1] - busy[0])) * PI) : 1; rig.held.scale.set(rig.big, rig.big, rig.big * L); }      // the smear: a blade at full speed is longer than it is
       J.pelvis.position.y = c.hy;
       J.pelvis.rotation.set(c.pelX, c.pelY, c.pelZ);
       tumble.rotation.x = c.tumX; tumble.position.y = M.hip + c.tumY;

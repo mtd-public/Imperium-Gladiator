@@ -112,7 +112,7 @@ const BUILDERS = {
   shield(g) { // worn on the forearm, face along +X
     g.dye = 'brass';
     g.cyl(0.43, 0.43, 0.05, 12, { r: [0, 0, Math.PI / 2], s: [1, 1, 1], v: 0.6 });                      // the rim
-    g.cyl(0.37, 0.39, 0.04, 12, { p: [0.03, 0, 0], r: [0, 0, -Math.PI / 2], v: 0.24, ink: 0, dye: 'indigo' });       // the dished face, with rings let into it, one inside the other
+    g.cyl(0.37, 0.39, 0.04, 12, { p: [0.03, 0, 0], r: [0, 0, -Math.PI / 2], v: 0.36, ink: 0, dye: 'cobalt' });       // the dished face, with rings let into it, one inside the other
     for (const [r, w, v] of [[0.32, 0.017, 0.8], [0.235, 0.013, 0.62]]) g.torus(r, w, 4, 20, { p: [0.054, 0, 0], r: [0, Math.PI / 2, 0], v, ink: 0, dye: 'bone' });
     for (let k = 0; k < 8; k++) { const a = (k + 0.5) * Math.PI / 4, c = Math.cos(a), q = Math.sin(a); g.seg([0.056, c * 0.13, q * 0.13], [0.056, c * 0.22, q * 0.22], 0.014, 0.014, 4, { v: 0.7, ink: 0, dye: 'brass' }); }
     g.sph(0.12, 7, 5, { p: [0.05, 0, 0], s: [0.8, 1, 1], v: 0.85 });                                    // the boss

@@ -6,7 +6,7 @@
 import { FX } from '../core/fx.js';
 import { rumble } from '../core/input.js';
 import { Terrain } from '../world/terrain.js';
-import { Scars, GROOVE, SWEEP, CRATER, CRACKS, SOOT, GORE, TROUGH, PRINT } from '../world/scars.js';
+import { Scars, GROOVE, SWEEP, CRATER, CRACKS, SOOT, GORE, TROUGH, PRINT, PAW, CLAWS } from '../world/scars.js';
 import { Shards } from '../world/props.js';
 import { rand, TAU } from '../core/util.js';
 
@@ -110,6 +110,45 @@ function slam(type, M, b) {
   for (let i = 0, n = Math.round(9 * k); i < n; i++) { const a = (i / n) * TAU + rand(-0.25, 0.25), q = rand(0.8, 1.15); FX.smoke(X + Math.cos(a) * 0.9 * k, y + 0.12, Z + Math.sin(a) * 0.9 * k, 0.25 * k * q, rand(0.3, 0.5), { pal: 'dust', vx: Math.cos(a) * 8.5 * k * q, vz: Math.sin(a) * 8.5 * k * q, vy: rand(0.3, 1.4), drag: 5, rise: 0.6, h: 0.2 }); }
   FX.spray(X, y + 0.35, Z, 2.1 * k, 'white', { n: 15, dur: 0.17 });
   FX.shake(axe ? 0.75 : 0.4); FX.kick(b.f, axe ? 0.4 : 0.25); if (axe) rumble(0.5, 0.8, 130);
+}
+
+// ---- the others ----
+// Something heavy comes down at (x, z): a maul, a beast out of the air, a worm out of the ground. r: how wide it is felt
+export function pound(x, z, y, r, o = {}) {
+  const k = r / 2.6, a = rand(0, TAU);
+  if (onGround(x, z, y)) {
+    Scars.add(CRATER, x, z, a, r * 0.62, r * 0.62, 1); Scars.add(CRACKS, x, z, a, r * 1.05, r * 1.05, 1);
+    Shards.throw('rock', x, y + 0.15, z, Math.round(8 * k + 4), { spread: 3.1, speed: 5 + 2 * k, up: 7 + 2 * k, size: 0.55 + 0.25 * k });
+  }
+  FX.ring(x, z, 0.4, r, 0.28, { y });
+  for (let i = 0, n = Math.round(9 * Math.min(1.8, k)) + 2; i < n; i++) { const b = (i / n) * TAU + rand(-0.25, 0.25), q = rand(0.8, 1.2); FX.smoke(x + Math.cos(b) * r * 0.35, y + 0.15, z + Math.sin(b) * r * 0.35, 0.3 * Math.sqrt(k) * q, rand(0.34, 0.6), { pal: 'dust', vx: Math.cos(b) * 3.6 * r * q, vz: Math.sin(b) * 3.6 * r * q, vy: rand(0.3, 1.8), drag: 5, rise: 0.6, h: 0.25 }); }
+  if (!o.soft) FX.spray(x, y + 0.4, z, r * 0.95, o.pal || 'white', { n: 17, dur: 0.18 });
+}
+// A blow of an enemy's: the paint of its weapon in the colour of the enemy, and the same wounds in the ground as anyone's.
+export function foeSwing(e, anim, reach, arc, dir) {
+  const type = e.def.arms || (anim === 'punch' || anim === 'kick' ? 'fists' : e.boss || e.def.poise ? 'axe' : 'sword');
+  swing(HANDS[type] ? type : 'sword', { anim, arc, upright: false }, { x: e.x, z: e.z, y: e.y, f: e.facing, range: reach, dir, pal: 'ire' });
+}
+// Three claws, one after another through the same air
+export function rake(e, reach, arc, dir) {
+  for (let i = 0; i < 3; i++) FX.slash(e.x, e.y + 0.75 + i * 0.32, e.z, e.facing, reach * (1 - i * 0.1), arc, { dir, foe: !e.tamed, dur: 0.17 + i * 0.02, inner: 0.74, tilt: -0.35, rag: 0.4 });
+  const c = Math.cos(e.facing), s = Math.sin(e.facing), x = e.x + c * reach * 0.72, z = e.z + s * reach * 0.72;
+  if (onGround(x, z, e.y)) Scars.add(CLAWS, x, z, e.facing + (Math.PI / 2) * dir, 0.95, 0.5, 1);
+  kickUp(x, z, e.y, e.facing + 1.1 * dir, 4, 5, 0.22);
+}
+// Whoever walks leaves a trail: soles, pads, or the long furrow of something that swims in the ground.
+export function track(e, dt) {
+  if (!e.grounded || !dt || e.def.trail === null) return;
+  const dx = e.x - (e.tx ?? e.x), dz = e.z - (e.tz ?? e.z), far = Math.hypot(dx, dz), T = e.def.trail || (e.rig ? 'sole' : null);
+  if (e.tx === undefined || far > 3) { e.tx = e.x; e.tz = e.z; return; }
+  if (!T) return;
+  const k = e.rig ? e.rig.scale : e.size, step = T === 'furrow' ? 0.5 : (T === 'paw' ? 0.62 : 0.72) * k;
+  if (far < step) return;
+  const h = Math.atan2(dz, dx), f = e.foot = -(e.foot || 1);
+  if (T === 'furrow') Scars.add(TROUGH, e.x - dx / 2, e.z - dz / 2, h, far * 0.8, 0.62 * k, 1);
+  else { const w = (T === 'paw' ? 0.42 : 0.17) * k * f; Scars.add(T === 'paw' ? PAW : PRINT, e.x - Math.sin(h) * w, e.z + Math.cos(h) * w, h, (T === 'paw' ? 0.32 : 0.25) * k, (T === 'paw' ? 0.32 : 0.12) * k, Math.min(1, 0.75 * k)); }
+  if (k > 1.5 && T === 'sole') { kickUp(e.x, e.z, e.y, h, 2, 2, 0.16, 3); }
+  e.tx = e.x; e.tz = e.z;
 }
 
 // ---- what a shot leaves behind it ----

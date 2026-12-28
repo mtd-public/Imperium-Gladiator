@@ -127,7 +127,7 @@ export class Player {
   get hand() { return this.weapon ? Object.keys(WEAPONS).find((k) => WEAPONS[k] === this.weapon.def) : 'fists'; }
   setHeld() {
     const w = this.weapon;
-    this.rig.setHeld(w && w.def.model ? weaponModel(modelOf(w)) : null);
+    this.rig.setHeld(w && w.def.model ? weaponModel(modelOf(w)) : null, 1.12);
     this.root.traverse((m) => { if (m.material === MAT.toon) m.material = MAT.own; });       // Wrath turns the world, not them
     this.rig.anim.armed = !!w;
     this.rig.anim.twoHand = !!(w && w.def.heavy); this.rig.anim.heavy = !!(w && w.def.proj === 'bolt');
@@ -507,23 +507,14 @@ export class Player {
   }
   // the look of it
   showBlow(M, b) {
-    const y = this.y, dir = this.atk ? this.atk.variant : 1, tint = b.tint, opacity = b.ghost ? 0.5 : 1, heavy = M.heavy, E = this.weapon && this.weapon.epic;
-    if (!b.ghost) {
-      swing(this.hand, M, { ...b, y, dir, pal: E ? E.pal : null });
-      if (b.way === 'above' || (M.r && M.upright)) { Audio.play('heavyHit'); this.rig.squash = -0.2; }
+    const y = this.y, dir = this.atk ? this.atk.variant : 1, E = this.weapon && this.weapon.epic, pal = E ? E.pal : null, down = b.way === 'above' || M.upright;
+    if (b.ghost) {                    // nobody swings an echo: only its paint is there
+      FX.slash(b.x + b.c * 0.3, y + (down ? 0.25 : 1.05), b.z + b.s * 0.3, b.f, b.range || b.R, down ? 2.6 : M.arc || 2, { dir, upright: down, pal: pal || 'steel', rag: 0.8, dur: 0.26 });
+      if (down) FX.ring(b.cx, b.cz, 0.3, b.R || 1.6, 0.26, { y, color: b.tint });
       return;
     }
-    if (b.way === 'above') {
-      const R = b.R || 2;
-      if (M.range && !M.r) FX.slash(b.x + b.c * 0.2, y + 0.2, b.z + b.s * 0.2, b.f, b.range * 1.05, 2.5, { upright: true, dur: 0.24, tint, opacity });
-      FX.ring(b.cx, b.cz, 0.3, R, 0.26, { y, color: tint }); FX.dust(b.x, b.z, heavy ? 16 : 8, y + 0.1, heavy ? 6 : 4);
-      if (heavy || M.name === WEAPONS.fists.name) { FX.debris(b.x + b.c * 0.5, y + 0.2, b.z + b.s * 0.5, heavy ? 10 : 5, [0.2, 0.7]); FX.scorch(b.x + b.c * 0.4, y, b.z + b.s * 0.4, heavy ? 1.5 : 0.8, { dur: 3, heat: 0.01 }); }
-      FX.shake(heavy ? 0.7 : 0.4); Audio.play('heavyHit');
-    } else if (M.upright) {
-      FX.slash(b.x + b.c * 0.35, y + 0.25, b.z + b.s * 0.35, b.f, b.range * 1.05, 2.7, { upright: true, dur: heavy ? 0.28 : 0.22, tint, opacity });
-      if (M.r) { FX.ring(b.cx, b.cz, 0.3, b.R, 0.26, { y, color: tint }); FX.debris(b.cx, y + 0.2, b.cz, 9, [0.2, 0.7]); FX.dust(b.cx, b.cz, 12, y + 0.1, 5); FX.scorch(b.cx, y, b.cz, 1.3, { dur: 3, heat: 0.01 }); FX.shake(0.55); Audio.play('heavyHit'); }
-      else FX.dust(b.x + b.c * 1.8, b.z + b.s * 1.8, 5, y + 0.1, 3);
-    } else FX.slash(b.x + b.c * 0.3, y + 1.05, b.z + b.s * 0.3, b.f, b.range, M.arc, { dir, dur: heavy ? 0.22 : M.fin ? 0.2 : 0.15, tint, opacity });
+    swing(this.hand, M, { ...b, y, dir, pal });
+    if (b.way === 'above' || (M.r && M.upright)) { Audio.play('heavyHit'); this.rig.squash = -0.2; }
   }
 
   // ---- from above ----

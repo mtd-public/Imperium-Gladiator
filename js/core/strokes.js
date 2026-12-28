@@ -52,9 +52,8 @@ export function initStrokes() {
 
 // Note where the thing is now, and fill in the way it came since the last time, turning evenly.
 function sample(s) {
-  s.obj.updateWorldMatrix(true, false);
-  s.obj.matrixWorld.decompose(v0, q0, sc);
-  d0.set(0, 0, 1).applyQuaternion(q0);
+  if (s.path) s.path(Math.min(1, s.t / s.dur));
+  else { s.obj.updateWorldMatrix(true, false); s.obj.matrixWorld.decompose(v0, q0, sc); d0.set(0, 0, 1).applyQuaternion(q0); }
   const L = s.rows, last = L[L.length - 1];
   if (last) {
     const dot = Math.max(-1, Math.min(1, last.dx * d0.x + last.dy * d0.y + last.dz * d0.z)), turn = Math.acos(dot), far = Math.hypot(v0.x - last.x, v0.y - last.y, v0.z - last.z);
@@ -91,11 +90,26 @@ export const Strokes = {
     S.push(s); sample(s);
     return s;
   },
+  // The same paint without a weapon to follow: claws, tails, a blow struck by nobody. A turn of `arc` around (x, y, z), its
+  // middle at `ang`; dir: which way it runs. o also: { upright (from overhead to the ground ahead), tilt, dur }
+  sweep(x, y, z, ang, reach, arc, dir, o = {}) {
+    const tilt = o.tilt ?? 0;
+    const path = (u) => {
+      const a = (u - 0.5) * arc;
+      v0.set(x, y, z);
+      if (o.upright) { const b = 0.35 - a; d0.set(Math.cos(ang) * Math.cos(b), Math.sin(b), Math.sin(ang) * Math.cos(b)); }
+      else d0.set(Math.cos(ang + a * dir), tilt * (u - 0.5), Math.sin(ang + a * dir)).normalize();
+    };
+    if (S.length >= MAXS) S.shift();
+    const s = { path, dur: o.dur ?? 0.07, from: reach * (o.inner ?? 0.5), to: reach, pal: PAL[o.pal ?? 'steel'] ?? 0, rag: o.rag ?? 0.2, life: o.life ?? 0.2, seed: (0.02 + Math.random()) * (o.twin ? -1 : 1), rows: [], t: 0, gap: 0, live: true, end() { this.live = false; } };
+    S.push(s); sample(s);
+    return s;
+  },
   update(dt) {
     let n = 0;
     for (const s of S) {
       s.t += dt; s.gap += dt;
-      if (s.live && dt > 0) { if (s.obj.parent) sample(s); else s.live = false; }
+      if (s.live && dt > 0) { if (s.path) { sample(s); if (s.t >= s.dur) s.live = false; } else if (s.obj.parent) sample(s); else s.live = false; }
       while (s.rows.length > 1 && s.t - s.rows[1].t > s.life) s.rows.shift();
       if (!s.live && (s.rows.length < 2 || s.t - s.rows[s.rows.length - 1].t > s.life)) continue;
       S[n++] = s;

@@ -1,6 +1,8 @@
 // The final round: either the Devourer (a colossal segmented worm that swims
 // through the sand) or the Imperator's Hand (a brute champion with a maul).
 
+import { Scars, TROUGH } from '../world/scars.js';
+import { pound } from './strikes.js';
 import { THREE, gfx, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
 import { ARENA_R as R, FAR_ANG, ACCENT, RAMP } from '../config.js';
@@ -206,8 +208,7 @@ function wormWhere(e) {
 }
 
 function erupt(x, z, big) {
-  FX.ring(x, z, 0.5, big ? 3.4 : 2.4, 0.35, { y: 0 });
-  FX.debris(x, 0.2, z, big ? 18 : 9, [0.25, 0.6]); FX.dust(x, z, big ? 18 : 9, 0.1, 6);
+  pound(x, z, 0, big ? 3.6 : 2.5, { soft: !big }); FX.debris(x, 0.2, z, big ? 12 : 6, [0.25, 0.6]);
   FX.shake(big ? 0.9 : 0.45); Audio.play('heavyHit');
 }
 
@@ -373,7 +374,7 @@ TYPES.worm = {
         const v = Math.min(11, d * 4);
         if (d > 0.05) { e.yaw = Math.atan2(dz, dx); wormStep(e, (dx / d) * v, (W_DEEP - e.py) * 4, (dz / d) * v, dt); }
         e.dustT -= dt;
-        if (e.dustT <= 0) { e.dustT = 0.07; FX.dust(e.px + rand(-0.8, 0.8), e.pz + rand(-0.8, 0.8), 2, 0.05, 2); }
+        if (e.dustT <= 0) { Scars.add(TROUGH, e.px, e.pz, e.yaw, 1.1, 1.15, 1); e.dustT = 0.07; FX.dust(e.px + rand(-0.8, 0.8), e.pz + rand(-0.8, 0.8), 2, 0.05, 2); }
         if (e.modeT > 0 || (e.goal && d > 1.2 && e.modeT > -2.5)) break;
         if (e.next === 'breach') {
           const spot = { x: t.x, z: t.z };
@@ -509,7 +510,7 @@ function champSlam(e, leap) {
     anim: 'slam', windup: leap ? 0.5 : 0.95, recover: 0.9, tele, cd: 1.4, variant: 1,
     strike(en) {
       Audio.play('heavyHit'); Audio.play('explode');
-      FX.ring(cx, cz, 0.4, r, 0.3, { y: en.y }); FX.debris(cx, en.y + 0.2, cz, 12, [0.2, 0.6]); FX.dust(cx, cz, 14, en.y + 0.1, 6); FX.shake(0.9);
+      pound(cx, cz, en.y, r * 1.1, { pal: 'ire' }); FX.shake(0.9); FX.kick(en.facing, 0.4); en.rig.squash = -0.12;
       hurtPlayerCircle(cx, cz, r, 30 * en.dmgMul, { kb: 16, y: en.y, height: 2.4, attacker: en, src: 'melee' });
       if (en.phase === 2 || leap) shockwave(cx, cz, 11, 9, 14 * en.dmgMul);     // jump the ring
     },
@@ -552,7 +553,7 @@ function champSpin(e) {
       en.spinT -= dt;
       if (en.spinT <= 0) {
         en.spinT = 0.33;
-        FX.slash(en.x, en.y + 1.9, en.z, en.spinA, 4, 5.6, { dur: 0.3, opacity: 0.6, foe: true }); Audio.play('heavySwing');
+        FX.slash(en.x, en.y + 1.9, en.z, en.spinA, 4, 5.6, { dur: 0.3, foe: true, rag: 0.6 }); Audio.play('heavySwing');
         hurtPlayerCircle(en.x, en.z, 4, 15 * en.dmgMul, { kb: 12, y: en.y, height: 2.4, attacker: en, src: 'melee' });
       }
     },
@@ -577,7 +578,7 @@ function champLeap(e, P) {
       en.advance(j.speed, dt, j.ang);
       if (j.t >= j.dur && en.grounded) {
         en.jump = null;
-        FX.ring(en.x, en.z, 0.4, 3.4, 0.3, { y: en.y }); FX.debris(en.x, en.y + 0.2, en.z, 14, [0.2, 0.6]); FX.dust(en.x, en.z, 16, en.y + 0.1, 7);
+        pound(en.x, en.z, en.y, 3.8, { pal: 'ire' }); en.rig.squash = -0.16;
         FX.shake(1); Audio.play('explode');
         hurtPlayerCircle(en.x, en.z, 3.4, 30 * en.dmgMul, { kb: 16, y: en.y, height: 2.4, attacker: en, src: 'melee' });
         shockwave(en.x, en.z, 11, 9, 14 * en.dmgMul);

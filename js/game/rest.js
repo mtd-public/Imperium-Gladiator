@@ -13,6 +13,7 @@ import { Audio } from '../core/audio.js';
 import { Lights } from '../core/sprites.js';
 import { Terrain } from '../world/terrain.js';
 import { Blind, groundAt, walk, block, WELL, NAMES, GATE, WAYOUT, HOIST, ARMS_AT } from '../world/blind.js';
+import { Shade } from '../world/shade.js';
 import { gather } from '../actors/victors.js';
 import { weaponModel } from '../items/models.js';
 import { modelOf, makeWeapon } from '../items/weapons.js';
@@ -179,6 +180,7 @@ export const Rest = {
       this.spots(use, ml);
     }
     crowd.update(dt, p, S.talk ? S.talk.v : null);
+    Shade.with(crowd.all).update();
     Blind.update(dt, p, () => { if (Math.hypot(p.x, p.z) < 16) Audio.play('drip', clamp01(1.15 - Math.hypot(p.x, p.z) / 16)); FX.ring(0, 0, 0.1, 1.5, 0.7, { y: 0.62, opacity: 0.5 }); });
     // now and then the stands roar, far overhead: it comes down as a rumble, and a little dust
     S.quake -= dt; if (S.quake < 0) {
@@ -321,7 +323,7 @@ export const Rest = {
   // ---- the picture ----
   camera(realDt) { if (!S || !this.below) return false; this.shot(realDt, false); return true; },
   shot(realDt, cut) {
-    const T = S.talk, wide = gfx.w / gfx.h; let x = p.x, y = p.y + 0.7, z = p.z, zoom = S.near || 0.6, rate = 3.2;
+    const T = S.talk, wide = gfx.w / gfx.h; let x = p.x, y = p.y + 0.7, z = p.z, zoom = (S.near || 0.6) * (gfx.low ? 1.16 : 1), rate = 3.2;
     if (T) { x = lerp(p.x, T.v.x, 0.5); z = lerp(p.z, T.v.z, 0.5); y = lerp(p.y, T.v.y, 0.5) + (wide < 1 ? 0.4 : 0.2); zoom = 1.5; }
     else if (S.kneel) { x = p.x * 0.72; z = p.z * 0.72; zoom = 1.15; } else if (S.seat) zoom = 1.05;
     // the first sight of it: all of it at once, and then down to the one who has just come in

@@ -4,7 +4,7 @@
 //
 // Places are given as [right, up] in metres on the screen, from the middle of the pit.
 
-import { THREE, gfx, faded, overlay, tint } from '../core/gfx.js';
+import { THREE, gfx, faded, overlay, distant, tint } from '../core/gfx.js';
 import { Pixels } from '../core/pixels.js';
 import { makeRng, TAU, clamp01, smooth } from '../core/util.js';
 
@@ -17,7 +17,7 @@ export function buildSpace() {
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
   const at = (sr, su, depth, out = new THREE.Vector3()) => out.set(0, 0, 0).addScaledVector(right, sr).addScaledVector(up, su).addScaledVector(fwd, depth);
   const lay = (m, sr, su, depth, order) => { at(sr, su, depth, m.position); m.quaternion.copy(q); m.renderOrder = order; m.frustumCulled = false; S.group.add(m); return m; };
-  const flat = (o = {}) => faded(new THREE.MeshBasicMaterial({ depthWrite: false, ...o }));
+  const flat = (o = {}) => distant(faded(new THREE.MeshBasicMaterial({ depthWrite: false, ...o })));
   const rng = makeRng(99), air = gfx.air, _c = new THREE.Color(), paints = [];
   // every paint here is mixed from the three colours of the mood: k from the horizon to the sky (or, below nought, to the land)
   const mix = (k, out, light = 1) => { if (k >= 0) out.lerpColors(air.far, air.sky, k); else out.lerpColors(air.far, air.land, -k); return out.multiplyScalar(light); };
@@ -43,7 +43,7 @@ export function buildSpace() {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const pts = new THREE.Points(geo, overlay(new THREE.PointsMaterial({ size: size * dpr, sizeAttenuation: false, vertexColors: true }), true));
+    const pts = new THREE.Points(geo, distant(overlay(new THREE.PointsMaterial({ size: size * dpr, sizeAttenuation: false, vertexColors: true }), true)));
     pts.frustumCulled = false; pts.renderOrder = -8;
     S.group.add(pts); stars.push([pts.material, size * dpr, px]);
   }

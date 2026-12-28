@@ -11,7 +11,7 @@ import { Strokes } from '../core/strokes.js';
 import { THREE, Geo, MAT } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { damp, clamp, clamp01, smooth, lerp } from '../core/util.js';
-import { makeBones, skinMesh, Dangle } from './rig.js';
+import { makeBones, skinMesh, brawn, Dangle } from './rig.js';
 import { exoLayers } from './exo.js';
 
 const HIP = 0.93;
@@ -663,7 +663,8 @@ function buildModel(L) {
   for (const [from, to, c] of rigid) g.warp((x, y, z, i, o) => {             // undo the stretch inside the part, keep its new place
     o[0] = c[0] * KX + (x / KX - c[0]); o[1] = ry(c[1]) + ((y <= HIP * KL ? y / KL : HIP + (y - HIP * KL) / KU) - c[1]); o[2] = c[2] * KX + (z / KX - c[2]);
   }, from, to);
-  return { geo: g.build(), table: T.map((r) => [r[0], r[1], r[2] * KX, ry(r[3]), r[4] * KX]), dangles, inverses: null, am, kx: KX, ky: 1, hip: HIP * KL, top: ry(1.585 + 0.27 * hs) };
+  const table = T.map((r) => [r[0], r[1], r[2] * KX, ry(r[3]), r[4] * KX]); brawn(g, table);
+  return { geo: g.build(), table, dangles, inverses: null, am, kx: KX, ky: 1, hip: HIP * KL, top: ry(1.585 + 0.27 * hs) };
 }
 
 // ================================================================== the rig

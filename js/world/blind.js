@@ -229,13 +229,14 @@ function groundMesh(tex) {
 // ================================================================== what it is built of
 // Whatever stands between the eye and the gladiator opens: a round hole in the picture where they are.
 export const hole = { value: new THREE.Vector4(0, 0, 0, 0) }, sill = { value: 0 };      // in the camera's space: where they are, and how wide. sill: only what is higher than this opens
+export const across = () => (gfx.low ? 'length(vViewPosition.xy * (uHole.z / vViewPosition.z) - uHole.xy)' : 'length(-vViewPosition.xy - uHole.xy)');      // metres from the line of sight to them, measured where they are
 let seen = null;                                                      // the material of everything that can be in the way
 function seeThrough() {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: MAT.gradient });
   m.onBeforeCompile = (shader) => {
     MAT.toon.onBeforeCompile(shader); shader.uniforms.uHole = hole; shader.uniforms.uSill = sill;
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uHole; uniform float uSill;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (uHole.w > 0.0 && -vViewPosition.z > uHole.z + 1.4 && length(-vViewPosition.xy - uHole.xy) < uHole.w && cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition) > uSill) discard;');
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n  if (uHole.w > 0.0 && -vViewPosition.z > uHole.z + 1.4 && ${across()} < uHole.w && cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition) > uSill) discard;`);
   };
   return m;
 }

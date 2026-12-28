@@ -1,7 +1,7 @@
 // What stands in the Gyre and nowhere else: its fires, caskets, gates and levers, the lift, and the one great thing each of
 // its five places is known by.
 
-import { THREE, Geo, MAT } from '../core/gfx.js';
+import { THREE, Geo, MAT, Twins } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { clamp01, lerp, makeRng, smooth, TAU } from '../core/util.js';
 import { lensShape } from './arena.js';
@@ -145,8 +145,7 @@ export function makeHoist(stuff) {
   arm.cyl(0.8, 1.0, 0.3, 14, { p: [-3.5, 0.12, -2.7], v: [0.16, 0.4], dye: 'spire' }); arm.at([0, TOP + 0.3, 0], [0, PI / 4, 0], (g) => { g.torus(0.4, 0.11, 7, 26, { v: 0.6, dye: 'brass' }); g.cyl(0.1, 0.1, 0.5, 8, { r: [HALF, 0, 0], v: 0.5, dye: 'iron' }); });
   const n = 90; for (let i = 0; i < n; i++) line.torus(0.11, 0.038, 4, 8, { p: [0, TOP - 0.02 - (i + 0.5) * 0.25, 0], r: [0, i % 2 ? HALF : 0, 0], s: [0.72, 1.32, 1], v: 0.44, dye: 'brass' });
   const C = cab.mesh(stuff, true), A = arm.mesh(stuff, true), L = line.mesh(stuff); for (const m of [C, A]) m.receiveShadow = true; L.frustumCulled = false; root.add(C, A, L);
-  const all = L.geometry.index ? L.geometry.index.count : L.geometry.attributes.position.count;
-  return { root, cab: C, set(d) { C.position.y = -d; L.geometry.setDrawRange(0, Math.round(all / n) * Math.max(1, Math.min(n, Math.round((TOP - HOOK - 0.3 + d) / 0.25)))); } };
+  return { root, cab: C, set(d) { C.position.y = -d; Twins.part(L.geometry, 0, Math.max(1, Math.min(n, Math.round((TOP - HOOK - 0.3 + d) / 0.25))) / n); } };
 }
 
 // ================================================================ the great things

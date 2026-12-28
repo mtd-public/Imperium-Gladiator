@@ -138,6 +138,25 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
+// The 64-bit picture, in two steps: fewer colours, and then the soft glass of a television.
+const LINES = 480;
+const BITS = /* glsl */`
+uniform sampler2D tCol;
+const int MAGIC[16] = int[16](0, 6, 1, 7, 4, 2, 5, 3, 3, 5, 2, 4, 7, 1, 6, 0);                  // the square of numbers that such a machine laid over every picture
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy); vec3 c = texelFetch(tCol, p, 0).rgb; float d = (float(MAGIC[(p.y & 3) * 4 + (p.x & 3)]) + 0.5) / 8.0;
+  gl_FragColor = vec4(floor(c * 31.0 + d) / 31.0, 1.0);
+}`;
+const TUBE = /* glsl */`
+uniform sampler2D tPic; uniform vec2 uPic, uOut; uniform float uBright, uColour;
+void main() {
+  vec2 p = gl_FragCoord.xy / uOut * uPic, i = floor(p - 0.5) + 0.5, f = p - i, s = f * f * (3.0 - 2.0 * f); f = mix(f, s, 0.45);                                  // between square and smooth
+  vec2 q = (i + f) / uPic, d = vec2(0.62, 0.0) / uPic; vec3 c = texture2D(tPic, q).rgb;
+  c = c * 0.56 + (texture2D(tPic, q + d).rgb + texture2D(tPic, q - d).rgb) * 0.22;
+  vec2 e = gl_FragCoord.xy / uOut - 0.5; c *= 1.0 - 0.3 * smoothstep(0.4, 0.9, length(e));
+  gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / uBright)), 1.0);
+}`;
+
 const eye = new THREE.Camera(), sheet = new THREE.BufferGeometry();
 sheet.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
 const pass = (fragmentShader, uniforms) => {
@@ -147,7 +166,7 @@ const pass = (fragmentShader, uniforms) => {
   return { scene: s, u: uniforms };
 };
 
-let first = null, second = null, soft = null, glowA = null, glowB = null, develop = null, show = null, cel = null, pick = null, spread = null;
+let first = null, second = null, soft = null, glowA = null, glowB = null, develop = null, show = null, cel = null, pick = null, spread = null, bits = null, tube = null;
 // The scene's shaders write to such a target exactly what they write to the screen: the same colours, mixed the same
 // way, and no shader has to be built twice. (That is what three.js does for a headset's screens.)
 export const likeScreen = (t) => { t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; t.texture.internalFormat = 'RGBA8'; return t; };
@@ -158,11 +177,12 @@ function passes() {
   const v2 = () => ({ value: new THREE.Vector2() }), n = (v) => ({ value: v });
   cel = pass(CEL, { tCol: n(null), tDep: n(null), tGlow: n(null), uSize: v2(), uRange: n(1), uPx: n(1), uTexel: n(1), uBoth: n(0), uRim: n(0), uColour: Pixels.colour, uGlow: n(0), uBright: Pixels.bright, uRimCol: n(new THREE.Color()), uLine: n(new THREE.Color()), uDusk: n(new THREE.Color(0.44, 0.42, 0.62)) });
   pick = pass(PICK, { tCol: n(null), uSize: v2() }); spread = pass(SPREAD, { tCol: n(null), uCell: v2(), uWay: v2() });
+  bits = pass(BITS, { tCol: n(null) }); tube = pass(TUBE, { tPic: n(null), uPic: v2(), uOut: v2(), uBright: Pixels.bright, uColour: Pixels.colour });
   show = pass(SHOW, { tPic: { value: null }, uPic: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector2() }, uK: { value: 1 }, uBright: Pixels.bright });
 }
 
 export const Pixels = {
-  on: false, cel: false, fine: 30, edge: 1, both: 0,         // edge: how strong the bright edge of a figure is; both: how much of it falls on the side away from the light too
+  on: false, cel: false, low: false, fine: 30, edge: 1, both: 0,         // edge: how strong the bright edge of a figure is; both: how much of it falls on the side away from the light too
   bright: { value: 1 },           // a curve over the finished picture: the dark is lifted, fire does not burn out
   k: 2,                           // screen pixels to one of these
   texel: 1 / 30,                  // metres to one of these, at the zoom of the moment
@@ -171,7 +191,7 @@ export const Pixels = {
   // shared with the scene's own shaders, which mix the tones of a dyed surface themselves (dyed() in gfx.js)
   grid: { value: new THREE.Vector2() }, steps: { value: new THREE.Vector4() }, colour: { value: 1 }, rim: null, line: new THREE.Color(0.03, 0.015, 0.055),
 
-  set(mode) { this.on = mode in FINE; this.cel = !this.on; this.fine = this.on ? FINE[mode] || FINE.pixel : 0; this.steps.value.set(0, 0, 0, 0); this.free(); },
+  set(mode) { this.on = mode in FINE; this.low = mode === 'retro'; this.cel = !this.on && !this.low; this.fine = this.on ? FINE[mode] || FINE.pixel : 0; this.steps.value.set(0, 0, 0, 0); this.free(); },
 
   // called when the canvas changes size. unit: screen pixels to a metre at the game's own zoom
   resize(W, H, unit) {
@@ -186,7 +206,8 @@ export const Pixels = {
     develop.u.tCol.value = first.texture; develop.u.tDep.value = first.depthTexture; develop.u.uSize.value.set(w, h);
   },
   free() {
-    if (first) { first.depthTexture.dispose(); first.dispose(); second.dispose(); }
+    if (first) { first.depthTexture.dispose(); first.dispose(); }
+    if (second) second.dispose();
     for (const t of [soft, glowA, glowB]) if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); }
     first = second = soft = glowA = glowB = null;
   },
@@ -214,6 +235,20 @@ export const Pixels = {
     if (this.rim) u.uRimCol.value.copy(this.rim);
     if (this.colour.value) u.uLine.value.copy(this.line); else u.uLine.value.setRGB(0, 0, 0);
     renderer.setRenderTarget(null); renderer.render(cel.scene, eye);
+  },
+  // The 64-bit picture: about so many lines as a television had, smoothed at its edges, in five bits to a colour with a pattern of
+  // dots to hide the steps, and then spread over the screen a little out of focus. unit: screen pixels to a metre at the zoom of the moment.
+  soften(renderer, scene, camera, unit, ready, strain = 0) {
+    const { width: W, height: H } = renderer.domElement, k = Math.min(1, [LINES, 430, 360, 300][strain] / Math.min(H, W * 1.1)), w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(H * k)), samples = strain > 1 ? 2 : 4;
+    if (!soft || soft.width !== w || soft.height !== h || soft.samples !== samples) {
+      this.free(); passes();
+      soft = likeScreen(new THREE.WebGLRenderTarget(w, h, { ...NEAREST, samples }));
+      second = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
+    }
+    camera.updateMatrixWorld(); if (ready) ready(w, h, unit * k);
+    renderer.setRenderTarget(soft); renderer.render(scene, camera);
+    bits.u.tCol.value = soft.texture; renderer.setRenderTarget(second); renderer.render(bits.scene, eye);
+    tube.u.tPic.value = second.texture; tube.u.uPic.value.set(w, h); tube.u.uOut.value.set(W, H); renderer.setRenderTarget(null); renderer.render(tube.scene, eye);
   },
   lay(renderer, from, x, y, k) {
     const u = show.u; u.tPic.value = from.texture; u.uPic.value.set(from.width, from.height); u.uOff.value.set(x, y); u.uK.value = k;

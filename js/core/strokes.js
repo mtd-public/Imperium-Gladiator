@@ -4,7 +4,7 @@
 // as it dries; ink runs round it like round everything else here.
 
 import { THREE, gfx, everywhere } from './gfx.js';
-import { HEAD, U, PAL } from './sprites.js';
+import { HEAD, U, PAL, meltable } from './sprites.js';
 
 const MAXS = 16, ROWS = 72, STEP = 0.13;      // strokes at once, cross-sections in each, and the widest angle between two of them
 const S = [], v0 = new THREE.Vector3(), d0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), sc = new THREE.Vector3(), ax = new THREE.Vector3();
@@ -17,6 +17,19 @@ void main() { vDat = aDat; vSty = aSty; gl_Position = projectionMatrix * viewMat
 // vSty: palette, how ragged, width in metres, seed + a double line (sign)
 const FRAG = /* glsl */`${HEAD}
 varying vec4 vDat; flat varying vec4 vSty;
+#ifdef RETRO
+// a ribbon of light: bright along its outer edge, clear toward the hand, gone at its end
+void main() {
+  float k = vDat.z, v = vDat.y, W = vSty.z, born = smoothstep(0.0, 1.1, vDat.w), wide = max(0.04, born * pow(1.0 - k, 0.8)), t = clamp((v - 1.0 + wide) / wide, 0.0, 1.0);
+  float grain = texture2D(uNoise, vec2(vDat.x * 0.05 + vSty.w, v * 1.1)).g, a = pow(t, 1.3) * (1.0 - smoothstep(0.9, 1.0, v)) * pow(1.0 - k, 0.9) * (0.72 + 0.4 * grain);
+  if (vSty.w <= 0.0) a = max(a, (1.0 - smoothstep(0.0, 0.05, abs(v - (1.0 - wide * 0.8)))) * (1.0 - k) * 0.8);
+  if (a < 0.012) discard;
+  float edge = (1.0 - smoothstep(0.0, 0.07, abs(v - 0.9))) * (1.0 - k) * born; a = min(1.0, a * 1.25 + edge * 0.7);
+  gl_FragColor = vec4(bands(int(vSty.x + 0.5), t * 0.86 - k * 0.6 + 0.08 + edge * 0.4, 0.26, 0.56, 0.9), 1.0);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * 0.42);
+}
+#else
 void main() {
   float along = vDat.x, v = vDat.y, k = vDat.z, rag = vSty.y, W = vSty.z, seed = abs(vSty.w), twin = step(vSty.w, 0.0);
   int pl = int(vSty.x + 0.5);
@@ -36,7 +49,8 @@ void main() {
   vec3 col = bands(pl, heat, 0.26, 0.56, 0.84);
   gl_FragColor = vec4(mix(uInk, col, ramp(0.0, f)), a * uOwn);
   #include <colorspace_fragment>
-}`;
+}
+#endif`;
 
 export function initStrokes() {
   const n = MAXS * ROWS * 2, ix = [];
@@ -46,6 +60,7 @@ export function initStrokes() {
   for (let s = 0; s < MAXS; s++) for (let i = 0; i < ROWS - 1; i++) { const a = (s * ROWS + i) * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   geo.setIndex(ix); geo.setDrawRange(0, 0);
   mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true }));          // it hides what is behind it like a solid thing, or the outlines of legs would show through
+  meltable(mesh.material);
   mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false;
   gfx.scene.add(everywhere(mesh));
 }

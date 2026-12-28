@@ -6,7 +6,7 @@ import { G } from '../state.js';
 import { ACCENT, RAMP } from '../config.js';
 import { rand, TAU, clamp01, angDiff, perFrame } from '../core/util.js';
 import { FX } from '../core/fx.js';
-import { Marks, BED, POOL } from '../core/sprites.js';
+import { Marks, BED, POOL, Blobs, HALO, STAR, haloOf } from '../core/sprites.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { weaponModel } from '../items/models.js';
@@ -609,7 +609,7 @@ export const Pickups = {
     gfx.scene.add(grp);
     const over = beyond(x, z, 1.2);                          // within reach, not under the wall
     if (over > 0) { x += edge.x * over; z += edge.z * over; }
-    const p = { kind, x, z, y: 0, data, grp, inner, ring, shine, t: rand(0, 6), age: 0, dead: false, life: o.life ?? (kind === 'credit' ? 14 : kind === 'vial' ? 30 : kind === 'surge' ? 22 : 1e9), planted: o.planted !== undefined ? (data.weapon.type === 'spear' ? 0.62 : 0.32) : 0, from: o.from || null, hop: o.from ? 0 : 1, block: o.block || null };
+    const p = { kind, x, z, y: 0, data, grp, inner, ring, shine, hue: haloOf((kind === 'vial' ? ACCENT.vita : kind === 'surge' ? SURGE_HUE[data.id] : kind === 'exo' ? ACCENT.las : A).core), t: rand(0, 6), age: 0, dead: false, life: o.life ?? (kind === 'credit' ? 14 : kind === 'vial' ? 30 : kind === 'surge' ? 22 : 1e9), planted: o.planted !== undefined ? (data.weapon.type === 'spear' ? 0.62 : 0.32) : 0, from: o.from || null, hop: o.from ? 0 : 1, block: o.block || null };
     if (o.from) { p.fx = o.from.x; p.fy = o.from.y; p.fz = o.from.z; }
     G.pickups.push(p);
     return p;
@@ -638,6 +638,11 @@ export const Pickups = {
       if (p.planted) { p.inner.position.y = p.planted; p.inner.rotation.z = Math.sin(p.age * 48) * 0.16 * Math.max(0, 1 - p.age * 3); }     // it quivers, and is still
       else { p.inner.position.y = 0.45 + Math.sin(p.t * 2.4) * 0.12; p.inner.rotation.y = p.t * 1.4; }
       p.ring.material.opacity = 0.35 + Math.sin(p.t * 4) * 0.2;
+      if (gfx.low && p.grp.visible) {                    // in the 64-bit picture whatever can be taken stands in a glow of its own, and glitters
+        const big = p.kind === 'credit' ? 0.62 : p.data.trophy || p.kind === 'relic' || p.kind === 'exo' ? 1.75 : 1.2;
+        Blobs.now(HALO, p.hue, x, y + 0.62, z, big * (1 + 0.08 * Math.sin(p.t * 3)), { k: 0.5 + 0.12 * Math.sin(p.t * 3), pull: -0.4 });
+        for (let i = 0; i < (p.kind === 'credit' ? 1 : 2); i++) { const c = p.t * 0.9 + i * 0.5, n = Math.floor(c), k = c - n, a = n * 2.4 + i * 1.9, r = big * (0.28 + 0.2 * ((n * 7) % 3) / 2); Blobs.now(STAR, p.hue, x + Math.cos(a) * r, y + 0.35 + ((n * 5) % 4) * 0.2 * big + k * 0.3, z + Math.sin(a) * r, 0.3 * Math.sin(k * Math.PI), { k: 0.1, seed: 0.3 + i * 0.5, rot: k * 1.2, pull: 0.7 }); }
+      }
       if (p.life < 3) p.grp.visible = Math.sin(p.age * 22) > -0.3;
       p.life -= dt;
       if (p.life <= 0) p.dead = true;

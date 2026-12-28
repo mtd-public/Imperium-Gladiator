@@ -6,13 +6,13 @@
 //   the Rib Road  a dead worm, longer than a street        the Warren    husk and thread, and something violet inside
 //   the Root      where the Eye goes down into the ground: bronze, gold, and very little light
 
-import { THREE, Geo, MAT, gfx, glowSprite, archFrameShape, dyeId } from '../core/gfx.js';
+import { THREE, Geo, MAT, gfx, glowSprite, archFrameShape, dyeId, Twins } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { clamp01, lerp, makeRng, smooth, TAU, damp } from '../core/util.js';
 import { painted, lensShape } from './arena.js';
 import { Pens } from './floortex.js';
 import { scarred } from './scars.js';
-import { hole, sill, flank, stair, lamp, wall, slab } from './blind.js';
+import { hole, sill, across, flank, stair, lamp, wall, slab } from './blind.js';
 import { waterMaterial, pourMaterial } from './waters.js';
 import { landmarks, GAZE, makeCamp, makeCasket, makeGate, makeLever, makeLift, makeLids, makeCage, makeShaft, makeCapstan } from './gyrethings.js';
 import { standingFire, Lights, lavaMaterial } from '../core/sprites.js';
@@ -104,7 +104,7 @@ function material() {
     MAT.toon.onBeforeCompile(shader); shader.uniforms.uHole = hole;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTop; varying float vTop;').replace('#include <project_vertex>', '#include <project_vertex>\n  vTop = aTop > 0.0 ? aTop : 1e4;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uHole; uniform float uSill; varying float vTop;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition) > vTop) discard;\n  if (uHole.w > 0.0 && -vViewPosition.z > uHole.z + 1.4 && length(-vViewPosition.xy - uHole.xy) < uHole.w && cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition) > uSill) discard;');
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n  if (cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition) > vTop) discard;\n  if (uHole.w > 0.0 && -vViewPosition.z > uHole.z + 1.4 && ${across()} < uHole.w && cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition) > uSill) discard;`);
     sunk(shader);
   };
   return m;
@@ -119,7 +119,7 @@ function grounds(B, tex) {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDeep;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vDeep = vec2(position.x / 40.0 + 0.5, 0.5 - position.z / 40.0);');
       shader.fragmentShader = shader.fragmentShader.replaceAll('vMapUv', 'vDeep').replace('#include <common>', '#include <common>\nvarying vec2 vDeep;'); void was; sunk(shader);
     };
-    m.customProgramCacheKey = () => 'gyre'; return m;
+    return m;
   });
   const noise = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.31 + z * 0.17 + 1.7) + 0.25 * Math.sin(x * 0.13 - z * 0.37) * Math.cos(z * 0.21 + x * 0.05);
   const shade = (x, z, y, F) => {
@@ -147,7 +147,7 @@ function grounds(B, tex) {
 }
 
 // ================================================================== pieces
-const redye = (g, from, map) => { const M = new Map(Object.entries(map).map(([a, b]) => [dyeId(a), dyeId(b)])); for (let i = from; i < g.D.length; i++) { const q = M.get(g.D[i]); if (q !== undefined) g.D[i] = q; } };
+const redye = (g, from, map) => g.redye(from, map);
 const BAY = 5, SIDE = 4;
 // what the hall's own walls, sides and stairs are made of here
 const STUFF = [
@@ -244,7 +244,7 @@ function layOut(B) {
     }
   }
   for (const { key, list, tops } of bags.values()) {
-    const K = kinds.get(key), cut = tops[0] > 0; let geo = K.geo; if (cut) { geo = new THREE.BufferGeometry(); for (const a in K.geo.attributes) geo.setAttribute(a, K.geo.attributes[a]); geo.boundingSphere = K.geo.boundingSphere; geo.setAttribute('aTop', new THREE.InstancedBufferAttribute(new Float32Array(tops), 1)); }
+    const K = kinds.get(key), cut = tops[0] > 0; let geo = K.geo; if (cut) { geo = new THREE.BufferGeometry(); for (const a in K.geo.attributes) geo.setAttribute(a, K.geo.attributes[a]); Twins.same(geo, K.geo); geo.boundingSphere = K.geo.boundingSphere; geo.setAttribute('aTop', new THREE.InstancedBufferAttribute(new Float32Array(tops), 1)); }
     const m = new THREE.InstancedMesh(geo, stuff, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere(); m.castShadow = K.shadow && !cut; m.receiveShadow = true; B.group.add(m);
   }
   B.pieces = [kinds.size, bags.size];

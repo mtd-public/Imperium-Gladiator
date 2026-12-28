@@ -20,13 +20,16 @@ let paths = null;
 // width: how wide it may be, in CSS pixels. cell: screen pixels to one of the picture's (1: no pixels, drawn smooth).
 // light: where the light is, in widths of the lettering from its top left corner. eye: { x, y, open } or null
 // Gives back look(eye): the Eye alone, painted again.
-export function paintWordmark(cv, { width, cell = 2, dpr = 1, mono = false, light = [1.3, 0.05], eye = null }) {
+// metal: cast in it, thick and with a slant to every edge, for the 64-bit picture.
+export function paintWordmark(cv, { width, cell = 2, dpr = 1, mono = false, metal = false, light = [1.3, 0.05], eye = null }) {
   paths = paths || [SPIRE, ...LINES].map((d) => new Path2D(d));
-  const smooth = cell <= 1, pad = smooth ? Math.ceil(3 * dpr) : eye ? 3 : 2, w = Math.max(40, Math.floor((width * dpr) / cell)), k = (w - pad * 2) / W, h = Math.ceil(H * k) + pad * 2 + (smooth ? 2 : 1);
+  const smooth = cell <= 1, pad = metal ? Math.ceil(width * dpr * 0.017) : smooth ? Math.ceil(3 * dpr) : eye ? 3 : 2, w = Math.max(40, Math.floor((width * dpr) / cell)), k = (w - pad * 2) / W, h = Math.ceil(H * k) + pad * 2 + (smooth ? 2 : 1);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   cv.style.width = (w * cell) / dpr + 'px'; cv.style.height = (h * cell) / dpr + 'px'; cv.style.imageRendering = smooth ? 'auto' : 'pixelated';
   const c = cv.getContext('2d', { willReadFrequently: true });
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
+  if (metal) cast(c, w, h, k, pad, mono);
+  else {
   c.setTransform(k, 0, 0, k, pad, pad); c.fillStyle = '#fff';
   for (const p of paths) c.fill(p);
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -60,6 +63,7 @@ export function paintWordmark(cv, { width, cell = 2, dpr = 1, mono = false, ligh
     }
   }
   c.putImageData(img, 0, 0);
+  }
   if (!eye) return null;
   const top = Math.min(h, Math.ceil(pad + (LENS.y + LENS.h * 0.5 + 48) * k)), behind = c.getImageData(0, 0, w, top);       // what the Eye is painted over
   const look = (e) => { c.putImageData(behind, 0, 0); paintEye(c, e, k, pad, smooth, GAZE[mono ? 'mono' : 'colour'], top); };
@@ -90,4 +94,32 @@ function paintEye(c, { x = 0, y = 0, open = 1 }, k, pad, smooth, hues, h) {
     D[i] = P[best][0]; D[i + 1] = P[best][1]; D[i + 2] = P[best][2]; D[i + 3] = 255;
   }
   g.putImageData(I, 0, 0); c.drawImage(t, 0, 0);
+}
+
+const METAL = { colour: { face: ['#fffbe0', '#ffe48e', '#f0b040', '#9c5510', '#6b3208', '#dd9630', '#ffe9a2'], flat: ['#8a4a0e', '#f2b747', '#fff6cf'], block: ['#1c0a02', '#7d420e'], shine: '#fffdf0', shade: '#3a1602', line: '#080306' }, mono: { face: ['#ffffff', '#ececef', '#bcbcc2', '#5e5e64', '#3a3a3f', '#a2a2a8', '#f2f2f4'], flat: ['#56565c', '#c4c4ca', '#ffffff'], block: ['#0c0c0e', '#4a4a50'], shine: '#ffffff', shade: '#1a1a1e', line: '#040405' } };
+function cast(c, w, h, k, pad, mono) {
+  const T = METAL[mono ? 'mono' : 'colour'], FAT = 12, DEEP = 13, span = [[0, MID], [TOP, MID], [BASE - (MID - TOP), BASE]];
+  const sheet = () => { const t = document.createElement('canvas'); t.width = w; t.height = h; const g = t.getContext('2d'); g.setTransform(k, 0, 0, k, pad, pad); g.lineJoin = 'round'; return g; };
+  const all = (g, col, wide, dx = 0, dy = 0) => { g.save(); g.translate(dx, dy); g.lineJoin = 'round'; g.lineWidth = wide; paths.forEach((p, i) => { g.fillStyle = g.strokeStyle = typeof col === 'function' ? col(g, i) : col; g.fill(p); if (wide) g.stroke(p); }); g.restore(); };
+  const run = (list) => (g, i) => { const q = g.createLinearGradient(0, span[i][0], 0, span[i][1]); list.forEach((s, n) => q.addColorStop(n / (list.length - 1), s)); return q; };
+  const mix = (a, b, t) => { const p = rgb(a), q = rgb(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * t)).join()})`; };
+  c.save(); c.setTransform(k, 0, 0, k, pad, pad);
+  for (let d = DEEP; d >= 0; d -= 1.5) all(c, T.line, FAT + 9, d * 0.42, d);                       // a dark line round the whole block
+  for (let d = DEEP; d > 0; d -= 1) all(c, mix(T.block[1], T.block[0], d / DEEP), FAT, d * 0.42, d);      // the block behind the face
+  c.restore();
+  const f = sheet(); all(f, run(T.face), FAT);
+  // where the light runs along an edge, and where an edge turns from it
+  const rim = (dx, dy, col, a) => { const g = sheet(); all(g, col, FAT); g.globalCompositeOperation = 'destination-out'; all(g, '#000', FAT, dx, dy); f.save(); f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-atop'; f.globalAlpha = a; f.drawImage(g.canvas, 0, 0); f.restore(); };
+  rim(-3.4, -4, T.shade, 0.72); rim(3, 3.6, T.shine, 0.9);
+  // the flat of the letter within the slant, lit the other way about
+  const m = sheet(); all(m, run(T.flat), 0); f.save(); f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-atop'; f.globalAlpha = 0.66; f.drawImage(m.canvas, 0, 0); f.restore();
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(f.canvas, 0, 0); c.restore();
+  // the Eye in the O
+  const G = GAZE[mono ? 'mono' : 'colour'], lens = (o) => { const p = new Path2D(); for (let s = -1; s <= 1; s += 2) for (let i = 0; i <= 20; i++) { const u = (i / 10 - 1) * -s; p.lineTo(PUPIL.x + u * (PUPIL.w + o * 1.6), PUPIL.y + s * (1 - u * u) * (PUPIL.h + o)); } p.closePath(); return p; }, disc = (r) => { const p = new Path2D(); p.arc(PUPIL.x, PUPIL.y, r, 0, 7); return p; };
+  c.save(); c.setTransform(k, 0, 0, k, pad, pad);
+  c.fillStyle = T.line; c.fill(lens(7)); c.fillStyle = G[3]; c.fill(lens(0)); c.fillStyle = G[1]; c.fill(disc(17)); c.fillStyle = G[2]; c.fill(disc(10.5)); c.fillStyle = G[0]; c.fill(disc(5.5));
+  // two glints
+  c.globalCompositeOperation = 'lighter';
+  for (const [x, y, r] of [[24, 22, 60], [957, 214, 44]]) { const q = c.createRadialGradient(x, y, 0, x, y, r * 0.5); q.addColorStop(0, 'rgba(255,255,255,0.9)'); q.addColorStop(0.3, mono ? 'rgba(255,255,255,0.35)' : 'rgba(255,226,150,0.35)'); q.addColorStop(1, 'rgba(255,200,90,0)'); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); c.fillStyle = 'rgba(255,255,255,0.95)'; for (const t of [0, Math.PI / 2]) { c.save(); c.translate(x, y); c.rotate(t); c.beginPath(); c.moveTo(-r, 0); c.lineTo(0, -r * 0.05); c.lineTo(r, 0); c.lineTo(0, r * 0.05); c.fill(); c.restore(); } }
+  c.restore();
 }

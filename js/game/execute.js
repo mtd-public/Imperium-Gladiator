@@ -227,7 +227,8 @@ export const Plate = {
     this.shown = roots;
     for (const r of roots) r.traverse((o) => o.layers.enable(L));
     this.mesh.quaternion.copy(gfx.camera.quaternion); this.mesh.rotateZ(rand(0, TAU));
-    this.mesh.position.set(x, y, z).addScaledVector(gfx.camera.getWorldDirection(new THREE.Vector3()), 14);      // behind them both
+    this.mesh.position.set(x, y, z).addScaledVector(gfx.low ? new THREE.Vector3(x, y, z).sub(gfx.camera.position).normalize() : gfx.camera.getWorldDirection(new THREE.Vector3()), 14);      // behind them both
+    if (gfx.low) this.size *= 1 + 14 / gfx.reach.value;
     this.mesh.scale.setScalar(this.size * 0.8);
     this.mesh.visible = true;
     const full = gfx.colour.value;                       // (ivory and ink in colour)

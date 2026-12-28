@@ -63,6 +63,8 @@ let chosen = {}, look = null, mood = '', gazing = 0;
 try { chosen = JSON.parse(localStorage.getItem('imperium-gladiator.settings.v1')) || {}; } catch (e) { /* storage unavailable: the usual look */ }
 const mono = !!chosen.colour && chosen.colour !== 'full';
 document.documentElement.classList.toggle('mono', mono);
+const metal = chosen.look === 2 && chosen.picture === 'retro';
+document.documentElement.classList.toggle('retro', metal);
 function paint() {
   if (!gate.isConnected) return;
   const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3), smooth = !(chosen.look === 2 && /pixel/.test(chosen.picture));      // as in state.js
@@ -70,7 +72,7 @@ function paint() {
   const cell = Math.max(2, Math.round((h * dpr) / Math.max(15, (13 * h) / w) / (chosen.picture === 'big pixel' ? 18 : 30) - 0.1));       // as in core/pixels.js
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / 10;      // 1 in a small window; the display grows with a large one (css/style.css)
   const beside = !keysEl.hidden && h <= 460 && w > h, wide = Math.max(120, Math.min((beside ? w / 2 : w) - 40 * rem, 460 * rem, h * (keysEl.hidden ? 0.56 : beside ? 0.5 : 0.34) - Math.max(0, 330 - h) * 0.6));
-  look = paintWordmark(mark, { width: wide, cell: smooth ? 1 : cell, dpr, mono, light: [0.5, 0.12], eye });
+  look = paintWordmark(mark, { width: wide, cell: smooth ? 1 : cell, dpr, mono, metal, light: [0.5, 0.12], eye });
   const r = mark.getBoundingClientRect();
   paintNight(sky, { w, h, dpr, cell, mono, high: Math.min(0.5, Math.max(0.2, (r.top + r.height * 0.4) / h)) });
 }

@@ -14,6 +14,7 @@ import { THREE, gfx, tint, dyeAt, FIRES, everywhere } from './gfx.js';
 import { Pixels } from './pixels.js';
 import { ACCENT } from '../config.js';
 import { TAU, clamp01 } from './util.js';
+import { pages, FLIP, PAGE } from './puffs.js';
 
 // ---------------------------------------------------------------- shared by all the shaders
 // Four tiling noises, one to a channel.
@@ -58,7 +59,7 @@ export const PAL = {};
 Object.keys(PALS).forEach((k, i) => { PAL[k] = i; });
 
 export const U = {       // uniforms, shared by reference
-  uNoise: { value: null }, uTime: { value: 0 }, uDim: { value: 1 }, uInvDepth: { value: 1 }, uSoft: { value: 1 }, uGrain: { value: 0 },
+  uBook: { value: null }, uNoise: { value: null }, uTime: { value: 0 }, uDim: { value: 1 }, uInvDepth: { value: 1 }, uSoft: { value: 1 }, uGrain: { value: 0 },
   uPal: { value: [] },
   uOwn: { value: 1 }, uInk: { value: new THREE.Color(0, 0, 0) }, uSoot: { value: new THREE.Color(0, 0, 0) }, uWarn: { value: new THREE.Color(1, 1, 1) }, uHatch: { value: new THREE.Color(1, 1, 1) }, uCrust: { value: [new THREE.Color(), new THREE.Color()] }, uFog: { value: [new THREE.Color(0.3, 0.3, 0.3), new THREE.Color(0.62, 0.62, 0.62)] },
 };
@@ -75,12 +76,22 @@ function mixPalettes() {
 }
 export const HEAD = /* glsl */`
 uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth, uSoft, uGrain, uOwn; uniform vec3 uInk, uSoot, uWarn, uHatch, uCrust[2], uFog[2], uPal[${Object.keys(PALS).length * 4}];
+#ifdef RETRO
+#ifndef SOFT
+#define SOFT 0.12
+#endif
+float ramp(float edge, float v) { return smoothstep(edge - SOFT, edge + SOFT, v); }                               // the 64-bit picture has no hard edges in the air
+#else
 float ramp(float edge, float v) { return clamp((v - edge) / max(fwidth(v) * uSoft, 1e-4) + 0.5, 0.0, 1.0); }      // a hard edge, one pixel soft (or not at all: see pixels.js)
+#endif
 float bayer(vec2 p) {             // 0..1 in sixteen steps
   vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0);
   return (4.0 * (2.0 * a.x + 3.0 * a.y - 4.0 * a.x * a.y) + (2.0 * b.x + 3.0 * b.y - 4.0 * b.x * b.y) + 0.5) / 16.0;
 }
 vec3 bands(int p, float h, float a, float b, float c) {
+#ifdef RETRO
+  return mix(mix(mix(uPal[p * 4], uPal[p * 4 + 1], smoothstep(a - 0.3, (a + b) * 0.5, h)), uPal[p * 4 + 2], smoothstep((a + b) * 0.5, (b + c) * 0.5, h)), uPal[p * 4 + 3], smoothstep((b + c) * 0.5, c + 0.25, h));
+#endif
   if (uGrain > 0.0) h += (bayer(gl_FragCoord.xy) - 0.5) * uGrain;      // in the pixel picture one tone gives way to the next in a dither
   return mix(mix(mix(uPal[p * 4], uPal[p * 4 + 1], ramp(a, h)), uPal[p * 4 + 2], ramp(b, h)), uPal[p * 4 + 3], ramp(c, h));
 }
@@ -97,7 +108,7 @@ function instanced(max, names, shape, vertexShader, fragmentShader, o, order) {
   g.setIndex(shape[1]); g.instanceCount = 0;
   for (const name of names) { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); at.push(a); }
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader, fragmentShader, side: THREE.DoubleSide, ...o }));
-  mesh.frustumCulled = false; mesh.renderOrder = order; mesh.visible = false;
+  mesh.frustumCulled = false; mesh.renderOrder = order; mesh.visible = false; if (fragmentShader === BLOB_FRAG) meltable(mesh.material);
   return {
     max, mesh, n: 0, a: at.map((q) => q.array),
     send(n) {
@@ -107,6 +118,12 @@ function instanced(max, names, shape, vertexShader, fragmentShader, o, order) {
   };
 }
 const BEAT = 14;                  // in the pixel picture fire is redrawn so many times a second, like a sprite
+// In the 64-bit picture what burns is see-through: it is laid over the scene, and the hotter it is the less it hides.
+export function meltable(mat) {
+  const was = { alphaToCoverage: mat.alphaToCoverage, transparent: mat.transparent, depthWrite: mat.depthWrite, blending: mat.blending };
+  const set = (on) => { Object.assign(mat, on ? { alphaToCoverage: false, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : was); if (on) U.uBook.value = pages(); mat.needsUpdate = true; };
+  gfx.onLow.push(set); if (gfx.low) set(true);
+}
 const SQUARE = [[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], [0, 1, 2, 0, 2, 3]];
 const OPAQUE = { alphaToCoverage: true }, OVERLAY = { transparent: true, depthWrite: false };
 
@@ -114,7 +131,7 @@ const OPAQUE = { alphaToCoverage: true }, OVERLAY = { transparent: true, depthWr
 const move = (cols, i, n) => { for (const c of cols) c[n] = c[i]; };
 
 // ---------------------------------------------------------------- Blobs
-export const TONGUE = 0, BILLOW = 1, PUFF = 2, STAR = 3, TAIL = 4, BEAM = 5, SLIT = 6, SPRAY = 7, GUST = 8;
+export const TONGUE = 0, BILLOW = 1, PUFF = 2, STAR = 3, TAIL = 4, BEAM = 5, SLIT = 6, SPRAY = 7, GUST = 8, HALO = 9, SHELL = 10;      // the last two only in the 64-bit picture
 const MAXB = 1000, ONCE = 160;
 const F = () => new Float32Array(MAXB);
 const B = {
@@ -133,16 +150,45 @@ varying vec2 vP; flat varying vec4 vDat; flat varying vec2 vSz;
 void main() {
   vP = position.xy; vDat = aDat; vSz = vec2(aPos.w, aExt.z);
   float K = aDat.z; bool rooted = K < 0.5 || (K > 3.5 && K < 5.5);            // tongues, tails and beams grow from a root, the rest is centred
-  vec2 p = rooted ? vec2(position.x * 0.5 * aExt.z, position.y * 0.53 + 0.47) : K > 5.5 && K < 6.5 ? vec2(position.x * aExt.z, position.y) : K > 7.5 ? vec2(position.x, position.y * aExt.z) : position.xy;
+  vec2 p = rooted ? vec2(position.x * 0.5 * aExt.z, position.y * 0.53 + 0.47) : K > 5.5 && K < 6.5 ? vec2(position.x * aExt.z, position.y) : K > 7.5 && K < 8.5 ? vec2(position.x, position.y * aExt.z) : position.xy;
   p *= aPos.w;
   vec4 mv = viewMatrix * vec4(aPos.xyz, 1.0);
   mv.xy += vec2(p.x * aExt.x - p.y * aExt.y, p.x * aExt.y + p.y * aExt.x);
+#ifdef RETRO
+  mv.xyz *= 1.0 - aExt.w / max(-mv.z, aExt.w + 1.0);      // toward the eye, along the line of sight
+#else
   mv.z += aExt.w;
+#endif
   gl_Position = projectionMatrix * mv;
 }`;
 const BLOB_FRAG = /* glsl */`${HEAD}
 varying vec2 vP; flat varying vec4 vDat; flat varying vec2 vSz;
 const float INK = 0.045;          // width of the outline, in metres
+#ifdef RETRO
+// Out of the flip-book (puffs.js): painted once, small, and laid over the scene soft.
+${FLIP}
+void main() {
+  float k = vDat.x, seed = vDat.y, kind = vDat.z, size = vSz.x, beat = floor((uTime + seed) * 13.0) / 13.0, solid = 1.0; int pl = int(vDat.w + 0.5);
+  vec2 p = vP; vec4 t; vec3 col; float heat, a; bool flip = fract(seed * 3.7) > 0.5; if (flip) p.x = -p.x;
+  if (kind < 0.5) { t = leaf(p, ${PAGE.flame}.0 + mod(floor((uTime * 1.15 + seed) * 11.0), 8.0)); heat = t.r * 1.12 - 0.03 - k * 0.3; a = t.a * (1.0 - smoothstep(0.55, 1.0, k)); col = bands(pl, heat, 0.26, 0.56, 0.98); solid = 0.62; }
+  else if (kind < 1.5) {
+    t = leaf(p, ${PAGE.blast}.0 + min(7.0, k * 8.0)); heat = t.r * 0.6 + (t.g - 0.62) * 0.46 - k * 0.06; a = t.a * (1.0 - smoothstep(0.72, 1.0, k));
+    float cold = 1.0 - smoothstep(0.02, 0.26, heat); col = mix(bands(pl, heat, 0.3, 0.62, 0.92), bands(${PAL.smoke}, t.g, 0.12, 0.5, 0.86) * uDim, cold); solid = mix(0.94, 1.0, cold); a *= mix(1.0, 0.78, cold);
+  } else if (kind < 2.5) { t = leaf(p, ${PAGE.puff}.0 + floor(fract(seed * 1.31) * 4.0)); a = t.a * (1.0 - smoothstep(0.25, 1.0, k)) * 0.86; col = bands(pl, t.g, 0.12, 0.5, 0.86); if (pl == ${PAL.dust} || pl == ${PAL.smoke}) col *= uDim; }
+  else if (kind < 3.5) { t = leaf(p, ${PAGE.star}.0 + floor(fract(seed * 1.31) * 2.0)); a = t.a * (1.0 - k * k); col = bands(pl, t.r - k * 0.2, 0.12, 0.42, 0.75); solid = 0.2; }
+  else if (kind < 4.5) { float y = p.y * 0.53 + 0.47, w = 1.0 - smoothstep(0.0, 1.0, abs(p.x) / max(0.06, pow(max(1.0 - y, 0.0), 0.8))); a = w * (1.0 - y) * smoothstep(0.0, 0.05, y); col = bands(pl, w * 0.8 + (1.0 - y) * 0.35, 0.24, 0.55, 0.95); solid = 0.25; }
+  else if (kind < 5.5) { float m = (p.y * 0.53 + 0.47) * size, n = texture2D(uNoise, vec2(p.x * 0.07 + seed, m * 0.03 + beat * 3.1)).r, w = 1.0 - smoothstep(0.15, 1.0, abs(p.x) + (n - 0.3) * 0.5 + k * k); a = w; col = bands(pl, w * 1.2 - k * 0.3, 0.12, 0.4, 0.75); solid = 0.3; }
+  else if (kind < 6.5) { float w = pow(max(1.0 - p.y * p.y, 0.0), 1.7) * pow(1.0 - k, 1.5), q = 1.0 - smoothstep(0.0, max(w, 0.02), abs(p.x)); a = q * step(0.02, w); col = bands(pl, q * 1.1, 0.12, 0.4, 0.7); solid = 0.2; }
+  else if (kind < 7.5) { t = leaf(p, ${PAGE.spray}.0 + step(0.4, k)); a = t.a * (1.0 - k * k); col = bands(pl, t.r - k * 0.3, 0.2, 0.42, 0.6); solid = 0.2; }
+  else if (kind > 9.5) { t = leaf(p, ${PAGE.shell}.0); a = t.a * pow(1.0 - k, 1.4); col = bands(pl, t.r * 0.9 + 0.1 - k * 0.3, 0.2, 0.45, 0.8); solid = 0.12; }
+  else if (kind > 8.5) { t = leaf(p, ${PAGE.glow}.0); a = t.a * k; col = bands(pl, 0.3 + t.r * 0.34, 0.24, 0.5, 0.86); solid = 0.0; }      // k: how strong the light is
+  else { t = leaf(p * (1.15 - 0.3 * k), ${PAGE.ring}.0); a = t.a * pow(1.0 - k, 1.2) * 0.8; col = bands(pl, 0.95 - k * 0.8, 0.2, 0.45, 0.75); solid = 0.3; }
+  if (a < 0.012) discard;
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * solid);
+}
+#else
 void main() {
   float k = vDat.x, seed = vDat.y, kind = vDat.z, size = vSz.x, rim = INK / size;
   int pl = int(vDat.w + 0.5);
@@ -231,10 +277,11 @@ void main() {
   gl_FragDepth = gl_FragCoord.z - size * mix(push, -0.3, step(0.5, ink)) * uInvDepth;
   gl_FragColor = vec4(col, cover * uOwn);
   #include <colorspace_fragment>
-}`;
+}
+#endif`;
 
 const seedOf = () => Math.random() * 40;
-const WIDE = [0.8, 1, 1, 9, 0.3, 0.05, 0.1, 14, 0.45], PULL = [0.15, 0.9, 0.9, 0.6, 0.1, 0.5, 1.2, 1.2, 0.5];        // by kind; for billows and puffs PULL counts in sizes
+const WIDE = [0.8, 1, 1, 9, 0.3, 0.05, 0.1, 14, 0.45, 1, 1], PULL = [0.15, 0.9, 0.9, 0.6, 0.1, 0.5, 1.2, 1.2, 0.5, 1, 1];        // by kind; for billows and puffs PULL counts in sizes
 function putBlob(a, w, x, y, z, size, k, seed, kind, pal, rot, wide, pull) {
   const [p, d, e] = a, q = w * 4;
   p[q] = x; p[q + 1] = y; p[q + 2] = z; p[q + 3] = size;
@@ -320,10 +367,15 @@ void main() {
   vec2 p = position.xy * aPos.w * vec2(aDir.z, 1.0);
   vec4 mv = viewMatrix * vec4(aPos.xyz, 1.0);
   mv.xy += vec2(p.x * aDir.x - p.y * aDir.y, p.x * aDir.y + p.y * aDir.x);
+#ifdef RETRO
+  mv.xyz *= 1.0 - (0.2 + aPos.w) / max(-mv.z, 1.2 + aPos.w);
+#else
   mv.z += 0.2 + aPos.w;
+#endif
   gl_Position = projectionMatrix * mv;
 }`;
-const BIT_FRAG = /* glsl */`${HEAD}
+const BIT_FRAG = /* glsl */`#define SOFT 0.06
+${HEAD}
 varying vec2 vP; flat varying vec4 vDir; flat varying vec4 vCol; flat varying float vHalf;
 void main() {
   float shape = vDir.w, seed = vCol.w, rim = 0.0, f;
@@ -350,7 +402,9 @@ void main() {
   } else { f = 1.0 - max(abs(p.x), abs(p.y)); col *= uDim; }                                 // ---- a petal, a scrap
   float cover = ramp(0.0, f);
   if (cover < 0.02) discard;
+#ifndef RETRO
   col = mix(uInk, col, rim > 0.0 ? ramp(min(rim, 0.4), f) : 1.0);
+#endif
   gl_FragColor = vec4(col, cover * uOwn);
   #include <colorspace_fragment>
 }`;
@@ -525,7 +579,8 @@ void main() {
   float c = cos(aDat.x), s = sin(aDat.x);
   gl_Position = projectionMatrix * viewMatrix * vec4(aPos.x + vM.x * c - vM.y * s, aPos.y, aPos.z + vM.x * s + vM.y * c, 1.0);
 }`;
-const WARN_FRAG = /* glsl */`${HEAD}
+const WARN_FRAG = /* glsl */`#define SOFT 0.028
+${HEAD}
 varying vec2 vM; flat varying vec4 vDat; flat varying vec4 vExt; flat varying float vKind;
 void main() {
   float R = vDat.y, k = vDat.w, t = vExt.x, r = length(vM), in1, front, hatch, far = 0.0;     // in1: metres inside the outline. front: metres behind the running edge
@@ -573,12 +628,20 @@ export const Warnings = {
 // ---------------------------------------------------------------- Lights: what fire throws on the set
 // The toon materials read these (firelit() in gfx.js). Only the few that matter most are lit at once.
 const lights = [];
+const HUES = ['fire', 'las', 'bolt', 'foe', 'acid', 'brood', 'boon', 'vita', 'gold'], halos = new Map();
+// the palette that comes nearest to the colour of a light: what its halo is painted with
+export function haloOf(hex) {
+  let best = halos.get(hex); if (best) return best;
+  const a = new THREE.Color(hex), n = Math.hypot(a.r, a.g, a.b) || 1; let far = 1e9;
+  for (const name of HUES) for (const tone of [ACCENT[name].core, ACCENT[name].mid]) { const b = new THREE.Color(tone), m = Math.hypot(b.r, b.g, b.b) || 1, d = (a.r / n - b.r / m) ** 2 + (a.g / n - b.g / m) ** 2 + (a.b / n - b.b / m) ** 2; if (d < far) { far = d; best = name; } }
+  halos.set(hex, best); return best;
+}
 export const Lights = {
   below: false,              // under the arena: only the lights that belong there
   // o: { color, r (reach), power, dur (seconds; without it the light stays until .dead), flicker, keep }.
   // Returned so that it can be moved. keep: survives the clearing of the pit.
   add(x, y, z, o = {}) {
-    const l = { x, y, z, r: o.r ?? 5, col: tint(o.color ?? ACCENT.fire.light), power: o.power ?? 1.5, t: 0, dur: o.dur ?? 0, flicker: o.flicker || 0, ph: Math.random() * TAU, dead: false, below: !!o.below, keep: !!o.keep, now: 0, rank: 0 };
+    const l = { x, y, z, r: o.r ?? 5, col: tint(o.color ?? ACCENT.fire.light), power: o.power ?? 1.5, t: 0, dur: o.dur ?? 0, flicker: o.flicker || 0, ph: Math.random() * TAU, dead: false, below: !!o.below, keep: !!o.keep, now: 0, rank: 0, hue: haloOf(o.color ?? ACCENT.fire.light), halo: o.halo ?? 1 };
     lights.push(l);
     return l;
   },
@@ -600,6 +663,7 @@ export const Lights = {
       f.world[n].set(l.x, l.y, l.z, l.r); f.col.value[n].set(l.col.r * l.now, l.col.g * l.now, l.col.b * l.now);
     }
     f.n.value = n;
+    if (gfx.low && dt > 0) for (const l of lights) if (l.rank > 0.004 && l.halo) { const s = l.r * 0.46 * l.halo; Blobs.now(HALO, l.hue, l.x, l.y + 0.1, l.z, s, { k: Math.min(0.62, l.now * (l.keep ? 0.3 : 0.42)), pull: Math.min(3, s * 0.7) }); }      // every light has a halo
   },
   clear() { for (let i = lights.length - 1; i >= 0; i--) if (!lights[i].keep) { lights[i].dead = true; lights.splice(i, 1); } },
 };

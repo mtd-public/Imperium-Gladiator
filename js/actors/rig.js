@@ -44,6 +44,13 @@ export function skinMesh(geo, rig, mat = MAT.toon, reach = 5) {
   return mesh;
 }
 
+// In the 64-bit picture everybody is drawn broader still: fists like hammers, boots like anvils, and arms to go with them.
+const BRAWN = { hand: [1.44, 1.3, 1.44], fore: [1.32, 1, 1.32], arm: [1.22, 1.03, 1.22], foot: [1.3, 1.14, 1.26], shin: [1.24, 1, 1.24], thigh: [1.12, 1, 1.12], head: [1.1, 1.1, 1.1], chest: [1.07, 1, 1.1] };
+export function brawn(g, table, k = 1) {
+  const at = []; table.forEach(([name, , x, y, z], i) => { const b = BRAWN[name.replace(/[LR]$/, '')]; if (b) at[i] = [x, y, z, ...b.map((q) => 1 + (q - 1) * k)]; });
+  return g.mould(at);
+}
+
 // A creature is modelled once: a bone table and one inked geometry bound to it.
 // fn(g, I, B): the Geo to fill, bone indices by name, bone origins by name.
 // finish: { gloss, hide }, see Geo

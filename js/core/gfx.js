@@ -7,8 +7,11 @@ import { CAM, PIGMENTS } from '../config.js';
 import { DYES, MOODS, INK, TONES, OWN } from '../palette.js';
 import { clamp, clamp01, damp, smooth } from './util.js';
 import { Pixels } from './pixels.js';
+import { Low, Twins } from './low.js';
+import { LAYER, layerOf, groundOf, tilesOf, texels, tileUrl } from './texels.js';
+import { Retro, useGfx, model as lowModel, ground as lowGround, marks as lowMarks } from './retro.js';
 
-export { THREE };
+export { THREE, Twins, lowGround, lowMarks };
 
 export const gfx = {
   renderer: null, scene: null, camera: null,
@@ -28,7 +31,9 @@ export const cam = {
 };
 
 export const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();      // from the scene to the camera
-const S2 = Math.SQRT1_2;
+const S2 = Math.SQRT1_2, REACH = 160;      // how far the camera stands from what it looks at
+gfx.reach = { value: REACH };              // in the 64-bit picture it sees in depth, and stands much nearer: so many times the height of what it shows
+gfx.lens = 2.05; gfx.flat = { value: new THREE.Vector4() };
 
 // screen (x right, y up) -> world ground direction (x,z)
 export function screenToWorldDir(sx, sy) {
@@ -115,7 +120,7 @@ function stepMood(dt) {
   }
   gfx.dyes.value.image.data.set(now); gfx.dyes.value.needsUpdate = true;
   mood.sky.lerpColors(mood.sky0, mood.sky1, k); mood.haze.lerpColors(mood.haze0, mood.haze1, k); mood.far.lerpColors(mood.far0, mood.far1, k); mood.land.lerpColors(mood.land0, mood.land1, k); mood.rim.lerpColors(mood.rim0, mood.rim1, k);
-  Pixels.rim = mood.rim;
+  Pixels.rim = mood.rim; hazeOver();
   if (gfx.colour.value && gfx.scene) gfx.scene.background = mood.sky;
   for (const fn of gfx.onMood) fn();
 }
@@ -180,6 +185,16 @@ float bayer4(vec2 p) { vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(
   return mat;
 }
 
+// What hangs far behind everything is laid on flat by both cameras, also by the one that sees in depth.
+export function distant(mat) {
+  const was = mat.onBeforeCompile; mat.userData.key = 'far' + was.toString().length;
+  mat.onBeforeCompile = (shader) => {
+    was(shader); if (!gfx.low) return;
+    shader.uniforms.uFlat = gfx.flat; shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uFlat;').replace('#include <project_vertex>', '#include <project_vertex>\n  if (uFlat.x > 0.0) gl_Position = vec4(mvPosition.xy * uFlat.xy, 0.9999, 1.0);');
+  };
+  return mat;
+}
+
 // A light or a halo of one colour, `was` in black and white. For things that stay: they are never let go.
 export function toned(mesh, hex, was = 0xffffff) {
   const set = () => mesh.material.color.set(gfx.colour.value ? hex : was);
@@ -216,10 +231,10 @@ export function applyPigment(name) {
 // Draw something as it looks by itself: in no mood, outside Wrath, away from the fires of the pit, in unbroken tones.
 let plainDyes = null;
 export function apart(draw) {
-  const steps = Pixels.steps.value, was = [gfx.dyes.value, steps.toArray(), gfx.turn.value.w, gfx.ink.value, gfx.fire.n.value];
+  const steps = Pixels.steps.value, was = [gfx.dyes.value, steps.toArray(), gfx.turn.value.w, gfx.ink.value, gfx.fire.n.value, hazeAt.z];
   if (!plainDyes) { plainDyes = new THREE.DataTexture(new Uint8Array(moodRamps('plain')), RAMP_W, DYE_N, THREE.RGBAFormat); plainDyes.magFilter = plainDyes.minFilter = THREE.LinearFilter; plainDyes.needsUpdate = true; }
-  gfx.dyes.value = plainDyes; steps.set(0, 0, 0, 0); gfx.turn.value.w = 0; gfx.ink.value = 0; gfx.fire.n.value = 0;
-  try { return draw(); } finally { gfx.dyes.value = was[0]; steps.fromArray(was[1]); gfx.turn.value.w = was[2]; gfx.ink.value = was[3]; gfx.fire.n.value = was[4]; }
+  gfx.dyes.value = plainDyes; steps.set(0, 0, 0, 0); gfx.turn.value.w = 0; gfx.ink.value = 0; gfx.fire.n.value = 0; hazeAt.z = 0;
+  try { return draw(); } finally { gfx.dyes.value = was[0]; steps.fromArray(was[1]); gfx.turn.value.w = was[2]; gfx.ink.value = was[3]; gfx.fire.n.value = was[4]; hazeAt.z = was[5]; }
 }
 
 // The Wrath look. In colour the whole picture turns: a ring runs out from the gladiator, and within it the world is
@@ -265,6 +280,38 @@ export function updateLights(dt, x, y, z) {
   if (gfx.dim === to) return;
   gfx.dim = Math.abs(gfx.dim - to) < 0.004 ? to : damp(gfx.dim, to, to < gfx.dim ? 1.7 : 3.2, dt);
   setLights();
+}
+
+// ---------- the two ways to shade ----------
+// Every material is known from the first time it is built. When the picture changes to or from the 64-bit one, each is built
+// again by the other set of rules: three.js keeps both, so the second time costs nothing.
+gfx.low = false;
+const known = new Set(), forget = (e) => known.delete(e.target);
+THREE.Material.prototype.customProgramCacheKey = function () {
+  if (!known.has(this)) { known.add(this); this.addEventListener('dispose', forget); }
+  return this.onBeforeCompile.toString() + this.userData.key + (gfx.low ? '|64' : '');
+};
+THREE.ShaderMaterial.prototype.onBeforeCompile = function (shader) { if (gfx.low) { shader.fragmentShader = '#define RETRO\n' + shader.fragmentShader; shader.vertexShader = '#define RETRO\n' + shader.vertexShader; } };
+gfx.onLow = [];                                                  // called when the picture changes from one set to the other
+function setLow(on) {
+  if (gfx.low === on) return;
+  gfx.low = on; Twins.set(on);
+  if (gfx.sun) gfx.sun.castShadow = !on;
+  for (const m of known) m.needsUpdate = true;
+  for (const fn of gfx.onLow) fn(on);
+}
+// Which tile each dye wears on the ground, and how many of them go to a metre (in hundredths).
+function dyeTiles() {
+  const d = new Uint8Array(DYE_N * 4); for (let i = 0; i < DYE_N; i++) { const l = groundOf(i); d[i * 4] = l; d[i * 4 + 1] = Math.round(tilesOf(l) * 100); }
+  const t = new THREE.DataTexture(d, DYE_N, 1, THREE.RGBAFormat); t.needsUpdate = true; return t;
+}
+// The haze that the far side goes under. Where the sky is all but black (at night, and under the arena) it is the dark itself.
+const hazeCol = new THREE.Vector3(), hazeAt = new THREE.Vector3(9, 74, 0.8), _h = new THREE.Color();
+Retro.haze.value = hazeCol; Retro.air.value = hazeAt;
+const _h2 = new THREE.Color();
+function hazeOver() {
+  const s = mood.sky, dark = clamp01(1.25 - (s.r + s.g + s.b) / 0.024);
+  _h.copy(mood.haze).lerp(mood.far, 0.42).lerp(_h2.copy(s).lerp(mood.haze, 0.3), dark); _h.convertLinearToSRGB(); hazeCol.set(_h.r, _h.g, _h.b); hazeAt.set(9 + 3 * dark, 74 - 22 * dark, 0.8 + 0.14 * dark);
 }
 
 // ---------- materials ----------
@@ -364,7 +411,7 @@ function initMaterials() {
   MAT.gradient = gradientMap;
   MAT.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });
   // keep: whether it holds on to its colours when Wrath turns the world. Both kinds share one program.
-  const patched = (keep) => (shader) => { glowPatch(shader); firelit(shader); inkPatch(shader); dyed(shader); shader.uniforms.uKeep = { value: keep }; }, patch = patched(0);
+  const patched = (keep) => (shader) => { if (gfx.low) return lowModel(shader, keep); glowPatch(shader); firelit(shader); inkPatch(shader); dyed(shader); shader.uniforms.uKeep = { value: keep }; }, patch = patched(0);
   MAT.toon.onBeforeCompile = patch;
   MAT.own = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });       // the gladiator, what they hold, and the Eye
   MAT.own.onBeforeCompile = patched(1);
@@ -517,7 +564,19 @@ export class Geo {
     this.gloss = o.gloss ?? 0; this.hide = o.hide ?? 0;
     // The dye (palette.js) of what is added: a name, or a function of its grey. A primitive can say otherwise.
     this.dye = o.dye ?? 'slate';
+    // The same model in few triangles, for the 64-bit picture (low.js). tex: the tile it wears there, if not that of its dye.
+    this.tex = o.tex; this.only = 0;
+    this.twin = new Low({ lin, tint, dyeOf: (q, v, i) => this.dyeOf(q, v, i), layerFor: (q, dye) => { const t = q.tex ?? this.tex; return t !== undefined ? LAYER[t] : layerOf(dye); }, glossOf: (q, v) => { const f = q.gloss ?? this.gloss; return typeof f === 'function' ? f(Array.isArray(v) ? v[v.length - 1] : typeof v === 'number' ? v : 0.5) : f; }, ribbon: (low, ...a) => ownRibbon.apply(low, a) });
+    if (this.ink > 0) this.twin.least = 0.045;
   }
+  // The low one alone, in other proportions: broader about its bones (see Low.mould), or simply larger.
+  mould(at) { this.twin.mould(at); return this; }
+  swell(x, y = x, z = x) { this.twin.swell(x, y, z); return this; }
+  // What fn adds is only for the fine model, or only for the low one.
+  fine(fn) { const w = this.only; this.only = 1; fn(this); this.only = w; return this; }
+  coarse(fn) { const w = this.only; this.only = 2; fn(this); this.only = w; return this; }
+  // Give another dye to all that has been added since vertex `from`: map is { old: new }.
+  redye(from, map) { const M = new Map(Object.entries(map).map(([a, b]) => [dyeId(a), dyeId(b)])); this.twin.redye(from, M, this.count); for (let i = from; i < this.D.length; i++) { const q = M.get(this.D[i]); if (q !== undefined) this.D[i] = q; } return this; }
   dyeOf(o, v, i) { const d = o.dye ?? this.dye; return d === 'each' ? 255 : dyeId(typeof d === 'function' ? d(v, i) : d); }
   finish(from, o, v) {
     const f = (q) => (typeof q === 'function' ? q(Array.isArray(v) ? v[v.length - 1] : typeof v === 'number' ? v : 0.5) : q), a = f(o.gloss ?? this.gloss), b = f(o.hide ?? this.hide);
@@ -766,6 +825,7 @@ export class Geo {
       if (Array.isArray(v)) { this.D[i] = this.D[i + 1] = this.D[i + 2] = dyeId(v[1]); v = v[0]; }
       const c = lin(v); for (let k = 0; k < 9; k++) C[a + k] = c;
     }
+    this.twin.paint(fn, from, to, dyeId, this.count);
     return this;
   }
   get count() { return this.P.length / 3; }       // vertices so far: a mark to hand to paint() or warp()
@@ -774,6 +834,7 @@ export class Geo {
   warp(fn, from = 0, to = this.P.length / 3) {
     const P = this.P, o = [0, 0, 0];
     for (let i = from; i < to; i++) { fn(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], i, o); P[i * 3] = o[0]; P[i * 3 + 1] = o[1]; P[i * 3 + 2] = o[2]; }
+    this.twin.warp(fn, from, to, this.count);
     return this;
   }
   // extruded 2D shape (in XY, depth along +Z)
@@ -784,9 +845,10 @@ export class Geo {
 
   build() {
     const P = this.P, n = P.length / 3, S = this.S, K = this.K;
-    const H = this.ink > 0 ? inkHull(P, K, this.ink) : null, hull = H ? H.pos : null, hn = hull ? hull.length / 3 : 0;
-    const pos = new Float32Array((n + hn) * 3), col = new Float32Array((n + hn) * 3), nor = new Float32Array((n + hn) * 3);
-    const mark = new Uint8Array((n + hn) * 4), D = this.D;           // what it is (0 the set, 1 a figure, 2 the ink round it), gloss, hide, dye
+    const H = this.ink > 0 ? inkHull(P, K, this.ink) : null, hull = H ? H.pos : null, hn = hull ? hull.length / 3 : 0, T = this.twin;
+    if (!T.n && n && !T.marks.length) T.copy(P, this.C, this.D);
+    const all = n + hn + T.n, pos = new Float32Array(all * 3), col = new Float32Array(all * 3), nor = new Float32Array(all * 3);
+    const mark = new Uint8Array(all * 4), D = this.D;           // what it is (0 the set, 1 a figure, 2 the ink round it), gloss, hide, dye
     for (let i = 0; i < n; i++) mark[i * 4 + 3] = D[i];
     pos.set(P); col.set(this.C);
     // faceted by default; a vertex flagged smooth keeps the normal its primitive gave it
@@ -808,13 +870,15 @@ export class Geo {
       for (let i = 0; i < n + hn; i++) mark[i * 4] = i < n ? 1 : 2;
       for (const [a, b, gloss, hide] of this.F) for (let i = a; i < b; i++) { mark[i * 4 + 1] = gloss * 255; mark[i * 4 + 2] = hide * 255; }
     }
+    const si = this.skin ? new Uint16Array(all * 4) : null, sw = si ? new Float32Array(all * 4) : null;
+    T.write(n + hn, pos, nor, col, mark, si, sw, !!hull);
     const g = new THREE.BufferGeometry();
     g.setAttribute('inked', new THREE.BufferAttribute(mark, 4));
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     if (this.skin) {
-      const W = this.W, si = new Uint16Array((n + hn) * 4), sw = new Float32Array((n + hn) * 4);
+      const W = this.W;
       const put = (dst, v) => { const w = W[v * 3 + 2]; si[dst * 4] = W[v * 3]; si[dst * 4 + 1] = W[v * 3 + 1]; sw[dst * 4] = 1 - w; sw[dst * 4 + 1] = w; };
       for (let i = 0; i < n; i++) put(i, i);
       for (let i = 0; i < hn; i++) put(n + i, H.src[i]);
@@ -822,7 +886,7 @@ export class Geo {
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     }
     g.computeBoundingSphere();
-    return g;
+    return Twins.add(g, n + hn, T.n);
   }
 
   mesh(mat = MAT.toon, shadows = true) {
@@ -830,6 +894,20 @@ export class Geo {
     m.castShadow = shadows; m.receiveShadow = shadows;
     return m;
   }
+}
+
+// Whatever is added to a model is told to its low twin too, in the same words.
+const ownRibbon = Geo.prototype.ribbon;
+for (const name of ['add', 'box', 'cyl', 'tube', 'cone', 'sph', 'ico', 'octa', 'torus', 'seg', 'beam', 'sweep', 'loft', 'shell', 'ribbon', 'extrude']) {
+  const own = Geo.prototype[name];
+  Geo.prototype[name] = function (...a) {
+    if (this.within) return own.apply(this, a);
+    if (this.only !== 2) { this.within = true; try { own.apply(this, a); } finally { this.within = false; } }
+    const T = this.twin;
+    if (this.only !== 1) { T.parent = this.parent; T.bone = this.bone; T.smooth = this.smooth; T[name](...a); }
+    T.marks.push([this.count, T.n]);
+    return this;
+  };
 }
 
 // Pointed (ogive) arch outline: w wide, straight sides to height h, then a pointed top.
@@ -870,7 +948,7 @@ export function archFrameShape(w, h, t, k = 1) {
 
 // ---------- init / resize / camera ----------
 export function initGfx(canvas, quality = 'high', picture = 'smooth') {
-  gfx.quality = quality; Pixels.set(picture); document.documentElement.classList.toggle('smooth', !Pixels.on);
+  gfx.quality = quality; useGfx(gfx, { ramp: RAMP_W, dyes: DYE_N, fires: FIRES, reach: gfx.reach, wine: WINE, bane: BANE, texels: { value: texels() }, layers: { value: dyeTiles() } }); setStyle(picture);
   // The canvas itself smooths nothing: both pictures are finished elsewhere and only laid on it (pixels.js).
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -882,7 +960,7 @@ export function initGfx(canvas, quality = 'high', picture = 'smooth') {
   gfx.scene = scene;
 
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 1, 700);
-  camera.position.copy(ISO_DIR).multiplyScalar(160);
+  camera.position.copy(ISO_DIR).multiplyScalar(REACH);
   camera.lookAt(0, 0, 0);
   gfx.camera = camera;
 
@@ -890,7 +968,7 @@ export function initGfx(canvas, quality = 'high', picture = 'smooth') {
   const sun = new THREE.DirectionalLight(0xffffff, 2.9);
   sun.position.set(-38, 62, -12);
   sun.target.position.set(0, 0, 0);
-  sun.castShadow = true;
+  sun.castShadow = !gfx.low;
   const sc = sun.shadow.camera;
   sc.left = -40; sc.right = 40; sc.top = 40; sc.bottom = -40; sc.near = 10; sc.far = 170;
   sun.shadow.bias = -0.0006;
@@ -935,17 +1013,20 @@ export function resize() {
   if (!r) return;
   const w = window.innerWidth, h = window.innerHeight;
   gfx.w = w; gfx.h = h;
-  const cap = Pixels.on ? 3 : gfx.quality === 'low' ? 1.25 : gfx.quality === 'medium' ? 1.75 : 2;       // big square pixels cost next to nothing to put on a fine screen
-  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap) * (Pixels.on ? 1 : [1, 0.8, 0.66, 0.54][gfx.strain || 0]));       // strain: pace.js
+  const cap = Pixels.on ? 3 : Pixels.low ? 1.5 : gfx.quality === 'low' ? 1.25 : gfx.quality === 'medium' ? 1.75 : 2;       // big square pixels cost next to nothing to put on a fine screen
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap) * (Pixels.on || Pixels.low ? 1 : [1, 0.8, 0.66, 0.54][gfx.strain || 0]));       // strain: pace.js
   r.setSize(w, h, false);
   updateFrustum();
   if (Pixels.on) Pixels.resize(r.domElement.width, r.domElement.height, r.domElement.height / Math.max(CAM.viewH, CAM.minViewW * h / w));
 }
 
 // 'pixel' or 'big pixel': drawn small and shown in big square pixels (pixels.js). 'smooth': as fine as the screen allows.
-export function setPicture(mode) {
-  Pixels.set(mode); document.documentElement.classList.toggle('smooth', !Pixels.on);
-  setQuality(gfx.quality);
+// 'retro': another set of models and shaders altogether, in the manner of a console of 1996 (low.js, retro.js).
+export function setPicture(mode) { setStyle(mode); setQuality(gfx.quality); }
+function setStyle(mode) {
+  Pixels.set(mode); setLow(Pixels.low);
+  const e = document.documentElement, c = e.classList; c.toggle('smooth', !Pixels.on); c.toggle('retro', Pixels.low);
+  if (Pixels.low && !e.style.getPropertyValue('--stone')) e.style.setProperty('--stone', `url(${tileUrl('stone', [22, 28, 40], [176, 188, 206])})`);      // what its interface is cut from (css/retro.css)
 }
 
 function updateFrustum() {
@@ -957,8 +1038,14 @@ function updateFrustum() {
   const viewW = viewH * aspect;
   cam.viewH = viewH; cam.viewW = viewW;
   c.left = -viewW / 2; c.right = viewW / 2; c.top = viewH / 2; c.bottom = -viewH / 2;
-  c.updateProjectionMatrix();
+  if (Pixels.low) {
+    const d = gfx.reach.value = viewH * gfx.lens, near = Math.max(0.6, d * 0.12), far = d + 420, k = near / d;
+    c.projectionMatrix.makePerspective(c.left * k, c.right * k, c.top * k, c.bottom * k, near, far); c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    gfx.flat.value.set(2 / viewW, 2 / viewH, 0, 0);
+  } else { gfx.reach.value = REACH; c.updateProjectionMatrix(); }
 }
+// How much more of the world than at the gladiator's own distance the camera sees at a depth of z (in its own space, so below nought).
+export const spread = (z) => (gfx.low ? Math.max(0, -z / gfx.reach.value) : 1);
 
 export function addShake(a) { cam.shake = Math.min(1.6, cam.shake + a); }
 
@@ -972,9 +1059,9 @@ export function updateCamera(dt, realDt, shakeScale = 1) {
   const c = gfx.camera;
   const go = Math.exp(-realDt * 13), far = Math.hypot(cam.kickX, cam.kickZ); if (far > 0.7) { cam.kickX *= 0.7 / far; cam.kickZ *= 0.7 / far; }
   cam.kickX *= go; cam.kickZ *= go;
-  const x = cam.tx + cam.panX + ox + cam.kickX, z = cam.tz + cam.panZ + oz + cam.kickZ, y = cam.ty;
-  c.position.set(x + ISO_DIR.x * 160, y + ISO_DIR.y * 160, z + ISO_DIR.z * 160);
   updateFrustum();
+  const x = cam.tx + cam.panX + ox + cam.kickX, z = cam.tz + cam.panZ + oz + cam.kickZ, y = cam.ty, d = gfx.reach.value;
+  c.position.set(x + ISO_DIR.x * d, y + ISO_DIR.y * d, z + ISO_DIR.z * d);
 }
 
 export function clampPan() {
@@ -999,6 +1086,7 @@ export function render() {
     c.updateMatrixWorld();
     for (let i = 0; i < F.n.value; i++) { const w = F.world[i]; _proj.set(w.x, w.y, w.z).applyMatrix4(c.matrixWorldInverse); F.at.value[i].set(_proj.x, _proj.y, _proj.z, w.w); }
   }
+  if (Pixels.low) { Pixels.soften(gfx.renderer, gfx.scene, c, gfx.renderer.domElement.height / cam.viewH, placeTurn, gfx.strain || 0); return; }
   if (Pixels.on) {
     gfx.ink.value = clamp(cam.viewH / (Pixels.H / Pixels.k) * 1.15 - 0.022, 0, 0.05) / (gfx.big || 1);
     Pixels.draw(gfx.renderer, gfx.scene, c, cam.viewH, placeTurn);
@@ -1014,10 +1102,11 @@ export function render() {
 export function renderFeed(target, c) {
   const F = gfx.fire, r = gfx.renderer, S = gfx.scene, ink = gfx.ink.value, turnW = gfx.turn.value.w, own = r.shadowMap.autoUpdate, moved = S.matrixWorldAutoUpdate, steps = Pixels.steps.value.clone();
   const see = (k) => { for (let i = 0; i < F.n.value; i++) { const w = F.world[i]; _proj.set(w.x, w.y, w.z).applyMatrix4(k.matrixWorldInverse); F.at.value[i].set(_proj.x, _proj.y, _proj.z, w.w); } };
+  const flat = gfx.flat.value.clone(), reach = gfx.reach.value; gfx.flat.value.set(0, 0, 0, 0); gfx.reach.value = REACH;
   see(c); gfx.ink.value = 0.03 / (gfx.big || 1); Pixels.steps.value.set(0, 0, 0, 0); gfx.turn.value.w = gfx.look === 'wrath' ? -1 : 0;
   r.shadowMap.autoUpdate = false; S.matrixWorldAutoUpdate = false;
   r.setRenderTarget(target); r.render(S, c); r.setRenderTarget(null);
-  r.shadowMap.autoUpdate = own; S.matrixWorldAutoUpdate = moved; gfx.ink.value = ink; gfx.turn.value.w = turnW; Pixels.steps.value.copy(steps); see(gfx.camera);
+  r.shadowMap.autoUpdate = own; S.matrixWorldAutoUpdate = moved; gfx.ink.value = ink; gfx.turn.value.w = turnW; Pixels.steps.value.copy(steps); see(gfx.camera); gfx.flat.value.copy(flat); gfx.reach.value = reach;
 }
 
 // Dispose a subtree's geometries (materials are shared and long-lived).

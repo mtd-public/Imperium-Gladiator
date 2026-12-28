@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS = {
   colour: 'full',                   // 'full', or one of the PIGMENTS of config.js: the picture in black and white
   bright: 1,                        // 0.8 to 1.6: a curve over the finished picture
   quality: 'high',
-  picture: 'smooth',                // 'smooth' (cel shading), 'pixel' or 'big pixel' (core/pixels.js)
+  picture: 'smooth',                // 'smooth' (cel shading), 'retro' (as on a console of 1996), 'pixel' or 'big pixel' (core/pixels.js)
   look: 2,                          // which look of the game these were saved under: a new one is shown to everybody once
   vibration: true,
   aimAssist: true,

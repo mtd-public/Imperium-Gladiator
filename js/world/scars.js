@@ -5,7 +5,7 @@
 // The four channels only ever grow (the darker of two marks wins). r: how deep the ground is dug. g: soot. b: blood.
 // a: cracks. The wind fills what was dug again, slowly; the rest stays until the next round.
 
-import { THREE, gfx } from '../core/gfx.js';
+import { THREE, gfx, lowMarks } from '../core/gfx.js';
 import { ARENA_R as R } from '../config.js';
 import { Terrain } from './terrain.js';
 
@@ -131,6 +131,7 @@ export const Scars = {
 
 // The floor's own shader: the relief, soot, blood and cracks, and a grain of brush strokes over all of it that keeps it crisp from close by.
 export function scarred(shader) {
+  if (gfx.low) return lowMarks(shader, scarMap, scarOn);
   shader.uniforms.uScar = scarMap; shader.uniforms.uScarOn = scarOn; shader.uniforms.uGrain = gfx.brush;
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uScar, uGrain; uniform vec4 uScarOn;')
     .replace('#include <map_fragment>', `#include <map_fragment>

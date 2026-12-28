@@ -8,9 +8,11 @@ import { ACCENT } from '../config.js';
 const cache = new Map();
 // how each weapon is carried at rest (the rig picks its stance from this)
 const CARRY = { spear: 'pole', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', boltgunFoe: 'gun', axe: 'heavy', maul: 'heavy' };
+// in the 64-bit picture everything that is held is a size too big: thicker, broader, longer
+const HEFT = { sword: [1.7, 1.7, 1.14], dagger: [1.6, 1.6, 1.24], axe: [1.7, 1.22, 1.08], spear: [1.75, 1.75, 1.05], laser: [1.3, 1.3, 1.1], laserFoe: [1.3, 1.3, 1.1], boltgun: [1.24, 1.24, 1.06], boltgunFoe: [1.24, 1.24, 1.06], maul: [1.22, 1.22, 1.06], shield: [1.12, 1.14, 1.14], exo: [1.1, 1.1, 1.1] }, LARGER = [1.36, 1.36, 1.2];
 function build(key, fn) {
   let g = cache.get(key);
-  if (!g) { const geo = new Geo({ ink: 0.017, dye: 'iron', gloss: (v) => (v >= 0.45 ? 0.8 : 0) }); fn(geo); g = geo.build(); cache.set(key, g); }
+  if (!g) { const geo = new Geo({ ink: 0.017, dye: 'iron', gloss: (v) => (v >= 0.45 ? 0.8 : 0) }); fn(geo); g = geo.swell(...(HEFT[key.split(':')[0]] || LARGER)).build(); cache.set(key, g); }
   const m = new THREE.Mesh(g, MAT.toon);
   m.castShadow = true; m.userData.sharedGeo = true;
   const type = key.split(':')[0];

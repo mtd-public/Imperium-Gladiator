@@ -8,7 +8,7 @@
 // ACCENT / RAMP in config.js.
 
 import { THREE, gfx, cam, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir, everywhere } from './gfx.js';
-import { Blobs, Bits, Marks, Warnings, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN, SLIT, SPRAY, GUST } from './sprites.js';
+import { Blobs, Bits, Marks, Warnings, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN, SLIT, SPRAY, GUST, SHELL } from './sprites.js';
 import { Strokes, initStrokes } from './strokes.js';
 import { ACCENT, RAMP } from '../config.js';
 import { G } from '../state.js';
@@ -194,7 +194,7 @@ export const FX = {
       f = { mesh, t: 0, additive };
       flares.push(f);
     }
-    f.t = f.dur = o.dur ?? 0.14; f.s0 = o.size ?? 1.6; f.s1 = f.s0 * (o.grow ?? 1.6); f.op = o.opacity ?? 0.9;
+    f.t = f.dur = o.dur ?? 0.14; f.s0 = o.size ?? 1.6; f.s1 = f.s0 * (o.grow ?? 1.6); f.op = (o.opacity ?? 0.9) * (gfx.low ? 0.5 : 1);
     f.mesh.material.color.set(o.color ?? hue(0xfff0d2));
     f.mesh.material.opacity = f.op;
     f.mesh.renderOrder = o.order ?? (additive ? 6.6 : 6.3);
@@ -268,7 +268,8 @@ export const FX = {
     Blobs.add(STAR, pal, x, cy + r * 0.1, z, r * 0.95, 0.13, { rot: rand(0, TAU), wide: 13, grow: 1.35 });
     FX.flare(x, cy, z, { size: r * 1.5, grow: 1.8, dur: 0.2, color: A.hot, opacity: 0.8, order: 6.7 });
     FX.flare(x, cy, z, { size: r * 2.2, grow: 1.5, dur: 0.6, color: A.mid, opacity: 0.4, additive: false, order: 6.1 });
-    Lights.add(x, cy + r * 0.35, z, { color: A.core, r: r * 2.7, power: 3.4, dur: 0.6 });
+    Lights.add(x, cy + r * 0.35, z, { color: gfx.low ? A.mid : A.core, r: r * 2.7, power: gfx.low ? 2.2 : 3.4, dur: 0.6 });
+    if (gfx.low) Blobs.add(SHELL, pal, x, cy, z, r * 0.45, 0.42, { grow: 2.7, pull: r });
     // the fire: a ring of billows flung outward, and a heart that climbs
     let n = Math.round((6 + r * 1.6) * q);
     const a0 = rand(0, TAU);

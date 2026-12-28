@@ -8,7 +8,7 @@
 import { Geo } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { lerp } from '../core/util.js';
-import { boneIndex, bonePos } from './rig.js';
+import { boneIndex, bonePos, brawn } from './rig.js';
 
 const PI = Math.PI, L = ACCENT.las;
 const cache = new WeakMap();
@@ -16,7 +16,7 @@ const cache = new WeakMap();
 // the three layers for a body, given its bone table (cached with the table)
 export function exoLayers(table) {
   let M = cache.get(table);
-  if (!M) { const I = boneIndex(table), B = bonePos(table); M = [frame, limbs, trunk].map((fn) => { const g = new Geo({ ink: 0.024, smooth: true, skin: true, gloss: 0.8, dye: 'iron' }); fn(g, I, B); return g.build(); }); cache.set(table, M); }
+  if (!M) { const I = boneIndex(table), B = bonePos(table); M = [frame, limbs, trunk].map((fn) => { const g = new Geo({ ink: 0.024, smooth: true, skin: true, gloss: 0.8, dye: 'iron' }); fn(g, I, B); return brawn(g, table).build(); }); cache.set(table, M); }
   return M;
 }
 const PLATE = { dye: 'hero', v: 0.62 }, EDGE = { dye: 'bone', v: 0.86 }, IRON = { dye: 'iron', v: 0.26 }, BRASS = { dye: 'brass', v: 0.62 };

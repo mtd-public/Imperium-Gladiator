@@ -274,10 +274,10 @@ export const UI = {
     const wide = Math.max(120, Math.min(main.clientWidth, (tall ? 460 : 560) * rem(), gfx.h * (tall ? 0.36 : 0.62), free / MARK_TALL)), r = main.getBoundingClientRect();
     TitleView.words = tall ? Math.max(0.2, (free - wide * MARK_TALL) / gfx.h) : 0;
     const E = TitleView.eyeAt(), left = tall ? (gfx.w - wide) / 2 : r.left;
-    const its = [wide, gfx.w, gfx.h, dpr, Pixels.on && Pixels.k, gfx.pigment, Math.round(cv.getBoundingClientRect().top / 20)].join();
+    const its = [wide, gfx.w, gfx.h, dpr, Pixels.on && Pixels.k, gfx.low, gfx.pigment, Math.round(cv.getBoundingClientRect().top / 20)].join();
     if (cv.dataset.its === its) return;                               // the lines beneath it change at every file while the offline copy is saved
     cv.dataset.its = its;
-    paintWordmark(cv, { width: wide, cell: Pixels.on ? Pixels.k : 1, dpr, mono: !gfx.colour.value, light: [(E.x * gfx.w - left) / wide, (E.y * gfx.h - cv.getBoundingClientRect().top) / wide] });
+    paintWordmark(cv, { width: wide, cell: Pixels.on ? Pixels.k : 1, dpr, metal: gfx.low, mono: !gfx.colour.value, light: [(E.x * gfx.w - left) / wide, (E.y * gfx.h - cv.getBoundingClientRect().top) / wide] });
   },
 
   // the offline copy or the browser's offer has changed: every open screen that speaks of it follows
@@ -474,7 +474,7 @@ export const UI = {
       { k: 'music', label: 'Choir volume', type: 'range', min: 0, max: 1, step: 0.1 },
       { k: 'shake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.25 },
       { k: 'colour', label: 'Colour', type: 'pick', opts: ['full', ...Object.keys(PIGMENTS)], names: { full: 'Full colour', ...Object.fromEntries(Object.entries(PIGMENTS).map(([k, p]) => [k, p.name])) } },
-      { k: 'picture', label: 'Picture', type: 'pick', opts: ['smooth', 'pixel', 'big pixel'], names: { smooth: 'Cel shaded', pixel: 'Pixel art', 'big pixel': 'Big pixels' } },
+      { k: 'picture', label: 'Picture', type: 'pick', opts: ['smooth', 'retro', 'pixel', 'big pixel'], names: { smooth: 'Cel shaded', retro: 'Retro 64', pixel: 'Pixel art', 'big pixel': 'Big pixels' } },
       { k: 'bright', label: 'Brightness', type: 'range', min: 0.8, max: 1.6, step: 0.1, from: 0 },      // from: where its line begins, if not at the least it can be
       { k: 'quality', label: 'Detail', type: 'pick', opts: ['low', 'medium', 'high'] },
       { k: 'vibration', label: 'Vibration', type: 'bool' },

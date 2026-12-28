@@ -3,7 +3,7 @@
 // on the far (up-screen) side, so the camera always has a clear view of the pit; the near side is a low rim with a
 // conduit laid along it. What stands round the pit is nearly black: the light belongs to the fight.
 
-import { THREE, Geo, MAT, gfx, tint, archShape, archFrameShape, glowSprite, firelit, dyed, dyeId, faded, toned, setMood } from '../core/gfx.js';
+import { THREE, Geo, MAT, gfx, tint, archShape, archFrameShape, glowSprite, firelit, dyed, dyeId, faded, toned, setMood, lowGround } from '../core/gfx.js';
 import { Lights, Bits, SPARK, standingFire } from '../core/sprites.js';
 import { ARENA_R as R, WALL_T, FAR_ANG, PIT_DEPTH, ACCENT, RAMP } from '../config.js';
 import { TAU, makeRng, damp, clamp01 } from '../core/util.js';
@@ -62,6 +62,7 @@ export function buildArena() {
 // For a surface with a canvas on it. Paint, stains and cloth have a hue of their own there, on top of the dye; black and
 // white takes it away again.
 export const painted = (dye) => (shader) => {
+  if (gfx.low) return lowGround(shader, dye);
   firelit(shader); dyed(shader, dye);
   shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (uColour < 0.5) diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));');
 };

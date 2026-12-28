@@ -213,7 +213,7 @@ export function weaponIcon(model, small = false) {
     if (model) mesh.rotation.set(0, 0, 0.5); else mesh.rotation.set(0, 0.35, 0.18);
     grp.add(mesh);
     grp.rotation.set(-Math.PI * (model ? 0.25 : 0.14), 0, 0);
-    const url = small ? shoot(grp, 176, mode === 'smooth' ? 1 : 8, 0.54) : shoot(grp, 208, mode === 'smooth' ? 1 : mode === 'big pixel' ? 5.2 : 4, 0.56);
+    const url = small ? shoot(grp, 176, /pixel/.test(mode) ? 8 : 1, 0.54) : shoot(grp, 208, !/pixel/.test(mode) ? 1 : mode === 'big pixel' ? 5.2 : 4, 0.56);
     if (!model) mesh.geometry.dispose();
     return url;
   });
@@ -228,7 +228,7 @@ export function wareIcon(id, of) {
     const geo = g.build();
     grp.add(new THREE.Mesh(geo, MAT.toon));
     grp.rotation.y = -Math.PI / 2;                       // the camera looks along +x
-    const url = shoot(grp, 176, mode === 'smooth' ? 1 : 8, 0.545);
+    const url = shoot(grp, 176, /pixel/.test(mode) ? 8 : 1, 0.545);
     geo.dispose();
     return url;
   });

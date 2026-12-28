@@ -1,0 +1,159 @@
+/* The interface of the 64-bit picture (Settings, Picture: Retro 64): plates of stone in bevelled gold, words and numbers cast in
+   metal, buttons that stand out and are pushed in. css/style.css lays everything out; nothing here moves or resizes any of it,
+   so frames are drawn as shadows. --stone is a tile of the game's own, set by gfx.js. */
+.retro {
+  --gilt: linear-gradient(#fffdf0 6%, #ffeaa6 26%, #f4bf55 45%, #a96519 52%, #7b400d 57%, #d59432 73%, #ffe9a6 95%);
+  --plate: linear-gradient(#fff8d8, #f9d983 40%, #dca03a 53%, #eab651 64%, #ffe19a);
+  --g0: #fff0b4; --g1: #dba343; --g2: #6d3b10; --ring: #0b0604; --cast: #6a350a; --ink: #1b0b03;
+  --rock: linear-gradient(rgba(24, 36, 54, 0.52), rgba(8, 12, 22, 0.82)); --slab: linear-gradient(rgba(96, 116, 142, 0.5), rgba(44, 58, 82, 0.62) 46%, rgba(20, 28, 44, 0.78));
+  --stone: none; --tile: 19.2rem;
+  --key: #f7d57f; --on-key: #2b1504; --line: #7a5526;
+  --thin: 0 0 0 0.1rem var(--ring), 0 0 0 0.24rem var(--g1), -0.08rem -0.08rem 0 0.27rem var(--g0), 0.08rem 0.08rem 0 0.27rem var(--g2), 0 0 0 0.42rem var(--ring);
+  --thick: 0 0 0 0.14rem var(--ring), 0 0 0 0.4rem var(--g1), -0.12rem -0.12rem 0 0.46rem var(--g0), 0.12rem 0.12rem 0 0.46rem var(--g2), 0 0 0 0.68rem var(--ring), 0 1rem 2.4rem 0.4rem rgba(0, 0, 0, 0.6);
+  --cut: inset 0.16rem 0.16rem 0.2rem rgba(255, 240, 205, 0.22), inset -0.18rem -0.2rem 0.4rem rgba(0, 0, 0, 0.62);
+}
+.retro.mono {
+  --gilt: linear-gradient(#ffffff 6%, #f0f0f3 26%, #c4c4ca 45%, #64646b 52%, #424248 57%, #98989f 73%, #f1f1f4 95%);
+  --plate: linear-gradient(#ffffff, #dedee2 40%, #a6a6ad 53%, #bcbcc2 64%, #f1f1f4);
+  --g0: #ffffff; --g1: #a9a9b0; --g2: #3e3e44; --ring: #050506; --cast: #3c3c42; --ink: #0a0a0c;
+  --rock: linear-gradient(rgba(38, 38, 42, 0.52), rgba(12, 12, 14, 0.82)); --slab: linear-gradient(rgba(118, 118, 126, 0.5), rgba(58, 58, 64, 0.62) 46%, rgba(26, 26, 30, 0.78));
+  --key: #e4e4e8; --on-key: #0c0c0e; --line: #6a6b70;
+}
+
+/* ---------- cast in metal ---------- */
+.retro :is(#round-label, #boss-name, #banner-main, .panel h1, .panel h2, .wares-head h2, .grade, .ending h1, .arm-note > b, .onward p b) {
+  color: transparent; background: var(--gilt) 0 0 / 100% 1.06em; -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 0.045em transparent; text-shadow: none;
+  filter: drop-shadow(0 0.055em 0 var(--cast)) drop-shadow(0 0.045em 0 var(--ink)) drop-shadow(0 0.03em 0.09em #000);
+}
+.retro #round-label { background-size: 100% 100%; filter: drop-shadow(0 0.2rem 0 var(--cast)) drop-shadow(0 0 0.1rem #000) drop-shadow(0 0.1rem 0.2rem #000); }
+.retro #round-label small { color: #f2dfb2; -webkit-text-fill-color: #f2dfb2; -webkit-text-stroke: 0; }
+.retro #round-label em { -webkit-text-fill-color: var(--on-key); -webkit-text-stroke: 0; background: var(--plate); box-shadow: 0 0 0 1px #000; }
+.retro #banner-main { background-size: 100% 1em; }
+.retro.mono :is(#round-label small) { color: #e4e4e8; -webkit-text-fill-color: #e4e4e8; }
+.retro :is(.purse b, .tallies b, #credits, .ware:not(.focus) .w-cost) { color: var(--g0); text-shadow: 0 0.1rem 0 var(--cast), 0 0.2rem 0 var(--ink), 0 0 0.5rem #000; }
+.retro .ware.poor:not(.focus) .w-cost { color: var(--mid); }
+.retro .bar-label { color: var(--g0); text-shadow: 0 0.1rem 0 var(--cast), 0 0.2rem 0 #000, 0 0 0.4rem #000; }
+
+/* numbers that fly off the hurt: thick, outlined, and thrown at the eye */
+.retro .floater { font-size: 2.2rem; text-shadow: 0.15rem 0 0 #000, -0.15rem 0 0 #000, 0 0.15rem 0 #000, 0 -0.15rem 0 #000, 0.12rem 0.3rem 0 var(--ink), 0 0 0.5rem #000; }
+.retro .floater:is(.hurt, .heal) { font-size: 2.6rem; }
+.retro .floater:is(.crit, .big) { font-size: 3.3rem; }
+.retro .floater.dim { font-size: 1.6rem; }
+.retro .floater.credit { font-size: 1.9rem; }
+.retro .floater.word { font-size: 3.4rem; color: #fff0b4; text-shadow: 0.15rem 0 0 #000, -0.15rem 0 0 #000, 0 -0.15rem 0 #000, 0 0.2rem 0 var(--cast), 0 0.35rem 0 #000, 0 0 1rem #000; }
+.retro.mono .floater.word { color: #fff; }
+
+/* ---------- plates ---------- */
+.retro :is(.panel, #say, .hearth) { --edge: var(--g1); background: var(--rock), var(--stone) center / var(--tile), #10161f; box-shadow: var(--thick), var(--cut); }
+.retro :is(#toast, #prompt, #weapon-card, #bag-card, .surge, .sums, #gate-input, .arrange .panel) { background: var(--rock), var(--stone) center / var(--tile), #10161f; box-shadow: var(--thin), var(--cut); }
+.retro .screen + .screen.veil .panel { background: var(--rock), var(--stone) center / var(--tile), #0b0f17; }
+.retro .side > :is(.hearth, .rack.full) > .menu { background: linear-gradient(rgba(12, 17, 28, 0), #0d131e 1.2rem); }
+.retro #say b, .retro .arm em { background: var(--plate); box-shadow: 0 0 0 0.14rem var(--ring); }
+.retro #hud-tl { isolation: isolate; }
+.retro #hud-bl { gap: 1.2rem; }
+.retro body[data-device="touch"] #hud-bl { gap: 0.9rem; }
+.retro :is(#weapon-card, #bag-card) { border-left-width: 0.6rem; border-left-style: solid; }
+.retro #weapon-card { border-left-color: var(--g1); }
+.retro #weapon-name { color: var(--g0); text-shadow: 0 0.1rem 0 var(--ink), 0 0 0.3rem #000; }
+.retro #weapon-card.epic #weapon-name { color: var(--glow); }
+.retro #bag-count { text-shadow: 0 0.1rem 0 var(--ink), 0 0.2rem 0 #000; }
+.retro #weapon-meter i { border-radius: 0.2rem 0.2rem 0 0; box-shadow: inset 0.1rem 0.1rem 0 rgba(255, 255, 255, 0.55), inset -0.1rem -0.1rem 0 rgba(0, 0, 0, 0.35); }
+.retro #weapon-meter i.off { box-shadow: none; }
+.retro #weapon-meter .dur { height: 0.8rem; background: #05070c; box-shadow: 0 0 0 1px #000, 0 0 0 0.2rem var(--g2); }
+.retro #weapon-meter .dur b { box-shadow: inset 0 0.2rem 0 rgba(255, 255, 255, 0.5), inset 0 -0.2rem 0 rgba(0, 0, 0, 0.35); }
+
+/* ---------- bars: tubes in a gold mount ---------- */
+.retro .bar { background: linear-gradient(#04060a, #1b2432); box-shadow: 0 0 0 0.08rem var(--ring), 0 0 0 0.2rem var(--g1), -0.06rem -0.06rem 0 0.22rem var(--g0), 0.06rem 0.06rem 0 0.22rem var(--g2), 0 0 0 0.33rem var(--ring); border-radius: 0.1rem; }
+.retro .bar b { background: linear-gradient(var(--lit) 0, var(--fill) 34%, var(--fill) 46%, var(--low) 74%, var(--fill)); }
+.retro .bar b::after { content: ''; position: absolute; left: 0; right: 0; top: 12%; height: 22%; background: linear-gradient(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.1)); }
+.retro .bar span { font-size: 1.3rem; padding-top: 0.15rem; }
+.retro:not(.mono) #hp-bar { --lit: #ff8a78; --fill: #e0262e; --low: #7c0a16; }
+.retro:not(.mono) #st-bar { --lit: #b8ffd8; --fill: #22b46a; --low: #0a5c3a; }
+.retro:not(.mono) #ult-bar { --lit: #c9a6ff; --fill: #7a3fe0; --low: #35127a; }
+.retro:not(.mono) #ult-bar:is(.ready, .active) { --lit: #fffbd8; --fill: #ffc02e; --low: #b8620c; }
+.retro:not(.mono) #boss-bar { --lit: #d2b0ff; --fill: #8848e0; --low: #3a1580; }
+.retro #ult-bar.ready { box-shadow: 0 0 0 0.08rem var(--ring), 0 0 0 0.26rem #fff6cc, 0 0 1.4rem 0.4rem rgba(255, 200, 70, 0.85); }
+.retro #st-bar.deny { box-shadow: 0 0 0 0.08rem var(--ring), 0 0 0 0.26rem #fff; }
+.retro #boss-bar { height: 1.7rem; box-shadow: var(--thin); }
+.retro #objective { color: #ffeab6; text-shadow: 0 0.1rem 0 var(--ink), 0 0 0.4rem #000, 0 0 0.2rem #000; }
+.retro.mono #objective { color: #f1f1f4; }
+
+/* a coin that turns, as every coin of that age did */
+.retro .credit-mark { width: 1.7rem; height: 1.7rem; border-radius: 50%; transform: none; background: radial-gradient(circle at 50% 50%, #ffe9a0 0 22%, #b9751c 24% 34%, #ffd566 36% 58%, #8f5312 62%); box-shadow: 0 0 0 0.16rem var(--ring), inset 0.16rem 0.16rem 0 rgba(255, 255, 235, 0.75), inset -0.2rem -0.2rem 0 rgba(96, 46, 6, 0.7); animation: coin 2.6s linear infinite; }
+.retro.mono .credit-mark { filter: grayscale(1); }
+.retro.mono .floater.credit::before { filter: grayscale(1); }
+.retro .floater.credit::before { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: radial-gradient(circle at 36% 32%, #fff6cc, #ffcb4c 46%, #9a5a14); transform: none; }
+@keyframes coin { 0%, 100% { transform: scaleX(1); } 25% { transform: scaleX(0.16); } 50% { transform: scaleX(-1); } 75% { transform: scaleX(-0.16); } }
+.retro #pause-btn { background: var(--slab), var(--stone) center / 9.6rem, #1a2230; box-shadow: var(--thin), var(--cut); }
+.retro #pause-btn i { background: var(--plate); box-shadow: 0 0 0 1px var(--ring); }
+
+/* ---------- what can be pressed ---------- */
+.retro .btn, .retro :is(.card, #gate-keys button) { background: var(--slab), var(--stone) center / 12.8rem, #1c2534; box-shadow: var(--thin), inset 0.14rem 0.16rem 0 rgba(255, 246, 220, 0.34), inset -0.16rem -0.22rem 0 rgba(0, 0, 0, 0.5); text-shadow: 0 0.1rem 0 #000, 0 0 0.4rem #000; }
+.retro .menu { gap: 1.5rem; }
+.retro .btn.primary { color: var(--g0); }
+.retro .tabs .btn.on, .retro .btn.update { color: var(--g0); background: linear-gradient(rgba(180, 108, 28, 0.55), rgba(74, 34, 8, 0.75)), var(--stone) center / 12.8rem, #2b1a0c; }
+.retro.mono .tabs .btn.on, .retro.mono .btn.update { background: linear-gradient(rgba(150, 150, 158, 0.55), rgba(60, 60, 66, 0.75)), var(--stone) center / 12.8rem, #222; }
+@media (hover: hover) { .retro .btn:hover, .retro .card:hover { background: linear-gradient(rgba(150, 172, 198, 0.5), rgba(66, 84, 112, 0.6) 46%, rgba(30, 40, 60, 0.75)), var(--stone) center / 12.8rem, #26324a; } }
+.retro :is(.btn, .card, .arm, #gate-keys button).focus, .retro .btn:focus-visible, .retro #gate-go {
+  background: var(--plate); color: var(--on-key); text-shadow: 0 0.1rem 0 rgba(255, 250, 225, 0.7); outline: none;
+  box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.34rem #fff4c6, 0 0 0 0.52rem var(--ring), 0 0 2rem 0.5rem rgba(255, 190, 70, 0.55), inset 0 -0.3rem 0 rgba(110, 58, 10, 0.4), inset 0 0.2rem 0 rgba(255, 255, 245, 0.8);
+}
+.retro.mono :is(.btn, .card, .arm, #gate-keys button).focus, .retro.mono .btn:focus-visible { box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.34rem #fff, 0 0 0 0.52rem var(--ring), 0 0 2rem 0.5rem rgba(255, 255, 255, 0.4), inset 0 -0.3rem 0 rgba(40, 40, 44, 0.4), inset 0 0.2rem 0 #fff; }
+.retro .btn:active { transform: translateY(0.3rem); }
+.retro .btn[disabled] { color: #8d8f94; }
+.retro kbd { background: var(--plate); border-radius: 0.4rem; box-shadow: 0 0 0 0.12rem var(--ring), inset 0 -0.24rem 0 rgba(110, 58, 10, 0.5), inset 0 0.14rem 0 rgba(255, 255, 245, 0.85); text-shadow: none; }
+.retro .row { background: linear-gradient(rgba(150, 172, 200, 0.2), rgba(70, 88, 116, 0.12)); box-shadow: inset 0.1rem 0.1rem 0 rgba(255, 244, 214, 0.16), inset -0.1rem -0.12rem 0 rgba(0, 0, 0, 0.5); }
+.retro .row.focus { background: var(--plate); box-shadow: 0 0 0 0.12rem var(--ring), inset 0 -0.2rem 0 rgba(110, 58, 10, 0.4), inset 0 0.16rem 0 rgba(255, 255, 245, 0.8); }
+.retro .row .track-line { height: 1.1rem; background: #05070c; box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.24rem var(--g2); }
+.retro .row .track-line b { background: linear-gradient(#fff3bf, #e9ae44 50%, #9c5a14); }
+.retro .row.focus .track-line b { background: linear-gradient(#ff9a86, #d8262e 50%, #7c0a16); }
+.retro.mono .row .track-line b { background: linear-gradient(#fff, #b4b4ba 50%, #6c6c72) !important; }
+.retro .card.mine { color: var(--boon); background: var(--rock), var(--stone) center / 12.8rem, #16302e; box-shadow: 0 0 0 0.1rem var(--ring), 0 0 0 0.26rem var(--boon), 0 0 0 0.4rem var(--ring); }
+.retro .arm.chosen { box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.36rem var(--g0), 0 0 0 0.5rem var(--ring), 0 0 1.6rem 0.2rem rgba(255, 190, 70, 0.4); }
+.retro .arm.epic { background: linear-gradient(color-mix(in srgb, var(--glow) 34%, transparent), rgba(12, 17, 28, 0.7) 76%), var(--stone) center / 12.8rem, #1c2534; }
+.retro .arm.epic.focus { background: var(--plate); }
+.retro .arm.locked { background: var(--rock), var(--stone) center / 12.8rem, #10151e; }
+.retro .arm.locked.focus { background: linear-gradient(#d9cdb4, #a3947a); }
+.retro :is(.boons, .wares, .arms, .hearth .ways) { gap: 1.2rem; }
+.retro .store .wares { gap: 1.3rem 1.6rem; }
+
+/* what is owned, and what is chosen: cut stones */
+.retro :is(.w-pips i, .pips u) { outline: none; background: #06080d; box-shadow: 0 0 0 1px var(--ring), 0 0 0 0.18rem var(--g2); }
+.retro :is(.w-pips i, .pips u).on { background: linear-gradient(135deg, #d8fff2 0 26%, #35c8a6 46%, #0d6b5c 58%, #6df0cf); }
+.retro .pips u.on { background: linear-gradient(135deg, #fff6cc 0 26%, #ffb52e 46%, #9a4c08 58%, #ffdc7a); }
+.retro.mono :is(.w-pips i, .pips u).on { background: linear-gradient(135deg, #fff 0 26%, #bdbdc3 46%, #55555b 58%, #ececef); }
+.retro .link { text-shadow: 0 0.1rem 0 var(--ink), 0 0.2rem 0 #000, 0 0 0.6rem #000; }
+.retro .link::before { width: 1.1rem; height: 1.1rem; margin-top: -0.55rem; left: -2.2rem; background: linear-gradient(135deg, #ffd8cf 0 24%, #ee3a34 44%, #7e0a12 58%, #ff7a5e); box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.26rem var(--g1), 0 0 1rem 0.2rem rgba(255, 90, 60, 0.6); }
+.retro.mono .link::before { background: linear-gradient(135deg, #fff 0 24%, #c2c2c8 44%, #55555b 58%, #f1f1f4); box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.26rem var(--g1); }
+
+/* ---------- the round's name: a lintel of stone across the picture, and the words come down on it ---------- */
+.retro #banner { padding: 2.2rem 1.6rem 2.6rem; isolation: isolate; background: none; }
+.retro #banner::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0.84; background: linear-gradient(var(--g0), var(--g1) 45%, var(--g2)) 0 0.2rem / 100% 0.5rem no-repeat, linear-gradient(var(--g0), var(--g1) 45%, var(--g2)) 0 calc(100% - 0.2rem) / 100% 0.5rem no-repeat, linear-gradient(rgba(14, 22, 38, 0.5), rgba(6, 9, 18, 0.72)), var(--stone) center / 25.6rem, #10161f; box-shadow: 0 0 0 0.2rem #000, 0 1.4rem 3rem rgba(0, 0, 0, 0.6); animation: lintel 0.34s cubic-bezier(0.2, 0.9, 0.3, 1); }          /* what comes behind it can still be made out */
+.retro #banner #banner-main { animation: slam 0.5s cubic-bezier(0.3, 0, 0.3, 1) both; }
+.retro body[data-hall] #banner::before { opacity: 1; background: linear-gradient(rgba(6, 9, 18, 0), rgba(6, 9, 18, 0.66) 40%, rgba(6, 9, 18, 0.66) 70%, rgba(6, 9, 18, 0)); box-shadow: none; }
+.retro #banner-sup { color: #ffe2a0; text-shadow: 0 0.1rem 0 var(--cast), 0 0.2rem 0 #000; }
+.retro.mono #banner-sup { color: #fff; }
+@keyframes lintel { from { opacity: 0; transform: scaleY(0.05); } }
+@keyframes slam { 0% { opacity: 0; transform: scale(2.6); } 55% { opacity: 1; transform: scale(0.95); } 78% { transform: scale(1.03); } 100% { transform: none; } }
+
+/* ---------- under a thumb: domes of coloured glass in a gold rim ---------- */
+.retro .tbtn { --c0: #a9bdd6; --c1: #46607f; --c2: #16243a; border: 0; background: radial-gradient(circle at 36% 26%, rgba(255, 255, 255, 0.85) 0 7%, rgba(255, 255, 255, 0) 26%), radial-gradient(circle at 50% 42%, var(--c0), var(--c1) 48%, var(--c2) 82%); box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.4rem var(--g1), -0.12rem -0.12rem 0 0.44rem var(--g0), 0.12rem 0.12rem 0 0.44rem var(--g2), 0 0 0 0.6rem var(--ring); text-shadow: 0 0.12rem 0 #000, 0 0 0.5rem #000, 0 0 0.2rem #000; opacity: 0.88; }
+.retro #tb-jump { --c0: #8fc4ff; --c1: #2a62c8; --c2: #0b1f56; }
+.retro #tb-pickup { --c0: #a6ffcb; --c1: #1f9a5c; --c2: #073a24; }
+.retro #tb-grenade { --c0: #ffd59a; --c1: #c8601a; --c2: #4c1a04; }
+.retro #tb-ult { --c0: #d9b8ff; --c1: #7038d0; --c2: #240a5a; }
+.retro #tb-ult.ready { --c0: #fff6c4; --c1: #ffb41e; --c2: #8a3c04; color: #fff; box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.4rem #fff2c0, 0 0 2.4rem 0.8rem rgba(255, 190, 60, 0.8); }
+.retro.mono .tbtn { --c0: #d6d6da !important; --c1: #75757c !important; --c2: #26262a !important; }
+.retro .tbtn:active, .retro .tbtn.down { filter: brightness(1.3) saturate(1.1); color: #fff; transform: translateY(0.2rem) scale(0.97); }
+.retro .tbtn.off { opacity: 0.3; }
+.retro #stick::before { border: 0; background: radial-gradient(circle, rgba(10, 14, 24, 0.5) 60%, rgba(10, 14, 24, 0.75)); box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.4rem rgba(219, 163, 67, 0.75), 0 0 0 0.55rem var(--ring); }
+.retro #stick-knob { background: radial-gradient(circle at 38% 30%, #ffffff, #c9ced8 34%, #6d7788 72%, #363e4c); box-shadow: 0 0 0 0.16rem #000, 0 0.5rem 1rem rgba(0, 0, 0, 0.6); }
+
+/* ---------- the gate and the title ---------- */
+.retro #gate-sky { image-rendering: auto; }
+.retro #gate-input { background: linear-gradient(#070a12, #1a2434); }
+.retro .boast, .retro .gate-lede { color: #f4e6c4; }
+.retro.mono .boast, .retro.mono .gate-lede { color: #eee; }
+@media (max-aspect-ratio: 108/100) { .retro .link::before { left: 50%; margin: 0 0 0 -0.5rem; } .retro .title .menu { gap: 1rem; } }
+@media (max-height: 460px) and (min-aspect-ratio: 108/100) { .retro #banner { padding: 1.2rem 1.6rem 1.6rem; } .retro .title-links .link::before { left: 50%; margin: 0 0 0 -0.5rem; } .retro .menu { gap: 1.1rem; } .retro .title .menu { gap: 0.7rem; } .retro :is(.boons, .wares, .arms, .hearth .ways) { gap: 0.9rem; } .retro #hud-bl { gap: 0.9rem; } }
+@media (prefers-reduced-motion: reduce) { .retro :is(.credit-mark, #banner #banner-main), .retro #banner::before { animation: none; } }

@@ -455,7 +455,7 @@ export const Descent = {
 
   // ================================================================ the picture
   shot(realDt, cut) {
-    const f = p.mount || p, Q = S.scene, wide = gfx.w / gfx.h, guard = S.ring && S.guards[S.ring] && S.guards[S.ring].e; let x = f.x, y = f.y + 0.6, z = f.z, zoom = 0.82 * (p.mount ? 0.9 : 1), out = 1.6;
+    const f = p.mount || p, Q = S.scene, wide = gfx.w / gfx.h, guard = S.ring && S.guards[S.ring] && S.guards[S.ring].e; let x = f.x, y = f.y + 0.6, z = f.z, zoom = (gfx.low ? 0.98 : 0.82) * (p.mount ? 0.9 : 1), out = gfx.low ? 0.4 : 1.6;
     if (S.phase === 'dead') { zoom = 1.75; out = 1.2; } else if (p.exec) { zoom *= p.exec.kind === 'beast' ? 1.28 : 1.34; out = 0.6; }
     else if (Q && S.phase === 'down') { const k = smooth(clamp01(Q.t / 3)); zoom = 0.34 + 0.48 * k; y = Map.byId.landing.y + 0.6 + (p.y - Map.byId.landing.y) * 0.45; out = 1.6 * k; }
     else if (Q && S.phase === 'up') { y = Map.byId.landing.y + 0.6 + (p.y - Map.byId.landing.y) * 0.5; }

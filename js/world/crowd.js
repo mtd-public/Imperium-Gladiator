@@ -8,7 +8,7 @@
 // Only the part of the crowd that is in the picture is posed and drawn: each frame its members are
 // packed to the front of the instance buffers.
 
-import { THREE, Geo, MAT, gfx, cam, dyeId } from '../core/gfx.js';
+import { THREE, Geo, MAT, gfx, cam, spread, dyeId } from '../core/gfx.js';
 import { TAU, clamp01, damp, smooth } from '../core/util.js';
 import { FAR_ANG } from '../config.js';
 import { FX } from '../core/fx.js';
@@ -103,13 +103,13 @@ export const Crowd = {
   place(all) {
     const S = this.spots, seen = this.seen, was = this.was, c = gfx.camera;
     c.updateMatrixWorld();
-    const v = c.matrixWorldInverse.elements, w = cam.viewW / 2 + 1, h = cam.viewH / 2 + 2.4, n = [0, 0, 0];
+    const v = c.matrixWorldInverse.elements, w = cam.viewW / 2 + 1, h = cam.viewH / 2 + 2.4, n = [0, 0, 0], low = gfx.low;
     let moved = false, a = 0;
     const F = this.filmed, m = F && _film.multiplyMatrices(F.projectionMatrix, F.matrixWorldInverse).elements;       // and whoever the drones have in theirs
     this.frame = (this.frame + 1) & 3;
     for (let i = 0; i < S.length; i++) {
-      const s = S[i], x = v[0] * s.x + v[4] * s.y + v[8] * s.z + v[12], y = v[1] * s.x + v[5] * s.y + v[9] * s.z + v[13];
-      let now = x > -w && x < w && y > -h && y < h ? 1 : 0;
+      const s = S[i], x = v[0] * s.x + v[4] * s.y + v[8] * s.z + v[12], y = v[1] * s.x + v[5] * s.y + v[9] * s.z + v[13], q = low ? spread(v[2] * s.x + v[6] * s.y + v[10] * s.z + v[14]) : 1;
+      let now = x > -w * q && x < w * q && y > -h * q && y < h * q ? 1 : 0;
       if (!now && F) { const q = m[3] * s.x + m[7] * s.y + m[11] * s.z + m[15]; now = q > 0 && Math.abs(m[0] * s.x + m[4] * s.y + m[8] * s.z + m[12]) < q * 1.08 && Math.abs(m[1] * s.x + m[5] * s.y + m[9] * s.z + m[13]) < q * 1.2 ? 1 : 0; }
       was[i] = seen[i]; seen[i] = now;
       if (now !== was[i]) moved = true;

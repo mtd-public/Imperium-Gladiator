@@ -460,7 +460,7 @@ export const Game = {
     // Not at the gladiator but a little beyond them: that is where trouble comes from, and where the arena is. The nearer
     // they are to the far wall the less, for then it is all behind them.
     const u = f.x * UP.x + f.z * UP.z, r = f.x * ACROSS.x + f.z * ACROSS.z, near = s === 'dead' ? 0 : p.exec ? 0.35 : 1;
-    let zoom = (G.round ? G.round.zoom : CAM.play) * (p.mount ? 0.9 : 1), out = (2.2 - 0.15 * u) * near, over = -0.1 * r * near, lift = 0;
+    let zoom = (G.round ? G.round.zoom : CAM.play) * (p.mount ? 0.9 : 1) * (gfx.low ? 1.22 : 1), out = ((gfx.low ? 0.3 : 2.2) - 0.15 * u) * near, over = -0.1 * r * near, lift = 0;      // seen in depth, the far side comes into the picture by itself
     if (s === 'intro') {
       const boss = G.round.def.boss, k = 1 - smooth(clamp01((this.stateT - (boss ? 0.55 : 0)) / (this.introDur * (boss ? 0.68 : 0.85))));
       if (boss) { out += (24 - out) * k; lift = 38 * k; zoom += (0.35 - zoom) * k; }        // the last round begins with the Eye itself, then falls into the pit

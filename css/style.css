@@ -502,7 +502,7 @@ body[data-hall] #banner { top: auto; bottom: 7%; background: linear-gradient(rgb
 .rack.full .arm-note { min-height: 7.6rem; }
 .rack.full .arm-note { margin-top: 1rem; }
 
-/* beside a bonfire */
+/* at a camp of the Gyre */
 .hearth { width: min(44vw, 58rem); padding: 1.6rem 2rem 1.8rem; }
 .hearth .lede { margin: 0.8rem 0 1.2rem; }
 .hearth h3 { margin: 1.4rem 0 0.8rem; font-size: 1.4rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pale); }
@@ -594,6 +594,9 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   #round-label { font-size: 3.2rem; }
   #objective { margin-left: calc(-1.4rem - var(--sal)); padding-left: calc(1.4rem + var(--sal)); background: linear-gradient(90deg, rgba(var(--shade), 0.6) 75%, transparent); }
   #hud-tl { top: calc(6.9rem + var(--sat)); width: min(60vw, 34rem); }
+  @media (max-width: 480px) { #hud-tr { flex-direction: column-reverse; align-items: flex-end; gap: 0.7rem; } }          /* the words at the top need the whole line */
+  @media (max-width: 400px) { #round-label:has(em) { font-size: 2.6rem; } }          /* Run+ round eighteen of twenty */
+  @media (max-width: 350px) { #round-label { font-size: 3rem; } #round-label:has(em) { font-size: 2.2rem; } #round-label small { margin-left: 0.4em; letter-spacing: 0.05em; } }
   #toast { position: fixed; left: 0; right: 0; top: calc(26.2rem + var(--sat)); margin: 0 auto; text-align: center; }
   body[data-device="touch"] #hud-bl { top: calc(13.4rem + var(--sat)); }
   body[data-device="touch"] #boss { left: calc(1.4rem + var(--sal)); right: calc(1.4rem + var(--sar)); width: auto; bottom: auto; top: calc(13rem + var(--sat)); transform: none; text-align: left; }
@@ -639,6 +642,7 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   .boast { margin-top: 0.6rem; }
 }
 @media (max-width: 400px) { .tabs { gap: 0.6rem; } .tabs .btn { padding-inline: 0.2rem; font-size: 1.25rem; letter-spacing: 0.01em; } }
+@media (max-width: 1180px) and (min-aspect-ratio: 108/100) { #round-label:has(em) { font-size: 2.7rem; } }          /* Run+ 2, round twenty-eight of thirty */
 @media (max-width: 1000px) and (min-aspect-ratio: 108/100) { #hud-tl { width: min(29vw, 32rem); } }          /* clear of a long line about the round */
 @media (max-width: 760px) {
   .store .wares, .controls, .rows.two, .settings .kv { grid-template-columns: 1fr; }
@@ -660,7 +664,8 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   .bar-row { grid-template-columns: 6.2rem 1fr; }
   .bar-label { font-size: 1.1rem; letter-spacing: 0.02em; }
   #round-label { font-size: 2.6rem; }
-  @media (max-width: 600px) { #hud-tl { width: 26vw; } }          /* clear of the words in the middle */
+  #round-label:has(em) { font-size: 2.3rem; }
+  @media (max-width: 600px) { #hud-tl { width: 26vw; } #round-label:has(em) { font-size: 2rem; } }          /* clear of the words in the middle */
   body[data-device="touch"] #prompt { bottom: calc(1.2rem + var(--sab)); }          /* not at their feet, where the warnings are drawn */
   body[data-device="touch"] #hud:has(#boss:not([hidden])) #prompt { bottom: calc(7.4rem + var(--sab)); }
   @media (max-width: 660px) { body[data-device="touch"] #prompt { left: calc(1.2rem + var(--sal)); transform: none; } }          /* clear of the buttons */

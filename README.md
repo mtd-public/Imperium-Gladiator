@@ -96,16 +96,16 @@ Laurels outlive the run. Spend them in the **Store** on the title screen, on upg
 A dungeon under the hall of victors, open only to whoever has won ten rounds and rests there. It is one large place built by
 hand, the same at every visit, so it can be learned: five regions, from the Cistern under the hall down to the Root.
 
-- **Six bonfires.** Resting at one heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
-  that you have kindled. Everyone you have slain stands up again, save the guardians.
+- **Six camps.** Setup Camp wherever the game offers it. Resting at a camp heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
+  camp you have made. Everyone you have slain stands up again, save the guardians.
 - **Shortcuts** open from the far side. Beyond every region, past its guardian, stands a chain lift: loose it, and it runs between there and
-  the Wheelhouse beside the first bonfire. A bridge cuts the way through the Foundry short. Nobody slain stands up again for a ride.
+  the Wheelhouse beside the first camp. A bridge cuts the way through the Foundry short. Nobody slain stands up again for a ride.
 - **Every region is harder** than the one above it, and deep down more foes strike at once.
-- **Death** does not end the run. You wake at the last bonfire. The credits you had not spent lie where you fell, and
+- **Death** does not end the run. You wake at your last camp. The credits you had not spent lie where you fell, and
   are gone if you fall again before you reach them.
 - **Eleven caskets and four guardians** hold epic weapons, relics, credits and supplies. An epic brought up from the Gyre hangs on the rack in
   the Blind for good, and any run can begin with it. Relics make every later run a little stronger, and add up.
-- **No end.** Past the last guardian a gate leads round to the first bonfire again. That is the next Turn: harder, with more foes, and with every
+- **No end.** Past the last guardian a gate leads round to the first camp again. That is the next Turn: harder, with more foes, and with every
   casket filled anew.
 - **Come and go.** Ride up to the Blind and down again as often as you like. The champion is saved: close the game, and
   **Return to the Gyre** waits on the title screen. Climbing back to the pit for Run+, or taking the Way Out, ends the stay.

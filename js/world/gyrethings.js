@@ -15,7 +15,7 @@ const chain = (g, x, y0, y1, z, r = 0.13, v = 0.34) => { const n = Math.ceil((y1
 // ---------------------------------------------------------------- the fires
 // A ring of iron leaves, closed over the embers like a seed. Whoever kneels before it opens it, and it burns until the turn ends.
 const LEAVES = 7;
-export function makeBonfire(x, y, z, stuff) {
+export function makeCamp(x, y, z, stuff) {
   const leaf = once('leaf', () => {
     const g = new Geo({ dye: 'iron' });
     g.sweep([[0, 0, 0], [0, 0.42, 0.17], [0, 0.95, 0.19], [0, 1.38, 0.02], [0, 1.66, -0.28], [0, 1.74, -0.5]], (t) => 0.215 * (0.55 + 1.5 * t * (1 - t) * 1.6) * (1 - t ** 3) + 0.02, { sides: 8, flat: [1, 0.42], v: (t) => 0.3 + 0.3 * t, up: [1, 0, 0], capB: true });

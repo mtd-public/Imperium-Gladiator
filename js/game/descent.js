@@ -2,7 +2,7 @@
 // same, in which everyone stands where they stood before (gyreposts.js); at its end a gate that leads round to its beginning,
 // where all of them are stronger. Whoever goes there may come up again whenever they like.
 //
-// Bonfires are what the gladiator holds on to. One that has been kindled heals, mends and refills, takes credits for upgrades,
+// Camps are what the gladiator holds on to. One that has been set up heals, mends and refills, takes credits for upgrades,
 // and is where they wake if they fall. But whoever has been slain rises again as well, all but the four guardians. A fall costs
 // the credits earned since the last rest: they lie where it happened, until they are fetched, or until the next fall.
 //
@@ -232,7 +232,7 @@ export const Descent = {
     if (!S || S.phase !== 'play' || !q.grounded || q.mount || q.atk || q.exec || q.rolling) return null;
     let best = null, bd = 1e9;
     const put = (x, z, reach, o) => { const d = Math.hypot(x - q.x, z - q.z); if (d > reach) return; const k = d / reach + Math.abs(angDiff(q.facing, Math.atan2(z - q.z, x - q.x))) * 0.12; if (k < bd) { bd = k; best = o; } };
-    for (const f of B.fires) put(f.x, f.z, 2.7, has('lit', f.id) ? { text: 'Rest at the bonfire', short: 'Rest', fn: () => this.rest(f) } : { text: 'Kindle the bonfire', short: 'Kindle', fn: () => this.kindle(f) });
+    for (const f of B.fires) put(f.x, f.z, 2.7, has('lit', f.id) ? { text: 'Rest at Camp', short: 'Rest', fn: () => this.rest(f) } : { text: 'Setup Camp', short: 'Setup', fn: () => this.kindle(f) });
     for (const c of B.caskets) if (!has('taken', c.id)) put(c.x, c.z, 2.1, { text: 'Open the casket', short: 'Open', fn: () => this.lift(c) });
     for (const l of B.levers) if (!has('open', l.id)) put(l.x, l.z, 1.8, { text: 'Pull the lever', short: 'Pull', fn: () => this.pull(l) });
     for (const c of B.cages) {
@@ -283,12 +283,12 @@ export const Descent = {
   },
   // the weapon is laid aside, for as long as they sit
   lower() { p.recover(); p.rig.setHeld(null); p.rig.anim.armed = false; p.rig.anim.shield = false; p.rig.anim.twoHand = false; p.rig.paint = null; S.bare = true; },
-  // The fire gives back the weapon they came with last, if it broke, or was thrown away empty: nobody is left with bare fists down there
+  // A camp gives back the weapon they came with last, if it broke, or was thrown away empty: nobody is left with bare fists down there
   rearm() {
     p.recover(); const a = G.run.arm; if (p.weapon || !a) return; const w = p.weapon = makeWeapon(a.type, 1, a.epic); p.tune(w); if (!S.bare) p.setHeld();
-    UI.toast('Out of the fire', `Your ${w.name}, as good as new`);
+    UI.toast('Waiting at camp', `Your ${w.name}, as good as new`);
   },
-  // all that a bonfire does by itself
+  // all that a camp does by itself
   mend(f) {
     this.rearm(); const g = gy(), w = p.weapon; g.fire = f.id; note('lit', f.id);
     p.heal(p.maxHp); p.stamina = p.maxStamina; if (w) { if (w.maxDur) w.dur = w.maxDur; if (w.maxAmmo) w.ammo = w.maxAmmo; } if (p.bag) p.bag.count = Math.max(p.bag.count, 3);
@@ -309,7 +309,7 @@ export const Descent = {
     switch (S.phase) {
       case 'down': {                          // standing on the lift, out of the dark
         const k = clamp01(Q.t / 3), y = Map.byId.landing.y; p.y = y + 13 * (1 - smooth(k)) + 0.0; B.lift.position.y = p.y - 0.13 * (1 - k); A.action = 'behold'; if (Q.t > 0.3 && !Q.said) { Q.said = true; UI.banner('Under the Blind', 'The Gyre', turnName(gy().turn), 3.4); }
-        if (k >= 1) { Audio.play('land'); FX.dust(0, 0, 10, y + 0.1, 5); FX.shake(0.3); B.lift.position.y = y; p.y = y; this.play(); if (S.first) S.say = { t: 1.6, fn: () => UI.toast('Look for the bonfires', 'Kindle them. Whoever falls down here wakes at the last one') }; } break;
+        if (k >= 1) { Audio.play('land'); FX.dust(0, 0, 10, y + 0.1, 5); FX.shake(0.3); B.lift.position.y = y; p.y = y; this.play(); if (S.first) S.say = { t: 1.6, fn: () => UI.toast('Look for places to camp', 'Whoever falls down here wakes at their last camp') }; } break;
       }
       case 'up': { const y = Map.byId.landing.y, k = smooth(clamp01(Q.t / 2.6)); p.x = damp(p.x, 0, 4, dt); p.z = damp(p.z, 0, 4, dt); p.y = y + 12 * k * k; B.lift.position.y = p.y - 0.13 * k; A.action = 'behold'; if (Q.t > 1.3 && !Q.dark) { Q.dark = true; UI.fade(true); } if (Q.t > 2.1) { this.toBlind('lift'); return; } break; }
       case 'away': A.action = 'bow'; if (Q.t > 0.75) { this.toBlind('lift'); return; } break;
@@ -319,7 +319,7 @@ export const Descent = {
         const c = Q.c; to(c.at[0], c.at[1], c.at[0] + 1, c.at[1] + 1); A.action = 'throw'; A.u = clamp01(Q.t / 0.8);
         if (Q.t > 0.55 && !Q.did) {
           Q.did = true; this.dressGates(false); FX.shake(0.35); FX.dust(c.at[0], c.at[1], 12, c.low.y + 0.1, 4); FX.ring(c.at[0], c.at[1], 0.5, 3.4, 0.5, { y: c.low.y + 0.1, color: ACCENT.gold.core }); Audio.play('land'); Audio.play('bell');
-          UI.banner('Shortcut', 'The Chain Runs', `Between ${c.name} and the Wheelhouse, beside the first bonfire`, 3.2);
+          UI.banner('Shortcut', 'The Chain Runs', `Between ${c.name} and the Wheelhouse, beside the first camp`, 3.2);
         }
         c.low.set(Q.did ? 0.16 * Math.sin(Math.min(1, (Q.t - 0.55) / 0.6) * Math.PI) : 0); if (Q.did) p.y += c.low.cab.position.y; if (Q.t > 1.25) { c.low.set(0); this.play(); } break;
       }
@@ -338,7 +338,7 @@ export const Descent = {
         if (Q.t > 0.8 && !Q.lit) {
           Q.lit = true; f.want = 1; this.mend(f); Audio.play('fire'); Audio.play('well'); FX.flare(f.x, f.y + 1, f.z, { size: 4, grow: 2.2, dur: 0.5, color: ACCENT.fire.core, opacity: 0.6 }); FX.ring(f.x, f.z, 0.6, 5, 0.9, { y: f.y + 0.08, color: ACCENT.fire.core });
           for (let i = 0; i < 26; i++) { const q = Math.random() * 6.283, r = Math.random() * 0.8; FX.spawn(f.x + Math.cos(q) * r, f.y + 0.6, f.z + Math.sin(q) * r, Math.cos(q) * 1.2, rand(2, 5.5), Math.sin(q) * 1.2, rand(0.7, 1.5), rand(0.05, 0.1), 0.6, -1, f.y, ACCENT.fire.hot, ACCENT.fire.deep); }
-          UI.banner(f.name, 'It Burns', 'Rest here, and wake here if you fall', 2.8);
+          UI.banner(f.name, 'Camp Is Set', 'Rest here, and wake here if you fall', 2.8);
         }
         if (Q.t > 2) this.play(); break;
       }
@@ -377,7 +377,7 @@ export const Descent = {
   },
   dying(dt) {
     p.update(dt);
-    if (S.t > 1.1 && !S.said) { S.said = true; UI.banner('', 'You Fell', S.lostNow ? `${S.lostNow} credits lie where it happened` : 'The fire keeps your place', 3); }
+    if (S.t > 1.1 && !S.said) { S.said = true; UI.banner('', 'You Fell', S.lostNow ? `${S.lostNow} credits lie where it happened` : gy().fire && has('lit', gy().fire) ? 'You wake at your last camp' : 'You wake at the lift', 3); }
     if (S.t > 3.1 && !S.dark) { S.dark = true; UI.fade(true); }
     if (S.t > 3.6) this.rise();
   },

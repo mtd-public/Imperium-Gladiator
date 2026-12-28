@@ -367,14 +367,14 @@ export const UI = {
     if (Profile.d.epic) note.innerHTML = epicNote(epicOf(Profile.d.epic)); else tell(ARMS.find((a) => a.id === Profile.d.weapon));
   },
 
-  // ---- beside a bonfire of the Gyre ----
+  // ---- at a camp of the Gyre ----
   fireside(o) {
     const run = G.run, p = G.player, n = el('div', 'side');
     n.innerHTML = `<div class="panel hearth">
       <div class="wares-head"><h2>${esc(o.name)}</h2><div class="purse"></div></div>
       <p class="lede">Healed and mended. Whoever you have slain stands at their post again.</p>
       <div class="wares tracks"></div>
-      ${o.fires.length ? `<h3>Walk through the fire</h3><div class="ways">${o.fires.map((f) => `<button type="button" class="btn small" data-to="${f.id}">${esc(f.name)}</button>`).join('')}</div>` : ''}
+      ${o.fires.length ? `<h3>Travel to another camp</h3><div class="ways">${o.fires.map((f) => `<button type="button" class="btn small" data-to="${f.id}">${esc(f.name)}</button>`).join('')}</div>` : ''}
       <div class="menu inline"><button type="button" class="btn small" data-a="up">Up to the Blind</button><button type="button" class="btn small primary" data-a="rise">Get up</button></div></div>`;
     const box = n.querySelector('.tracks'), purse = n.querySelector('.purse'), me = () => stack.find((q) => q.node === n);
     const draw = () => { purse.innerHTML = `<span class="credit-mark"></span><b>${Math.floor(run.credits)}</b>`; trackWares(box, run, p, (idx) => { o.bought(); draw(); const s = me(); if (!s) return; for (const f of focusables(s)) hover(s, f); setFocus(s, box.children[idx]); }); };
@@ -450,7 +450,7 @@ export const UI = {
     wire(n, {
       resume: () => UI.actions.resume(), recentre: () => UI.actions.recentre(), settings: () => UI.settings(),
       up: () => (UI.actions.beset() ? (Audio.play('deny'), UI.actions.resume(), UI.toast('Not now', 'They are upon you')) : UI.actions.toBlind()),
-      abandon: () => (under ? UI.confirm('Leave for now?', `Your champion waits ${G.deep ? 'at the last bonfire' : 'in the Blind'}, with everything they carry, until you return.`, 'Leave', () => UI.actions.leave(), 'Stay here')
+      abandon: () => (under ? UI.confirm('Leave for now?', `Your champion waits ${G.deep ? 'at the last camp' : 'in the Blind'}, with everything they carry, until you return.`, 'Leave', () => UI.actions.leave(), 'Stay here')
         : G.state === 'rest' ? UI.confirm('End this run?', 'Your victory stands, and your laurels are yours to keep.', 'End it', () => UI.actions.abandon(), 'Stay here') : UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon(), 'Keep fighting')),
     });
     UI.push('pause', n, { onBack: () => UI.actions.resume() });
@@ -731,8 +731,8 @@ export const UI = {
       ['Claim weapons.', 'Fell a rival whose weapon you have never held and it stands in the light. Claim it, and later runs can begin with it.'],
       ['Win ten rounds', 'and you may leave as champion, stay for Run+, or rest: walk out under the arena, to those who won before you.'],
       ['The Gyre', 'lies under that hall. Ride the lift down, and back up, whenever you like: your champion waits, even if you close the game.'],
-      ['Bonfires', 'heal you, mend your weapon and sell upgrades, but everyone you have slain stands up again. Fall, and you wake at the last one; your unspent credits lie where you fell, until you fall again.'],
-      ['Chain lifts', 'stand beyond every region you have fought through. Loose the chain, and it runs from there to the Wheelhouse beside the first bonfire, and back, without waking the slain.'],
+      ['Camps', 'heal you, mend your weapon and sell upgrades, but everyone you have slain stands up again. Fall, and you wake at the last one; your unspent credits lie where you fell, until you fall again.'],
+      ['Chain lifts', 'stand beyond every region you have fought through. Loose the chain, and it runs from there to the Wheelhouse beside the first camp, and back, without waking the slain.'],
       ['Caskets and guardians', 'hold epic weapons, which hang on the rack in the hall from then on, and relics that make every run stronger.'],
       ['Laurels', 'outlive you. Spend them in the store on the title screen.'],
     ];
@@ -900,7 +900,7 @@ function layTouch() {
 }
 
 // something for sale: its name over what it does, its price over how much of it is owned already
-// the five upgrades of a run, bought with credits: in the armory, and at a bonfire of the Gyre
+// the five upgrades of a run, bought with credits: in the armory, and at a camp of the Gyre
 function trackWares(box, run, p, bought) {
   box.innerHTML = '';
   TRACKS.forEach((t, idx) => {

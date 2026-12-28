@@ -48,7 +48,7 @@ export const RELICS = [
 export const RELIC_MAX = 9;                     // what is found after that is worth laurels
 export const relicOf = (id) => RELICS.find((r) => r.id === id);
 
-// How far the Gyre is known. turn: how often its last gate has been passed. fire: the bonfire to come back to. The four lists are of this turn.
+// How far the Gyre is known. turn: how often its last gate has been passed. fire: the camp to come back to. The four lists are of this turn.
 const unwound = (turn = 0, best = 0) => ({ turn, best: Math.max(turn, best), seen: false, fire: '', lit: [], open: [], taken: [], slain: [] });
 const blank = () => ({ laurels: 0, won: 0, weapon: 'fists', epic: '', claimed: [], fresh: [], store: {}, runs: 0, wins: 0, relics: {}, rack: [], gyre: unwound() });
 const num = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);

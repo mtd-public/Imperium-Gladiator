@@ -14,7 +14,7 @@ import { Pens } from './floortex.js';
 import { scarred } from './scars.js';
 import { hole, sill, flank, stair, lamp, wall, slab } from './blind.js';
 import { waterMaterial, pourMaterial } from './waters.js';
-import { landmarks, GAZE, makeBonfire, makeCasket, makeGate, makeLever, makeLift, makeLids, makeCage, makeShaft, makeCapstan } from './gyrethings.js';
+import { landmarks, GAZE, makeCamp, makeCasket, makeGate, makeLever, makeLift, makeLids, makeCage, makeShaft, makeCapstan } from './gyrethings.js';
 import { standingFire, Lights, lavaMaterial } from '../core/sprites.js';
 import { byId, AREAS, FLOORS, SOLIDS, PILLARS, POOLS, FIRES, CASKETS, GATES, LEVERS, CAGES, CAPSTAN, draw, groundAt, floorAt, maskAt, clear, VOID, LAVA_Y, POOL_Y } from './gyremap.js';
 
@@ -325,7 +325,7 @@ function build() {
   grounds(B, pavements(gfx.quality === 'low' ? 512 : 1024)); tick();
   layOut(B); tick(); stairs(B); columns(B); lamps(B); tick();
   liquids(B); falls(B, landmarks(B, stuff)); pour(B); tick();
-  B.fires = FIRES.map((f) => { const o = makeBonfire(f.x, groundAt(f.x, f.z - 1.6), f.z, stuff); o.id = f.id; o.name = f.name; B.group.add(o.root); B.flames.push(o.flame); return o; });
+  B.fires = FIRES.map((f) => { const o = makeCamp(f.x, groundAt(f.x, f.z - 1.6), f.z, stuff); o.id = f.id; o.name = f.name; B.group.add(o.root); B.flames.push(o.flame); return o; });
   B.caskets = CASKETS.map((c) => { const o = makeCasket(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff); o.id = c.id; B.group.add(o.root); return o; });
   B.gates = GATES.map((c) => { const o = Object.assign(makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); B.group.add(o.root); return o; });
   B.levers = LEVERS.map((c) => { const o = Object.assign(makeLever(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff), c); o.set(0); B.group.add(o.root); return o; });

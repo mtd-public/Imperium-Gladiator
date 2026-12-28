@@ -1,16 +1,21 @@
 # Changelog
 
+## 1.9.1 "The Gyre", 28 December 2026
+
+- The resting places of the Gyre are called camps throughout: Setup Camp the first time, Rest at Camp from then on.
+- On narrow phones the credits stand under the pause button, clear of the words at the top. A long round label in Run+ no longer touches the bars.
+
 ## 1.9.0 "The Gyre", 28 December 2026
 
 **The Gyre**
 - Under the hall of victors lies a dungeon, reached by a lift and only after ten won rounds. It is one large place built by hand and the same
   at every visit: the Cistern, the Rib Road, the Foundry, the Warren and the Root, one below the other.
 - It has no end. Behind its last gate it leads round to its beginning, with stronger and more foes and with every casket filled again.
-- Six bonfires. Resting heals, mends the weapon, sells upgrades and leads to any other fire already kindled, and everyone slain stands up again.
-- Shortcuts that open from the far side: beyond every region a chain lift, which from then on runs to the Wheelhouse beside the first bonfire and
+- Six camps. Resting heals, mends the weapon, sells upgrades and leads to any other camp already made, and everyone slain stands up again.
+- Shortcuts that open from the far side: beyond every region a chain lift, which from then on runs to the Wheelhouse beside the first camp and
   back, and a bridge over the lake of the Foundry. A ride wakes nobody who was slain.
 - Every region is harder than the one above it.
-- Whoever falls wakes at the last fire. The credits they had not spent lie where they fell, for one more try.
+- Whoever falls wakes at the last camp. The credits they had not spent lie where they fell, for one more try.
 - Four guardians: Old Night, the Founder, the Matriarch, and at the bottom the First Victor, who won ten rounds and went down.
 - Levers, blades, bars, chasms to jump, stones over the void, and beasts to ride.
 

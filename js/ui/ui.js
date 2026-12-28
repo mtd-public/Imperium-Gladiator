@@ -15,8 +15,9 @@ import { FX } from '../core/fx.js';
 import { clamp, roman } from '../core/util.js';
 import { GRENADES, bagLabel } from '../items/weapons.js';
 import { TRACKS, trackCost } from '../game/upgrades.js';
-import { Profile, ARMS, STORE, storeCost } from '../game/progress.js';
-import { WEAPONS } from '../items/weapons.js';
+import { Profile, ARMS, STORE, storeCost, RELICS } from '../game/progress.js';
+import { Keep } from '../game/keep.js';
+import { WEAPONS, epicOf, modelOf } from '../items/weapons.js';
 import { weaponIcon, wareIcon } from './icons.js';
 import { SURGES } from '../game/drones.js';
 import { EXO } from '../game/player.js';
@@ -67,6 +68,7 @@ export const UI = {
   // ------------------------------------------------------------------ HUD
   // hiding the HUD also clears the screen-edge mood, or a run abandoned in gas or Wrath would
   // leave its vignette over the title screen
+  hideToast() { toastT = 0; D.toast.hidden = true; FX.makeWay(); },
   showHud(on) { D.hud.hidden = !on; if (!on) { D.vfx.className = ''; delete last.mood; } },
 
   hud(dt) {
@@ -91,9 +93,9 @@ export const UI = {
     set('stSeg', (p.rollCost / p.maxStamina * 100).toFixed(1), (v) => { D.stBar.style.setProperty('--seg', v + '%'); });
     set('stS', (p.stamina < p.rollCost && !p.wrath ? 's' : '') + (p.stamFlash > 0 ? 'd' : ''), (v) => { D.stBar.classList.toggle('spent', v.includes('s')); D.stBar.classList.toggle('deny', v.includes('d')); });
     // round + objective
-    const hall = G.hall;
-    set('round', rd ? rd.i + '|' + rd.def.name : hall ? hall.name : '', () => {
-      D.round.innerHTML = hall ? esc(hall.name) : rd ? `${run.plus ? `<em>${runName(run.plus)}</em>` : ''}Round ${roman(rd.i)}<small>of ${roman(run.rounds.length)}</small>` : '';
+    const hall = G.hall, deep = G.deep;
+    set('round', deep ? 'g' + deep.turn : rd ? rd.i + '|' + rd.def.name : hall ? hall.name : '', () => {
+      D.round.innerHTML = deep ? `${esc(deep.name)}<small>${esc(deep.turn)}</small>` : hall ? esc(hall.name) : rd ? `${run.plus ? `<em>${runName(run.plus)}</em>` : ''}Round ${roman(rd.i)}<small>of ${roman(run.rounds.length)}</small>` : '';
     });
     set('obj', rd ? rd.objective || '' : hall ? hall.where : '', (v) => { D.objective.textContent = v; FX.makeWay(); });
     set('credits', Math.floor(run.credits), (v) => {
@@ -248,6 +250,7 @@ export const UI = {
       <div class="menu">
         <button type="button" class="btn update" data-a="update" hidden><span>A new version is ready</span><small>Restart</small></button>
         <button type="button" class="btn primary" data-a="play">Enter the Pit</button>
+        ${Keep.d ? `<button type="button" class="btn update" data-a="back"><span>Return to ${Keep.d.at === 'gyre' ? 'the Gyre' : 'the Blind'}</span><small>Your champion is waiting</small></button>` : ''}
         <div class="title-links">
           <button type="button" class="link" data-a="store">Store<small class="tally"><span class="laurel"></span>${Profile.d.laurels}</small></button>
           <button type="button" class="link" data-a="settings">Settings</button>
@@ -257,7 +260,7 @@ export const UI = {
       </div>
       <div class="version"><button type="button" class="link small" data-a="install" hidden><i class="plus"></i>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button><span>Version ${VERSION} · ${esc(BUILD_NAME)}</span><span data-offline></span><span data-hush>${hushed}</span></div>
     </div>`;
-    wire(n, { play: () => UI.actions.play(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
+    wire(n, { play: () => UI.actions.play(), back: () => UI.actions.comeBack(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
     UI.push('title', n, { focus: n.querySelector('[data-a="play"]') });
     UI.offline();
   },
@@ -350,12 +353,46 @@ export const UI = {
         Audio.play(a.id === 'fists' ? 'punch' : 'pickup');
         setFocus(stack[stack.length - 1], go);
       });
-      if (a.id === Profile.d.weapon) b.classList.add('chosen');
+      if (a.id === Profile.d.weapon && !Profile.d.epic) b.classList.add('chosen');
+      grid.appendChild(b);
+    }
+    const epics = Profile.d.rack.map(epicOf); if (epics.length) n.querySelector('.panel').classList.add('full');
+    for (const E of epics) {
+      const b = epicCard(E, E.id === Profile.d.epic, () => { note.innerHTML = epicNote(E); });
+      b.addEventListener('click', () => { note.innerHTML = epicNote(E); if (!UI.actions.arm(E.id)) return; for (const c of grid.children) c.classList.toggle('chosen', c === b); Audio.play('pickup'); setFocus(stack[stack.length - 1], go); });
       grid.appendChild(b);
     }
     wire(n, { start: () => UI.actions.start(), back: () => UI.actions.title() });
     UI.push('arms', n, { onBack: () => UI.actions.title(), focus: go });
-    tell(ARMS.find((a) => a.id === Profile.d.weapon));
+    if (Profile.d.epic) note.innerHTML = epicNote(epicOf(Profile.d.epic)); else tell(ARMS.find((a) => a.id === Profile.d.weapon));
+  },
+
+  // ---- beside a bonfire of the Gyre ----
+  fireside(o) {
+    const run = G.run, p = G.player, n = el('div', 'side');
+    n.innerHTML = `<div class="panel hearth">
+      <div class="wares-head"><h2>${esc(o.name)}</h2><div class="purse"></div></div>
+      <p class="lede">Healed and mended. Whoever you have slain stands at their post again.</p>
+      <div class="wares tracks"></div>
+      ${o.fires.length ? `<h3>Walk through the fire</h3><div class="ways">${o.fires.map((f) => `<button type="button" class="btn small" data-to="${f.id}">${esc(f.name)}</button>`).join('')}</div>` : ''}
+      <div class="menu inline"><button type="button" class="btn small" data-a="up">Up to the Blind</button><button type="button" class="btn small primary" data-a="rise">Get up</button></div></div>`;
+    const box = n.querySelector('.tracks'), purse = n.querySelector('.purse'), me = () => stack.find((q) => q.node === n);
+    const draw = () => { purse.innerHTML = `<span class="credit-mark"></span><b>${Math.floor(run.credits)}</b>`; trackWares(box, run, p, (idx) => { o.bought(); draw(); const s = me(); if (!s) return; for (const f of focusables(s)) hover(s, f); setFocus(s, box.children[idx]); }); };
+    draw(); for (const b of n.querySelectorAll('[data-to]')) b.addEventListener('click', () => o.go(b.dataset.to));
+    const rise = () => UI.pop('fireside'); wire(n, { rise, up: () => o.up() });
+    UI.push('fireside', n, { onBack: rise, focus: n.querySelector('[data-a="rise"]') });
+  },
+  // ---- the rack in the Blind: epic weapons from the Gyre ----
+  armsRack(o) {
+    const n = el('div', 'side'), have = o.list.map(epicOf).filter(Boolean);
+    n.innerHTML = `<div class="panel rack">
+      <h2>The Rack</h2>
+      <p class="lede">Brought up out of the Gyre: take one, as often as you like</p>
+      <div class="arms epics"></div><div class="arm-note"></div>
+      <div class="menu inline">${o.aside ? `<button type="button" class="btn small" data-a="own">Take back ${o.aside.epic ? '' : 'the '}${esc(o.aside.name)}</button>` : ''}<button type="button" class="btn small primary" data-a="back">Leave it</button></div></div>`;
+    const grid = n.querySelector('.arms'), note = n.querySelector('.arm-note'), done = () => UI.pop('rack');
+    for (const E of have) { const b = epicCard(E, E.id === o.mine, () => { note.innerHTML = epicNote(E); }); b.addEventListener('click', () => { done(); o.take(E.id); }); grid.appendChild(b); }
+    wire(n, { own: () => { done(); o.take(null); }, back: done }); UI.push('rack', n, { onBack: done, focus: grid.firstElementChild }); note.innerHTML = epicNote(have.find((E) => E.id === o.mine) || have[0]);
   },
 
   // ---- the store: permanent upgrades, bought with laurels ----
@@ -366,7 +403,8 @@ export const UI = {
       <p class="lede">Yours for good, in every run</p>
       <div class="purse"></div>
       <div class="wares"></div>
-      <p>Laurels are won for every round survived, more for a high grade, most for a champion, and for each weapon claimed. They are yours even when you fall.</p>
+      ${relicList()}
+      <p>Laurels are won for every round survived, more for a high grade, most for a champion, for each weapon claimed, and from the guardians of the Gyre. They are yours even when you fall.</p>
       <div class="menu foot"><button type="button" class="btn small primary" data-a="back">Back</button></div></div>`;
     const box = n.querySelector('.wares'), purse = n.querySelector('.purse'), back = n.querySelector('[data-a="back"]');
     const draw = (keep) => {
@@ -395,22 +433,25 @@ export const UI = {
 
   // ---- pause (docked, so the pit stays visible for the free camera) ----
   pause() {
-    const n = el('div', 'dock');
+    const n = el('div', 'dock'), under = !!(G.hall || G.deep);
     const hint = Input.device === 'pad' ? `Right stick pans · ${padButton(6)} / ${padButton(7)} zoom · ${padButton(11)} recentres`
       : Input.device === 'touch' ? 'Drag to pan · pinch to zoom' : 'Drag or WASD to pan · wheel or + / − to zoom';
     n.innerHTML = `<div class="panel pause-panel">
-      <h2>Paused — ${G.hall ? esc(G.hall.name) : `Round ${roman(G.round ? G.round.i : 1)}`}</h2>
+      <h2>Paused — ${G.deep ? esc(G.deep.name) : G.hall ? esc(G.hall.name) : `Round ${roman(G.round ? G.round.i : 1)}`}</h2>
       <p>${hint}</p><p data-hush>${hushed}</p>
       <div class="menu inline">
         <button type="button" class="btn small primary" data-a="resume">Resume</button>
         <button type="button" class="btn small" data-a="recentre">Recentre</button>
         <button type="button" class="btn small" data-a="settings">Settings</button>
-        <button type="button" class="btn small" data-a="abandon">${G.hall ? 'End the run' : 'Abandon'}</button>
+        ${G.deep ? '<button type="button" class="btn small" data-a="up">Up to the Blind</button>' : ''}
+        <button type="button" class="btn small" data-a="abandon">${under ? 'Leave for now' : 'Abandon'}</button>
       </div>
     </div>`;
     wire(n, {
       resume: () => UI.actions.resume(), recentre: () => UI.actions.recentre(), settings: () => UI.settings(),
-      abandon: () => (G.state === 'rest' ? UI.confirm('End this run?', 'Your victory stands, and your laurels are yours to keep.', 'End it', () => UI.actions.abandon(), 'Stay here') : UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon(), 'Keep fighting')),
+      up: () => (UI.actions.beset() ? (Audio.play('deny'), UI.actions.resume(), UI.toast('Not now', 'They are upon you')) : UI.actions.toBlind()),
+      abandon: () => (under ? UI.confirm('Leave for now?', `Your champion waits ${G.deep ? 'at the last bonfire' : 'in the Blind'}, with everything they carry, until you return.`, 'Leave', () => UI.actions.leave(), 'Stay here')
+        : G.state === 'rest' ? UI.confirm('End this run?', 'Your victory stands, and your laurels are yours to keep.', 'End it', () => UI.actions.abandon(), 'Stay here') : UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon(), 'Keep fighting')),
     });
     UI.push('pause', n, { onBack: () => UI.actions.resume() });
   },
@@ -689,6 +730,9 @@ export const UI = {
       ['Credits', 'are paid for every foe and every round, more for clean, fast, stylish fighting.'],
       ['Claim weapons.', 'Fell a rival whose weapon you have never held and it stands in the light. Claim it, and later runs can begin with it.'],
       ['Win ten rounds', 'and you may leave as champion, stay for Run+, or rest: walk out under the arena, to those who won before you.'],
+      ['The Gyre', 'lies under that hall. Ride the lift down, and back up, whenever you like: your champion waits, even if you close the game.'],
+      ['Bonfires', 'heal you, mend your weapon and sell upgrades, but everyone you have slain stands up again. Fall, and you wake at the last one; your unspent credits lie where you fell, until you fall again.'],
+      ['Caskets and guardians', 'hold epic weapons, which hang on the rack in the hall from then on, and relics that make every run stronger.'],
       ['Laurels', 'outlive you. Spend them in the store on the title screen.'],
     ];
     n.innerHTML = `<div class="panel wide primer"><h2>How to Fight</h2>
@@ -750,18 +794,7 @@ export const UI = {
     const draw = () => {
       purse.innerHTML = `<span class="credit-mark"></span><b>${Math.floor(run.credits)}</b>credits`;
       // upgrade tracks
-      trackBox.innerHTML = '';
-      TRACKS.forEach((t, idx) => {
-        const lv = run.levels[t.id], maxed = lv >= t.max, cost = trackCost(t, lv);
-        const poor = run.credits < cost;
-        const b = ware(wareIcon(t.id), t.name, ((t.next && t.next(lv)) || t.unit) + (lv ? ' · so far ' + t.now(lv) : ''), maxed ? 'Finished' : `<span class="credit-mark"></span>${cost}`, lv, t.max, maxed ? ' owned' : poor ? ' poor' : '');
-        b.addEventListener('click', () => {
-          if (maxed || run.credits < cost) { Audio.play('deny'); return; }
-          run.credits -= cost; run.levels[t.id]++; t.apply(p); Audio.play('coin'); Audio.play('uiOk');
-          draw(); refocus(trackBox, idx);
-        });
-        trackBox.appendChild(b);
-      });
+      trackWares(trackBox, run, p, (idx) => { draw(); refocus(trackBox, idx); });
       // supplies
       shopBox.innerHTML = '';
       supplies.forEach((it, idx) => {
@@ -848,6 +881,11 @@ export const UI = {
 };
 
 // ---- helpers ----
+// what has been brought up out of the Gyre, and works in every run
+function relicList() {
+  const own = RELICS.filter((r) => Profile.relic(r.id));
+  return own.length ? `<h3>Relics of the Gyre</h3><div class="relics">${own.map((r) => { const n = Profile.relic(r.id); return `<div><b>${esc(r.name)}${n > 1 ? ` <i>×${n}</i>` : ''}</b><span>${esc(r.now(n))}</span></div>`; }).join('')}</div>` : '';
+}
 function set(key, value, fn) { if (last[key] !== value) { last[key] = value; fn(value); } }
 export function resetHudCache() { last = {}; }
 
@@ -861,12 +899,31 @@ function layTouch() {
 }
 
 // something for sale: its name over what it does, its price over how much of it is owned already
+// the five upgrades of a run, bought with credits: in the armory, and at a bonfire of the Gyre
+function trackWares(box, run, p, bought) {
+  box.innerHTML = '';
+  TRACKS.forEach((t, idx) => {
+    const lv = run.levels[t.id], maxed = lv >= t.max, cost = trackCost(t, lv), poor = run.credits < cost;
+    const b = ware(wareIcon(t.id), t.name, ((t.next && t.next(lv)) || t.unit) + (lv ? ' · so far ' + t.now(lv) : ''), maxed ? 'Finished' : `<span class="credit-mark"></span>${cost}`, lv, t.max, maxed ? ' owned' : poor ? ' poor' : '');
+    b.addEventListener('click', () => {
+      if (maxed || run.credits < cost) { Audio.play('deny'); return; }
+      run.credits -= cost; run.levels[t.id]++; t.apply(p); Audio.play('coin'); Audio.play('uiOk'); bought(idx);
+    });
+    box.appendChild(b);
+  });
+}
 function ware(pic, name, desc, price, level, max, cls) {
   const b = el('button', 'btn ware' + cls, `<img alt="" src="${pic}"><span class="w-name">${esc(name)}</span><span class="w-cost">${price}</span><span class="w-desc">${esc(desc)}</span>`
     + `<span class="w-pips">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`);
   b.type = 'button';
   return b;
 }
+// an epic weapon among the cards of a rack
+function epicCard(E, mine, tell) {
+  const b = el('button', 'card arm epic' + (mine ? ' chosen' : ''), `<img alt="" src="${weaponIcon(modelOf({ def: WEAPONS[E.type], epic: E }))}"><b>${esc(E.name)}</b>`);
+  b.type = 'button'; b.style.setProperty('--glow', css(E.acc.core)); b._focus = tell; return b;
+}
+const epicNote = (E) => `<b>${esc(E.name)}</b><span>${esc(WEAPONS[E.type].name)}. ${esc(E.desc)}.</span>`;
 // a button cap; the four shapes on a PlayStation pad are drawn larger than their letters would be
 const cap = (t) => `<kbd${/^[✕○□△]$/.test(t) ? ' class="shape"' : ''}>${esc(t)}</kbd>`;
 // the gamepad's own name, without the numbers the browser adds

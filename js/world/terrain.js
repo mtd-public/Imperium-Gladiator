@@ -152,7 +152,8 @@ export const Terrain = {
     for (const b of this.blocks) if (b.active && b.h > this.base + 0.02 && this.contains(b, x, z) && (!best || b.h > best.h)) best = b;
     return best;
   },
-  hall: null,                        // under the arena the ground is another (blind.js)
+  hall: null,                        // under the arena the ground is another (blind.js, gyremap.js)
+  deep: null,                        // and in the Gyre so are its walls, its falls and the ways through it (game/descent.js)
   heightAt(x, z) {
     if (this.hall) return Math.max(-40, this.hall(x, z));
     if (this.blocks.length === 0) return this.base;

@@ -142,6 +142,8 @@ const SOUNDS = {
 
 const lastPlayed = {};
 
+// what comes from the stands, and is not heard down there
+const STANDS = new Set(['cheer', 'applause', 'boo', 'gasp']);
 export const Audio = {
   // nothing can be heard: not allowed yet, stopped by a call or another app ("interrupted"), or "running" with its clock standing still
   get asleep() { return !ctx || ctx.state !== 'running' || performance.now() - moved > 1500; },
@@ -163,11 +165,11 @@ export const Audio = {
     sfxBus.gain.value = s.sfx;
     musicBus.gain.value = s.music;
   },
-  below: 0,                    // 1 while the gladiator is under the arena
+  below: 0,                    // while the gladiator is under the arena: 1 in the Blind, 2 in the Gyre
   play(name, arg) {
     if (!ctx || ctx.state !== 'running') return;
     const fn = SOUNDS[name];
-    if (!fn) return;
+    if (!fn || (this.below && STANDS.has(name))) return;
     // don't stack the same sound within a few ms
     const now = ctx.currentTime;
     if (lastPlayed[name] && now - lastPlayed[name] < 0.035) return;
@@ -203,7 +205,7 @@ export const Audio = {
     ambient.lp.frequency.setTargetAtTime(this.below ? 120 : 210, ctx.currentTime, 0.6);
     ambient.timer -= realDt;
     if (ambient.timer <= 0 && this.below) {          // the hall: slow, open chords, and a few notes let fall into them
-      const chords = [[73.4, 110, 146.8, 174.6], [65.4, 98, 146.8, 164.8], [58.3, 87.3, 116.5, 174.6], [65.4, 98, 130.8, 196]], ch = chords[ambient.step++ % chords.length], dur = 8.5;
+      const chords = [[73.4, 110, 146.8, 174.6], [65.4, 98, 146.8, 164.8], [58.3, 87.3, 116.5, 174.6], [65.4, 98, 130.8, 196]], deep = [[55, 82.4, 110, 116.5], [51.9, 77.8, 103.8, 155.6], [49, 73.4, 98, 103.8], [46.2, 69.3, 92.5, 138.6]], ch = (this.below > 1 ? deep : chords)[ambient.step++ % chords.length], dur = 8.5;
       for (const f of ch) { tone('sine', f, f, dur, 0.075, { attack: 2.6, bus: musicBus }); tone('triangle', f * 2.003, f * 2.003, dur, 0.02, { attack: 3.2, bus: musicBus }); }
       const scale = [293.7, 349.2, 392, 440, 523.3, 587.3]; let at = 1 + Math.random(); for (let i = 0; i < 3; i++) { const f = scale[Math.floor(Math.random() * scale.length)]; tone('triangle', f, f, 3.4, 0.05, { delay: at, attack: 0.02, bus: musicBus }); tone('sine', f * 2, f * 2, 1.8, 0.016, { delay: at, bus: musicBus }); at += 0.7 + Math.random() * 1.9; }
       ambient.timer = 6.4;

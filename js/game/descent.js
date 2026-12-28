@@ -1,0 +1,441 @@
+// The Gyre: under the hall of the victors there is another way down (world/gyremap.js, world/gyre.js). One place, always the
+// same, in which everyone stands where they stood before (gyreposts.js); at its end a gate that leads round to its beginning,
+// where all of them are stronger. Whoever goes there may come up again whenever they like.
+//
+// Bonfires are what the gladiator holds on to. One that has been kindled heals, mends and refills, takes credits for upgrades,
+// and is where they wake if they fall. But whoever has been slain rises again as well, all but the four guardians. A fall costs
+// the credits earned since the last rest: they lie where it happened, until they are fetched, or until the next fall.
+//
+// The fight itself is the pit's own. What differs is told to it through Terrain.deep (walls, falls, the way to somebody) and
+// through a round that never ends (makeStub).
+
+import { G } from '../state.js';
+import { CAM, ACCENT } from '../config.js';
+import { gfx, cam, setMood, setDim, updateLights, updateCamera, clampPan, screenToWorldDir } from '../core/gfx.js';
+import { Input, resetGameplayInput, rumble } from '../core/input.js';
+import { angDamp, angDiff, clamp, clamp01, damp, rand, smooth } from '../core/util.js';
+import { FX } from '../core/fx.js';
+import { Audio } from '../core/audio.js';
+import { Lights } from '../core/sprites.js';
+import { Terrain } from '../world/terrain.js';
+import { Crowd } from '../world/crowd.js';
+import { Scars } from '../world/scars.js';
+import { Shade } from '../world/shade.js';
+import { Props } from '../world/props.js';
+import * as Map from '../world/gyremap.js';
+import { Gyre } from '../world/gyre.js';
+import { LIFT_R } from '../world/gyrethings.js';
+import { UI } from '../ui/ui.js';
+import { GRENADES, makeWeapon, epicOf } from '../items/weapons.js';
+import { spawnEnemy, updateEnemies, clearEnemies, crown } from './enemy.js';
+import { armEpic } from './gladiators.js';
+import { hatch } from './scarabs.js';
+import { separate } from './combat.js';
+import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups, Stuck } from './items.js';
+import { Hazards, spikes, flameBars, saw } from './hazards.js';
+import { AimLine } from './aim.js';
+import { Epic } from './epic.js';
+import { Plate } from './execute.js';
+import { Profile, relicOf, RELIC_MAX } from './progress.js';
+import { Keep } from './keep.js';
+import { POSTS, GUARDIANS, TRAPS, HOLDS, VIALS, CLIPS, STUFF, might, turnName } from './gyreposts.js';
+
+const NEAR = 33, FAR = 43;             // how close somebody has to come for a post to be manned, and how far away it is given up
+const LIFT = Map.byId.landing.D, UP = { x: -Math.SQRT1_2, z: -Math.SQRT1_2 };
+const SHOOTS = new Set(['gunner', 'breacher', 'firebrand', 'spearman', 'rider']);
+
+let game = null, p = null, B = null, S = null;            // S: this visit
+const gy = () => Profile.d.gyre;
+const has = (list, id) => gy()[list].includes(id);
+const note = (list, id) => { if (!has(list, id)) gy()[list].push(id); };
+const fireOf = (id) => B.fires.find((f) => f.id === id);
+const beside = (f) => [f.x + 1.62, f.z + 1.62];
+
+export const Descent = {
+  get on() { return !!S; },
+  get phase() { return S ? S.phase : null; },
+  get calm() { return !!S && S.phase === 'play' && !(S.hush > 0); },        // a moment that may be stopped
+  get beset() { return !!S && (!!S.ring || G.enemies.some((e) => e.alive && !e.asleep && !e.tamed && Math.hypot(e.x - p.x, e.z - p.z) < 18)); },
+  get place() { return S ? S.where : ''; },
+  // What will be needed, made while there is time for it
+  make() { B = Gyre.make(); },
+
+  // how: 'lift' (down the chains from the Blind) or 'fire' (a champion taken up again where they rested)
+  enter(controller, how = 'lift') {
+    game = controller; p = G.player; this.make(); Map.draw();
+    const g = gy(), first = !g.seen;
+    S = { phase: 'play', t: 0, men: [], guards: {}, traps: [], area: -1, where: '', floor: null, hush: 0.3, ring: null, bank: G.run.credits, lead: 0, y: 0, light: 0, wake: 0, scene: null, first, soft: 0 };
+    g.seen = true; if (g.fire && !has('lit', g.fire)) g.fire = '';
+    Terrain.hall = Map.groundAt; Terrain.deep = this; Lights.below = true; Crowd.calm(); Crowd.away = true;
+    Gyre.enter(new Set([p.root, p.aura])); gfx.lampK = 0.4; gfx.dim = 0; setDim(0.66);
+    Audio.below = 2; document.body.dataset.deep = '1';
+    G.round = this.stub(); G.deep = { name: 'The Gyre', get turn() { return turnName(gy().turn); } };
+    this.dressGates(true); p.root.visible = true; p.setHeld();
+    game.setState('play'); UI.showHud(true);
+    const f = how === 'fire' && g.fire ? fireOf(g.fire) : null;
+    if (f) { const [x, z] = beside(f); p.place(x, z); p.facing = Math.atan2(f.z - z, f.x - x); this.mend(f); }
+    else { p.place(0, 0); p.facing = 0.4; S.phase = 'down'; p.y = Map.byId.landing.y + 13; B.lift.position.y = p.y - 0.13; Audio.play('gate'); }
+    this.lay(); this.shot(1, true); this.save();
+  },
+  // Everything of the Gyre is put away. Safe to call at any time.
+  leave() {
+    if (!S) return;
+    if (S.gift) Profile.find(S.gift.id);                    // whoever goes before it was handed over has it all the same
+    if (p.mount) { const m = p.mount; p.mount = null; m.dispose(); }
+    this.wipe(); this.dressGates(true); B.lift.position.y = Map.byId.landing.y;
+    Gyre.leave(); setMood('plain'); gfx.lampK = 1; gfx.dim = 0; Map.shutGates.clear(); Scars.clear();
+    Terrain.hall = Terrain.deep = null; Lights.below = false; Crowd.away = false; Audio.below = 0; delete document.body.dataset.deep; document.body.classList.remove('mending');
+    p.rig.anim.look = 0; p.rig.anim.ease = false; G.round = null; G.deep = null; S = null; UI.fade(false); UI.hideBanner();
+  },
+  save() { Profile.save(); Keep.save('gyre'); },
+
+  // ================================================================ the round that does not end
+  stub() {
+    const m = might(0, gy().turn);
+    return {
+      i: Math.round(m.i), def: { name: 'The Gyre', sub: '' }, t: 0, objective: '', boss: null, bar: null, tokens: 2 + Math.min(2, gy().turn), done: false, hpMul: m.hp, dmgMul: m.dmg, hazardMul: 1, trapMul: 1 + 0.35 * gy().turn, zoom: CAM.play,
+      start: [0, 0], ends: [], ended: true, gateT: [], pending: [], perf: { taken: 0, dodges: 0, deflects: 0, flair: 0, kills: 0, streak: 0, earned: 0 }, par: 0,
+      onKill: (e, o) => this.slain(e, o), onDamage: (e) => this.struck(e), onTame: (e) => { if (e.guard) this.beaten(e, true); else if (e.man) e.man.dead = true; },
+    };
+  },
+
+  // ================================================================ who and what is there
+  wipe() {
+    Stuck.clear(); clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear(); Props.clear(); FX.reset(); Plate.clear();
+    p.exec = null; G.hitstop = G.slowmo = 0; S.men = []; S.guards = {}; S.traps = []; S.ring = null; if (G.round) G.round.boss = null;
+  },
+  // everybody at their posts again
+  lay() {
+    this.wipe();
+    const g = gy(), turn = g.turn;
+    for (const q of POSTS) {
+      if (q.turn > turn) continue;
+      const F = Map.floorAt(q.x, q.z), n = q.n || 1;
+      for (let k = 0; k < n; k++) { const a = (k / n) * 6.283 + q.id, r = n > 1 ? 1.05 : 0; S.men.push({ q, x: q.x + Math.cos(a) * r, z: q.z + Math.sin(a) * r, area: F ? F.area : 0, e: null, dead: false, t: Math.random() * 0.3, far: 0 }); }
+    }
+    for (const id in GUARDIANS) if (!has('slain', id)) S.guards[id] = { id, D: GUARDIANS[id], e: null, dead: false, brood: 0 };
+    for (const q of TRAPS) if ((q.turn || 0) <= turn) S.traps.push({ q, h: null, t: 0, i: 0 });
+    for (const [k, x, z, s] of STUFF) Props.add(k, x, z, s, (x * 7.3 + z * 3.1) % 6.283);
+    const lie = (kind, [x, z]) => { Pickups.spawn(kind, x, z, {}, { life: 1e9 }); };
+    for (const at of VIALS) lie('vial', at); for (const at of CLIPS) lie('clip', at);
+    const L = G.run.lost; if (L) Pickups.spawn('credit', L.x, L.z, { n: L.n, lost: true }, { life: 1e9 });
+    this.dressGates(true);
+  },
+  man(M) {
+    const q = M.q, m = might(M.area, gy().turn), o = { silent: true, hpMul: m.hp * (q.hp || 1), dmgMul: m.dmg * (q.dmg || 1), speedMul: 1 + 0.03 * Math.min(6, gy().turn), size: q.elite ? 1.16 : 1 };
+    const e = M.e = spawnEnemy(q.type, M.x, M.z, o); e.man = M; e.post = { face: q.face }; e.facing = q.face; e.asleep = true; e.sync(0);
+    if (q.elite) { crown(e); e.bounty = 24; armEpic(e); e.title = q.title; }
+  },
+  stand(H) {
+    const D = H.D, a = Map.floorAt(D.x, D.z).area, m = might(a, gy().turn);
+    const e = H.e = spawnEnemy(D.type, D.x, D.z, { silent: true, hpMul: m.hp * D.hp, dmgMul: m.dmg * D.dmg, speedMul: D.speed, size: D.size });
+    e.guard = H.id; e.title = D.name; e.bounty = D.pay; e.post = { face: (D.face * Math.PI) / 180 }; e.facing = e.post.face; e.asleep = true;
+    if (D.type !== 'victor') { crown(e); if (D.arms && e.rig) { armEpic(e, epicOf(D.arms[gy().turn % 2])); } }
+    e.sync(0);
+  },
+  wake(e) {
+    if (!e.asleep) return;
+    e.asleep = false; e.pose = null; e.cd = Math.max(e.cd, rand(0.5, 1.1));
+    if (e.man && e.man.q.title) { e.title = e.man.q.title; G.round.bar = e; }
+    if (e.man) for (const M of S.men) if (M.q.g === e.man.q.g && M.e && M.e.asleep) this.wake(M.e);
+  },
+  struck(e) {
+    if (e.asleep && !e.guard) this.wake(e);
+    if (e.guard) {
+      const H = S.guards[e.guard]; if (H && e.asleep) this.begin(H);
+      const b = H && H.D.brood; if (b && H.brood < b.length && e.hp < e.maxHp * b[H.brood]) { H.brood++; const m = might(4, gy().turn); hatch(e.x, e.z, 3 + Math.min(2, gy().turn), { hpMul: m.hp, dmgMul: m.dmg }); FX.text(e.x, e.y + e.height + 1.2, e.z, 'HER BROOD', 'word'); }
+    }
+  },
+  slain(e) {
+    if (e.man) { e.man.dead = true; if (G.round.bar === e) G.round.bar = null; }
+    if (e.guard) this.beaten(e);
+  },
+
+  // ---- guardians ----
+  // They wait. Once somebody is well inside, blades rise behind them, and it is settled one way or the other.
+  begin(H) {
+    const e = H.e, D = H.D; if (S.ring) return;
+    S.ring = H.id; e.asleep = false; e.pose = null; e.cd = 1.3; G.round.boss = e;
+    for (const q of B.gates) if (q.ring === H.id) this.shut(q); S.say = null; UI.hideToast();
+    UI.banner(D.sub, D.name, '', 2.6); Audio.play('bossRoar'); FX.shake(0.6); FX.ring(e.x, e.z, 0.5, 6, 0.6, { y: e.y });
+  },
+  beaten(e, tamed = false) {
+    const H = S.guards[e.guard]; if (!H || H.dead) return;
+    const D = H.D, turn = gy().turn; H.dead = true; S.ring = null; G.round.boss = null; note('slain', H.id);
+    for (const q of B.gates) if (q.ring === H.id || q.by === H.id) this.sink(q);
+    Profile.award(D.laurels + 2 * turn); G.run.laurels += D.laurels + 2 * turn;
+    S.say = { t: 1.6, fn: () => { UI.banner(tamed ? `${D.name} is yours` : `${D.name} has fallen`, H.id === 'victor' ? 'The Last Gate Opens' : 'The Way Is Open', `+${D.laurels + 2 * turn} laurels`, 3.4); Audio.play('bell'); } };
+    if (D.arms) { const E = epicOf(D.arms[turn % 2]); this.give(E, e.x, e.z, { x: e.x, y: e.y + 1.4, z: e.z }); }
+    if (D.relic) S.gift = { t: 4.6, id: D.relic };
+    if (!tamed) for (const q of G.enemies) if (q.alive && !q.guard && !q.man) q.hurt(1e4, { src: 'hazard', noReward: true });       // her brood goes with her
+    this.save();
+  },
+  // an epic weapon: it lies there to be taken, and its like hangs on the rack in the Blind from now on
+  give(E, x, z, from) {
+    const fresh = Profile.hang(E.id); G.run.epics.push(E.id);
+    Pickups.spawn('weapon', x, z, { weapon: makeWeapon(E.type, 1, E), prize: true }, { from });
+    UI.toast(E.name, fresh ? `${E.desc}. It hangs on the rack in the Blind from now on` : E.desc, E); Audio.play('epic');
+    if (!fresh) { Profile.award(5); G.run.laurels += 5; }
+  },
+  relic(id) {
+    const r = relicOf(id), full = Profile.relic(id) >= RELIC_MAX;
+    if (full) { Profile.award(12); G.run.laurels += 12; UI.toast(r.name, 'You carry nine of them. This one is worth 12 laurels'); return; }
+    Profile.find(id);
+    // one more of it than a moment ago: what nine of them do is not nine times one
+    const probe = (n) => { const q = { mods: { ...p.mods } }; r.apply(q, n); return q.mods; }, n = Profile.relic(id), was = probe(n - 1), now = probe(n);
+    for (const k in p.mods) if (now[k] !== was[k]) p.mods[k] = k === 'speed' || k === 'blast' || k === 'ultGain' || k === 'beast' || k === 'armor' ? p.mods[k] * (now[k] / was[k]) : p.mods[k] + now[k] - was[k];
+    p.recalc(); p.raiseT = 1.3; FX.text(p.x, p.y + 3.2, p.z, r.name.toUpperCase(), 'word gold'); FX.star(p.x, p.y + 1.6, p.z, 2, 'gold', { dur: 0.16, points: 11 }); FX.ring(p.x, p.z, 0.3, 4, 0.6, { y: p.y, color: ACCENT.gold.core });
+    UI.toast(r.name, `${r.unit}, in every run from now on${n > 1 ? `. So far ${r.now(n)}` : ''}`); Audio.play('epic'); this.save();
+  },
+
+  // ================================================================ gates and levers
+  dressGates(now) {
+    Map.shutGates.clear();
+    for (const q of B.gates) {
+      const open = q.lever ? has('open', q.id) : q.ring ? true : has('slain', q.by);
+      q.want = open ? 1 : 0; if (now) q.set(q.want); if (!open) Map.shutGates.add(q);
+    }
+    for (const l of B.levers) { l.want = has('open', l.id) ? 1 : 0; if (now) l.set(l.want); }
+    for (const c of B.caskets) { c.want = has('taken', c.id) ? 1 : 0; if (now) c.set(c.want); }
+    for (const f of B.fires) { f.want = has('lit', f.id) ? 1 : 0; if (now) f.set(f.want); }
+    B.lids.want = has('slain', 'victor') ? 1 : 0; if (now) B.lids.set(B.lids.want); B.fire.place();
+  },
+  shut(q) { q.want = 0; q.from = 0; Map.shutGates.add(q); Audio.play('gate'); },
+  sink(q) { q.want = 1; if (Math.hypot(q.x - p.x, q.z - p.z) < 40) Audio.play('gate'); },
+  moving(dt) {
+    const go = (q, rate) => { if (q.k === q.want) return false; const k = q.k < q.want ? Math.min(q.want, q.k + dt * rate) : Math.max(q.want, q.k - dt * rate); q.set(k); return true; };
+    for (const q of B.gates) { if (go(q, q.want ? 0.7 : 2.4)) { if (Math.random() < dt * 12) FX.dust(q.x + (q.axis === 'x' ? 0 : rand(-1, 1) * q.half), q.z + (q.axis === 'x' ? rand(-1, 1) * q.half : 0), 2, Map.groundAt(q.x, q.z) + 0.1); } if (q.want === 1 && q.k > 0.55) Map.shutGates.delete(q); }
+    for (const l of B.levers) go(l, 1.5); for (const c of B.caskets) go(c, 1.1); go(B.lids, 0.35);
+    let lit = false; for (const f of B.fires) lit = go(f, 0.75) || lit; if (lit) B.fire.place();
+  },
+
+  // ================================================================ what Terrain.deep is asked for
+  // The way round the corner to the gladiator, for whoever cannot simply walk there. null: straight ahead.
+  lead(e, to) {
+    if (G.time < (e.leadT || 0)) return e.leadW;
+    e.leadT = G.time + 0.16 + Math.random() * 0.1;
+    const r = Math.min(0.9, e.r * 0.8);
+    if (e.tamed || Map.open(e.x, e.z, to.x, to.z, r) || (SHOOTS.has(e.type) && Map.sees(e.x, e.z, to.x, to.z))) return (e.leadW = null);
+    const w = Map.wayFrom(e.x, e.z), d = Math.hypot(to.x - e.x, to.z - e.z), least = Map.sees(e.x, e.z, to.x, to.z) ? 6 : 19;
+    return (e.leadW = { ang: w ? w.ang : Math.atan2(to.z - e.z, to.x - e.x), d: Math.max(least, d, w ? w.d : 0) });
+  },
+  splash(what, x, y, z, r) {
+    if (what === 'lava') { FX.gout(x, Map.LAVA_Y, z, 1 + r * 0.3); Audio.play('fire'); } else if (what === 'water') { FX.burst(x, Map.POOL_Y, z, { n: 16, speed: 4.5, up: 7, size: 0.13, life: 0.6, grav: 18, ramp: { from: ACCENT.boon.hot, to: ACCENT.boon.deep } }); FX.ring(x, z, 0.3, 2.4, 0.5, { y: Map.POOL_Y + 0.05 }); Audio.play('splash'); }
+    else Audio.play('whoosh');
+  },
+  regain(q) {
+    G.run.lost = null; G.run.credits += q.data.n; FX.text(q.x, q.y + 2, q.z, `+${q.data.n}  YOURS AGAIN`, 'credit'); FX.ring(q.x, q.z, 0.3, 2.6, 0.4, { y: q.y, color: ACCENT.gold.core }); Audio.play('coin'); Audio.play('bell'); S.bank = Math.max(S.bank, 0); this.save();
+  },
+  // what is within reach (Player.interact)
+  offer(q) {
+    if (!S || S.phase !== 'play' || !q.grounded || q.mount || q.atk || q.exec || q.rolling) return null;
+    let best = null, bd = 1e9;
+    const put = (x, z, reach, o) => { const d = Math.hypot(x - q.x, z - q.z); if (d > reach) return; const k = d / reach + Math.abs(angDiff(q.facing, Math.atan2(z - q.z, x - q.x))) * 0.12; if (k < bd) { bd = k; best = o; } };
+    for (const f of B.fires) put(f.x, f.z, 2.7, has('lit', f.id) ? { text: 'Rest at the bonfire', short: 'Rest', fn: () => this.rest(f) } : { text: 'Kindle the bonfire', short: 'Kindle', fn: () => this.kindle(f) });
+    for (const c of B.caskets) if (!has('taken', c.id)) put(c.x, c.z, 2.1, { text: 'Open the casket', short: 'Open', fn: () => this.lift(c) });
+    for (const l of B.levers) if (!has('open', l.id)) put(l.x, l.z, 1.8, { text: 'Pull the lever', short: 'Pull', fn: () => this.pull(l) });
+    if (Math.abs(q.y - Map.byId.landing.y) < 0.4) put(0, 0, LIFT_R - 0.3, { text: 'Ride up to the Blind', short: 'Go up', fn: () => this.goUp() });
+    if (B.lids.want === 1) put(B.lids.x, B.lids.z, 3.6, { text: `Go through: ${turnName(gy().turn + 1)}`, short: 'Go on', fn: () => this.askOn() });
+    return best;
+  },
+
+  // ================================================================ what the gladiator does there
+  scene(name, o = {}) { S.phase = name; S.scene = { t: 0, ...o }; p.atk = null; p.queued = false; p.rolling = null; p.bagAim = 0; p.speedNow = 0; p.moveX = p.moveZ = 0; p.prompt = null; resetGameplayInput(); },
+  play() { if (S.bare) { S.bare = false; p.setHeld(); } S.phase = 'play'; S.scene = null; p.rig.anim.look = 0; p.rig.anim.snap = false; document.body.classList.remove('mending'); resetGameplayInput(); },
+  pull(l) {
+    this.scene('pull', { l }); l.want = 1; note('open', l.id); Audio.play('clang'); rumble(0.3, 0.5, 120);
+    for (const q of B.gates) if (q.lever && q.id === l.id) this.sink(q);
+    UI.toast('A gate has opened', `The way into ${l.name} is free`); this.save();
+  },
+  lift(c) { this.scene('open', { c, given: false }); c.want = 1; Audio.play('crumble'); },
+  contents(c) {
+    note('taken', c.id);
+    const H = HOLDS[c.id], turn = gy().turn, fx = c.x + Math.sin(c.yaw) * 1.5, fz = c.z + Math.cos(c.yaw) * 1.5;
+    FX.star(c.x, c.y + 1.2, c.z, 1.8, 'gold', { dur: 0.16, points: 11 }); FX.light(c.x, c.y + 1.5, c.z, { color: ACCENT.gold.core, r: 8, power: 2.2, dur: 0.8 });
+    if (H.arms) this.give(epicOf(H.arms[turn % 2]), fx, fz, { x: c.x, y: c.y + 0.8, z: c.z });
+    else if (H.relic) this.relic(H.relic);
+    else {
+      const n = H.purse + 60 * turn, type = H.bag[turn % 3]; G.run.credits += n; FX.text(c.x, c.y + 2.2, c.z, `+${n}`, 'credit'); Audio.play('coin');
+      Pickups.spawn('bag', fx, fz, { type, count: GRENADES[type].bag || 4 }, { from: { x: c.x, y: c.y + 0.8, z: c.z } }); UI.toast('A dead one\'s purse', `${n} credits, and a bag of ${GRENADES[type].name.toLowerCase()} grenades`);
+    }
+    this.save();
+  },
+  kindle(f) {
+    if (this.beset) { Audio.play('deny'); UI.toast('Not now', 'They are upon you'); return; }
+    const [x, z] = beside(f); this.scene('kindle', { f, x, z, lit: false }); document.body.classList.add('mending');
+  },
+  rest(f) {
+    if (this.beset) { Audio.play('deny'); UI.toast('Not now', 'They are upon you'); return; }
+    const [x, z] = beside(f); this.scene('rest', { f, x, z, menu: false, laid: false }); document.body.classList.add('mending'); UI.hideBanner(); this.lower();
+  },
+  // the weapon is laid aside, for as long as they sit
+  lower() { p.recover(); p.rig.setHeld(null); p.rig.anim.armed = false; p.rig.anim.shield = false; p.rig.anim.twoHand = false; p.rig.paint = null; S.bare = true; },
+  // all that a bonfire does by itself
+  mend(f) {
+    p.recover(); const g = gy(), w = p.weapon; g.fire = f.id; note('lit', f.id);
+    p.heal(p.maxHp); p.stamina = p.maxStamina; if (w) { if (w.maxDur) w.dur = w.maxDur; if (w.maxAmmo) w.ammo = w.maxAmmo; } if (p.bag) p.bag.count = Math.max(p.bag.count, 3);
+    S.bank = G.run.credits; this.save();
+  },
+  travel(id) { const f = fireOf(id); if (!f || !S || S.phase !== 'rest') return; UI.pop('fireside'); this.scene('travel', { f, gone: false }); UI.fade(true); Audio.play('fire'); },
+  goUp() { this.scene('up'); Audio.play('gate'); B.lift.position.y = Map.byId.landing.y; },
+  away() { if (S && S.phase === 'rest') UI.pop('fireside'); this.scene('away'); UI.fade(true); Audio.play('fire'); },         // from a fire, or from the pause menu
+  askOn() {
+    const next = turnName(gy().turn + 1);
+    UI.confirm('Go through the last gate?', `It leads round to where you came in: the same halls, the same faces, all of them stronger. New things lie in the caskets. This is the ${next}.`, `Begin the ${next}`, () => { if (!S) return; this.scene('on'); UI.fade(true); Audio.play('horn'); }, 'Not yet');
+  },
+
+  acting(dt) {
+    const Q = S.scene, A = p.rig.anim; Q.t += dt; p.iT = Math.max(p.iT, 0.3);
+    const to = (x, z, fx, fz) => { p.x = damp(p.x, x, 9, dt); p.z = damp(p.z, z, 9, dt); p.y = Map.groundAt(p.x, p.z); p.facing = angDamp(p.facing, Math.atan2(fz - p.z, fx - p.x), 9, dt); };
+    A.moving = damp(A.moving, 0, 14, dt); A.look = 0; p.prompt = null; p.vy = 0; p.grounded = true;
+    switch (S.phase) {
+      case 'down': {                          // standing on the lift, out of the dark
+        const k = clamp01(Q.t / 3), y = Map.byId.landing.y; p.y = y + 13 * (1 - smooth(k)) + 0.0; B.lift.position.y = p.y - 0.13 * (1 - k); A.action = 'behold'; if (Q.t > 0.3 && !Q.said) { Q.said = true; UI.banner('Under the Blind', 'The Gyre', turnName(gy().turn), 3.4); }
+        if (k >= 1) { Audio.play('land'); FX.dust(0, 0, 10, y + 0.1, 5); FX.shake(0.3); B.lift.position.y = y; p.y = y; this.play(); if (S.first) S.say = { t: 1.6, fn: () => UI.toast('Look for the bonfires', 'Kindle them. Whoever falls down here wakes at the last one') }; } break;
+      }
+      case 'up': { const y = Map.byId.landing.y, k = smooth(clamp01(Q.t / 2.6)); p.x = damp(p.x, 0, 4, dt); p.z = damp(p.z, 0, 4, dt); p.y = y + 12 * k * k; B.lift.position.y = p.y - 0.13 * k; A.action = 'behold'; if (Q.t > 1.3 && !Q.dark) { Q.dark = true; UI.fade(true); } if (Q.t > 2.1) { this.toBlind('lift'); return; } break; }
+      case 'away': A.action = 'bow'; if (Q.t > 0.75) { this.toBlind('lift'); return; } break;
+      case 'on': A.action = 'idle'; if (Q.t > 0.9) { this.nextTurn(); return; } break;
+      case 'pull': to(Q.l.x + Math.sin(Q.l.yaw ?? 0) * 0.95, Q.l.z + Math.cos(Q.l.yaw ?? 0) * 0.95, Q.l.x, Q.l.z); A.action = 'throw'; A.u = clamp01(Q.t / 0.7); if (Q.t > 0.8) this.play(); break;
+      case 'open': { const c = Q.c, s = Math.sin(c.yaw), k = Math.cos(c.yaw); to(c.x + s * 1.35, c.z + k * 1.35, c.x, c.z); A.action = 'bow'; A.look = clamp01((Q.t - 0.5) * 2) * 0.6; if (Q.t > 0.9 && !Q.given) { Q.given = true; this.contents(c); } if (Q.t > 1.35) this.play(); break; }
+      case 'kindle': {
+        const f = Q.f; to(Q.x, Q.z, f.x, f.z); A.action = 'bow'; A.look = Q.t > 1.4 ? 0.7 : 0;
+        if (Q.t > 0.8 && !Q.lit) {
+          Q.lit = true; f.want = 1; this.mend(f); Audio.play('fire'); Audio.play('well'); FX.flare(f.x, f.y + 1, f.z, { size: 4, grow: 2.2, dur: 0.5, color: ACCENT.fire.core, opacity: 0.6 }); FX.ring(f.x, f.z, 0.6, 5, 0.9, { y: f.y + 0.08, color: ACCENT.fire.core });
+          for (let i = 0; i < 26; i++) { const q = Math.random() * 6.283, r = Math.random() * 0.8; FX.spawn(f.x + Math.cos(q) * r, f.y + 0.6, f.z + Math.sin(q) * r, Math.cos(q) * 1.2, rand(2, 5.5), Math.sin(q) * 1.2, rand(0.7, 1.5), rand(0.05, 0.1), 0.6, -1, f.y, ACCENT.fire.hot, ACCENT.fire.deep); }
+          UI.banner(f.name, 'It Burns', 'Rest here, and wake here if you fall', 2.8);
+        }
+        if (Q.t > 2) this.play(); break;
+      }
+      case 'rest': {
+        const f = Q.f; to(Q.x, Q.z, f.x, f.z); A.action = Q.t > 0.3 && !Q.up ? 'sit' : 'idle'; A.seat = 0.24;
+        if (!Q.laid && Q.t > 0.35) UI.fade(true);
+        if (!Q.laid && Q.t > 0.75) { Q.laid = true; this.mend(f); this.lay(); UI.fade(false); Audio.play('well'); }
+        if (Q.laid && !Q.menu && Q.t > 1.15) { Q.menu = true; UI.fireside(this.fireplace(f)); }
+        if (Q.menu && !Q.up && UI.top !== 'fireside' && !UI.open) { Q.up = Q.t; S.bank = G.run.credits; this.save(); }
+        if (Q.up && Q.t - Q.up > 0.28) this.play(); break;
+      }
+      case 'travel': A.action = Q.gone ? 'bow' : 'sit'; if (Q.t > 0.5 && !Q.gone) { Q.gone = true; const [x, z] = beside(Q.f); p.place(x, z); p.facing = Math.atan2(-1, -1); this.mend(Q.f); this.lay(); this.where(true); this.shot(1, true); UI.fade(false); } if (Q.t > 1.2) this.play(); break;
+      default: this.play();
+    }
+    p.sync(dt);
+  },
+  fireplace(f) {
+    return {
+      name: f.name, turn: turnName(gy().turn), fires: B.fires.filter((q) => q !== f && has('lit', q.id)).map((q) => ({ id: q.id, name: q.name })),
+      go: (id) => this.travel(id), up: () => this.away(), bought: () => { S.bank = G.run.credits; },
+    };
+  },
+  toBlind() { const g = game; p.recover(); this.save(); this.leave(); g.toBlind('lift'); },
+  nextTurn() {
+    Profile.nextTurn(); S.phase = 'play'; S.scene = null; G.run.lost = null; S.bank = G.run.credits; Object.assign(G.round, this.stub());
+    p.place(0, 0); this.lay(); this.where(true); this.save(); S.first = false;
+    this.scene('down'); p.y = Map.byId.landing.y + 13; this.shot(1, true); UI.fade(false);
+  },
+
+  // ================================================================ falling, and waking
+  died() {
+    const n = Math.max(0, Math.floor(G.run.credits - S.bank)); let x = p.x, z = p.z; if (!Map.firm(x, z, 0.5)) { x = p.safeX; z = p.safeZ; }
+    G.run.credits -= n; const had = G.run.lost; if (had && !n) { /* what lies there from last time is still there */ } else G.run.lost = n ? { x, z, n } : null;
+    S.phase = 'dead'; S.t = 0; S.lostNow = n; game.setState('dead'); setDim(0.17); Audio.play('defeat'); S.said = S.dark = false;
+    for (const l of [Profile]) l.save();
+  },
+  dying(dt) {
+    p.update(dt);
+    if (S.t > 1.1 && !S.said) { S.said = true; UI.banner('', 'You Fell', S.lostNow ? `${S.lostNow} credits lie where it happened` : 'The fire keeps your place', 3); }
+    if (S.t > 3.1 && !S.dark) { S.dark = true; UI.fade(true); }
+    if (S.t > 3.6) this.rise();
+  },
+  rise() {
+    const g = gy(), f = g.fire && has('lit', g.fire) ? fireOf(g.fire) : null; UI.hideBanner(); game.setState('play'); S.phase = 'play'; S.t = 0; setDim(0.66);
+    if (f) { const [x, z] = beside(f); p.place(x, z); p.facing = Math.atan2(f.z - z, f.x - x); } else p.place(1.4, 0);
+    p.recover(); p.hp = p.maxHp; p.ultT = 0; p.exec = null; p.shell = 0; const w = p.weapon; if (w) { if (w.maxDur) w.dur = w.maxDur; if (w.maxAmmo) w.ammo = w.maxAmmo; }
+    p.setHeld(); this.lay(); this.where(true); this.save(); this.shot(1, true); UI.fade(false);
+    if (f) { this.scene('travel', { f, gone: true, t: 0.4 }); S.scene.t = 0.4; }
+  },
+
+  // ================================================================ the frame
+  tick(dt, realDt) {
+    S.t += realDt * (G.paused ? 0 : 1);
+    if (S.hush > 0) { S.hush -= realDt; if (S.hush <= 0) UI.fade(false); }
+    if (S.phase === 'down' && !S.scene) this.scene('down');
+    const want = S.phase === 'play' && !UI.open && !G.paused && p.alive && !(S.hush > 0); if (Input.gameplay !== want) { Input.gameplay = want; resetGameplayInput(); }
+    if (dt > 0) {
+      G.round.t += dt; G.run.stats.time += dt;
+      if (S.say && (S.say.t -= dt) < 0) { const f = S.say.fn; S.say = null; f(); }
+      if (S.gift && S.phase === 'play' && p.alive && (S.gift.t -= dt) < 0) { const id = S.gift.id; S.gift = null; this.relic(id); }
+      if (S.phase === 'dead') this.dying(dt); else if (S.phase === 'play') p.update(dt); else { this.acting(dt); if (!S) return; }
+      this.moving(dt); this.where(false); this.people(dt); this.trapping(dt);
+      updateEnemies(dt); separate();
+      updateProjectiles(dt); Stuck.update(dt); updateGrenades(dt); Epic.update(dt); FirePools.update(dt); Hazards.update(dt); Pickups.update(dt); Props.update(dt); AimLine.update(dt);
+    }
+    if (!S) return;
+    const at = p.mount || p; FX.update(dt, realDt); Plate.update(realDt); Shade.update(); Scars.follow(at.x, at.z); Scars.update(dt); Gyre.update(G.paused ? 0 : realDt, at);
+    this.shot(realDt, false); UI.hud(realDt);
+    const b = G.round.boss; Audio.tick(realDt, 0, (b && b.alive) || (p.alive && p.hp < p.maxHp * 0.3) ? 1 : 0);
+  },
+  // the name of the place, and the light in it
+  where(now) {
+    const at = p.mount || p, F = Map.floorAt(at.x, at.z); if (!F || F === S.floor) return; S.floor = F;
+    if (F.name) S.where = F.name; else if (F.id === 'landing') S.where = 'The Chain Lift';
+    G.round.objective = S.where; const m = might(F.area, gy().turn); Object.assign(G.round, { i: Math.round(m.i), hpMul: m.hp, dmgMul: m.dmg });
+    if (F.area === S.area) return;
+    const first = S.area < 0; S.area = F.area; setMood(Map.AREAS[F.area].mood, first || now ? 0 : 2.4);
+    if (!first && !now && !S.ring) UI.banner(turnName(gy().turn), Map.AREAS[F.area].name, '', 2.2);
+  },
+  people(dt) {
+    const at = p.mount || p; let made = false;
+    if ((S.lead -= dt) < 0) { S.lead = 0.2; if (G.enemies.some((e) => e.alive && !e.asleep)) Map.leadTo(at.x, at.z); }
+    for (const M of S.men) {
+      if (M.dead) continue;
+      const e = M.e, x = e ? e.x : M.x, z = e ? e.z : M.z, dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz);
+      if (!e) { if (d < NEAR && !made) { made = true; this.man(M); } continue; }
+      if (!e.alive || e.tamed) { M.dead = true; continue; }
+      if (d > FAR) { this.dismiss(M); continue; }
+      if (e.asleep) { if ((M.t -= dt) < 0) { M.t = 0.2; if (d < M.q.see && Math.abs(e.y - at.y) < 5 && p.alive && S.phase === 'play' && Map.sees(x, z, at.x, at.z)) this.wake(e); } continue; }
+      M.far = d > 27 ? M.far + dt : 0; if (M.far > 4) this.dismiss(M);           // lost them: back to the post
+    }
+    for (const id in S.guards) {
+      const H = S.guards[id], D = H.D; if (H.dead) continue; const d = Math.hypot(at.x - D.x, at.z - D.z);
+      if (!H.e) { if (d < NEAR + 6 && !made) { made = true; this.stand(H); } continue; }
+      if (S.ring !== id && d > FAR + 4) { this.off(H.e); H.e = null; continue; }
+      const [cx, cz, r, rx] = D.room; if (H.e.asleep && p.alive && at.grounded && S.phase === 'play' && (rx ? Math.abs(at.z - cz) < r && Math.abs(at.x - cx) < rx : Math.hypot(at.x - cx, at.z - cz) < r)) this.begin(H);
+    }
+    if (G.round.bar && !G.round.bar.alive) G.round.bar = null;
+  },
+  off(e) { const i = G.enemies.indexOf(e); if (i >= 0) G.enemies.splice(i, 1); if (G.round.bar === e) G.round.bar = null; e.dispose(); },
+  dismiss(M) { this.off(M.e); M.e = null; M.far = 0; },
+  trapping(dt) {
+    const at = p.mount || p;
+    for (const T of S.traps) {
+      const q = T.q, d = Math.hypot(at.x - q.x, at.z - q.z);
+      if (!T.h) {
+        if (d > 27) continue; const quick = 1 + 0.08 * Math.min(6, gy().turn);
+        T.h = q.kind === 'bars' ? [flameBars(q.x, q.z, q.len, q.speed * quick, 2, { ang: 0.8 })] : q.kind === 'saw' ? [saw(q.x, q.z, q.to[0], q.to[1], q.speed * quick)] : q.at.map(([x, z]) => spikes(x, z, 1.5)); T.t = 0;
+      } else if (d > 36) { for (const h of T.h) h.dead = true; T.h = null; }
+      else if (q.kind === 'spikes' && (T.t -= dt) < 0) { T.t = q.beat / q.at.length; T.h[T.i++ % T.h.length].trigger(0.7, 0.55); }
+    }
+  },
+
+  // ================================================================ the picture
+  shot(realDt, cut) {
+    const f = p.mount || p, Q = S.scene, wide = gfx.w / gfx.h, guard = S.ring && S.guards[S.ring] && S.guards[S.ring].e; let x = f.x, y = f.y + 0.6, z = f.z, zoom = 0.82 * (p.mount ? 0.9 : 1), out = 1.6;
+    if (S.phase === 'dead') { zoom = 1.75; out = 1.2; } else if (p.exec) { zoom *= p.exec.kind === 'beast' ? 1.28 : 1.34; out = 0.6; }
+    else if (Q && S.phase === 'down') { const k = smooth(clamp01(Q.t / 3)); zoom = 0.34 + 0.48 * k; y = Map.byId.landing.y + 0.6 + (p.y - Map.byId.landing.y) * 0.45; out = 1.6 * k; }
+    else if (Q && S.phase === 'up') { y = Map.byId.landing.y + 0.6 + (p.y - Map.byId.landing.y) * 0.5; }
+    else if (Q && Q.f && S.phase !== 'travel') { zoom = 1.3; x = (f.x + Q.f.x) / 2; z = (f.z + Q.f.z) / 2; out = 0; if (S.phase === 'kindle') y += 1.9;          // (the words stand above it)
+       if (Q.menu && !Q.up) { const vh = Math.max(CAM.viewH, CAM.minViewW / wide) / zoom, d = wide > 1.08 ? screenToWorldDir(vh * wide * 0.24, 0) : screenToWorldDir(0, (-vh * 0.26) / 0.57735); x += d.x; z += d.z; } }
+    else if (Q && S.phase === 'open') { zoom = 1.25; out = 0.4; }
+    else if (guard && guard.alive) {              // both of them, as far as that goes
+      const dx = guard.x - f.x, dz = guard.z - f.z, l = Math.hypot(dx, dz) || 1, k = Math.min(0.34, 5 / l); x += dx * k; z += dz * k; out = 0.6; zoom = clamp(0.92 - l * 0.016, 0.56, guard.rig ? 0.84 : 0.72);
+    } else if (p.wrath) zoom *= 1.06;
+    x += UP.x * out; z += UP.z * out;
+    const d = Math.max(realDt, 1e-4), rate = cut ? 1e6 : S.phase === 'down' ? 30 : 6.5;
+    cam.tx = damp(cam.tx, x, rate, d); cam.tz = damp(cam.tz, z, rate, d); cam.ty = damp(cam.ty, y, cut ? 1e6 : S.phase === 'down' || S.phase === 'up' ? 12 : 3.4, d); cam.zoom = damp(cam.zoom, zoom, cut ? 1e6 : S.phase === 'down' ? 30 : p.exec ? 4.5 : 2.4, d);
+    if (G.paused) {
+      if (Input.panX || Input.panY) { const u = cam.viewH / gfx.h, q = screenToWorldDir(-Input.panX * u, (Input.panY * u) / 0.57735); cam.panX += q.x; cam.panZ += q.z; }
+      if (Input.zoomMul !== 1) cam.zoomUser *= Input.zoomMul; if (Input.recenter) { cam.panX = cam.panZ = 0; cam.zoomUser = 1; } clampPan();
+    } else { cam.panX = damp(cam.panX, 0, 7, d); cam.panZ = damp(cam.panZ, 0, 7, d); cam.zoomUser = damp(cam.zoomUser, 1, 7, d); }
+    updateLights(d, f.x, f.y, f.z); updateCamera(G.dt, d, 1); Gyre.look(f, d);
+  },
+};

@@ -1,7 +1,7 @@
 // A soft patch of dark on the ground under everyone in the pit. It seats them on the floor where the sun's own shadow is
 // lost among those of the spires, and it shows whoever is in the air where they will come down.
 
-import { THREE, gfx, MAT, overlay, toned } from '../core/gfx.js';
+import { THREE, gfx, MAT, overlay, toned, everywhere } from '../core/gfx.js';
 import { G } from '../state.js';
 import { clamp01 } from '../core/util.js';
 import { Terrain } from './terrain.js';
@@ -32,7 +32,7 @@ export const Shade = {
     mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mat, MAX);
     toned(mesh, 0x140a38, 0x000000);
     mesh.renderOrder = 1.05; mesh.frustumCulled = false; mesh.count = 0;
-    gfx.scene.add(mesh);
+    gfx.scene.add(everywhere(mesh));
   },
   update() {
     const p = G.player;

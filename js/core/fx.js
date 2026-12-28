@@ -7,7 +7,7 @@
 // (see PALS in sprites.js); rings, flares and the screen flash take `color`. Accent hues live in
 // ACCENT / RAMP in config.js.
 
-import { THREE, gfx, cam, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir } from './gfx.js';
+import { THREE, gfx, cam, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir, everywhere } from './gfx.js';
 import { Blobs, Bits, Marks, Warnings, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN, SLIT, SPRAY, GUST } from './sprites.js';
 import { Strokes, initStrokes } from './strokes.js';
 import { ACCENT, RAMP } from '../config.js';
@@ -190,7 +190,7 @@ export const FX = {
       mesh.renderOrder = 6;
       if (FX.layer) mesh.layers.enable(FX.layer);
       mesh.material.depthTest = false;     // light blooms over everything; a quad this low would be cut by the floor
-      gfx.scene.add(mesh);
+      gfx.scene.add(everywhere(mesh));
       f = { mesh, t: 0, additive };
       flares.push(f);
     }
@@ -243,7 +243,7 @@ export const FX = {
       else {
         const mesh = new THREE.Mesh(blot(splats.length % BLOTS), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
         mesh.renderOrder = 1.1;
-        gfx.scene.add(mesh);
+        gfx.scene.add(everywhere(mesh));
         splats.push(s = { mesh, t: 0 });
       }
     }

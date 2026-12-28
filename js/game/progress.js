@@ -2,7 +2,7 @@
 // fallen, and the gladiator's record. Kept in this browser and saved the moment anything changes,
 // so nothing won is lost to a death, a crash or a closed tab.
 
-import { WEAPONS } from '../items/weapons.js';
+import { WEAPONS, EPICS, epicOf } from '../items/weapons.js';
 
 const KEY = 'imperium-gladiator.profile.v1';
 
@@ -34,7 +34,23 @@ export const STORE = [
 ];
 export const storeCost = (s, level) => s.base + s.step * level;
 
-const blank = () => ({ laurels: 0, won: 0, weapon: 'fists', claimed: [], fresh: [], store: {}, runs: 0, wins: 0 });
+// What the caskets of the Gyre hold besides weapons (descent.js): each is worn from then on, in every run, and every turn
+// round the Gyre lays another one there.
+export const RELICS = [
+  { id: 'heron', name: 'Heron Bone', unit: 'Move 3% faster', now: (n) => `${n * 3}% faster`, apply(p, n) { p.mods.speed *= 1 + 0.03 * n; } },
+  { id: 'nail', name: "The Sleeper's Nail", unit: 'Every kill mends 1 vitae more', now: (n) => `+${n} a kill`, apply(p, n) { p.mods.lifesteal += n; } },
+  { id: 'ember', name: 'Cold Ember', unit: 'Blasts reach 8% wider, and every bag holds 1 more grenade', now: (n) => `+${n * 8}%, +${n}`, apply(p, n) { p.mods.blast *= 1 + 0.08 * n; p.mods.grenadeBonus += n; } },
+  { id: 'gland', name: 'Amber Gland', unit: 'Wrath builds 8% faster', now: (n) => `+${n * 8}%`, apply(p, n) { p.mods.ultGain *= 1 + 0.08 * n; } },
+  { id: 'unborn', name: 'The Unborn', unit: 'Wounded beasts stay dazed 12% longer, and are 12% tougher under the saddle', now: (n) => `+${n * 12}%`, apply(p, n) { p.mods.beast *= 1 + 0.12 * n; } },
+  { id: 'tear', name: 'Tear of the Eye', unit: 'Take 4% less damage', now: (n) => `${Math.round((1 - 0.96 ** n) * 100)}% less`, apply(p, n) { p.mods.armor *= 0.96 ** n; } },
+  { id: 'crown', name: 'The First Crown', unit: '+10 maximum vitae, and +4% damage with everything', now: (n) => `+${n * 10}, +${n * 4}%`, apply(p, n) { p.mods.hp += 10 * n; p.mods.power += 0.04 * n; } },
+];
+export const RELIC_MAX = 9;                     // what is found after that is worth laurels
+export const relicOf = (id) => RELICS.find((r) => r.id === id);
+
+// How far the Gyre is known. turn: how often its last gate has been passed. fire: the bonfire to come back to. The four lists are of this turn.
+const unwound = (turn = 0, best = 0) => ({ turn, best: Math.max(turn, best), seen: false, fire: '', lit: [], open: [], taken: [], slain: [] });
+const blank = () => ({ laurels: 0, won: 0, weapon: 'fists', epic: '', claimed: [], fresh: [], store: {}, runs: 0, wins: 0, relics: {}, rack: [], gyre: unwound() });
 const num = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
 export const Profile = {
@@ -51,6 +67,11 @@ export const Profile = {
       for (const s of STORE) { const n = Math.min(s.max, num(raw.store && raw.store[s.id])); if (n) d.store[s.id] = n; }
       this.d = d;
       if (this.has(raw.weapon)) d.weapon = raw.weapon;
+      for (const r of RELICS) { const n = Math.min(RELIC_MAX, num(raw.relics && raw.relics[r.id])); if (n) d.relics[r.id] = n; }
+      if (Array.isArray(raw.rack)) d.rack = EPICS.map((e) => e.id).filter((id) => raw.rack.includes(id));
+      if (d.rack.includes(raw.epic)) d.epic = raw.epic;
+      const g = raw.gyre, ids = (a) => (Array.isArray(a) ? [...new Set(a.filter((q) => typeof q === 'string' && q.length < 24))].slice(0, 40) : []);
+      if (g && typeof g === 'object') { d.gyre = unwound(num(g.turn), num(g.best)); d.gyre.seen = !!g.seen; for (const k of ['lit', 'open', 'taken', 'slain']) d.gyre[k] = ids(g[k]); if (d.gyre.lit.includes(g.fire)) d.gyre.fire = g.fire; }
     }
     this.d = d;
     return this;
@@ -66,7 +87,17 @@ export const Profile = {
     this.d.claimed.push(id); this.d.fresh.push(id); this.save();
     return true;
   },
-  choose(id) { if (!this.has(id)) return false; this.d.weapon = id; this.save(); return true; },
+  choose(id) {
+    if (this.d.rack.includes(id)) { this.d.epic = id; this.save(); return true; }           // one from the rack in the Blind
+    if (!this.has(id)) return false; this.d.weapon = id; this.d.epic = ''; this.save(); return true;
+  },
+  // what the next run begins with
+  get first() { const e = this.d.epic && epicOf(this.d.epic); return e ? [e.type, e.id] : [this.d.weapon, null]; },
+  // ---- what the Gyre gives ----
+  hang(id) { if (!epicOf(id) || this.d.rack.includes(id)) return false; this.d.rack.push(id); this.save(); return true; },
+  relic(id) { return this.d.relics[id] || 0; },
+  find(id) { if (this.relic(id) >= RELIC_MAX) return false; this.d.relics[id] = this.relic(id) + 1; this.save(); return true; },
+  nextTurn() { const g = this.d.gyre; this.d.gyre = unwound(g.turn + 1, g.best); this.d.gyre.seen = true; this.save(); },
   seen() { if (this.d.fresh.length) { this.d.fresh = []; this.save(); } },
 
   // ---- laurels and the store ----
@@ -79,7 +110,10 @@ export const Profile = {
     return true;
   },
   // every permanent upgrade that is a plain bonus; ones that begin a run upgrade (start) are handled by the game
-  apply(p, run) { for (const s of STORE) { const n = this.level(s.id); if (n && s.apply) s.apply(p, n, run); } },
+  apply(p, run) {
+    for (const s of STORE) { const n = this.level(s.id); if (n && s.apply) s.apply(p, n, run); }
+    for (const r of RELICS) { const n = this.relic(r.id); if (n) r.apply(p, n); }
+  },
 };
 
 // Laurels for a round survived: a wage, a bonus for the grade, a crown for the boss.

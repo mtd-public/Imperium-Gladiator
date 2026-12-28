@@ -6,6 +6,7 @@ import { G } from '../state.js';
 import { ARENA_R as R } from '../config.js';
 import { Terrain, STEP_UP } from '../world/terrain.js';
 import { angDiff } from '../core/util.js';
+import { beyond as walls } from '../world/gyremap.js';
 import { Props, Shards } from '../world/props.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
@@ -14,7 +15,8 @@ import { Audio } from '../core/audio.js';
 // beyond() says how far a body of radius r at (x, z) is over the edge (0: inside); `edge` then points back in.
 export const edge = { x: 0, z: 0 };
 const GATE_FRONT = R - 0.8, GATE_HALF = 4.2;                 // see buildWall in arena.js (a tusk stands on either side)
-export function beyond(x, z, r) {
+export function beyond(x, z, r, shot = false) {      // shot: something that flies, and clears a low kerb (down in the Gyre)
+  if (Terrain.deep) return walls(x, z, r, shot, edge);
   const d = Math.hypot(x, z);
   let over = 0;
   if (d > R - r) { over = d - R + r; edge.x = -x / d; edge.z = -z / d; }
@@ -47,7 +49,7 @@ export function moveEntity(e, dx, dz, climb = false) {
   }
   for (let k = 0; k < 2; k++) { const over = beyond(nx, nz, e.r + 0.15); if (over <= 0) break; nx += edge.x * over; nz += edge.z * over; blocked = true; e.hitWall = true; }
   const A = G.arena;
-  if (A && A.pyresOn && A.pyreY > -1) {
+  if (A && A.pyresOn && A.pyreY > -1 && !Terrain.deep) {
     for (const p of A.pyres) {
       const px = nx - p.x, pz = nz - p.z, pd = Math.hypot(px, pz), min = p.r + e.r;
       if (pd < min && e.y < 3) {

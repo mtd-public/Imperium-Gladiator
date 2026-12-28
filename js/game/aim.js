@@ -6,7 +6,7 @@
 //   bombs    the same dashes, and the reach of the blast ringed in fire
 // It is asked for afresh every frame: AimLine.show(...) from the gladiator, or it fades.
 
-import { THREE, gfx, MAT, hue, glowSprite } from '../core/gfx.js';
+import { THREE, gfx, MAT, hue, glowSprite, everywhere } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { damp, clamp01, lerp } from '../core/util.js';
 import { Terrain } from '../world/terrain.js';
@@ -42,7 +42,7 @@ let ribbon, geo, dot, lock, rim, disc, pip, n = 0;
 function decal(geometry, order) {
   const m = new THREE.Mesh(geometry, MAT.tele(0));
   m.renderOrder = order; m.visible = false; m.userData.sharedGeo = true;
-  gfx.scene.add(m);
+  gfx.scene.add(everywhere(m));
   return m;
 }
 
@@ -97,10 +97,10 @@ export const AimLine = {
     geo.setIndex(idx);
     ribbon = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     ribbon.frustumCulled = false; ribbon.visible = false; ribbon.renderOrder = 6;
-    gfx.scene.add(ribbon);
+    gfx.scene.add(everywhere(ribbon));
     gfx.camera.getWorldDirection(_view);
     dot = glowSprite(0.8, 0, 0xffffff, false); dot.visible = false; dot.renderOrder = 7;
-    gfx.scene.add(dot);
+    gfx.scene.add(everywhere(dot));
     disc = decal(EMBER, 2); disc.material.vertexColors = true; rim = decal(RIM, 3); lock = decal(LOCK, 3); pip = decal(RIM, 3);
   },
 

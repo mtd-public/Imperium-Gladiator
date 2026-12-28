@@ -417,6 +417,8 @@ function makeGlowTexture(stops = [[0, 1], [0.25, 0.55], [0.6, 0.12], [1, 0]]) {
 
 // A camera-facing soft glow quad. The camera never rotates, so orientation is set once.
 const _glowGeo = new THREE.PlaneGeometry(1, 1);
+// A thing of no place: drawn in the pit, in the hall and in the Gyre alike, and so never put away with one of them
+export const everywhere = (o) => { o.userData.everywhere = true; return o; };
 export function glowSprite(size = 2, opacity = 0.8, color = 0xffffff, additive = true) {
   const m = new THREE.Mesh(_glowGeo, MAT.glow(opacity, color, additive));
   m.scale.setScalar(size);

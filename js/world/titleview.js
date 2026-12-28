@@ -61,7 +61,7 @@ export const TitleView = {
   // what they own by now, and nothing of it throws a shadow at this size (other armour is another figure: it has to be made this big again)
   dress(p) {
     if (!this.on) return;
-    p.reset(); p.wearKit(Profile.level('armour')); p.arm(Profile.d.weapon);
+    p.reset(); p.wearKit(Profile.level('armour')); p.arm(...Profile.first);
     p.root.scale.setScalar(SIZE);
     p.raiseT = 0; p.root.visible = true; p.rig.anim.snap = true;
     p.root.traverse((o) => { if (o.castShadow) { o.castShadow = false; o.userData.threw = true; } if (o.material === MAT.own) o.material = dusk; });

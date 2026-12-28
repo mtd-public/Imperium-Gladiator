@@ -12,10 +12,13 @@ import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Lights } from '../core/sprites.js';
 import { Terrain } from '../world/terrain.js';
-import { Blind, groundAt, walk, block, WELL, NAMES, GATE, WAYOUT } from '../world/blind.js';
+import { Blind, groundAt, walk, block, WELL, NAMES, GATE, WAYOUT, HOIST, ARMS_AT } from '../world/blind.js';
 import { gather } from '../actors/victors.js';
 import { weaponModel } from '../items/models.js';
-import { modelOf } from '../items/weapons.js';
+import { modelOf, makeWeapon } from '../items/weapons.js';
+import { Profile } from './progress.js';
+import { Keep } from './keep.js';
+import { turnName } from './gyreposts.js';
 import { UI } from '../ui/ui.js';
 
 const D = Math.PI / 180;
@@ -26,7 +29,7 @@ const times = (n, one, many) => (n === 1 ? one : many.replace('#', n));
 const SAY = {
   keeper: { name: 'Sehn, Keeper of the Well',
     first: () => ['Sit. Drink. The Eye sees all of the Imperium but this: what hangs right underneath it.', 'The Well closes wounds, and puts the edge back on whatever you carry. The stair can wait.'],
-    more: [() => 'Hear it fall? The Eye weeps, up there, and does not know it. Down here, we drink.', () => 'The hat is a habit. I went up without it once. Once was enough.',
+    more: [() => 'There is a lift, beside the long table. It goes down. What is down there does not end, they say: it only comes round again.', () => 'Hear it fall? The Eye weeps, up there, and does not know it. Down here, we drink.', () => 'The hat is a habit. I went up without it once. Once was enough.',
       (f) => (f.plus ? `${f.rounds} rounds, and you still come down that stair on your own feet.` : 'Ten rounds. Most of them never learn that there is a stair.'), () => 'You wonder what they are like, the rounds after ten? Look around for whoever is not here.'] },
   captain: { name: 'Captain Ilvane',
     first: (f) => [`${f.boss === 'worm' ? 'The Devourer' : "The Imperator's Hand"}, was it? You will dream of it for a year. Then you will miss it.`],
@@ -106,20 +109,28 @@ export const Rest = {
       if (k > 1) this.enter();
     }
   },
+  // Not down the stair: up out of the Gyre on its lift ('lift'), or a champion who had been left here ('well')
+  arrive(controller, how) {
+    game = controller; p = G.player; S = { phase: 'gate', t: 0, gate: null, prompt: null, asked: false, met: {}, heard: {}, talk: null, seat: null, cine: 0, quake: 14, zoom: 0.6, part: null, dark: false };
+    this.enter(how);
+  },
   // ---- down there ----
-  enter() {
+  enter(how = 'stair') {
     game.clearWorld(); G.round = null; UI.hideBanner();
     if (!Blind.made) Blind.make();
     if (!crowd) { crowd = gather(groundAt, Blind.group); for (const v of crowd.all) block({ c: v, r: v.r, y: v.y }); block({ b: [-11.4, -8.2, 23.4, 24.9], y: -2.7 }); }
-    S.phase = 'hall'; S.t = 0; S.first = !(G.run.rests > 0); S.cine = S.first ? 5.6 : 2.9; S.titled = false; S.gate.target = 0; S.gate.open = 0;
+    S.phase = 'hall'; S.t = 0; S.first = !(G.run.rests > 0); S.cine = how !== 'stair' ? 0 : S.first ? 5.6 : 2.9; S.titled = how === 'lift'; if (S.gate) S.gate.target = S.gate.open = 0;
     Terrain.hall = groundAt; Lights.below = true;
     Blind.enter(new Set([p.root, p.aura])); setMood('blind'); gfx.lampK = 0.25; setDim(0.62); gfx.dim = 0;
     p.x = GATE.x + 0.2; p.z = GATE.z; p.y = GATE.y; p.vy = 0; p.grounded = true; p.facing = 0; p.speedNow = 0; p.iT = 0; p.hurtT = 0; p.root.visible = true; p.aura.material.opacity = 0;
+    if (how === 'lift') { S.phase = 'rise'; p.x = HOIST.x; p.z = HOIST.z; p.y = HOIST.y - 9; p.facing = Math.PI; } else if (how === 'well') { p.x = 4.6; p.z = 3.4; p.y = 0; p.facing = Math.atan2(-3.4, -4.6); }
+    Blind.hoist.set(how === 'lift' ? 9 : 0); Blind.hang(Profile.d.rack);
     this.sheathe(); G.hall = { name: '', where: '', prompt: null };
     document.body.dataset.hall = '1';
     this.shot(0, true);
     Audio.below = 1; Input.gameplay = false; resetGameplayInput();
-    G.run.rests = (G.run.rests || 0) + 1;
+    if (how === 'stair') G.run.rests = (G.run.rests || 0) + 1;
+    Keep.save('blind');                              // whoever leaves now will be waiting here
     S.hush = 0.35;                                   // a moment in the dark, for the first pictures to be made
   },
   // the weapon goes across the back, or hangs from it
@@ -159,7 +170,8 @@ export const Rest = {
     if (S.phase === 'up') walkTo = [GATE.x - 1.4, 0, 4.2]; if (S.phase === 'out') walkTo = [WAYOUT.x, WAYOUT.z - 1.2, 3.4];
 
     A.look = 0;
-    if (S.talk) this.talking(dt, press || (want && ml > 0.6 && S.talk.t > 0.8 && !S.talk.ask));
+    if (S.phase === 'sink' || S.phase === 'rise') { this.riding(dt); if (!S) return; }
+    else if (S.talk) this.talking(dt, press || (want && ml > 0.6 && S.talk.t > 0.8 && !S.talk.ask));
     else if (S.kneel) this.kneeling(dt, press || ml > 0.3);
     else if (S.seat) this.sitting(dt, mv, ml, use);
     else {
@@ -175,7 +187,7 @@ export const Rest = {
     }
     // doors
     if (S.phase === 'up' && S.t > 0.95) { const c = game; this.end(); c.climb(); return; }
-    if (S.phase === 'out' && S.t > 1.3) { const c = game; this.end(); c.toTitle(); return; }
+    if (S.phase === 'out' && S.t > 1.3) { const c = game; Keep.drop(); this.end(); c.toTitle(); return; }
     G.hall.prompt = S.talk || S.seat || S.kneel || held ? null : S.prompt;
     const part = PARTS.find((q) => q.in(p.x, p.y, p.z)); if (part.name && part !== S.part && S.cine <= 0) { S.part = part; G.hall.where = part.name; }
     if (S.cine <= 0) G.hall.name = 'The Blind'; else G.hall.where = '';           // not before all of it has been seen
@@ -224,11 +236,40 @@ export const Rest = {
     if (p.y > 7) offer(Math.abs(p.z) < 2.6 ? p.x - GATE.x + 0.4 : 99, 4.4, GATE.x, 0, up);
     if (p.y > 2 && p.y < 3) offer(Math.hypot(p.x - WAYOUT.x, (p.z - WAYOUT.z) * 0.8), 4.0, WAYOUT.x, WAYOUT.z, out);
     // whoever simply walks into a doorway is asked as well: once, until they have stepped back
+    if (p.y < -2 && p.x < 12 && p.z > 16) offer(Math.hypot(p.x - 10.4, (p.z - HOIST.z) * 0.8), 2.6, HOIST.x, HOIST.z, { text: Profile.d.gyre.seen ? `Ride down: ${turnName(Profile.d.gyre.turn)}` : 'Ride down into the dark', short: 'Go down', fn: () => this.sink() });
+    if (Profile.d.rack.length && Math.abs(p.y - ARMS_AT.y) < 0.5) offer(Math.hypot(p.x - ARMS_AT.x, p.z - ARMS_AT.z) + 0.2, 2.2, ARMS_AT.x, ARMS_AT.z, { text: 'Take a weapon from the rack', short: 'Take', fn: () => this.arm() });
     const at = p.y > 7 && p.x < GATE.x + 0.75 && Math.abs(p.z) < 1.8 ? up : p.y > 2 && p.y < 3 && p.z < WAYOUT.z + 1.25 && Math.abs(p.x - WAYOUT.x) < 2.8 ? out : null;
     if (!at) S.asked = false; else if (!S.asked && ml > 0.4) { S.asked = true; at.fn(); return; }
     if (!best) return;
     S.prompt = { act: 'pickup', key: glyph('pickup'), text: best.text, short: best.short };
     if (use) best.fn();
+  },
+  // ---- the lift, and what lies under it ----
+  sink() { S.phase = 'sink'; S.t = 0; p.rolling = null; p.speedNow = 0; Audio.play('step'); },
+  riding(dt) {
+    const A = p.rig.anim, down = S.phase === 'sink'; let d = 0; p.rolling = null; p.grounded = true; p.vy = 0;
+    if (down) {
+      const k = clamp01(S.t / 0.75); if (S.t < 0.75) { const dx = HOIST.x - p.x, dz = HOIST.z - p.z, l = Math.hypot(dx, dz), s = Math.min(l, dt * 5); if (l > 0.02) { p.x += (dx / l) * s; p.z += (dz / l) * s; p.facing = angDamp(p.facing, Math.atan2(dz, dx), 12, dt); } p.speedNow = l > 0.1 ? 4 : 0; } else { p.x = damp(p.x, HOIST.x, 8, dt); p.z = damp(p.z, HOIST.z, 8, dt); p.speedNow = 0; p.facing = angDamp(p.facing, 0.8, 4, dt); }
+      if (S.t > 0.9 && !S.winch) { S.winch = true; Audio.play('gate'); } d = 9 * Math.max(0, (S.t - 0.9) / 2) ** 2; void k;
+      if (S.t > 1.9 && !S.dark) { S.dark = true; UI.fade(true); }
+      if (S.t > 2.7) { const c = game; Keep.save('blind'); this.end(); c.descend(); return; }
+    } else {
+      if (!S.winch) { S.winch = true; Audio.play('gate'); }
+      const k = clamp01(S.t / 2.4); d = 9 * (1 - smooth(k)); p.speedNow = 0;
+      if (k >= 1) { if (!S.landed) { S.landed = true; Audio.play('land'); FX.shake(0.12); } const l = 9.6 - p.x; if (l > -0.05) { S.phase = 'hall'; S.t = 0; S.cine = 0; } else { p.x -= Math.min(-l, dt * 4.4); p.speedNow = 4.4; p.facing = angDamp(p.facing, Math.PI, 12, dt); } }
+    }
+    Blind.hoist.set(d); p.y = HOIST.y - d; A.action = 'idle'; A.moving = damp(A.moving, clamp01(p.speedNow / 5), 12, dt); this.place(dt);
+  },
+  // ---- the rack: one of the epic weapons brought up from below, for the one in the hand ----
+  arm() {
+    UI.armsRack({
+      list: Profile.d.rack, mine: p.weapon && p.weapon.epic ? p.weapon.epic.id : null, aside: G.run.aside || null,
+      take: (id) => {
+        const w = p.weapon; if (w && !(w.epic && Profile.d.rack.includes(w.epic.id))) G.run.aside = w;           // what was not from the rack is kept beside it
+        if (id === null) { p.weapon = G.run.aside; G.run.aside = null; } else { p.weapon = makeWeapon('', 1, id); p.tune(p.weapon); }
+        this.sheathe(); Audio.play('pickup'); Audio.play('epic'); FX.ring(p.x, p.z, 0.3, 1.8, 0.35, { y: p.y }); Keep.save('blind'); UI.toast(p.weapon.name, p.weapon.epic ? p.weapon.epic.desc : 'Yours again', p.weapon.epic || undefined);
+      },
+    });
   },
   askUp() {
     const more = runName(G.run.plus + 1);
@@ -284,7 +325,8 @@ export const Rest = {
     if (T) { x = lerp(p.x, T.v.x, 0.5); z = lerp(p.z, T.v.z, 0.5); y = lerp(p.y, T.v.y, 0.5) + (wide < 1 ? 0.4 : 0.2); zoom = 1.5; }
     else if (S.kneel) { x = p.x * 0.72; z = p.z * 0.72; zoom = 1.15; } else if (S.seat) zoom = 1.05;
     // the first sight of it: all of it at once, and then down to the one who has just come in
-    const far = cut ? 1 : smooth(clamp01((S.cine - 0.2) / 2.2));
+    const far = S.cine <= 0 ? 0 : cut ? 1 : smooth(clamp01((S.cine - 0.2) / 2.2));
+    if (S.phase === 'sink' || S.phase === 'rise') { zoom = 0.92; y = HOIST.y + 0.7 + (p.y - HOIST.y) * 0.55; rate = 6; }
     if (far > 0) { const z0 = wide < 1 ? 0.2 : 0.235; x = lerp(x, -2.5, far); y = lerp(y, 0.6, far); z = lerp(z, 0.5, far); zoom = lerp(zoom, z0 + 0.006 * (5.6 - S.cine), far); rate = 40; }
     if (S.phase === 'up') zoom = 0.8;
     const k = cut ? 1e6 : rate, d = Math.max(realDt, 1e-4);

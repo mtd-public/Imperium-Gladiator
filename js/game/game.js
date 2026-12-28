@@ -33,6 +33,9 @@ import { planRun, makeRound, beginRound, updateRound, endRound, rung } from './r
 import { TRACKS, rollBoons, rollSupplies } from './upgrades.js';
 import { Profile, STORE, laurelsFor } from './progress.js';
 import { Rest } from './rest.js';
+import { Descent } from './descent.js';
+import { Keep } from './keep.js';
+import './victor.js';
 import { makeWeapon, rollEpic, GRENADES } from '../items/weapons.js';
 import { UI, resetHudCache } from '../ui/ui.js';
 
@@ -62,11 +65,14 @@ export const Game = {
       resume: () => this.setPaused(false),
       recentre: () => { cam.panX = cam.panZ = 0; cam.zoomUser = 1; },
       abandon: () => { this.setPaused(false); this.toTitle(); },
+      leave: () => { this.keep(); this.setPaused(false); this.toTitle(); }, comeBack: () => this.comeBack(), toBlind: () => { this.setPaused(false); Descent.away(); }, beset: () => Descent.beset,
       title: () => this.toTitle(),
       nextRound: () => this.nextRound(), runPlus: () => this.runPlus(), rest: () => this.rest(), dress: () => TitleView.dress(G.player),
       pickBoon: (b) => { b.apply(G.player); G.run.boons.push(b.id); G.run.boonNames.push(b.name); },
     };
     Input.onDevice = () => { resetHudCache(); };
+    // whoever closes the page under the arena is found there again
+    addEventListener('pagehide', () => this.keep()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.keep(); });
     this.toTitle();
   },
 
@@ -80,7 +86,7 @@ export const Game = {
   // ------------------------------------------------------------------ flow
   // an empty pit, no run: the ground both the title and the arms rack stand on
   outOfRun() {
-    Rest.end(); TitleView.leave(G.player);
+    Descent.leave(); Rest.end(); TitleView.leave(G.player);
     this.clearWorld();
     G.run = null; G.round = null;
     G.player.root.visible = false; G.player.aura.material.opacity = 0;
@@ -107,13 +113,13 @@ export const Game = {
     p.reset(); p.wearKit(Profile.level('armour'));
     p.place(0, 0); p.facing = TO_US;
     setDim(0.5);
-    p.arm(Profile.d.weapon);
+    p.arm(...Profile.first);
     UI.arms();
   },
   arm(id) {
     if (!Profile.choose(id)) return false;
     const p = G.player;
-    p.arm(id); p.raiseT = 1.1; p.rig.anim.snap = true;
+    p.arm(...Profile.first); p.raiseT = 1.1; p.rig.anim.snap = true;
     FX.ring(p.x, p.z, 0.3, 1.8, 0.35, { y: p.y }); FX.dust(p.x, p.z, 5, 0.1);
     return true;
   },
@@ -122,12 +128,7 @@ export const Game = {
     Audio.unlock(); Audio.startAmbient();
     UI.closeAll(); TitleView.leave(G.player);
     const s = seed ?? ((Math.random() * 2 ** 31) | 0);
-    G.run = {
-      seed: s, rng: makeRng(s ^ 0x9e3779b9), rounds: planRun(s), round: 0, plus: 0, pay: 1, boons: [], boonNames: [], boonChoices: 3, reinforced: 0,
-      epics: [], credits: 0, earned: 0, levels: { health: 0, stamina: 0, weapon: 0, armor: 0, durability: 0 }, lastPay: null,
-      laurels: 0, claims: [],
-      stats: { kills: 0, executions: 0, dealt: 0, taken: 0, time: 0, mounts: 0, deflects: 0 },
-    };
+    G.run = this.blankRun(s);
     Profile.d.runs++; Profile.seen(); Profile.save();
     UI.setWrath(false);                  // a Wrath still burning on the victory screen must not light the new run
     const p = G.player;
@@ -136,11 +137,34 @@ export const Game = {
     Profile.apply(p, G.run);
     for (const w of STORE) if (w.start) for (let k = Profile.level(w.id); k > 0; k--) { G.run.levels[w.start]++; TRACKS.find((t) => t.id === w.start).apply(p); }
     p.recalc(); p.hp = p.maxHp;
-    p.arm(Profile.d.weapon);
+    p.arm(...Profile.first);
     resetHudCache();
     UI.showHud(true);
     this.beginRound(1);
   },
+  blankRun(s) {
+    return {
+      seed: s, rng: makeRng(s ^ 0x9e3779b9), rounds: planRun(s), round: 0, plus: 0, pay: 1, boons: [], boonNames: [], boonChoices: 3, reinforced: 0,
+      epics: [], credits: 0, earned: 0, levels: { health: 0, stamina: 0, weapon: 0, armor: 0, durability: 0 }, lastPay: null,
+      laurels: 0, claims: [],
+      stats: { kills: 0, executions: 0, dealt: 0, taken: 0, time: 0, mounts: 0, deflects: 0 },
+    };
+  },
+
+  // ---- under the arena: the Blind (rest.js) and the Gyre (descent.js) ----
+  // the champion who had been left down there is taken up again, with everything they had
+  comeBack() {
+    const c = Keep.d; if (!c) { UI.title(); return; }
+    Audio.unlock(); Audio.startAmbient(); UI.closeAll(); this.outOfRun(); UI.setWrath(false);
+    const run = G.run = this.blankRun(c.seed), p = G.player;
+    for (let k = 1; k <= c.plus; k++) { run.rounds.push(...planRun((run.seed + 7919 * k) >>> 0, k, run.rounds.slice(-RUN_LENGTH))); run.plus = k; run.pay = 2; }
+    run.round = run.rounds.length; p.reset(); Profile.apply(p, run); Keep.dress(run, p);
+    resetHudCache(); UI.showHud(true); this.setState('rest'); cam.zoomFx = 1;
+    if (c.at === 'gyre') Descent.enter(this, 'fire'); else Rest.arrive(this, 'well');
+  },
+  descend() { this.setState('rest'); Descent.enter(this, 'lift'); },
+  toBlind(how) { this.setState('rest'); Rest.arrive(this, how); },
+  keep() { if (!G.run) return; if (G.deep) { G.player.recover(); Descent.save(); } else if (G.hall) Keep.save('blind'); },
 
   clearWorld() {
     if (G.round) endRound(G.round);
@@ -238,7 +262,7 @@ export const Game = {
   // back up the stair, onto clean sand
   climb() {
     const p = G.player, g = G.arena.gates[0];
-    this.setState('rest'); G.arena.setVariant('sand'); Terrain.syncTexture(); setDim(1);
+    this.setState('rest'); Keep.drop(); G.run.aside = null; G.arena.setVariant('sand'); Terrain.syncTexture(); setDim(1);
     p.place(g.x * 0.62, g.z * 0.62); p.facing = TO_US; cam.tx = p.x; cam.tz = p.z; cam.ty = 0; this.runPlus();
   },
 
@@ -248,6 +272,7 @@ export const Game = {
   },
 
   playerDied() {
+    if (G.deep) { Descent.died(); return; }
     this.setState('dead'); setDim(0.17);                   // every light goes but the one on the body
     Crowd.cheer(0.4); Crowd.boo(0.5); Audio.play('defeat');
   },
@@ -312,6 +337,7 @@ export const Game = {
   togglePause() { if (G.state === 'play' || G.state === 'rest' || G.paused) this.setPaused(!G.paused); },
   setPaused(on) {
     if (on === G.paused) return;
+    if (on && G.deep && (UI.open || !Descent.calm)) return;
     if (on && G.state !== 'play' && !(G.state === 'rest' && !UI.open && Rest.calm)) return;
     G.paused = on;
     Input.freeLook = on;
@@ -340,6 +366,7 @@ export const Game = {
     this.stateT += dt;
 
     const s = G.state;
+    if (G.deep) { Descent.tick(dt, realDt); return; }
     if (G.hall) {                      // under the arena: nothing of the pit is there
       Rest.tick(dt, realDt); if (!G.hall) return;
       FX.update(dt, realDt); this.camera(realDt); UI.hud(realDt); Audio.tick(realDt, 0, 0);

@@ -91,11 +91,11 @@ export const byId = Object.fromEntries(FLOORS.map((f, i) => [f.id, (f.n = i + 1,
 // What stands on them and is as hard as a wall: [x, z, r] or [x0, x1, z0, z1].
 export const SOLIDS = [
   // pillars of the cistern
-  [16, 5.5, 0.85], [26.5, 5.5, 0.85], [26.5, -4.8, 0.85], [8.4, 16.5, 0.6], [32, 16.5, 0.6], [32, 38.6, 0.6], [8.4, 38.6, 0.6], [20, 50.5, 0.8], [33, 50.5, 0.8], [20, 61.5, 0.8], [33, 61.5, 0.8],
+  [16, 5.5, 0.85], [26.5, -4.8, 0.85], [8.4, 16.5, 0.6], [32, 16.5, 0.6], [32, 38.6, 0.6], [8.4, 38.6, 0.6], [20, 50.5, 0.8], [33, 50.5, 0.8], [20, 61.5, 0.8], [33, 61.5, 0.8],
   // vertebrae along the Rib Road, half sunk in the sand
   [67, 54, 0.95], [78, 57.4, 1.05], [89, 53.6, 1.0], [96, 58.6, 0.9], [54, 61, 0.9], [110.5, 48.5, 1.1], [130.5, 62.5, 1.1], [129, 47, 1.0], [111, 65, 1.0],
   // moulds and anvils of the foundry
-  [116, 85, 1.3], [125, 82.5, 1.3], [128, 88.6, 1.0], [72, 126.5, 1.1], [88, 126.5, 1.1], [72, 136.5, 1.1], [88, 136.5, 1.1],
+  [118.2, 81, 1.3], [125, 82.5, 1.3], [128, 88.6, 1.0], [72, 126.5, 1.1], [88, 126.5, 1.1], [72, 136.5, 1.1], [88, 136.5, 1.1],
   // the great pods of the warren
   [104.4, 135.8, 1.3], [115.8, 125.4, 1.2], [131.4, 150.4, 1.2], [144.8, 164, 1.3], [146.4, 150.2, 1.1],
   // the columns of the nave, and of the threshold
@@ -185,6 +185,16 @@ export function draw() {
   const shut = (k) => mask[k] === WALL || mask[k] === KERB, out = distances(shut), into = distances((k) => !shut(k));
   sd = new Float32Array(W * H); for (let k = 0; k < sd.length; k++) sd[k] = (shut(k) ? 0.5 - Math.sqrt(into[k]) : Math.sqrt(out[k]) - 0.5) * C;
 }
+// What lies under the open sides: a lake of fire under the foundry, water between the causeways, and elsewhere nothing.
+export const LAVA_Y = 21.5, POOL_Y = 39.35, LAKE = [40, 106, 62, 119.4];
+// What has become of somebody at height y who last stood at height `from`: 'lava', 'water', 'fell', or null.
+export function sunk(x, y, z, from) {
+  if (y < from - 1 && y < LAVA_Y + 0.25 && from > LAVA_Y && x > LAKE[0] && x < LAKE[1] && z > LAKE[2] && z < LAKE[3]) return 'lava';
+  if (y < POOL_Y - 0.5 && from > POOL_Y) for (const [a, b, c, d] of POOLS) if (x > a && x < b && z > c && z < d) return 'water';
+  return y < from - 8 ? 'fell' : null;
+}
+// Level floor all about: a place to be put back to.
+export function firm(x, z, r = 0.95) { const y = groundAt(x, z); if (y === NOTHING) return false; for (let i = 0; i < 8; i++) if (Math.abs(groundAt(x + Math.cos(i * 0.7854) * r, z + Math.sin(i * 0.7854) * r) - y) > 0.8) return false; return clear(x, z) > 0.5; }
 // the water between the causeways
 export const POOLS = [[11, 19.5, 19, 36], [23.5, 30, 19, 36]];
 

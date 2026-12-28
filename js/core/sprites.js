@@ -10,7 +10,7 @@
 // (they lie on the ground), Warnings (where a blow is about to land). What a blade paints is in strokes.js. fx.js is the way in
 // for the rest of the game.
 
-import { THREE, gfx, tint, dyeAt, FIRES } from './gfx.js';
+import { THREE, gfx, tint, dyeAt, FIRES, everywhere } from './gfx.js';
 import { Pixels } from './pixels.js';
 import { ACCENT } from '../config.js';
 import { TAU, clamp01 } from './util.js';
@@ -659,7 +659,7 @@ export function initSprites() {
   B.set = instanced(MAXB + ONCE, ['aPos', 'aDat', 'aExt'], SQUARE, BLOB_VERT, BLOB_FRAG, OPAQUE, 3);
   P.set = instanced(MAXP, ['aPos', 'aDir', 'aCol'], SQUARE, BIT_VERT, BIT_FRAG, OPAQUE, 3);
   W.set = instanced(MAXW, ['aPos', 'aDat', 'aExt'], SQUARE, WARN_VERT, WARN_FRAG, OVERLAY, 2.5);
-  for (const q of [M, B, P, W]) gfx.scene.add(q.set.mesh);
+  for (const q of [M, B, P, W]) gfx.scene.add(everywhere(q.set.mesh));
 }
 // While the game is held (dt 0), so is the picture.
 let clock = 0;

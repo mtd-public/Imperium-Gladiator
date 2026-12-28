@@ -68,7 +68,8 @@ void main() {
 }`;
 
 const eye = new THREE.Camera(), rgb = new THREE.Color(), queue = [], MARKS = [];
-let rt = null, mesh = null, scene = null, wind = null, windScene = null, blow = 0, A = null, B = null, dirty = true;
+const wrap = (x) => x - 2 * R * Math.floor((x + R) / (2 * R));
+let seen = null, rt = null, mesh = null, scene = null, wind = null, windScene = null, blow = 0, A = null, B = null, dirty = true;
 export const scarMap = { value: null }, scarOn = { value: new THREE.Vector4(1, 1, 1 / R, 0) };      // x: sand (1) or stone (0). y: how much of it is shown
 
 export const Scars = {
@@ -89,12 +90,27 @@ export const Scars = {
   },
   // kind, where, along which way, half its length, half its width, 0..1 how strong
   add(kind, x, z, ang, len, wid, k = 1, seed = Math.random()) {
+    if (Terrain.deep) {                       // the same sheet, laid over and over: a mark across its edge is drawn on both sides
+      if (queue.length >= 400) return; const u = wrap(x) / R, v = wrap(z) / R, l = len / R, w = wid / R, m = l + w + 0.02;
+      for (const du of u > 1 - m ? [0, -2] : u < m - 1 ? [0, 2] : [0]) for (const dv of v > 1 - m ? [0, -2] : v < m - 1 ? [0, 2] : [0]) queue.push([u + du, v + dv, ang, kind, l, w, k, seed]);
+      return;
+    }
     if (queue.length >= 400 || Math.hypot(x, z) > R + 2 || (Terrain.mode !== 'solid' && !Terrain.blocks.length)) return;
     const b = Terrain.blocks.length ? Terrain.blockAt && Terrain.blockAt(x, z) : null;
     if (b && (b.plain || b.moveA || b.spin)) return;                // its top is cut from another part of the floor
     queue.push([x / R, z / R, ang, kind, len / R, wid / R, k, seed]);
   },
-  clear() { queue.length = 0; dirty = true; },
+  clear() { queue.length = 0; dirty = true; seen = null; },
+  // Down in the Gyre the sheet travels with the gladiator: what has been left behind is wiped before it can show up again ahead.
+  follow(x, z) {
+    const a = Math.round(x / 2) * 2, b = Math.round(z / 2) * 2; if (!seen) { seen = [a, b]; return; }
+    const [p, q] = seen, r = gfx.renderer; if (a === p && b === q) return;
+    seen = [a, b]; if (Math.abs(a - p) >= 2 * R || Math.abs(b - q) >= 2 * R) { dirty = true; return; }
+    const was = r.getRenderTarget(), al = r.getClearAlpha(), n = rt.width, auto = r.autoClear; r.getClearColor(rgb); r.setClearColor(0x000000, 0); r.setRenderTarget(rt); rt.scissorTest = true;
+    const wipe = (o, now, x) => { const from = now > o ? o + R : now - R, len = Math.abs(now - o); for (let i = 0; i < len; i += 2) { const c = (wrap(from + i + 1) - 1 + R) / (2 * R) * n, s = n / R; x ? rt.scissor.set(c, 0, s, n) : rt.scissor.set(0, n - c - s, n, s); r.setRenderTarget(rt); r.clear(true, false, false); } };
+    if (a !== p) wipe(p, a, true); if (b !== q) wipe(q, b, false);
+    rt.scissorTest = false; r.setRenderTarget(was); r.setClearColor(rgb, al); r.autoClear = auto;
+  },
   setSand(on) { scarOn.value.x = on ? 1 : 0; },
   update(dt) {
     blow += dt;

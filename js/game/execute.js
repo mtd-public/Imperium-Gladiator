@@ -5,7 +5,7 @@
 // While it lasts the gladiator cannot be hurt (Player.hurt looks at p.exec) and the other foes hold
 // back (Enemy.canAttack). The victim is `doomed`: nothing else can touch it, and it does nothing.
 
-import { THREE, gfx } from '../core/gfx.js';
+import { THREE, gfx, everywhere } from '../core/gfx.js';
 import { G } from '../state.js';
 import { FAR_ANG, RAMP } from '../config.js';
 import { angDamp, angDiff, clamp, clamp01, damp, lerp, rand, smooth, TAU } from '../core/util.js';
@@ -59,7 +59,7 @@ export const isBeastKill = (e) => kindOf(e) === 'beast';
 function clear(x, z, y) {
   if (beyond(x, z, 0.65) > 0 || Math.abs(Terrain.heightAt(x, z) - y) > 0.4 || Terrain.dangerAt(x, z, y)) return false;
   const A = G.arena;
-  return !(A.pyresOn && A.pyreY > -1 && A.pyres.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.5));
+  return !!Terrain.deep || !(A.pyresOn && A.pyreY > -1 && A.pyres.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.5));
 }
 
 export function beginExecution(p, e) {
@@ -214,7 +214,7 @@ export const Plate = {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false, side: THREE.DoubleSide }));
     this.mesh.layers.set(L); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; this.mesh.visible = false;
-    gfx.scene.add(this.mesh);
+    gfx.scene.add(everywhere(this.mesh));
     gfx.scene.traverse((o) => { if (o.isLight) o.layers.enable(L); });
     FX.onPlate(L);
   },

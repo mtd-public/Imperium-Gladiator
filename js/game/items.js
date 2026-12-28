@@ -291,7 +291,7 @@ export function traceShot(o) {
     if (o.grav) vy -= o.grav * step;
     x += vx * step; y += vy * step; z += vz * step;
     pts.push(x, y, z);
-    if (beyond(x, z, 0.2) > 0) return { pts, end: 'wall', foe: null };
+    if (beyond(x, z, 0.2, true) > 0) return { pts, end: 'wall', foe: null };
     const gy = Terrain.heightAt(x, z);
     if (y <= gy + 0.08) { pts[pts.length - 2] = gy + 0.08; return { pts, end: 'ground', foe: null }; }
     for (const e of G.enemies) if (e.alive && !e.untargetable && touches(e, x, y, z, r)) return { pts, end: 'foe', foe: e };
@@ -333,7 +333,7 @@ export function updateProjectiles(dt) {
     }
     const gy = Terrain.heightAt(p.x, p.z), homes = p.epic && p.epic.mod === 'return' && p.weapon && p.weapon.dur > p.weapon.def.toss.wear && !p.back;
     if (p.life <= 0) { if (homes) { turnBack(p); continue; } killProjectile(p, false); continue; }
-    if (beyond(p.x, p.z, 0.2) > 0 && !p.back) {
+    if (beyond(p.x, p.z, 0.2, true) > 0 && !p.back) {
       if (homes) { turnBack(p); continue; }
       if (p.owner === 'player') strikes(p, null);
       // steel strikes sparks from the wall; a web is only a soft grey puff
@@ -674,7 +674,7 @@ export const Pickups = {
 // A weapon / supply scatter used by rounds and dying enemies. (Credits are paid directly, not dropped.)
 export function dropLoot(x, z, o = {}) {
   const from = { x, y: (o.y ?? 0) + 1, z };
-  const lava = Terrain.flood.type === 'lava', dry = (px, pz) => !lava || Terrain.heightAt(px, pz) >= 0.3;
+  const lava = Terrain.flood.type === 'lava', gy = Terrain.heightAt(x, z), dry = (px, pz) => (Terrain.deep ? Math.abs(Terrain.heightAt(px, pz) - gy) < 1 : !lava || Terrain.heightAt(px, pz) >= 0.3);
   const at = () => {
     for (let k = 0; k < 9; k++) { const a = Math.random() * TAU, d = rand(0.8, 1.8), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (dry(px, pz)) return [px, pz]; }
     if (dry(x, z)) return [x, z];

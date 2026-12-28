@@ -51,6 +51,9 @@ export const LOOKS = {
     dye: { sk: 'rust', cl: 'crimson', tr: 'chalk' } },
   champion: { skin: 0.4, armor: 0.32, trim: 0.84, leather: 0.12, cloth: 0.37, dark: 0.05, helm: 'cowl', headSize: 1.3, glowC: 0xb9c4ff, pauldron: 'spiked', chest: 'ribs', skirt: 'tassets', greaves: 'both', legs: 'cloth', bulk: 1.7, cape: 'tatters', spikes: true, hands: 1.1, legs_k: 1.04,
     dye: { sk: 'pallor', cl: 'tyrian' } },
+  // the First Victor: everything the gladiator can still buy, worn for an age in the dark: gilt, a cloak bleached as white as salt, and the Eye's own light behind the visor
+  victor: { skin: 0.62, armor: 0.62, trim: 0.9, leather: 0.1, cloth: 0.8, dark: 0.04, helm: 'crest', plume: 0.96, crest: 1.6, headSize: 1.06, glowC: 0x9fdcff, glow: 2.6, pauldron: 'both', manica: 'R', chest: 'plate', skirt: 'pteruges', greaves: 'both', legs: 'wraps', bracers: 'leather', bulk: 1.3, cape: 'tatters', capeV: 0.86,
+    dye: { sk: 'pallor', ar: 'gilt', tr: 'bone', cl: 'chalk', pl: 'chalk', ca: 'chalk', lg: 'husk' } },
 };
 
 // ================================================================== the model

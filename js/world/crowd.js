@@ -89,11 +89,12 @@ export const Crowd = {
     this.place(false);
   },
 
-  cheer(a = 0.5) { this.joy = Math.min(1, this.joy + a); this.anger *= 1 - Math.min(1, a); },
-  boo(a = 0.5) { this.anger = Math.min(1, this.anger + a); this.joy *= 1 - Math.min(1, a) * 0.7; },
-  gasp(a = 1) { this.awe = Math.min(1, this.awe + a); },
-  wave() { if (this.waveAt < 0) this.waveAt = 0; },
+  cheer(a = 0.5) { if (this.away) return; this.joy = Math.min(1, this.joy + a); this.anger *= 1 - Math.min(1, a); },
+  boo(a = 0.5) { if (this.away) return; this.anger = Math.min(1, this.anger + a); this.joy *= 1 - Math.min(1, a) * 0.7; },
+  gasp(a = 1) { if (this.away) return; this.awe = Math.min(1, this.awe + a); },
+  wave() { if (this.away) return; if (this.waveAt < 0) this.waveAt = 0; },
   calm() { this.joy = this.anger = this.awe = 0; },
+  away: false,                  // far below them, in the Gyre, nobody claps
   // overall noise level, for the audio bed
   get noise() { return clamp01(this.j * 0.9 + this.a * 0.7 + this.w * 0.3); },
 

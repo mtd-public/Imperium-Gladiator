@@ -14,6 +14,9 @@ import { painted, lensShape } from './arena.js';
 import { Pens } from './floortex.js';
 import { waterMaterial as water } from './waters.js';
 import { standingFire, Lights } from '../core/sprites.js';
+import { makeHoist } from './gyrethings.js';
+import { weaponModel } from '../items/models.js';
+import { WEAPONS, epicOf, modelOf } from '../items/weapons.js';
 
 const PI = Math.PI, HALF = PI / 2;
 
@@ -42,6 +45,8 @@ const STAIRS = [
 const BRIDGE = { a: [20.0, 6.6], b: [9.4, 18.2], w: 1.15, y: -2.7 };
 export const WELL = { x: 0, z: 0, r: 3.9 };
 export const FORGE = { x: -8, z: -24 };
+export const HOIST = { x: 13.35, y: -2.7, z: 21.5 };        // the way down into the Gyre, off the edge by the long table
+export const ARMS_AT = { x: -14.2, y: 2.4, z: -23.7 };          // where the epic weapons hang that were brought up from there
 export const WAYOUT = { x: 19.5, z: -25.1, y: 2.4, r: 4.1 };
 export const GATE = { x: -36.4, z: 0, y: 8.4 };
 const GRATES = [[11.0, 1.9], [1.9, 11.0]];                              // the two hatches of the pit, seen from below
@@ -366,6 +371,7 @@ function build() {
   const goods = f.mesh(seen, true); goods.receiveShadow = true; B.group.add(goods);
 
   B.root = root(); B.group.add(B.root);
+  B.hoist = makeHoist(seen); B.hoist.root.position.set(HOIST.x, HOIST.y, HOIST.z); B.hoist.set(0); B.group.add(B.hoist.root); B.arms = armRack(B);
   waters(B); daylight(B); shafts(B);
   B.fire = standingFire(B.flames); for (const q of B.flames) q.k = 1; B.fire.place(); B.group.add(B.fire.mesh);
   for (const q of B.flames) { q.glow = glowSprite(q.s * 4.4, 0.3, ACCENT.fire.mid); q.glow.position.set(q.x, q.y + 0.3, q.z); q.ph = rng() * 9; B.group.add(q.glow); }
@@ -493,7 +499,11 @@ function corners(g, B, rng) {
   // the gallery
   jar(-22.2, 4.2, -8.2, 1.0); jar(-22.3, 4.2, -21.6, 1.2, 'verdigris'); jar(-21.3, 4.2, -23.9, 0.8); chest(-22.2, 4.2, -19.6, HALF);
   // the terrace: a rack of arms by the forge, a bench and a crate with the parts of a gun on it, bales by the way out
-  g.at([-14.2, 2.4, -24.3], null, (g) => { for (const s of [-1, 1]) g.box(0.14, 1.9, 0.14, { p: [s * 1.1, 0.95, 0], v: 0.36, dye: 'wood' }); for (const y of [0.7, 1.6]) g.box(2.4, 0.12, 0.16, { p: [0, y, 0.05], v: 0.44, dye: 'brass' }); }); block({ b: [-15.5, -12.9, -25, -23.9], y: 2.4 });
+  g.at([-14.2, 2.4, -24.3], null, (g) => {
+    for (const s of [-1, 1]) { g.sweep([[s * 1.42, 0, 0.1], [s * 1.36, 1.7, -0.02], [s * 1.4, 3.3, 0], [s * 1.22, 3.95, 0.06]], (t) => 0.13 - 0.05 * t, { sides: 7, v: [0.16, 0.42], dye: 'spire' }); g.box(0.5, 0.14, 0.7, { p: [s * 1.4, 0.07, 0.1], v: 0.34, dye: 'iron' }); }
+    for (const [y, z] of [[0.42, 0.14], [1.55, 0.02], [2.2, 0.12], [3.25, 0.02]]) g.box(2.9, 0.1, 0.12, { p: [0, y, z], v: 0.5, dye: 'brass' });
+    for (let k = 0; k < 6; k++) for (const y of [0.42, 2.2]) { const x = -1.06 + k * 0.425; g.box(0.06, 0.1, 0.2, { p: [x - 0.12, y + 0.02, 0.22], v: 0.4, dye: 'iron' }); g.box(0.06, 0.1, 0.2, { p: [x + 0.12, y + 0.02, 0.22], v: 0.4, dye: 'iron' }); }
+  }); block({ b: [-15.5, -12.9, -25, -23.9], y: 2.4 });
   g.at([4.6, 2.4, -20.4], [0, 0.05, 0], (g) => { g.box(1.5, 0.62, 0.9, { p: [0, 0.31, 0], v: [0.22, 0.42], dye: 'wood' }); for (const s of [-1, 1]) g.box(0.12, 0.66, 0.96, { p: [s * 0.6, 0.33, 0], v: 0.5, dye: 'brass' }); g.box(1.3, 0.03, 0.7, { p: [0, 0.65, 0], v: 0.42, dye: 'tyrian' }); g.cyl(0.05, 0.05, 0.6, 8, { p: [-0.2, 0.71, 0.1], r: [0, 0.3, HALF], v: 0.5, dye: 'iron' }); g.box(0.24, 0.1, 0.13, { p: [0.36, 0.71, -0.12], r: [0, 0.6, 0], v: 0.36, dye: 'iron' }); for (let i = 0; i < 4; i++) g.cyl(0.035, 0.035, 0.09, 6, { p: [0.2 + i * 0.1, 0.71, 0.22], v: 0.6, dye: 'brass' }); }); block({ c: [4.6, -20.4, 0.78], y: 2.4 });
   drum(4.6, 2.4, -21.9, 0.46); block({ c: [4.6, -21.9, 0.5], y: 2.4 });
   jar(9.6, 2.4, -24.2, 1.2); jar(10.7, 2.4, -24.1, 0.85, 'crimson'); chest(12.6, 2.4, -24.0, 0.05); jar(1.4, 2.4, -24.2, 1.1, 'verdigris');
@@ -507,6 +517,20 @@ function corners(g, B, rng) {
   for (const [x, z, s] of [[-12.9, 17.7, 1], [-11.8, 17.5, 0.9]]) { g.sweep([[x, -2.7, z], [x, -2.4, z], [x, -2.1, z], [x, -1.7, z]].map((p) => [p[0], -2.7 + (p[1] + 2.7) * s, p[2]]), (t, i) => [0.4, 0.5, 0.5, 0.4][i] * s, { sides: 12, v: [0.2, 0.4], dye: 'wood', capA: true, capB: true }); for (const h of [0.2, 0.8]) g.torus(0.47 * s, 0.04, 5, 14, { p: [x, -2.7 + h * s, z], r: [HALF, 0, 0], v: 0.52, dye: 'brass' }); block({ c: [x, z, 0.5], y: -2.7 }); }
   jar(9.9, -2.7, 27.9, 1.2, 'crimson'); jar(8.9, -2.7, 28.2, 0.8); chest(-3.4, -2.7, 17.5, 0.12); jar(-13.1, -2.7, 28.0, 1.1);
   for (const [z, dye, h] of [[24.4, 'crimson', 2.6], [26.6, 'saffron', 2.2]]) { g.box(0.05, h, 1.3, { p: [-13.86, -2.7 + 3.4 - h / 2, z], v: [0.24, 0.4], dye }); g.box(0.07, 0.1, 1.46, { p: [-13.84, 0.74, z], v: 0.6, dye: 'brass' }); for (let i = 0; i < 3; i++) g.box(0.03, 0.07, 1.1, { p: [-13.82, -0.4 - i * 0.3, z], v: 0.62, dye: 'chalk', ink: 0 }); }
+}
+
+// What hangs on the rack by the forge: every epic weapon that has been brought up out of the Gyre
+const SLOTS = ['emberglass', 'twiceborn', 'faultline', 'furnace', 'homeward', 'thunderhead', 'thirst', 'nettle', 'swarm', 'prism', 'verdict', 'stillness'];
+function armRack(B) {
+  const box = new THREE.Group(); box.position.set(-14.2, 2.4, -24.3); B.group.add(box); let was = '';
+  return (list) => {
+    const key = list.join(); if (key === was) return; was = key; box.clear();
+    for (const id of list) {
+      const i = SLOTS.indexOf(id), E = epicOf(id); if (i < 0 || !E) continue;
+      const m = weaponModel(modelOf({ def: WEAPONS[E.type], epic: E })), pole = E.type === 'spear', low = i < 6;
+      m.rotation.set(-HALF, 0, 0); m.scale.setScalar(pole ? 0.86 : low ? 1.12 : 1.05); m.position.set(-1.06 + (i % 6) * 0.425, low ? (pole ? 1.25 : 0.56) : 2.34, 0.26); box.add(m);
+    }
+  };
 }
 
 // ================================================================== light and water
@@ -548,10 +572,12 @@ export const Blind = {
   get group() { return B.group; },
   // Built when it is first needed. While it is there, everything of the pit but the lights, the sparks and the gladiator is put away.
   get made() { return !!B; },
+  get hoist() { return B.hoist; },
+  hang(list) { B.arms(list); },
   make() { if (!B) B = build(); },
   enter(keep) {
     this.make();
-    away = gfx.scene.children.filter((o) => o.visible && o !== B.group && !o.isLight && !keep.has(o) && o !== gfx.sun.target); for (const o of away) o.visible = false;      // whatever is hidden already looks after itself
+    away = gfx.scene.children.filter((o) => o.visible && o !== B.group && !o.isLight && !keep.has(o) && !o.userData.everywhere && o !== gfx.sun.target); for (const o of away) o.visible = false;      // whatever is hidden already looks after itself
     B.group.visible = true; B.sunAt = gfx.sun.position.clone();
     for (const f of B.flames) f.lamp = Lights.add(f.x, f.y + 0.5, f.z, { r: 3.4 + f.s * 4.6, power: 0.75 + f.s * 0.4, flicker: 0.28, keep: true, below: true });
     B.wet = Lights.add(0, 1.6, 0, { r: 9.5, power: 0.75, color: ACCENT.boon.mid, keep: true, below: true }); B.day = Lights.add(WAYOUT.x, 5.2, -22.6, { r: 11, power: 0.95, color: 0xffb870, keep: true, below: true }); B.dayG = Lights.add(-34.6, 10.4, 0, { r: 7.5, power: 0.8, color: 0xffd8a0, keep: true, below: true });

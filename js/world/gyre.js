@@ -16,10 +16,9 @@ import { hole, sill, flank, stair, lamp, wall, slab } from './blind.js';
 import { waterMaterial, pourMaterial } from './waters.js';
 import { landmarks, GAZE, makeBonfire, makeCasket, makeGate, makeLever, makeLift, makeLids } from './gyrethings.js';
 import { standingFire, Lights, lavaMaterial } from '../core/sprites.js';
-import { byId, AREAS, FLOORS, SOLIDS, PILLARS, POOLS, FIRES, CASKETS, GATES, LEVERS, draw, groundAt, floorAt, maskAt, clear, VOID } from './gyremap.js';
+import { byId, AREAS, FLOORS, SOLIDS, PILLARS, POOLS, FIRES, CASKETS, GATES, LEVERS, draw, groundAt, floorAt, maskAt, clear, VOID, LAVA_Y, POOL_Y } from './gyremap.js';
 
 const PI = Math.PI, HALF = PI / 2, TILE = 16;
-export const LAVA_Y = 21.5, POOL_Y = 39.35;
 const CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4;
 
 // ================================================================== the ground
@@ -300,7 +299,7 @@ export const Gyre = {
   make() { if (!B) B = build(); return B; },
   enter(keep) {
     this.make();
-    away = gfx.scene.children.filter((o) => o.visible && o !== B.group && !o.isLight && !keep.has(o) && o !== gfx.sun.target); for (const o of away) o.visible = false;
+    away = gfx.scene.children.filter((o) => o.visible && o !== B.group && !o.isLight && !keep.has(o) && !o.userData.everywhere && o !== gfx.sun.target); for (const o of away) o.visible = false;
     B.group.visible = true; B.sunAt = gfx.sun.position.clone();
     for (const f of B.flames) f.lamp = Lights.add(f.x, f.y + 0.5, f.z, { r: 4 + f.s * 5, power: 0.85 + f.s * 0.5, flicker: 0.28, keep: true, below: true });
     for (const l of B.glows) l.lamp = Lights.add(l.x, l.y, l.z, { r: l.r, power: l.power, color: l.color, keep: true, below: true });

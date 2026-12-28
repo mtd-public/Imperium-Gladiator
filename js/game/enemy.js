@@ -9,6 +9,7 @@ import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
+import { sunk } from '../world/gyremap.js';
 import { Crowd } from '../world/crowd.js';
 import { moveEntity, beyond } from './combat.js';
 import { dropLoot } from './items.js';
@@ -53,6 +54,7 @@ export class Enemy {
   // ---- helpers for AI code ----
   toPlayer() {
     const p = G.player, dx = p.x - this.x, dz = p.z - this.z;
+    if (Terrain.deep) { const w = Terrain.deep.lead(this, p); if (w) return { dx: Math.cos(w.ang) * w.d, dz: Math.sin(w.ang) * w.d, d: w.d, ang: w.ang, p }; }      // round the corner, or down the stairs
     return { dx, dz, d: Math.hypot(dx, dz), ang: Math.atan2(dz, dx), p };
   }
   face(ang, rate, dt) { this.facing = angDamp(this.facing, ang, rate, dt); }
@@ -61,7 +63,7 @@ export class Enemy {
     this.hitWall = false;
     const c = Math.cos(ang), s = Math.sin(ang);
     // over lava or the void, nobody walks off a ledge on purpose
-    if (this.grounded && (Terrain.mode === 'void' || Terrain.flood.type === 'lava') && Terrain.heightAt(this.x + c * (this.r + 0.5), this.z + s * (this.r + 0.5)) < this.y - 0.45) { this.hitWall = true; return true; }
+    if (this.grounded && (Terrain.deep || Terrain.mode === 'void' || Terrain.flood.type === 'lava') && Terrain.heightAt(this.x + c * (this.r + 0.5), this.z + s * (this.r + 0.5)) < this.y - (Terrain.deep ? 1.8 : 0.45)) { this.hitWall = true; return true; }
     const blocked = moveEntity(this, c * speed * dt, s * speed * dt);
     if (blocked && !this.hitWall && this.grounded && !this.def.noHop) { this.vy = 8.4; this.grounded = false; }
     return blocked;
@@ -182,7 +184,7 @@ export class Enemy {
     else {
       Crowd.cheer(this.boss ? 1 : this.def.small ? 0.06 : 0.16 + this.mass * 0.03);
       if (!o.noReward) G.game.enemyDefeated(this, o);          // credits, scaled by how well it was done
-      if (!o.noLoot) this.spill();
+      if (!o.noLoot && !this.guard) this.spill();              // what a guardian of the Gyre leaves is laid down by descent.js
       if (G.round && G.round.onKill) G.round.onKill(this, o);
     }
   }
@@ -256,7 +258,11 @@ export class Enemy {
       this.vy -= GRAV * dt; this.y += this.vy * dt;
       if (this.y <= gy && this.vy <= 0) { this.y = gy; this.vy = 0; this.grounded = true; }
     }
-    if (this.y < -5.5 && this.alive) { this.hp = 0; this.die({ noLoot: true, fell: true }); } // into the void
+    if (Terrain.deep) {
+      if (this.grounded) this.stoodAt = this.y;
+      const s = this.alive && !this.grounded && sunk(this.x, this.y, this.z, this.stoodAt ?? this.y);
+      if (s) { Terrain.deep.splash(s, this.x, this.y, this.z, this.r); this.hp = 0; this.die({ noLoot: true, fell: true }); this.root.visible = false; }
+    } else if (this.y < -5.5 && this.alive) { this.hp = 0; this.die({ noLoot: true, fell: true }); } // into the void
     const b = this.grounded ? Terrain.blockAt(this.x, this.z) : null;
     if (b) { this.onBlock = b; Terrain.carry(this, dt); }
     if (!this.boss && this.alive && this.grounded && !this.doomed) {
@@ -328,6 +334,7 @@ export class Enemy {
           FX.text(this.x, this.y + this.height + 0.6, this.z, 'ENRAGED', 'dim'); Audio.play('roar');
         }
       } else if (this.stunT > 0) this.stunT -= dt;
+      else if (this.asleep) this.doze(dt);
       else if (this.atk) this.tickAttack(dt);
       else if (G.state === 'dead' && !this.def.unmoved) this.gloat(dt);
       else this.def.ai(this, dt);
@@ -356,6 +363,9 @@ export class Enemy {
       if (a.t >= a.windup + a.recover) this.endAttack(a.cd ?? 1);
     }
   }
+
+  // Down in the Gyre they stand at their posts until somebody comes (descent.js)
+  doze(dt) { this.pose = this.watch || null; this.blocking = false; if (this.post) this.face(this.post.face + Math.sin(this.t * 0.5) * 0.35, 2, dt); }
 
   // Light runs along the edge an instant before the blow: the moment to roll, or to swing back
   glint() {

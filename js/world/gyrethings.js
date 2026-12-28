@@ -89,6 +89,25 @@ export function makeLift(stuff, up = 34) {
   const m = g.mesh(stuff); m.userData.lift = true; return m;
 }
 
+// The other end of it, in the Blind: an arm out over the dark, a wheel, and as much chain as there is need of.
+// set(d): the platform hangs d metres below the floor
+export function makeHoist(stuff) {
+  const root = new THREE.Group(), cab = new Geo({ dye: 'iron' }), arm = new Geo({ dye: 'iron' }), line = new Geo({ dye: 'iron' }), TOP = 7.1, HOOK = 4.3;
+  cab.cyl(LIFT_R, LIFT_R * 0.94, 0.2, 30, { p: [0, -0.1, 0], v: [0.12, 0.42], dye: 'spire' }); cab.torus(LIFT_R - 0.05, 0.09, 6, 40, { p: [0, -0.01, 0], r: [HALF, 0, 0], v: 0.62, dye: 'brass' });
+  for (const r of [0.7, 1.35]) cab.torus(r, 0.04, 5, 32, { p: [0, 0, 0], r: [HALF, 0, 0], v: 0.52, dye: 'brass', ink: 0 });
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; cab.box(0.62, 0.05, 0.1, { p: [Math.cos(a) * 1.02, -0.005, Math.sin(a) * 1.02], r: [0, -a, 0], v: 0.36, dye: 'brass', ink: 0 }); }
+  for (const a of [PI * 1.5, PI * 1.88, PI * 0.62]) { const c = Math.cos(a), s = Math.sin(a), r = LIFT_R - 0.2; cab.cyl(0.13, 0.18, 0.42, 8, { p: [c * r, 0.2, s * r], v: [0.2, 0.5] }); cab.seg([c * r, 0.4, s * r], [c * 0.16, HOOK, s * 0.16], 0.055, 0.055, 6, { v: 0.5, dye: 'brass' }); }
+  cab.torus(0.24, 0.08, 7, 18, { p: [0, HOOK + 0.12, 0], v: 0.6, dye: 'brass' }); cab.sph(0.17, 10, 7, { p: [0, HOOK - 0.12, 0], v: 0.4 });
+  // the arm stands on the floor beside the edge, and leans out
+  arm.sweep([[-3.5, -0.2, -2.7], [-3.6, 2.6, -2.75], [-3.1, 5.2, -2.3], [-1.7, 7.0, -1.3], [0.35, 7.6, 0.2]], (t) => 0.42 - 0.2 * t, { sides: 9, flat: [1, 1.2], v: (t) => 0.16 + 0.34 * t, dye: 'spire' });
+  for (let i = 0; i < 7; i++) { const t = (i + 0.6) / 7.2, x = lerp(-3.55, -1.2, t * t), y = 0.7 + t * 6.2, z = lerp(-2.75, -0.95, t * t); arm.torus(0.42 - 0.16 * t, 0.07, 6, 16, { p: [x, y, z], r: [HALF, 0, 0], v: 0.5, dye: 'brass' }); }
+  arm.cyl(0.8, 1.0, 0.3, 14, { p: [-3.5, 0.12, -2.7], v: [0.16, 0.4], dye: 'spire' }); arm.at([0, TOP + 0.3, 0], [0, PI / 4, 0], (g) => { g.torus(0.4, 0.11, 7, 26, { v: 0.6, dye: 'brass' }); g.cyl(0.1, 0.1, 0.5, 8, { r: [HALF, 0, 0], v: 0.5, dye: 'iron' }); });
+  const n = 90; for (let i = 0; i < n; i++) line.torus(0.11, 0.038, 4, 8, { p: [0, TOP - 0.02 - (i + 0.5) * 0.25, 0], r: [0, i % 2 ? HALF : 0, 0], s: [0.72, 1.32, 1], v: 0.44, dye: 'brass' });
+  const C = cab.mesh(stuff, true), A = arm.mesh(stuff, true), L = line.mesh(stuff); for (const m of [C, A]) m.receiveShadow = true; L.frustumCulled = false; root.add(C, A, L);
+  const all = L.geometry.index ? L.geometry.index.count : L.geometry.attributes.position.count;
+  return { root, cab: C, set(d) { C.position.y = -d; L.geometry.setDrawRange(0, Math.round(all / n) * Math.max(1, Math.min(n, Math.round((TOP - HOOK - 0.3 + d) / 0.25)))); } };
+}
+
 // ================================================================ the great things
 export function landmarks(B, stuff) {
   const parts = Array.from({ length: 5 }, () => new Geo({ dye: 'wall' })), water = [];

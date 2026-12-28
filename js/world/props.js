@@ -4,7 +4,7 @@
 //
 // They stand only on the flat floor, in rounds that are a fight, and well clear of where anybody or anything comes up.
 
-import { THREE, gfx, MAT, Geo } from '../core/gfx.js';
+import { THREE, gfx, MAT, Geo, everywhere } from '../core/gfx.js';
 import { G } from '../state.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
@@ -126,7 +126,7 @@ const BITS = {
 function many(geometry, n, shadow) {
   const m = new THREE.InstancedMesh(geometry, MAT.toon, n);
   m.frustumCulled = false; m.count = 0; m.castShadow = shadow; m.receiveShadow = true;
-  gfx.scene.add(m);
+  gfx.scene.add(everywhere(m));
   return m;
 }
 
@@ -154,14 +154,14 @@ export const Shards = {
       if (!q.rest) {
         q.vy -= 22 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.rx += q.wx * dt; q.rz += q.wz * dt;
         const gy = Terrain.heightAt(q.x, q.z), d = Math.hypot(q.x, q.z);
-        if (d > R - 0.2) { const c = q.x / d, s = q.z / d, o = q.vx * c + q.vz * s; if (o > 0) { q.vx -= 1.5 * o * c; q.vz -= 1.5 * o * s; } q.x = c * (R - 0.2); q.z = s * (R - 0.2); }
+        if (d > R - 0.2 && !Terrain.hall) { const c = q.x / d, s = q.z / d, o = q.vx * c + q.vz * s; if (o > 0) { q.vx -= 1.5 * o * c; q.vz -= 1.5 * o * s; } q.x = c * (R - 0.2); q.z = s * (R - 0.2); }
         if (q.y < gy + 0.05 && q.vy < 0) {
           q.y = gy + 0.05;
           if (gy < -3) q.t = 0;
           if (q.vy > -2.2) { q.rest = true; q.rx = Math.round(q.rx / Math.PI) * Math.PI + rand(-0.12, 0.12); q.rz = Math.round(q.rz / Math.PI) * Math.PI + rand(-0.12, 0.12); }
           else { q.vy *= -0.38; q.vx *= 0.55; q.vz *= 0.55; q.wx *= 0.5; q.wz *= 0.5; }
         }
-        if (q.y < -6) q.t = 0;
+        if (q.y < (Terrain.deep ? gy : -6)) q.t = 0;
       }
       const s = q.s * clamp01(q.t / 0.6);
       _m.compose(_p.set(q.x, q.y, q.z), _q.setFromEuler(_e.set(q.rx, q.ry, q.rz)), _s.setScalar(Math.max(0.0001, s)));

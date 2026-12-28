@@ -3,7 +3,7 @@
 // It is broad and hot right behind the edge, goes over to the weapon's own colour, and breaks into the hairs of a brush
 // as it dries; ink runs round it like round everything else here.
 
-import { THREE, gfx } from './gfx.js';
+import { THREE, gfx, everywhere } from './gfx.js';
 import { HEAD, U, PAL } from './sprites.js';
 
 const MAXS = 16, ROWS = 72, STEP = 0.13;      // strokes at once, cross-sections in each, and the widest angle between two of them
@@ -47,7 +47,7 @@ export function initStrokes() {
   geo.setIndex(ix); geo.setDrawRange(0, 0);
   mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true }));          // it hides what is behind it like a solid thing, or the outlines of legs would show through
   mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false;
-  gfx.scene.add(mesh);
+  gfx.scene.add(everywhere(mesh));
 }
 
 // Note where the thing is now, and fill in the way it came since the last time, turning evenly.

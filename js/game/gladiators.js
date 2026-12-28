@@ -99,10 +99,10 @@ function rangedAttack(e, o) {
 
 // A weapon the gladiator has never claimed always falls with its bearer, as a trophy (see Player.take).
 // The best of them carry something better than the rest (see EPICS), and it always falls with them.
-export function armEpic(e) {
+export function armEpic(e, epic = null) {
   const type = e.def.arms;
   if (!type) return;
-  e.epic = rollEpic(type, G.run ? G.run.epics : []);
+  e.epic = epic || rollEpic(type, G.run ? G.run.epics : []);
   e.rig.setHeld(weaponModel(modelOf({ def: WEAPONS[type], epic: e.epic })), 1.18); e.rig.paint = paintOf(type, WEAPONS[type].range || 2.4, e.epic, true);
 }
 const lootWeapon = (type, p, e) => {

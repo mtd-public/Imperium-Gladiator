@@ -23,6 +23,7 @@ import { victimNear, beginExecution, tickExecution } from './execute.js';
 import { Profile, CLAIM_LAURELS } from './progress.js';
 import { HANDS, paintOf, swing, mark, kickUp } from './strikes.js';
 import { Scars, PRINT, TROUGH } from '../world/scars.js';
+import { sunk, firm } from '../world/gyremap.js';
 
 // what burns: being hurt by one of these flashes the screen warm instead of white
 const BURNS = new Set(['lava', 'fire', 'blast', 'bombard']);
@@ -91,10 +92,10 @@ export class Player {
     this.dive = null; this.lowT = 0; this.lowX = 0; this.lowZ = 0; this.shotT = 9; this.floatT = 0; this.floatLeft = 0      // falling, sliding and firing from either
     this.parryT = 0; this.restT = 9; this.earlyT = 0; this.saidT = 0;        // turning bolts back (parries, deflect)
     this.exec = null;                 // an execution under way (execute.js)
-    this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z;
+    this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z; this.stoodAt = this.y;
     this.bagAim = 0;                  // seconds a grenade has been held ready
     this.tip = null;
-    this.secondWindUsed = false; this.prompt = null; this.raiseT = 0; this.moveX = 0; this.moveZ = 0; this.dodgeT = 0; this.dodgedT = 0; this.airT = 0; this.jumpBuf = 0;
+    this.secondWindUsed = false; this.prompt = null; this.numbT = 0; this.raiseT = 0; this.moveX = 0; this.moveZ = 0; this.dodgeT = 0; this.dodgedT = 0; this.airT = 0; this.jumpBuf = 0;
     this.root.visible = true;
     this.rig.anim.action = 'idle'; this.rig.anim.snap = true;
     this.sync(0);
@@ -124,8 +125,8 @@ export class Player {
   }
 
   // begin with this weapon in hand ('fists' for none)
-  arm(type) {
-    this.weapon = type && type !== 'fists' ? makeWeapon(type) : null;
+  arm(type, epic = null) {
+    this.weapon = type && type !== 'fists' ? makeWeapon(type, 1, epic) : null;
     if (this.weapon) this.tune(this.weapon);
     this.setHeld();
   }
@@ -209,7 +210,8 @@ export class Player {
     if (this.exec) { tickExecution(this, dt); return; }
     if (this.mount) { this.updateMounted(dt); return; }
 
-    const mv = screenToWorldDir(Input.move.x, Input.move.y), ml = Math.hypot(mv.x, mv.z);
+    const mv = screenToWorldDir(Input.move.x, Input.move.y); let ml = Math.hypot(mv.x, mv.z);
+    if (this.numbT > 0) { this.numbT = ml > 0.15 ? this.numbT - dt : 0; mv.x = mv.z = ml = 0; }          // just set back on their feet at an edge: whoever still pushes that way does not walk straight off it again
     if (Input.jump) this.jumpBuf = 0.12;
 
     // ---- roll ----
@@ -354,6 +356,11 @@ export class Player {
   }
 
   hazards(dt) {
+    if (Terrain.deep) {
+      if (this.grounded) { this.stoodAt = this.y; if (!this.rolling && firm(this.x, this.z)) { this.safeX = this.x; this.safeZ = this.z; } return; }
+      const s = sunk(this.x, this.y, this.z, this.stoodAt); if (s) { Terrain.deep.splash(s, this.x, this.y, this.z, 1); this.fall(s); }
+      return;
+    }
     if (this.y < -6) { this.fall(); return; }
     const d = Terrain.dangerAt(this.x, this.z, this.y);
     this.lavaT -= dt;
@@ -373,19 +380,19 @@ export class Player {
 
   // fell off the world: lose blood, wake on the stone the leap was made from
   // (or the nearest one still standing), so a fall is never a shortcut
-  fall() {
+  fall(into) {
     const live = G.state === 'play';          // once the round is won a slip costs nothing
     if (live) {
       this.hp -= 18;
       if (G.run) G.run.stats.taken += 18;
       if (G.round) { G.round.perf.taken += 18; G.round.perf.streak = 0; }
       FX.flash(0.4); Audio.play('hurt'); Crowd.gasp(1);
-      if (this.hp <= 0) { this.hp = 0; this.die('fell'); return; }
+      if (this.hp <= 0) { this.hp = 0; this.die(into || 'fell'); return; }
     }
     const b = Terrain.nearestSafe(this.safeX ?? this.x, this.safeZ ?? this.z);
-    const c = b ? Terrain.centreOf(b) : { x: 0, z: 0 };
-    this.x = c.x; this.z = c.z; this.y = (b ? b.h : Terrain.heightAt(0, 0)) + 0.2; this.vy = 0; this.grounded = false;
-    this.kx = this.kz = 0; this.iT = 1.6; this.rolling = null; this.atk = null; this.plunge = false; this.dive = null;
+    const c = b ? Terrain.centreOf(b) : Terrain.deep ? { x: this.safeX, z: this.safeZ } : { x: 0, z: 0 };
+    this.x = c.x; this.z = c.z; this.y = (b ? b.h : Terrain.heightAt(c.x, c.z)) + 0.2; this.vy = 0; this.grounded = false;
+    this.kx = this.kz = 0; this.iT = 1.6; this.numbT = 0.55; this.rolling = null; this.atk = null; this.plunge = false; this.dive = null;
     FX.ring(this.x, this.z, 0.3, 2.2, 0.4, { y: this.y });
     if (live) FX.text(this.x, this.y + 2.2, this.z, '-18', 'hurt');
   }
@@ -817,6 +824,8 @@ export class Player {
   // ---------------------------------------------------------------- pickups / mounting
   interact() {
     this.prompt = null;
+    const at = Terrain.deep && Terrain.deep.offer(this);          // a fire, a casket, a lever (descent.js)
+    if (at) { this.prompt = { act: 'pickup', key: glyph('pickup'), text: at.text, short: at.short }; if (Input.pickup) at.fn(); return; }
     // a dazed beast within reach can be mounted
     let beast = null, bd = 3.1;
     for (const e of G.enemies) {
@@ -873,6 +882,7 @@ export class Player {
         if (this.hp >= this.maxHp) return false;
         this.heal(30); FX.text(this.x, this.y + 2.2, this.z, '+30', 'heal'); Audio.play('heal'); return true;
       case 'credit':
+        if (p.data.lost) { Terrain.deep && Terrain.deep.regain(p); return true; }
         G.game.addCredits(p.data.n || 5, p.x, p.y + 1.2, p.z); Audio.play('coin'); return true;
       case 'relic':
         Audio.play('bell'); FX.ring(p.x, p.z, 0.4, 3, 0.4, { y: p.y }); Crowd.cheer(0.4);

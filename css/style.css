@@ -491,6 +491,39 @@ body[data-hall] #banner { top: auto; bottom: 7%; background: linear-gradient(rgb
 .pips u { width: 1.1rem; height: 0.9rem; outline: 1px solid var(--mid); outline-offset: -1px; }
 .pips u.on { background: var(--gold); outline: none; }
 
+/* the epic ones, on the rack in the Blind and before a run: each in the light of its own colour */
+.arm.epic { background: linear-gradient(color-mix(in srgb, var(--glow) 26%, transparent), rgba(255, 255, 255, 0.03) 70%); }
+.arm.epic.focus { background: linear-gradient(#d9ccb0, #b3a78f); } .mono .arm.epic.focus { background: linear-gradient(#cfcfd3, #a9a9ae); }
+.arm.epic b { font-size: 1.35rem; white-space: normal; line-height: 1.1; }
+.arms.epics .arm { flex-basis: calc(25% - 0.9rem); }
+.rack.full .arms { gap: 0.8rem; margin-top: 0.8rem; }
+.rack.full .arm { flex-basis: calc(14.28% - 0.7rem); padding: 0.4rem 0.2rem 0.7rem; }
+.rack.full .arm b { font-size: 1.15rem; white-space: normal; line-height: 1.1; text-align: center; letter-spacing: 0; }
+.rack.full .arm-note { min-height: 7.6rem; }
+.rack.full .arm-note { margin-top: 1rem; }
+
+/* beside a bonfire */
+.hearth { width: min(44vw, 58rem); padding: 1.6rem 2rem 1.8rem; }
+.hearth .lede { margin: 0.8rem 0 1.2rem; }
+.hearth h3 { margin: 1.4rem 0 0.8rem; font-size: 1.4rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pale); }
+.hearth .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem 0.9rem; }
+.hearth .ways .btn { width: auto; min-width: 0; padding-block: 0.7rem; }
+.hearth .menu { margin-top: 1.6rem; }
+.relics { display: grid; grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); gap: 0.5rem 2.4rem; }
+.relics div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: 1px solid var(--line, #ffffff22); padding-bottom: 0.3rem; }
+.relics i { font-style: normal; color: var(--pale); } .relics span { text-align: right; }
+.hearth .wares .ware { min-height: 0; }
+.side > .hearth > .menu, .side > .rack.full > .menu { position: sticky; bottom: -0.1rem; z-index: 2; background: rgba(var(--shade), 0.94); padding-block: 0.8rem; margin-bottom: -0.8rem; }
+@media (max-aspect-ratio: 108/100) { .side > .hearth { width: auto; } .rack.full .arms .arm { flex-basis: calc(25% - 0.7rem); } .arms .arm.epic b, .rack.full .arms .arm b { font-size: 1.02rem; letter-spacing: -0.02em; } }
+@media (max-height: 460px) and (min-aspect-ratio: 108/100) {
+  .arms.epics, .rack.full .arms { flex-wrap: wrap; gap: 0.6rem; }
+  .arms.epics .arm, .rack.full .arms .arm { flex: 0 0 calc(16.66% - 0.6rem); }
+  .arms.epics .arm img, .rack.full .arms .arm img { max-width: 5.2rem; }
+  .arms .arm.epic b { font-size: 1rem; letter-spacing: -0.02em; }
+  .rack.full .arms .arm { flex-basis: calc(10% - 0.6rem); min-height: 4.6rem; align-content: center; } .rack.full .arms .arm b { display: none; }          /* two rows of pictures: the name stands below */
+}
+@media (max-height: 460px) and (min-aspect-ratio: 108/100) { .hearth { width: min(56vw, 58rem); padding: 1rem 1.4rem 1.2rem; } .hearth .lede { display: none; } .hearth h3 { margin: 0.9rem 0 0.5rem; } .hearth .menu { margin-top: 1rem; } }
+
 /* pause dock */
 .pause-panel { width: min(100%, 68rem); padding: 1.4rem 1.8rem 1.6rem; margin-bottom: 0.6rem; }
 .pause-panel h2 { font-size: 2.8rem; margin: 0; }

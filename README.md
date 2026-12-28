@@ -54,7 +54,8 @@ brightest things in it. **Settings, Colour** shows it in black and white instead
 **Settings, Picture** also offers pixel art, in small pixels or big ones; **Settings, Brightness** makes everything
 lighter or darker. On a slow device the picture is drawn a little coarser until the fight runs smoothly.
 
-- **Aim a throw:** hold attack with a spear or an empty gun, and let go to throw.
+- **Aim a throw:** hold attack with a spear, a dagger or an empty gun, and let go to throw. Spears and daggers stick in
+  whoever they hit: walk over them, or over the body, to have them back.
 - **Keep a rhythm:** every blow costs stamina. Blows struck in time make a chain, and the last of it is the heaviest.
 - **From above:** attack in a jump to come down on the nearest foe. Spears and guns fire down from the air.
 - **From below:** attack during a roll to slide past and cut whoever is in the way, or to keep firing on the slide.
@@ -69,13 +70,19 @@ lighter or darker. On a slow device the picture is drawn a little coarser until 
 
 1. **Choose a weapon.** Fists and the dagger are yours from the start. Fell a rival who carries a
    weapon you have never held, take it from where it lies, and later runs can begin with it.
-2. **Survive nine rounds**, drawn from forty: beasts, rivals, gangs of one kind, traps, lava, a
+2. **Survive nine rounds**, drawn from forty-three: beasts, rivals, swarms, gangs of one kind, traps, lava, a
    creeping miasma, rising ground and stones over the void.
 3. **Spend credits between rounds** on vitality, stamina, weapon, armour and durability, on repairs and
    supplies, and take one free boon. Credits are paid for every foe and every round, more for clean,
    fast and stylish fighting. They last for the run.
 4. **Look out for epic weapons**, which glow: the best rivals carry one, and each has a power of its own.
-5. **Face a boss** in round ten: the Devourer or the Imperator's Hand.
+5. **Watch the sky.** Drones fly in while you fight. Some hang over a ring that refills guns, hones blades and feeds
+   Wrath; some drop a weapon, grenades or a surge of strength, speed or protection. Red ones bring another foe: shoot
+   them down first and nobody lands.
+6. **Step into the exo-skeleton** if one falls. It takes every blow in your place. Keep at least a quarter of its plating to the end of the
+   round and you wear it into the next; the armory can weld it.
+7. **Face a boss** in round ten: the Devourer or the Imperator's Hand.
+8. **Leave as champion, or stay for Run+:** ten harder rounds with everything you carry, for double credits and laurels.
 
 Laurels outlive the run. Spend them in the **Store** on the title screen, on upgrades that are kept.
 
@@ -99,11 +106,12 @@ screen.
 | `js/config.js` | Version, password hash, sizes, the gladiator's base numbers, the colours of fire and shots |
 | `js/palette.js` | The colours of everything else: one ramp for each material, and the moods of the rounds |
 | `js/items/weapons.js`, `js/game/epic.js` | Weapons, their moves, the epic ones and what they do; grenades |
-| `js/game/roundlist.js` | The forty rounds and the two bosses |
-| `js/game/gladiators.js`, `beasts.js`, `bosses.js` | Enemies: looks, numbers, behaviour |
+| `js/game/roundlist.js` | The forty-three rounds and the two bosses |
+| `js/game/gladiators.js`, `beasts.js`, `scarabs.js`, `bosses.js` | Enemies: looks, numbers, behaviour |
+| `js/game/drones.js` | The drones, what they bring, and when they come |
 | `js/game/strikes.js`, `js/core/strokes.js` | What each weapon paints in the air and leaves on the ground |
 | `js/game/upgrades.js`, `progress.js` | Armory, boons, store |
-| `js/world/` | The arena, the crowd, the ground, the desert and its sky |
+| `js/world/` | The arena, the crowd, the big screens, the ground, the desert and its sky |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |
 | `css/style.css` | Menus and the display over the arena |
 

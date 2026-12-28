@@ -263,7 +263,7 @@ export const Game = {
     const rd = G.round, p = G.player;
     if (!G.run || !rd) return;
     const perf = rd.perf;
-    perf.kills++;
+    if (!e.def.aside) perf.kills++;            // a drone pays, but nobody died
     let mul = 1 + Math.min(1, perf.streak * 0.1) + Crowd.j * 0.25, tag = '';
     if (o.src === 'execute') { mul += 0.6; tag = 'EXECUTED'; perf.flair++; }
     else if (o.src === 'hazard' || o.fell) { mul += 0.5; tag = 'CUNNING'; perf.flair++; }

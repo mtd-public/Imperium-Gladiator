@@ -1,4 +1,4 @@
-// Every round the pit can hold: forty of them, and two ways for a run to end. A run is ten rounds:
+// Every round the pit can hold: forty-three of them, and two ways for a run to end. A run is ten rounds:
 // an opening fight, eight drawn from this list, and a final boss (see planRun).
 //
 // fam     what sort of round it is; a run draws across the families so no two runs play alike

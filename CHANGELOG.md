@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.7.0 "Live from the Pit", 28 December 2026
+
+**Run+**
+- Whoever wins round ten can leave as champion, or stay for ten more rounds with everything they carry and have earned. The rounds are
+  harder, pay double credits and double laurels, and it can be done again and again.
+
+**Goo Scarabs**
+- A new enemy that comes up out of the floor in swarms. Small, quick, and they burst into slime that slows whoever wades through it.
+- Their Mother is as tall as the gladiator, charges, and sheds young when she is hurt.
+- Two rounds of their own, The Swarm and The Hive, and they turn up in others.
+
+**Drones**
+- Drones fly in over the stands during a fight. The pale ones help: one hangs over a ring of light that refills guns, hones blades, mends
+  the exo-skeleton or feeds Wrath; others drop a weapon, grenades, or a surge.
+- Surges are new: Fury (blows half as strong again), Haste (faster, and never out of breath) and Aegis (takes the next 45 harm).
+- The red ones bring another foe to the fight. Shoot one down before it lets go, and nobody lands.
+- A new round, From Above, in which everybody comes that way.
+
+**The exo-skeleton**
+- Power armour that takes every blow in the gladiator's place and loses its plates one after another. In it, blows are heavier, fists far heavier,
+  jumps higher, and gas does nothing.
+- It comes along into the next round if at least a quarter of its plating is left. The armory can weld it.
+
+**Spears and daggers**
+- The spear has a sweep between its thrusts. A thrown spear sticks in whoever it hits, and can be pulled out or picked up off the body.
+- The dagger can be thrown too: hold attack, let go.
+
+**The arena**
+- Two great screens hang on the far wall and show the fight live, filmed by two drones that fly round it and cut from one to the other.
+
 ## 1.6.0 "Black Glass", 28 December 2026
 
 The two beasts of the pit are new from the ground up, and nothing about them is an animal any more.

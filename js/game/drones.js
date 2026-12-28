@@ -85,7 +85,7 @@ TYPES.drone = {
     const D = e.D;
     if (D.tele) D.tele.cancel();
     if (D.cargo) {
-      if (D.kind === 'carrier') { FX.text(e.x, e.y + 1.6, e.z, 'DENIED', 'word'); e.worth = 3; if (G.round) G.round.perf.flair++; Crowd.cheer(0.5); FX.gore(e.x, e.y - 0.8, e.z, 1.1); D.cargo = null; }
+      if (D.kind === 'carrier') { FX.text(e.x, e.y + 1.6, e.z, 'DENIED', 'word'); e.worth = 2; if (G.round) G.round.perf.flair++; Crowd.cheer(0.5); FX.gore(e.x, e.y - 0.8, e.z, 1.1); D.cargo = null; }
       else letGo(e, D);
     } else if (D.kind === 'fuel' && D.tank > 0.1) { FX.fireball(e.x, e.y, e.z, 1.2, { soot: false, floorY: Terrain.heightAt(e.x, e.z), ringY: false }); }
     if (D.ring) tidy(e);

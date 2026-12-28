@@ -85,7 +85,7 @@ export function hatch(x, z, n, o = {}) {
 }
 
 TYPES.scarab = {
-  id: 'scarab', name: 'Goo Scarab', pack: 5, r: 0.4, mass: 0.6, hp: 15, height: 0.95, speed: 6, credits: 3, small: true, weight: 0.4, bleeds: 'acid', cry: 'pop', shade: [0.62, 0.5], kbMul: 0.8,
+  id: 'scarab', name: 'Goo Scarab', pack: 5, r: 0.4, mass: 0.6, hp: 15, height: 0.95, speed: 6, credits: 1.5, small: true, weight: 0.4, bleeds: 'acid', cry: 'pop', shade: [0.62, 0.5], kbMul: 0.8,
   build(e) { build(e); }, animate,
   init(e) { e.slot = rand(0, TAU); e.weave = rand(0, 6); e.hold = rand(1.9, 3.4); },
   ai(e, dt) {

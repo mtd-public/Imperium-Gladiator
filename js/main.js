@@ -29,10 +29,9 @@ export async function start(report) {
   Offline.onChange = () => UI.offline();
   Offline.begin();
 
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) Audio.unlock();
-    else if (G.state === 'play' || G.state === 'rest') Game.setPaused(true);
-  });
+  const away = () => { if ((G.state === 'play' || G.state === 'rest') && !G.paused) Game.setPaused(true); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) Audio.unlock(); else away(); });
+  window.addEventListener('blur', away);          // another window has the keys now, though this one may still be in view
   // sound and a lit screen are given only to a hand: some browsers count it when it comes down, others when it lifts
   const hand = (e) => { Audio.unlock(e); Awake.tick(true); };
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, hand);

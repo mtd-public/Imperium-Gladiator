@@ -1,0 +1,67 @@
+# Builds the Mac app on real Macs, one with an Apple chip and one with an Intel chip, checks its seal with Apple's own
+# tools, starts it and plays it. The app is under "Artifacts" on the page of each run. (Actions, Mac app, Run workflow)
+name: Mac app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/charming-thompson-w1uazc]
+    paths: ['mac/**', 'tools/mac.mjs', 'tools/pack.mjs', '.github/workflows/mac.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: ${{ matrix.chip }} chip
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chip: Apple, on: macos-15 }
+          - { chip: Intel, on: macos-15-intel }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What building away from a Mac signs with, so that the app is the same file wherever it is made
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/signer.tgz" "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-macos-universal.tar.gz"
+          echo "d98372d5524226ccf9dc0eda03d4e4f5826182dabb2fc3f2bd303ed9113a748d  $RUNNER_TEMP/signer.tgz" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/signer" && tar xzf "$RUNNER_TEMP/signer.tgz" -C "$RUNNER_TEMP/signer" --strip-components 1
+          npm install --silent --no-save --prefix "$RUNNER_TEMP/pw" playwright-core@1.63.0
+      - name: Build it
+        run: |
+          RCODESIGN="$RUNNER_TEMP/signer/rcodesign" node tools/mac.mjs out | tee built.txt
+          echo "::notice title=Built on ${{ matrix.on }}::$(grep '^zip' built.txt)  $(grep '^files' built.txt)"
+      - name: Unpack it as the Finder does, and check the seal
+        run: |
+          ditto -x -k out/*-mac.zip unpacked
+          APP="unpacked/Imperium Gladiator for Mac/Imperium Gladiator.app"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          find "$APP" -type f -perm +111 -print0 | while IFS= read -r -d '' f; do if file -b "$f" | grep -q Mach-O; then codesign --verify --strict "$f"; echo "$(lipo -archs "$f")  oldest macOS $(vtool -show-build "$f" | awk '/minos/ {print $2}' | sort -u | xargs)  $(basename "$f")"; fi; done
+          find "$APP" -name Info.plist -print0 | xargs -0 plutil -lint
+      - name: It starts, and asks for the word
+        run: PW="$RUNNER_TEMP/pw" node mac/try.mjs "unpacked/Imperium Gladiator for Mac/Imperium Gladiator.app"
+      - name: A copy with a word of its own, signed by Apple's tool, is played
+        run: |
+          node tools/set-password.mjs try
+          node tools/mac.mjs played --app
+          codesign --verify --deep --strict "played/Imperium Gladiator.app"
+          PW="$RUNNER_TEMP/pw" node mac/try.mjs "played/Imperium Gladiator.app" try pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.chip }}
+          path: pictures
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: matrix.chip == 'Apple'
+        with:
+          name: imperium-gladiator-mac
+          path: out/*-mac.zip
+          compression-level: 0
+          retention-days: 30

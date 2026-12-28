@@ -1,44 +1,16 @@
 #!/usr/bin/env node
 // Pack a build to hand on:   node tools/zip.mjs [folder]
 // Writes imperium-gladiator-<version>.zip. Unpacked, its index.html opens with a double-click: a browser refuses to
-// load JavaScript modules from a disk, so all of them are joined into one plain script here. The same zip can be put
-// on a web host as it is, where the game can also be installed and played without a connection.
-// Joining needs esbuild, which npx fetches the first time (or name one:  ESBUILD=/path/to/esbuild).
-import { createHash } from 'node:crypto';
+// load JavaScript modules from a disk, so all of them are joined into one plain script (see pack.mjs). The same zip can
+// be put on a web host as it is, where the game can also be installed and played without a connection.
 import { deflateRawSync } from 'node:zlib';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { version, name, date, files, licences } from './pack.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url)), out = resolve(process.argv[2] || '.');
-const read = (f) => readFileSync(join(root, f)), conf = String(read('js/config.js')), get = (k) => conf.match(new RegExp(`export const ${k} = '([^']*)'`))[1];
-const version = get('VERSION'), files = new Map();
+const out = resolve(process.argv[2] || '.');
 
-// ---- the scripts, joined
-const tmp = mkdtempSync(join(tmpdir(), 'imperium-'));
-try {
-  const cut = `${tmp}/game.js`, opt = [join(root, 'js/boot.js'), '--bundle', '--minify', '--format=iife', '--target=es2021', '--external:./debug.js', '--legal-comments=inline', '--log-level=error',
-    '--define:import.meta.url=__HERE', `--banner:js=var __HERE = new URL('js/core/offline.js', document.baseURI).href;`, `--outfile=${cut}`];
-  if (process.env.ESBUILD) execFileSync(process.env.ESBUILD, opt, { stdio: 'inherit' });
-  else execFileSync('npx', ['--yes', 'esbuild@0.25', ...opt], { stdio: 'inherit', shell: process.platform === 'win32' });
-  files.set('game.js', readFileSync(cut));
-} finally { rmSync(tmp, { recursive: true, force: true }); }
-
-// ---- the page and what it shows
-const TAG = '<script type="module" src="js/boot.js"></script>', page = String(read('index.html'));
-if (!page.includes(TAG)) throw new Error('index.html does not load js/boot.js as expected');
-files.set('index.html', Buffer.from(page.replace(TAG, '<script src="game.js"></script>')));
-for (const f of ['manifest.webmanifest', ...['css', 'icons'].flatMap((d) => readdirSync(join(root, d)).map((n) => `${d}/${n}`))]) files.set(f, read(f));
-
-// ---- the offline copy of exactly these files
-const list = [...files.keys()].sort(), sum = createHash('sha256');
-for (const f of list) sum.update(f + '\0').update(files.get(f));
-const sw = String(read('sw.js')).replace(/const STAMP = [\s\S]*?\n\/\/ end/, () => `const STAMP = '${sum.digest('hex').slice(0, 12)}';\nconst FILES = [\n${list.map((f) => `  './${f}',`).join('\n')}\n];\n// end`);
-files.set('sw.js', Buffer.from(sw));
-
-files.set('READ ME.txt', Buffer.from(`IMPERIUM GLADIATOR  ${version} "${get('BUILD_NAME')}"
+files.set('READ ME.txt', Buffer.from(`IMPERIUM GLADIATOR  ${version} "${name}"
 
 TO PLAY ON A COMPUTER
 1. Unpack the whole zip. Do not open the game from inside it.
@@ -65,15 +37,15 @@ Pause                Esc                    Start          II
 
 Gamepad buttons, colour or black and white, brightness and sound are under Settings.
 `.replace(/\n/g, '\r\n')));
-for (const f of ['three.LICENSE', 'fonts.LICENSE']) files.set(`licences/${f}.txt`, read(`vendor/${f}`));
+for (const [f, body] of licences) files.set(`licences/${f}`, body);
 
 // ---- the zip
 const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc = (b) => { let c = 0xffffffff; for (const x of b) c = table[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-const [y, m, d] = get('BUILD_DATE').split('-').map(Number), day = ((y - 1980) << 9) | (m << 5) | d, noon = 12 << 11;
+const [y, m, d] = date, day = ((y - 1980) << 9) | (m << 5) | d, noon = 12 << 11;
 const parts = [], index = []; let at = 0;
-for (const [name, body] of files) {
-  const n = Buffer.from(name), z = deflateRawSync(body, { level: 9 }), h = Buffer.alloc(30), c = Buffer.alloc(46);
+for (const [file, body] of files) {
+  const n = Buffer.from(file), z = deflateRawSync(body, { level: 9 }), h = Buffer.alloc(30), c = Buffer.alloc(46);
   h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(8, 8); h.writeUInt16LE(noon, 10); h.writeUInt16LE(day, 12);
   h.writeUInt32LE(crc(body), 14); h.writeUInt32LE(z.length, 18); h.writeUInt32LE(body.length, 22); h.writeUInt16LE(n.length, 26);
   c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); h.copy(c, 6, 4, 28); c.writeUInt32LE(at, 42);

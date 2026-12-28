@@ -23,6 +23,22 @@ node tools/zip.mjs
 
 This writes `imperium-gladiator-<version>.zip`, to hand on or to upload to a web host as it is.
 
+### As a Mac app
+
+```bash
+node tools/mac.mjs
+```
+
+This writes `imperium-gladiator-<version>-mac.zip`: the game as an app of its own, for macOS 12 and later and for Macs with
+an Intel or an Apple chip alike. It needs neither a browser nor a connection, and it keeps its own progress. It can be
+made on a Mac or on Linux; the top of `tools/mac.mjs` says what that takes. GitHub makes one too, whenever the app's own
+files change, and tries it on real Macs: **Actions, Mac app**, then the newest run, **Artifacts**.
+
+The app carries no Apple developer's name, so the first time it takes a Control-click on it and **Open**. The read-me next
+to it says so too.
+
+### The password
+
 The game asks for a password. To change it:
 
 ```bash
@@ -142,6 +158,7 @@ screen.
 | `js/game/keep.js` | The champion who waits under the arena, saved in the browser |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |
 | `css/style.css` | Menus and the display over the arena |
+| `mac/main.js`, `tools/mac.mjs` | The window of the Mac app, and how the app is put together |
 
 **Before every push**, run this. It lists the files of the offline copy again; without it, installed
 copies never notice the change:
@@ -164,4 +181,5 @@ For testing, `index.html?debug` puts a small toolkit in the browser's console as
 
 Three.js is under the MIT licence (`vendor/three.LICENSE`). The typefaces Federo (from which the
 title lettering is set), Cinzel and Alegreya are under the SIL Open Font License (`vendor/fonts.LICENSE`). All models,
-effects, sounds and music are made in code, for this game.
+effects, sounds and music are made in code, for this game. The Mac app also contains Electron and Chromium; their licences
+are inside it, in `Contents/Resources/licences`.

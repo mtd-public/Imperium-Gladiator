@@ -59,6 +59,7 @@ const KEYMAP = {
 };
 function onKeyDown(e) {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.metaKey) return;          // a shortcut of the Mac, not a move
   if (e.repeat) { if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; }
   setDevice('kbm');
   keys.add(e.code);
@@ -85,6 +86,7 @@ function onKeyDown(e) {
 }
 function onKeyUp(e) {
   keys.delete(e.code);
+  if (e.key === 'Meta') { keys.clear(); dropHolds(); }          // while Command is held a Mac says nothing of other keys let go
   if (KEYMAP.attack.includes(e.code)) kbAttack = false;
   if (KEYMAP.grenade.includes(e.code) && kbBomb) { kbBomb = false; edge.grenadeUp = true; }
 }

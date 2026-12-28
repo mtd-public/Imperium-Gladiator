@@ -1,0 +1,35 @@
+IMPERIUM GLADIATOR for the Mac
+
+It runs on macOS 12 (Monterey) and later, on Macs with an Intel chip and on Macs with an Apple chip.
+It needs no browser and no connection.
+
+THE FIRST TIME
+The app does not carry the name of a developer registered with Apple, so your Mac asks once whether you trust it.
+1. Drag "Imperium Gladiator" into your Applications folder. (It also runs from anywhere else.)
+2. Hold the Control key, click the app, and choose Open. In the window that appears, choose Open again.
+From then on a double-click is enough.
+
+On macOS 15 and later: double-click it once and close the warning. Then open System Settings, Privacy & Security,
+scroll down, and choose Open Anyway.
+
+THE PASSWORD
+Whoever gave you this app knows it.
+
+CONTROLS             Keyboard and mouse     Gamepad
+Move                 W A S D or arrows      Left stick
+Attack               J or click             X or RT
+Dodge roll           Shift or K             B
+Jump                 Space                  A
+Take, claim, mount   E                      Y
+Grenade              G (hold to aim)        RB
+Wrath, when full     R                      LB
+Pause                Esc                    Start
+Full screen          Control + Command + F, or the green button
+Quit                 Command + Q
+
+Connect an Xbox or PlayStation gamepad by cable or Bluetooth, and press any button on it.
+Gamepad buttons, picture, colour, brightness and sound are under Settings.
+
+YOUR PROGRESS
+It is saved on this Mac by the app itself, apart from any progress you have in a browser. A newer version of the app
+keeps it. To remove everything, delete the app and the folder "Imperium Gladiator" in ~/Library/Application Support.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2 "The Gyre", 28 December 2026
+
+- There is a Mac app: the game in a window of its own, for macOS 12 and later, on Intel and Apple chips. It needs no browser and no connection.
+- The game pauses when you turn to another window, even if it stays in view.
+- On a Mac, shortcuts with Command no longer leave the gladiator walking on by themselves.
+
 ## 1.9.1 "The Gyre", 28 December 2026
 
 - The resting places of the Gyre are called camps throughout: Setup Camp the first time, Rest at Camp from then on.

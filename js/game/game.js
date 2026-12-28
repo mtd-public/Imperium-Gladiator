@@ -11,6 +11,7 @@ import { Audio } from '../core/audio.js';
 import { buildArena } from '../world/arena.js';
 import { buildSpace } from '../world/space.js';
 import { Crowd } from '../world/crowd.js';
+import { Jumbotron } from '../world/jumbotron.js';
 import { Terrain } from '../world/terrain.js';
 import { Shade } from '../world/shade.js';
 import { Scars } from '../world/scars.js';
@@ -44,7 +45,7 @@ export const Game = {
 
   init() {
     G.game = this;
-    G.arena = buildArena();
+    G.arena = buildArena(); Jumbotron.init(G.arena);
     G.space = buildSpace();
     FX.init(); Plate.init();
     Crowd.init(G.arena);
@@ -375,7 +376,7 @@ export const Game = {
     }
     FX.update(dt, realDt); Plate.update(realDt); Shade.update(); Scars.update(dt);
     G.arena.update(dt || (G.paused ? 0 : realDt), realDt);
-    this.camera(realDt);
+    this.camera(realDt); Jumbotron.update(dt, G.paused ? 0 : realDt);
     Crowd.update(G.paused ? 0 : realDt);           // after the camera: only those in the picture are drawn
     G.space.update(cam.tx + cam.panX, cam.tz + cam.panZ, G.time + this.titleT);
     if (G.run) UI.hud(realDt);

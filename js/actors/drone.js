@@ -69,3 +69,5 @@ export function droneModel(look) {
     });
   }, { hide: 0, dye: L.dye, gloss: 0.7 }));
 }
+// the blades beat
+export function flap(J, t, k = 1) { WINGS.forEach(([s], i) => { J['w' + i].rotation.z = s * (0.22 + 0.62 * Math.sin(t * 58 + (i > 1 ? 2.2 : 0))) * k; }); }

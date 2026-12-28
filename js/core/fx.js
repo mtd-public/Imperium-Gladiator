@@ -369,6 +369,7 @@ export const FX = {
   hush: false,
   text(x, y, z, str, cls = '') {
     const word = cls.includes('word');
+    if (word && FX.heard) FX.heard(str);           // it goes up on the big screens as well (jumbotron.js)
     if (!floatLayer || (word && FX.hush)) return null;
     let f = floaters.find((q) => q.t <= 0);
     if (!f) {

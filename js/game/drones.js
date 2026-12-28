@@ -18,7 +18,7 @@ import { Shards, Props } from '../world/props.js';
 import { Scars, SOOT } from '../world/scars.js';
 import { Pickups } from './items.js';
 import { instance } from '../actors/rig.js';
-import { droneModel, WINGS } from '../actors/drone.js';
+import { droneModel, flap } from '../actors/drone.js';
 import { weaponModel } from '../items/models.js';
 import { makeWeapon, modelOf, rollEpic, WEAPON_POOL, GRENADES } from '../items/weapons.js';
 
@@ -31,8 +31,6 @@ export const SURGES = {
 };
 
 // ---------------------------------------------------------------- the machine
-// also used by the ones that only watch
-export function flap(J, t, k = 1) { WINGS.forEach(([s], i) => { J['w' + i].rotation.z = s * (0.22 + 0.62 * Math.sin(t * 58 + (i > 1 ? 2.2 : 0))) * k; }); }
 
 const ringGeo = new THREE.RingGeometry(FUEL_R - 0.16, FUEL_R, 48).rotateX(-Math.PI / 2), fillGeo = new THREE.CircleGeometry(FUEL_R, 40).rotateX(-Math.PI / 2);
 

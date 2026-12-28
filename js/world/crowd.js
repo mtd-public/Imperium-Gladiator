@@ -57,7 +57,9 @@ function armGeo() {
 // a dye for each member of a crowd
 function wear(m) { m.geometry.setAttribute('dyeOf', new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count), 1)); }
 
+const _film = new THREE.Matrix4();
 export const Crowd = {
+  filmed: null,
   joy: 0, anger: 0, awe: 0,          // targets, set by cheer()/boo()/gasp()
   lit: 0,                            // how much brighter or darker than usual the stands are
   j: 0, a: 0, w: 0,                  // smoothed values that drive the animation
@@ -102,10 +104,12 @@ export const Crowd = {
     c.updateMatrixWorld();
     const v = c.matrixWorldInverse.elements, w = cam.viewW / 2 + 1, h = cam.viewH / 2 + 2.4, n = [0, 0, 0];
     let moved = false, a = 0;
+    const F = this.filmed, m = F && _film.multiplyMatrices(F.projectionMatrix, F.matrixWorldInverse).elements;       // and whoever the drones have in theirs
     this.frame = (this.frame + 1) & 3;
     for (let i = 0; i < S.length; i++) {
       const s = S[i], x = v[0] * s.x + v[4] * s.y + v[8] * s.z + v[12], y = v[1] * s.x + v[5] * s.y + v[9] * s.z + v[13];
-      const now = x > -w && x < w && y > -h && y < h ? 1 : 0;
+      let now = x > -w && x < w && y > -h && y < h ? 1 : 0;
+      if (!now && F) { const q = m[3] * s.x + m[7] * s.y + m[11] * s.z + m[15]; now = q > 0 && Math.abs(m[0] * s.x + m[4] * s.y + m[8] * s.z + m[12]) < q * 1.08 && Math.abs(m[1] * s.x + m[5] * s.y + m[9] * s.z + m[13]) < q * 1.2 ? 1 : 0; }
       was[i] = seen[i]; seen[i] = now;
       if (now !== was[i]) moved = true;
       if (!now) continue;

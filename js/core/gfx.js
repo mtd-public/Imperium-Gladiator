@@ -1007,6 +1007,16 @@ export function render() {
   Pixels.ink(gfx.renderer, gfx.scene, c, unit, px, gfx.quality === 'low' ? 0 : 0.85);
 }
 
+// The scene once more, small, as somebody else sees it (jumbotron.js). Everything stands where render() left it, and so do the shadows.
+export function renderFeed(target, c) {
+  const F = gfx.fire, r = gfx.renderer, S = gfx.scene, ink = gfx.ink.value, turnW = gfx.turn.value.w, own = r.shadowMap.autoUpdate, moved = S.matrixWorldAutoUpdate, steps = Pixels.steps.value.clone();
+  const see = (k) => { for (let i = 0; i < F.n.value; i++) { const w = F.world[i]; _proj.set(w.x, w.y, w.z).applyMatrix4(k.matrixWorldInverse); F.at.value[i].set(_proj.x, _proj.y, _proj.z, w.w); } };
+  see(c); gfx.ink.value = 0.03 / (gfx.big || 1); Pixels.steps.value.set(0, 0, 0, 0); gfx.turn.value.w = gfx.look === 'wrath' ? -1 : 0;
+  r.shadowMap.autoUpdate = false; S.matrixWorldAutoUpdate = false;
+  r.setRenderTarget(target); r.render(S, c); r.setRenderTarget(null);
+  r.shadowMap.autoUpdate = own; S.matrixWorldAutoUpdate = moved; gfx.ink.value = ink; gfx.turn.value.w = turnW; Pixels.steps.value.copy(steps); see(gfx.camera);
+}
+
 // Dispose a subtree's geometries (materials are shared and long-lived).
 export function disposeTree(obj) {
   obj.traverse((o) => {

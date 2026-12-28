@@ -7,6 +7,7 @@ import { Pixels } from './core/pixels.js';
 import { initInput, pollInput, endFrame } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Awake } from './core/awake.js';
+import { Jumbotron } from './world/jumbotron.js';
 import { Game } from './game/game.js';
 import { Profile } from './game/progress.js';
 import { warmUp } from './game/warm.js';
@@ -50,7 +51,7 @@ export async function start(report) {
     if (G.debug && G.debug.pre) G.debug.pre(realDt);
     Game.update(realDt);
     Awake.tick(); UI.hush();
-    render();
+    render(); Jumbotron.film();
     if ((G.state === 'play' || G.state === 'intro') && !G.paused) Pace.tick(took);
     endFrame();
   };

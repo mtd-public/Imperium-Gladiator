@@ -156,7 +156,7 @@ function buildWall(A) {
       if (h0 > 2.4 && h1 > 2.4) {                    // two half-round ribs to a stretch, and a panel let in between them
         for (const q of [-0.25, 0.25]) { const h = h0 + (h1 - h0) * (0.5 - q); g.cyl(0.17, 0.2, h - 0.7, 8, { p: [q * wIn, (h - 0.7) / 2, zf - 0.02], v: [0.07, 0.26] }); g.cyl(0.24, 0.24, 0.16, 8, { p: [q * wIn, h - 0.68, zf - 0.02], v: 0.36, dye: 'brass' }); }
       }
-      if (i % 3 === 0 && i !== FAR_B && h0 >= 2.5) { // a brazier: a dish on an elbow of pipe
+      if (i % 3 === 0 && i !== FAR_B && kOf(i) !== 6 && h0 >= 2.5) { // a brazier: a dish on an elbow of pipe
         g.sweep([[-wIn / 2, h0 - 1.5, zf - 0.1], [-wIn / 2, h0 - 1.3, zf + 0.16], [-wIn / 2, h0 - 0.8, zf + 0.3], [-wIn / 2, h0 + 0.6, zf + 0.3]], 0.13, { sides: 7, v: [0.1, 0.3], dye: 'spire' });
         g.cyl(0.58, 0.2, 0.3, 12, { p: [-wIn / 2, h0 + 0.86, zf + 0.3], v: [0.2, 0.5], dye: 'brass' });
         g.cyl(0.5, 0.5, 0.05, 12, { p: [-wIn / 2, h0 + 1.02, zf + 0.3], v: 0.05, dye: 'spire' });

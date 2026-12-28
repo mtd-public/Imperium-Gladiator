@@ -10,6 +10,7 @@ import { gfx, cam, render, worldToScreenDir, updateCamera } from './core/gfx.js'
 import { FX } from './core/fx.js';
 import { Terrain } from './world/terrain.js';
 import { Crowd } from './world/crowd.js';
+import { Jumbotron } from './world/jumbotron.js';
 import { UI } from './ui/ui.js';
 import { spawnEnemy, TYPES } from './game/enemy.js';
 import { Pickups, grenades } from './game/items.js';
@@ -78,7 +79,7 @@ export function initDebug(Game, q) {
       cam.tx = x; cam.tz = z; cam.ty = y; cam.panX = cam.panZ = 0; cam.zoom = zoom; cam.zoomUser = 1; cam.zoomFx = 1;
       updateCamera(0.001, 0.001, 0); Crowd.place(false); render();
     },
-    draw() { render(); },
+    draw() { render(); Jumbotron.film(); },
     startRound(type, i = 1, seed = 4242) {
       if (!G.run) Game.startRun(seed);
       UI.closeAll();

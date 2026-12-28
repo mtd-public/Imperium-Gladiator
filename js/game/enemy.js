@@ -2,6 +2,7 @@
 // short of death: large beasts are dazed (and can be mounted), rivals go down on one knee. Either can be
 // executed (execute.js). Types live in gladiators.js, beasts.js and bosses.js and register themselves in TYPES.
 
+import { mark, spill } from './strikes.js';
 import { THREE, gfx, Geo, MAT, disposeTree, inPicture } from '../core/gfx.js';
 import { G } from '../state.js';
 import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
@@ -111,7 +112,9 @@ export class Enemy {
     if (!o.quiet) {
       const at = o.part || this;
       FX.blood(at.x, at.y + at.height * 0.55, at.z, dx, dz, o.heavy ? 12 : 7);
-      if (BY_HAND.has(o.src) || o.src === 'thrown') FX.star(at.x - (dx / l) * at.r * 0.7, at.y + at.height * 0.55, at.z - (dz / l) * at.r * 0.7, Math.min(1.15, 0.42 + dmg * 0.012), 'white', { dur: o.heavy ? 0.13 : 0.09 });
+      if (BY_HAND.has(o.src) || o.src === 'thrown') mark(at, dx, dz, dmg, o.cut, o.heavy);
+      if (o.heavy || dmg > 24 || Math.random() < 0.45) spill(at.x, at.z, at.y, Math.atan2(dz, dx), o.heavy ? 1.15 : 0.8);
+      if (this.rig) this.rig.squash = -0.14;
       const m = o.part ? o.part.mul : 1;
       if (G.settings.damageNumbers) FX.tally(at, at.x, at.y + at.height + 0.3, at.z, dmg, dmg >= 40 || m > 1 ? 'crit' : m < 1 ? 'dim' : '');
     }

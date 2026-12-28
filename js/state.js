@@ -31,7 +31,8 @@ export const DEFAULT_SETTINGS = {
   colour: 'full',                   // 'full', or one of the PIGMENTS of config.js: the picture in black and white
   bright: 1,                        // 0.8 to 1.6: a curve over the finished picture
   quality: 'high',
-  picture: 'pixel',                 // 'pixel', 'big pixel' or 'smooth' (core/pixels.js)
+  picture: 'smooth',                // 'smooth' (cel shading), 'pixel' or 'big pixel' (core/pixels.js)
+  look: 2,                          // which look of the game these were saved under: a new one is shown to everybody once
   vibration: true,
   aimAssist: true,
   damageNumbers: true,
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS = {
 export function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { s = {}; }
+  if (s.look !== DEFAULT_SETTINGS.look) { delete s.picture; s.look = DEFAULT_SETTINGS.look; }
   G.settings = { ...DEFAULT_SETTINGS, ...s, pad: padLayout(s.pad), touch: touchLayout(s.touch) };
   G.settings.bright = Math.min(1.6, Math.max(0.8, +G.settings.bright || 1));
   return G.settings;

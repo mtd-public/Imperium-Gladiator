@@ -13,6 +13,9 @@ import { weaponModel } from '../items/models.js';
 import { WEAPONS, GRENADES, makeWeapon, modelOf } from '../items/weapons.js';
 import { beyond, edge, explode, hitEnemiesInCircle, nearestEnemy } from './combat.js';
 import { Epic, shimmer } from './epic.js';
+import { Props, Shards } from '../world/props.js';
+import { kickUp, hole } from './strikes.js';
+import { Scars, SOOT, CRATER, CRACKS } from '../world/scars.js';
 
 // ------------------------------------------------------------------ projectiles
 const slugGeo = new Geo({ dye: 'iron' }).box(0.2, 0.2, 0.6, { v: 0.4 }).build();
@@ -66,7 +69,15 @@ const TINTS = {};
 export function muzzleFlash(x, y, z, ang, look, n = 4) {
   if (!look) return;
   const pal = look.id, c = Math.cos(ang), s = Math.sin(ang);
-  FX.star(x + c * 0.1, y, z + s * 0.1, look.star || 0.7, pal, { dur: 0.07, points: 8 });
+  FX.star(x + c * 0.1, y, z + s * 0.1, (look.star || 0.7) * 1.25, pal, { dur: 0.08, points: look.smoke ? 6 : 9 });
+  if (look.smoke) {                      // the bolt gun: a slug goes one way, fire out of the vents to either side, and the empty case over the shoulder
+    for (const q of [-1, 1]) FX.flame(x - c * 0.25, y, z - s * 0.25, 1.15, 0.1, { ang: ang + 1.35 * q, pal, wide: 0.42, pull: 0.3 });
+    FX.spray(x + c * 0.2, y, z + s * 0.2, 1.35, pal, { n: 9, dur: 0.12 }); FX.gust(x + c * 0.5, y, z + s * 0.5, c, 0, s, 0.6, 'dust', { vx: c * 5, vz: s * 5, dur: 0.24 });
+    Shards.throw('metal', x - c * 0.5, y + 0.1, z - s * 0.5, 1, { ang: ang + 1.9, spread: 0.25, speed: 4.2, up: 6, size: 0.42, y0: y });
+  } else {                               // the laser: a needle of light, and the air it rings like a bell
+    FX.cut(x + c * 1.1, y, z + s * 1.1, c, 0, s, 1.9, pal, { wide: 0.09, dur: 0.09, grow: 1.5 });
+    FX.gust(x + c * 0.25, y, z + s * 0.25, c, 0, s, 0.34, pal, { dur: 0.18, grow: 2.3, vx: c * 2, vz: s * 2 });
+  }
   FX.flame(x, y, z, look.star * 1.9 || 1.2, 0.1, { ang, pal, wide: 0.5, pull: 0.3 });
   FX.flare(x, y, z, { size: 1.7, grow: 1.5, dur: 0.12, color: look.acc.core, opacity: 0.5 });
   FX.light(x, y + 0.3, z, { color: look.acc.core, r: 4.5, power: 1.8, dur: 0.12 });
@@ -139,7 +150,9 @@ function shotImpact(p, n = 5) {
   FX.flare(p.x, p.y, p.z, { size: L.halo * 0.8, grow: 1.8, dur: 0.16, color: L.acc.core, opacity: 0.55 });
   FX.light(p.x, p.y + 0.4, p.z, { color: L.acc.core, r: 4.2, power: 1.5, dur: 0.2 });
   if (L.star) {
-    FX.star(p.x, p.y, p.z, L.star * 1.15, pal, { dur: 0.1, points: 9 });
+    FX.star(p.x, p.y, p.z, L.star * 1.15, pal, { dur: 0.1, points: 9 }); FX.spray(p.x, p.y, p.z, L.star * 1.7, pal, { n: 10, dur: 0.14 });
+    if (L.smoke) FX.gust(p.x, p.y, p.z, Math.cos(back), 0, Math.sin(back), 0.6, pal, { dur: 0.2, grow: 2 });
+    if (p.y - gy < 0.35) hole(p.x, p.z, gy, L.smoke ? 0.75 : 0.42, back);
     for (let i = 0; i < 2; i++) FX.smoke(p.x, p.y + 0.1, p.z, 0.17, 0.4, { pal: 'dust', vx: Math.cos(back) * rand(0.5, 2.4), vz: Math.sin(back) * rand(0.5, 2.4), delay: 0.04, h: p.y - gy });
     if (p.y - gy < 0.3 && gy > -3) FX.scorch(p.x, gy, p.z, 0.55, { pal, dur: 2.4, heat: 0.7 });
     if (n) FX.burst(p.x, p.y, p.z, { n: n * 2, speed: 8, up: 4.5, size: 0.06, life: 0.3, grav: 18, ramp: L.ramp, dirX: Math.cos(back), dirZ: Math.sin(back), cone: 1.2, floorY: gy });
@@ -255,6 +268,12 @@ export function updateProjectiles(dt) {
       if (p.kind === 'spit') FX.glob(p.x, p.y, p.z, 0.42 * p.mesh.scale.x, 'acid', p.seed + p.t * 0.4);
       p.lamp.x = p.x; p.lamp.y = p.y + 0.3; p.lamp.z = p.z;
     }
+    if (p.kind === 'spear' && !L && dt > 0) {       // a spear bores through the air: a streak behind it, and ring after ring torn open around the shaft
+      const v = Math.hypot(p.vx, p.vy, p.vz) || 1, foe = p.owner !== 'player';
+      if (!p.epic) FX.tail(p.x, p.y, p.z, p.vx, p.vy, p.vz, Math.min(2.8, p.t * v), 0.26, foe ? 'ire' : 'gust', p.seed);
+      p.bore = (p.bore || 0) + v * dt;
+      if (p.bore > 2.1) { p.bore = 0; FX.gust(p.x - p.vx / v, p.y - p.vy / v, p.z - p.vz / v, p.vx / v, p.vy / v, p.vz / v, 0.42, p.epic ? p.epic.pal : foe ? 'ire' : 'gust', { dur: 0.26, grow: 2, vx: p.vx * 0.12, vz: p.vz * 0.12 }); }
+    }
     if (p.epic && !L && dt > 0) {        // an epic spear draws its light behind it
       FX.tail(p.x, p.y, p.z, p.vx, p.vy, p.vz, 2.6, 0.32, p.epic.pal, p.seed);
       shimmer(p.epic, p.x, p.y, p.z, dt * 3);
@@ -274,9 +293,11 @@ export function updateProjectiles(dt) {
       if (homes && gy > -3) { turnBack(p); continue; }
       if (p.owner === 'player') strikes(p, null);
       if (p.kind !== 'laser' && p.kind !== 'bolt') Audio.play('thunk');
+      if (p.kind === 'spear') { const h = Math.atan2(p.vz, p.vx); if (gy > -3) { Scars.add(CRACKS, p.x, p.z, h, 0.8, 0.8, 0.8); Scars.add(CRATER, p.x, p.z, h, 0.5, 0.4, 0.8); } kickUp(p.x, p.z, gy, h + Math.PI, 4, 3.5, 0.18, 0.9); FX.spray(p.x, gy + 0.2, p.z, 0.9, 'white', { n: 9, dur: 0.12 }); }
       FX.dust(p.x, p.z, 3, gy + 0.1);
       killProjectile(p, true); continue;
     }
+    if (Props.shot(p, p.x, p.y - gy, p.z) && !p.back) { if (homes) { turnBack(p); continue; } if (p.owner === 'player') strikes(p, null); if (!L) FX.sparks(p.x, p.y, p.z, 4); killProjectile(p, true); continue; }
     if (p.owner !== 'player' && pl && pl.alive && pl.parries(p)) pl.deflect(p);
     if (p.owner === 'player') {
       if (p.mark && Math.hypot(p.mark.x - p.x, p.mark.z - p.z) < 0.8) { p.mark.jam(); killProjectile(p, true); continue; }      // back into the gun that fired it
@@ -285,6 +306,7 @@ export function updateProjectiles(dt) {
         if (!touches(e, p.x, p.y, p.z, p.r)) continue;
         p.hit.add(e); if (e.proxy) p.hit.add(e.proxy);
         e.hurt(p.dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, stun: p.stun, src: p.src, way: p.way });
+        if (p.kind === 'spear') { const v = Math.hypot(p.vx, p.vy, p.vz) || 1, ux = p.vx / v, uy = p.vy / v, uz = p.vz / v; FX.cut(p.x + ux, p.y + uy, p.z + uz, ux, uy, uz, 2.2, p.epic ? p.epic.pal : 'gust', { wide: 0.1, dur: 0.2 }); FX.spray(p.x, p.y, p.z, 1.3, 'white', { n: 11, dur: 0.16 }); FX.gust(p.x + ux * 0.8, p.y, p.z + uz * 0.8, ux, uy, uz, 0.8, 'gust', { dur: 0.26, vx: ux * 5, vz: uz * 5 }); if (p.owner === 'player') { FX.kick(Math.atan2(uz, ux), 0.26); FX.hitstop(0.05); } }
         if (p.owner === 'player') strikes(p, e);
         if (p.pierce-- <= 0) { if (homes) { turnBack(p); break; } killProjectile(p, true); break; }
         shotImpact(p, 3);   // punched straight through: mark the hit and fly on

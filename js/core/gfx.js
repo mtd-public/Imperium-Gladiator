@@ -329,7 +329,7 @@ uniform int fireN; uniform vec4 fireAt[${FIRES}]; uniform vec3 fireCol[${FIRES}]
 // (an eighth to the side of the last two: something there shines in a colour of its own, and wants no drawing over it).
 // The same mark carries the finish of the surface: the glint on metal and shell, and the blotches of a hide, which are
 // laid on in the pose the model was built in, so they stay where they are as it moves.
-gfx.ink = { value: 0 }; gfx.noise = { value: null };
+gfx.ink = { value: 0 }; gfx.noise = { value: null }; gfx.brush = { value: null };
 function inkPatch(shader) {
   shader.uniforms.uInk = gfx.ink; shader.uniforms.uNoise = gfx.noise;
   shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 inked; uniform float uInk; varying vec3 vMark, vBind;')
@@ -866,11 +866,10 @@ export function archFrameShape(w, h, t, k = 1) {
 }
 
 // ---------- init / resize / camera ----------
-export function initGfx(canvas, quality = 'high', picture = 'pixel') {
+export function initGfx(canvas, quality = 'high', picture = 'smooth') {
   gfx.quality = quality; Pixels.set(picture); document.documentElement.classList.toggle('smooth', !Pixels.on);
-  // Big square pixels have no use for smoothed edges, and on a phone's fine screen those take a great deal of memory.
-  gfx.edges = !Pixels.on;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: gfx.edges, powerPreference: 'high-performance' });
+  // The canvas itself smooths nothing: both pictures are finished elsewhere and only laid on it (pixels.js).
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.NoToneMapping;
@@ -943,7 +942,6 @@ export function resize() {
 // 'pixel' or 'big pixel': drawn small and shown in big square pixels (pixels.js). 'smooth': as fine as the screen allows.
 export function setPicture(mode) {
   Pixels.set(mode); document.documentElement.classList.toggle('smooth', !Pixels.on);
-  if (!Pixels.on) gfx.ink.value = 0;
   setQuality(gfx.quality);
 }
 
@@ -969,7 +967,9 @@ export function updateCamera(dt, realDt, shakeScale = 1) {
   const ox = Math.sin(_shakeT * 1.3) * sh + Math.sin(_shakeT * 2.9) * sh * 0.5;
   const oz = Math.cos(_shakeT * 1.7) * sh + Math.sin(_shakeT * 3.3) * sh * 0.5;
   const c = gfx.camera;
-  const x = cam.tx + cam.panX + ox, z = cam.tz + cam.panZ + oz, y = cam.ty;
+  const go = Math.exp(-realDt * 13), far = Math.hypot(cam.kickX, cam.kickZ); if (far > 0.7) { cam.kickX *= 0.7 / far; cam.kickZ *= 0.7 / far; }
+  cam.kickX *= go; cam.kickZ *= go;
+  const x = cam.tx + cam.panX + ox + cam.kickX, z = cam.tz + cam.panZ + oz + cam.kickZ, y = cam.ty;
   c.position.set(x + ISO_DIR.x * 160, y + ISO_DIR.y * 160, z + ISO_DIR.z * 160);
   updateFrustum();
 }
@@ -1001,10 +1001,10 @@ export function render() {
     Pixels.draw(gfx.renderer, gfx.scene, c, cam.viewH, placeTurn);
     return;
   }
-  const D = gfx.renderer.domElement;
-  c.updateMatrixWorld(); placeTurn(D.width, D.height, D.height / cam.viewH);
-  if (gfx.edges && Pixels.bright.value === 1) gfx.renderer.render(gfx.scene, c);
-  else Pixels.smooth(gfx.renderer, gfx.scene, c);      // the canvas was made for pixels, and smooths nothing itself
+  const D = gfx.renderer.domElement, unit = D.height / cam.viewH, px = Math.max(0.85, D.height / 760 * Math.sqrt(clamp(unit / (D.height / 17.4), 0.5, 1.6)));      // a line is as wide as the screen is fine, and a little wider from close by
+  c.updateMatrixWorld(); placeTurn(D.width, D.height, unit);
+  gfx.ink.value = clamp(px * 0.55 / unit, 0.002, 0.03) / (gfx.big || 1);
+  Pixels.ink(gfx.renderer, gfx.scene, c, unit, px, gfx.quality === 'low' ? 0 : 0.85);
 }
 
 // Dispose a subtree's geometries (materials are shared and long-lived).

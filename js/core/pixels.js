@@ -1,3 +1,5 @@
+// How the finished picture is made: in cel shading, or in pixels.
+//
 // The pixel picture. The scene is drawn small and without smoothing, then developed like a sprite: a handful of
 // greys with an ordered dither between them, a light line along every edge that stands out toward the viewer and
 // a dark one in every crease. Last of all it is shown in big square pixels.
@@ -66,6 +68,76 @@ const SHOW = /* glsl */`
 uniform sampler2D tPic; uniform vec2 uPic, uOff; uniform float uK, uBright;
 void main() { gl_FragColor = vec4(pow(texelFetch(tPic, ivec2(clamp(gl_FragCoord.xy / uK + uOff, vec2(0.5), uPic - 0.5)), 0).rgb, vec3(1.0 / uBright)), 1.0); }`;
 
+// The cel picture. The scene is drawn at full size, and then inked like a page of a comic: a dark line wherever one thing
+// stands before another, a thinner one in every crease and a light one along every edge that is turned to the viewer; a
+// bright rim on the side of a figure that the light comes from; a glow round whatever burns or shines. Every line is found by
+// asking a ring of pixels round this one, and is as dark as the share of them that say so: that is what makes it smooth.
+const CEL = /* glsl */`
+uniform sampler2D tCol, tDep, tGlow; uniform vec2 uSize; uniform float uRange, uPx, uTexel, uBoth, uRim, uColour, uGlow, uBright; uniform vec3 uRimCol, uLine, uDusk;
+vec4 pic(vec2 p) { return texelFetch(tCol, ivec2(clamp(p, vec2(0.0), uSize - 1.0)), 0); }
+float depth(vec2 p) { return texelFetch(tDep, ivec2(clamp(p, vec2(0.0), uSize - 1.0)), 0).x * uRange; }
+void main() {
+  vec2 p = gl_FragCoord.xy; vec4 t = pic(p); vec3 c = t.rgb; float d = depth(p), w = uPx;
+  bool own = abs(t.a - 0.625) < 0.05 || abs(t.a - 0.875) < 0.05;
+  float set = smoothstep(0.8, 0.98, t.a), skin = 1.0 - smoothstep(0.1, 0.25, abs(t.a - 0.5));
+  float hi = max(c.r, max(c.g, c.b));
+  if (!own) {
+    if (set > 0.0) {
+      float gap = 0.0, fold = 0.0, crest = 0.0, m = uTexel * w;
+      for (int i = 0; i < 6; i++) {
+        float a = float(i) * 0.5236 + 0.26; vec2 q = vec2(cos(a), sin(a)); float r = i % 2 == 0 ? 1.7 : 1.15;
+        float d0 = depth(p + q * w * r), d1 = depth(p - q * w * r), b = d0 + d1 - 2.0 * d;
+        gap += step(0.32 + m * 6.0, d - min(d0, d1)) * step(b, -0.2);
+        fold += smoothstep(0.5, 1.0, -b / (m * r)) * step(-0.5, b);
+        crest += smoothstep(0.5, 1.1, b / (m * r)) * step(b, 0.6);
+      }
+      vec3 dark = c * mix(vec3(0.42), vec3(0.34, 0.27, 0.42), uColour);
+      c = mix(c, dark, set * 0.85 * smoothstep(0.1, 0.6, fold / 6.0));
+      c = mix(c, min(vec3(1.0), c * 1.28 + uRimCol * 0.1), set * 0.8 * smoothstep(0.12, 0.7, crest / 6.0) * smoothstep(0.03, 0.2, hi));
+      c = mix(c, uLine, set * smoothstep(0.06, 0.4, gap / 6.0));
+    }
+    if (skin > 0.0) {
+      float lit = 0.0;
+      for (int i = 0; i < 6; i++) {
+        float a = 1.5708 + (float(i) - 2.0) * 0.42; vec2 q = vec2(cos(a), sin(a)) * w; float r = 1.3 + 0.55 * float(i % 3);
+        lit += (1.0 - smoothstep(0.15, 0.4, pic(p + q * r).a)) * step(0.4, depth(p + q * (r + 3.2)) - d);
+        if (uBoth > 0.0) { q.x = -q.x; lit += uBoth * (1.0 - smoothstep(0.15, 0.4, pic(p + q * r).a)) * step(0.4, depth(p + q * (r + 3.2)) - d); }
+      }
+      c = mix(c, min(vec3(1.0), uRimCol * 0.85 + c * 0.35), skin * uRim * smoothstep(0.12, 0.62, lit / 6.0));
+    }
+  }
+  if (uGlow > 0.0) { vec3 g = texture2D(tGlow, p / uSize).rgb; c = 1.0 - (1.0 - c) * (1.0 - g * uGlow); }
+  // the grade: deeper darks, fuller colour, and the corners of the page a little in the dusk
+  vec2 e = p / uSize - 0.5; float edge = smoothstep(0.34, 0.86, length(e * vec2(1.0, 0.92)));
+  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(y), c, mix(1.0, 1.13, uColour));
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+  c = mix(c, c * mix(vec3(0.6), uDusk, uColour), edge * 0.62);
+  gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / uBright)), 1.0);
+}`;
+// What glows: things that shine in a colour of their own, and whatever is nearly white. A quarter of the size, and spread.
+const PICK = /* glsl */`
+uniform sampler2D tCol; uniform vec2 uSize;
+void main() {
+  vec2 p = gl_FragCoord.xy * 4.0; vec3 sum = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec4 t = texelFetch(tCol, ivec2(clamp(p + vec2(i % 2 == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0), vec2(0.0), uSize - 1.0)), 0);
+    float own = max(1.0 - smoothstep(0.03, 0.06, abs(t.a - 0.625)), 1.0 - smoothstep(0.03, 0.06, abs(t.a - 0.875))), hi = max(t.r, max(t.g, t.b)), lo = min(t.r, min(t.g, t.b));
+    sum += t.rgb * t.rgb * max(own * smoothstep(0.25, 0.8, hi), smoothstep(0.9, 1.0, hi) * smoothstep(0.35, 0.8, hi - lo) * 0.9);
+  }
+  gl_FragColor = vec4(sum * 0.25, 1.0);
+}`;
+const SPREAD = /* glsl */`
+uniform sampler2D tCol; uniform vec2 uCell, uWay;
+void main() {
+  vec2 p = gl_FragCoord.xy * uCell, s = uCell * uWay;
+  vec3 c = texture2D(tCol, p).rgb * 0.2;
+  c += (texture2D(tCol, p + s * 1.4).rgb + texture2D(tCol, p - s * 1.4).rgb) * 0.2;
+  c += (texture2D(tCol, p + s * 3.3).rgb + texture2D(tCol, p - s * 3.3).rgb) * 0.13;
+  c += (texture2D(tCol, p + s * 6.0).rgb + texture2D(tCol, p - s * 6.0).rgb) * 0.07;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
 const eye = new THREE.Camera(), sheet = new THREE.BufferGeometry();
 sheet.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
 const pass = (fragmentShader, uniforms) => {
@@ -75,7 +147,7 @@ const pass = (fragmentShader, uniforms) => {
   return { scene: s, u: uniforms };
 };
 
-let first = null, second = null, soft = null, develop = null, show = null;
+let first = null, second = null, soft = null, glowA = null, glowB = null, develop = null, show = null, cel = null, pick = null, spread = null;
 // The scene's shaders write to such a target exactly what they write to the screen: the same colours, mixed the same
 // way, and no shader has to be built twice. (That is what three.js does for a headset's screens.)
 export const likeScreen = (t) => { t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; t.texture.internalFormat = 'RGBA8'; return t; };
@@ -83,11 +155,14 @@ const NEAREST = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter
 function passes() {
   if (develop) return;
   develop = pass(DEVELOP, { tCol: { value: null }, tDep: { value: null }, uSize: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() }, uRange: { value: 1 }, uTexel: { value: 1 }, uInner: { value: 0 }, uRim: { value: 0 }, uBoth: { value: 0 }, uLift: { value: 1 }, uLight: { value: 0 }, uDark: { value: 0 }, uSkin: { value: [16, 0] }, uSet: { value: [16, 0] }, uColour: Pixels.colour, uRimCol: { value: new THREE.Color(1, 1, 1) }, uLine: { value: new THREE.Color(0, 0, 0) } });
+  const v2 = () => ({ value: new THREE.Vector2() }), n = (v) => ({ value: v });
+  cel = pass(CEL, { tCol: n(null), tDep: n(null), tGlow: n(null), uSize: v2(), uRange: n(1), uPx: n(1), uTexel: n(1), uBoth: n(0), uRim: n(0), uColour: Pixels.colour, uGlow: n(0), uBright: Pixels.bright, uRimCol: n(new THREE.Color()), uLine: n(new THREE.Color()), uDusk: n(new THREE.Color(0.44, 0.42, 0.62)) });
+  pick = pass(PICK, { tCol: n(null), uSize: v2() }); spread = pass(SPREAD, { tCol: n(null), uCell: v2(), uWay: v2() });
   show = pass(SHOW, { tPic: { value: null }, uPic: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector2() }, uK: { value: 1 }, uBright: Pixels.bright });
 }
 
 export const Pixels = {
-  on: false, fine: 30, edge: 1, both: 0,         // edge: how strong the bright edge of a figure is; both: how much of it falls on the side away from the light too
+  on: false, cel: false, fine: 30, edge: 1, both: 0,         // edge: how strong the bright edge of a figure is; both: how much of it falls on the side away from the light too
   bright: { value: 1 },           // a curve over the finished picture: the dark is lifted, fire does not burn out
   k: 2,                           // screen pixels to one of these
   texel: 1 / 30,                  // metres to one of these, at the zoom of the moment
@@ -96,7 +171,7 @@ export const Pixels = {
   // shared with the scene's own shaders, which mix the tones of a dyed surface themselves (dyed() in gfx.js)
   grid: { value: new THREE.Vector2() }, steps: { value: new THREE.Vector4() }, colour: { value: 1 }, rim: null, line: new THREE.Color(0.03, 0.015, 0.055),
 
-  set(mode) { this.on = mode !== 'smooth'; this.fine = this.on ? FINE[mode] || FINE.pixel : 0; this.steps.value.set(0, 0, 0, 0); this.free(); },
+  set(mode) { this.on = mode in FINE; this.cel = !this.on; this.fine = this.on ? FINE[mode] || FINE.pixel : 0; this.steps.value.set(0, 0, 0, 0); this.free(); },
 
   // called when the canvas changes size. unit: screen pixels to a metre at the game's own zoom
   resize(W, H, unit) {
@@ -112,16 +187,33 @@ export const Pixels = {
   },
   free() {
     if (first) { first.depthTexture.dispose(); first.dispose(); second.dispose(); }
-    if (soft) soft.dispose();
-    first = second = soft = null;
+    for (const t of [soft, glowA, glowB]) if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); }
+    first = second = soft = glowA = glowB = null;
   },
 
-  // The smooth look on a canvas that was made for pixels: drawn at full size with its edges smoothed, then laid on it as it is.
-  smooth(renderer, scene, camera) {
+  // The cel picture. unit: screen pixels to a metre at the zoom of the moment. px: how many pixels of the picture one line is wide.
+  // glow: 0 to do without it.
+  ink(renderer, scene, camera, unit, px, glow, samples = 4) {
     const { width: W, height: H } = renderer.domElement;
-    if (!soft || soft.width !== W || soft.height !== H) { if (soft) soft.dispose(); soft = likeScreen(new THREE.WebGLRenderTarget(W, H, { ...NEAREST, samples: 4 })); passes(); }
+    if (!soft || soft.width !== W || soft.height !== H || soft.samples !== samples) {
+      this.free(); passes();
+      soft = likeScreen(new THREE.WebGLRenderTarget(W, H, { ...NEAREST, samples, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }));
+      const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false }, w = Math.ceil(W / 4), h = Math.ceil(H / 4);
+      glowA = new THREE.WebGLRenderTarget(w, h, o); glowB = new THREE.WebGLRenderTarget(w, h, o);
+    }
     renderer.setRenderTarget(soft); renderer.render(scene, camera);
-    this.lay(renderer, soft, 0, 0, 1);
+    if (glow > 0) {
+      pick.u.tCol.value = soft.texture; pick.u.uSize.value.set(W, H);
+      renderer.setRenderTarget(glowA); renderer.render(pick.scene, eye);
+      const s = spread.u; s.uCell.value.set(1 / glowA.width, 1 / glowA.height);
+      for (const [k, wide] of [[0, 1], [1, 2.2]]) for (const [a, b, x, y] of [[glowA, glowB, wide, 0], [glowB, glowA, 0, wide]]) { s.tCol.value = a.texture; s.uWay.value.set(x * px / 1.6 + k * 0, y * px / 1.6); renderer.setRenderTarget(b); renderer.render(spread.scene, eye); }
+    }
+    const u = cel.u;
+    u.tCol.value = soft.texture; u.tDep.value = soft.depthTexture; u.tGlow.value = glowA.texture; u.uSize.value.set(W, H);
+    u.uRange.value = camera.far - camera.near; u.uPx.value = px; u.uTexel.value = 1 / unit; u.uBoth.value = this.both; u.uRim.value = Math.min(1, 0.62 * this.edge); u.uGlow.value = glow;
+    if (this.rim) u.uRimCol.value.copy(this.rim);
+    if (this.colour.value) u.uLine.value.copy(this.line); else u.uLine.value.setRGB(0, 0, 0);
+    renderer.setRenderTarget(null); renderer.render(cel.scene, eye);
   },
   lay(renderer, from, x, y, k) {
     const u = show.u; u.tPic.value = from.texture; u.uPic.value.set(from.width, from.height); u.uOff.value.set(x, y); u.uK.value = k;

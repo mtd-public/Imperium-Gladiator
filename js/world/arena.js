@@ -7,7 +7,8 @@ import { THREE, Geo, MAT, gfx, tint, archShape, archFrameShape, glowSprite, fire
 import { Lights, Bits, SPARK, standingFire } from '../core/sprites.js';
 import { ARENA_R as R, WALL_T, FAR_ANG, PIT_DEPTH, ACCENT, RAMP } from '../config.js';
 import { TAU, makeRng, damp, clamp01 } from '../core/util.js';
-import { makeFloorTexture, makeSandTexture, makePennantTexture, HATCHES } from './floortex.js';
+import { makeFloorTexture, makeSandTexture, makePennantTexture, makeBrush, HATCHES } from './floortex.js';
+import { Scars, scarred } from './scars.js';
 
 const SEG = 48, DTH = TAU / SEG, FAR_B = 30; // boundary index that points up-screen
 const pol = (th, r) => [Math.cos(th) * r, Math.sin(th) * r];
@@ -47,7 +48,7 @@ export function buildArena() {
   // the ground and the light it lies in; over lava the stone is burnt black
   A.setVariant = (name, mood = 'sand', secs = 1.2) => {
     if (A.floorTex[name]) A.floorDye.value = dyeId(mood === 'lava' && name === 'stone' ? 'basalt' : name);      // before the mood: the dust is mixed from it (sprites.js)
-    setMood(mood, secs);
+    setMood(mood, secs); if (A.floorTex[name]) Scars.setSand(name === 'sand');
     if (A.variant === name || !A.floorTex[name]) return;
     A.variant = name;
     A.floorMat.map = A.floorTex[name];
@@ -74,7 +75,8 @@ function buildFloor(A) {
   A.variant = 'stone';
   const mat = new THREE.MeshToonMaterial({ map: A.floorTex.stone, gradientMap: MAT.gradient });
   A.floorDye = gfx.ground = { value: dyeId('stone') };
-  A.floorPatch = painted(A.floorDye);
+  gfx.brush.value = makeBrush();
+  { const dye = painted(A.floorDye); A.floorPatch = (shader) => { dye(shader); scarred(shader); }; }
   mat.onBeforeCompile = A.floorPatch;
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 96), mat);
   floor.rotation.x = -Math.PI / 2;
@@ -140,7 +142,13 @@ function buildWall(A) {
     const [x, z] = pol(th, R + WALL_T / 2);
     g.at([x, 0, z], [0, yawIn(th), 0], (g) => {
       const zf = WALL_T / 2; // inner face
-      g.add(wedge(wOut, h0, h1, WALL_T), { v: near ? [0.03, 0.12] : [0.04, 0.2] });
+      g.add(wedge(wOut, h0, h1, WALL_T), { v: near ? [0.05, 0.16] : [0.05, 0.24] });
+      // a course of cut stone along its foot, worn and uneven; along the near rim it is the coping, that is all you see of it
+      for (let k = 0; k < 2; k++) {
+        const q = ((i * 7 + k * 3) % 5) / 5, w = wIn / 2 - 0.07, H = near ? 0.16 + q * 0.12 : 0.62 + q * 0.34, D = near ? 0.66 + ((i + k) % 3) * 0.1 : 0.34 + ((i * 3 + k) % 4) * 0.05, Y = near ? RIM_H - 0.02 + H / 2 : H / 2, dye = (i + k) % 4 === 0 ? 'stand' : 'stone', X = (k - 0.5) * (wIn / 2);
+        g.box(w, H, D, { p: [X, Y, near ? zf - D / 2 + 0.02 : zf + D / 2 - 0.06], r: [0, 0, (q - 0.4) * 0.02], v: near ? [0.2, 0.42 + q * 0.1] : [0.16, 0.38 + q * 0.12], dye });
+        if ((i * 5 + k * 2) % 9 === 0) for (let m = 0; m < 4; m++) g.sph(0.16 - m * 0.02, 7, 5, { p: [X + (m - 1.5) * 0.24, near ? Y + H / 2 : H, (near ? zf - 0.2 : zf + 0.24) + (m % 2) * 0.12], s: [1.1, 0.7, 1], v: 0.44 + (m % 2) * 0.14, dye: i % 2 ? 'boon' : 'maw' });      // something growing in the joint
+      }
       if (near) {                                    // a clamp over the conduit here and there, never evenly
         if ((i * 5) % 7 < 2) { g.box(0.5, 0.5, 1.0, { p: [0, RIM_H + 0.05, 0], v: [0.12, 0.4], dye: 'brass' }); g.cyl(0.13, 0.13, 0.12, 8, { p: [0, RIM_H + 0.34, 0], v: 0.6, dye: 'brass' }); }
         return;

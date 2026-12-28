@@ -8,7 +8,8 @@
 // ACCENT / RAMP in config.js.
 
 import { THREE, gfx, cam, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir } from './gfx.js';
-import { Blobs, Bits, Marks, Warnings, Arcs, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN } from './sprites.js';
+import { Blobs, Bits, Marks, Warnings, Arcs, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN, SLIT, SPRAY, GUST } from './sprites.js';
+import { Strokes, initStrokes } from './strokes.js';
 import { ACCENT, RAMP } from '../config.js';
 import { G } from '../state.js';
 import { rand, TAU, clamp, clamp01 } from './util.js';
@@ -79,7 +80,7 @@ const roofFor = (f) => roofOver(f.sx, f.w * 0.65) + f.h * 0.65 + 3;
 export const FX = {
   ready: false,
   init() {
-    initSprites();
+    initSprites(); initStrokes();
     gfx.onMood.push(() => greys.clear());
     floatLayer = document.getElementById('floaters');
     flashEl = document.getElementById('flash');
@@ -129,6 +130,13 @@ export const FX = {
       Blobs.add(PUFF, 'dust', x + Math.cos(a) * 0.15, y + s * 0.35, z + Math.sin(a) * 0.15, s, rand(0.3, 0.5) * (0.85 + speed * 0.05), { vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: rand(0.2, 0.9), drag: 4.2, grow: 1.7, pull: 1 });
     }
   },
+  // ---- a burst of powder in a colour of its own, out of something that broke: it billows, hangs and settles ----
+  powder(x, y, z, r, pal, ang) {
+    for (let i = 0, n = Math.round(9 * plenty()) + 2; i < n; i++) {
+      const a = ang === undefined || i % 3 === 0 ? rand(0, TAU) : ang + rand(-0.8, 0.8), sp = r * rand(2.4, 6.5), s = r * rand(0.28, 0.6);
+      Blobs.add(PUFF, pal, x + rand(-0.3, 0.3) * r, y * rand(0.4, 1.1), z + rand(-0.3, 0.3) * r, s, rand(0.4, 0.85), { vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: rand(0.4, 2.8), drag: 4.6, rise: 0.3, grow: 1.9, spin: rand(-1, 1), pull: clearOf(s, y) });
+    }
+  },
   // ---- one cloud of smoke. o: { pal ('smoke' | 'dust' | 'white'), vx, vy, vz, grow, delay, h (its height above the ground) }
   smoke(x, y, z, size, life, o = {}) {
     Blobs.add(PUFF, o.pal ?? 'smoke', x, y, z, size, life, { vx: o.vx, vy: o.vy ?? 1, vz: o.vz, drag: o.drag ?? 1.6, rise: o.rise ?? 0.5, grow: o.grow ?? 1.9, delay: o.delay, spin: rand(-0.6, 0.6), pull: clearOf(size, o.h ?? size) });
@@ -142,6 +150,21 @@ export const FX = {
   },
   // ---- the star of a blow that lands ----
   star(x, y, z, size = 0.8, pal = 'white', o = {}) { Blobs.add(STAR, pal, x, y, z, size, o.dur ?? 0.1, { rot: rand(0, TAU), wide: o.points ?? 9, grow: o.grow ?? 1.3 }); },
+
+  // ---- the line of a cut across whatever it met, open for an instant. (dx, dy, dz): the way the edge went ----
+  cut(x, y, z, dx, dy, dz, size = 1.6, pal = 'steel', o = {}) {
+    const sx = (dx - dz) * Math.SQRT1_2, sy = dy * 0.8165 - (dx + dz) * Math.SQRT1_2 * 0.57735;
+    Blobs.add(SLIT, pal, x, y, z, size * 0.6, o.dur ?? 0.16, { rot: Math.atan2(-sx, sy), wide: o.wide ?? 0.1, grow: o.grow ?? 1.9, delay: o.delay });
+  },
+  // ---- lines flung out from the middle of a blow ----
+  spray(x, y, z, size = 1.4, pal = 'white', o = {}) { Blobs.add(SPRAY, pal, x, y, z, size, o.dur ?? 0.16, { rot: rand(0, TAU), wide: o.n ?? 13, grow: o.grow ?? 1.35, delay: o.delay }); },
+  // ---- a ring of air torn open by something going through it along (dx, dy, dz) ----
+  gust(x, y, z, dx, dy, dz, size = 0.8, pal = 'gust', o = {}) {
+    const sx = (dx - dz) * Math.SQRT1_2, sy = dy * 0.8165 - (dx + dz) * Math.SQRT1_2 * 0.57735, l = Math.hypot(sx, sy);
+    Blobs.add(GUST, pal, x, y, z, size, o.dur ?? 0.24, { rot: Math.atan2(-sx, sy), wide: o.flat ?? Math.max(0.3, Math.sqrt(Math.max(0, 1 - l * l))), grow: o.grow ?? 1.7, delay: o.delay, vx: o.vx, vy: o.vy, vz: o.vz, drag: o.drag });
+  },
+  // ---- the picture is knocked the way a blow went, and swings back ----
+  kick(ang, k = 0.2) { const s = G.settings ? G.settings.shake : 1; cam.kickX += Math.cos(ang) * k * s; cam.kickZ += Math.sin(ang) * k * s; },
 
   // ---- expanding ground rings (impacts, shockwaves). o: { y, color, opacity, w (width in metres) } ----
   ring(x, z, r0, r1, dur = 0.35, o = {}) {
@@ -434,6 +457,7 @@ export const FX = {
     }
     for (const t of teles) if (!t.done) updateTele(t, dt);
     for (let i = teles.length - 1; i >= 0; i--) if (teles[i].done) teles.splice(i, 1);
+    Strokes.update(dt);
     updateSprites(dt, cam.tx + cam.panX, cam.tz + cam.panZ, Math.max(cam.viewW, cam.viewH) * 0.6);
 
     for (const f of flares) {
@@ -458,10 +482,10 @@ export const FX = {
   },
 
   // sparks, blood and light are also drawn on this layer (execute.js cuts the picture down to it)
-  onPlate(layer) { spritesOnLayer(layer); FX.layer = layer; },
+  onPlate(layer) { spritesOnLayer(layer); Strokes.layer(layer); FX.layer = layer; },
 
   reset() {
-    clearSprites(); rings.length = scorches.length = 0;
+    clearSprites(); Strokes.clear(); rings.length = scorches.length = 0;
     for (const f of flares) { f.t = 0; f.mesh.visible = false; }
     for (const s of splats) { s.t = 0; s.mesh.visible = false; }
     for (const t of teles) t.cancel();

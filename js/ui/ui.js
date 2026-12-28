@@ -413,7 +413,7 @@ export const UI = {
       { k: 'music', label: 'Choir volume', type: 'range', min: 0, max: 1, step: 0.1 },
       { k: 'shake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.25 },
       { k: 'colour', label: 'Colour', type: 'pick', opts: ['full', ...Object.keys(PIGMENTS)], names: { full: 'Full colour', ...Object.fromEntries(Object.entries(PIGMENTS).map(([k, p]) => [k, p.name])) } },
-      { k: 'picture', label: 'Picture', type: 'pick', opts: ['pixel', 'big pixel', 'smooth'] },
+      { k: 'picture', label: 'Picture', type: 'pick', opts: ['smooth', 'pixel', 'big pixel'], names: { smooth: 'Cel shaded', pixel: 'Pixel art', 'big pixel': 'Big pixels' } },
       { k: 'bright', label: 'Brightness', type: 'range', min: 0.8, max: 1.6, step: 0.1, from: 0 },      // from: where its line begins, if not at the least it can be
       { k: 'quality', label: 'Detail', type: 'pick', opts: ['low', 'medium', 'high'] },
       { k: 'vibration', label: 'Vibration', type: 'bool' },

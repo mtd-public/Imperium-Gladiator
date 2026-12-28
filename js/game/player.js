@@ -19,6 +19,8 @@ import { AimLine } from './aim.js';
 import { Epic, shimmer } from './epic.js';
 import { victimNear, beginExecution, tickExecution } from './execute.js';
 import { Profile, CLAIM_LAURELS } from './progress.js';
+import { HANDS, paintOf, swing, mark, kickUp } from './strikes.js';
+import { Scars, PRINT, TROUGH } from '../world/scars.js';
 
 // what burns: being hurt by one of these flashes the screen warm instead of white
 const BURNS = new Set(['lava', 'fire', 'blast', 'bombard']);
@@ -122,12 +124,14 @@ export class Player {
     this.setHeld();
   }
 
+  get hand() { return this.weapon ? Object.keys(WEAPONS).find((k) => WEAPONS[k] === this.weapon.def) : 'fists'; }
   setHeld() {
     const w = this.weapon;
     this.rig.setHeld(w && w.def.model ? weaponModel(modelOf(w)) : null);
     this.root.traverse((m) => { if (m.material === MAT.toon) m.material = MAT.own; });       // Wrath turns the world, not them
     this.rig.anim.armed = !!w;
-    this.rig.anim.twoHand = !!(w && w.def.heavy);
+    this.rig.anim.twoHand = !!(w && w.def.heavy); this.rig.anim.heavy = !!(w && w.def.proj === 'bolt');
+    this.rig.paint = paintOf(this.hand, w ? w.def.range || 2.4 : 1.5, w && w.epic);
   }
 
   // ---------------------------------------------------------------- per frame
@@ -177,7 +181,7 @@ export class Player {
     if (this.jumpBuf > 0 && (this.grounded || this.airT < 0.1) && (!this.rolling || (this.rolling.slide && this.rolling.t > 0.16)) && this.vy <= 0.1) {
       if (this.rolling || (this.atk && this.atk.hit && this.atk.def.kind === 'melee')) { this.rolling = null; this.atk = null; }                    // up out of a slide, or a blow that has landed
       this.vy = PLAYER.jumpVel; this.grounded = false; this.jumpBuf = 0; this.airT = 1;
-      Audio.play('jump'); FX.dust(this.x, this.z, 4, this.y + 0.1);
+      Audio.play('jump'); FX.dust(this.x, this.z, 4, this.y + 0.1); this.rig.squash = 0.22; FX.ring(this.x, this.z, 0.2, 0.9, 0.18, { y: this.y, opacity: 0.45 });
     }
     this.grenades(dt, mv, ml);
     this.interact();
@@ -207,7 +211,11 @@ export class Player {
       if (ro.slide) {
         const k = SLIDE_SPEED * (1 - 0.72 * (ro.t / ro.dur));
         vx = ro.dx * k; vz = ro.dz * k;
-        if (this.grounded && dt > 0 && Math.random() < dt * 34) FX.dust(this.x - ro.dx * 0.5, this.z - ro.dz * 0.5, 1, this.y + 0.05, 1.4);
+        if (this.grounded && dt > 0 && Math.random() < dt * 12) FX.dust(this.x - ro.dx * 0.5, this.z - ro.dz * 0.5, 1, this.y + 0.05, 1.4);
+        if (this.grounded && dt > 0) {                             // a furrow behind them, and a bow wave on either side
+          const h = Math.atan2(ro.dz, ro.dx), far = Math.hypot(this.x - ro.mx, this.z - ro.mz);
+          if (far > 0.45) { Scars.add(TROUGH, (this.x + ro.mx) / 2, (this.z + ro.mz) / 2, h, far * 0.75, 0.42, 0.95); ro.mx = this.x; ro.mz = this.z; for (const q of [-1, 1]) kickUp(this.x + ro.dx * 0.5 - ro.dz * 0.3 * q, this.z + ro.dz * 0.5 + ro.dx * 0.3 * q, this.y, h + 1.15 * q, 1, 6, 0.17, 0.15); }
+        }
         this.tickSlide(dt);
       } else {
         const k = 1 - 0.55 * (ro.t / ro.dur);
@@ -257,7 +265,11 @@ export class Player {
     else if (this.bagAim > TAP) { A.action = 'throw'; A.u = COCKED; }
     else if (this.raiseT > 0 && ml < 0.2) { A.action = 'raise'; A.u = 1 - this.raiseT / 1.1; }          // a claimed weapon held up to the crowd
     else A.action = this.weapon && this.weapon.def.kind === 'gun' && Input.attackHeld ? 'aim' : 'idle';
-    if (this.grounded && A.moving > 0.5) { this.stepT -= dt * this.speedNow; if (this.stepT <= 0) { this.stepT = 2.1; Audio.play('step'); } }
+    if (this.grounded && A.moving > 0.5) { this.stepT -= dt * this.speedNow; if (this.stepT <= 0) {
+      this.stepT = 1.55; this.foot = -(this.foot || 1); if (this.foot > 0) Audio.play('step');
+      const h = Math.atan2(this.moveZ, this.moveX), q = 0.17 * this.foot; Scars.add(PRINT, this.x - Math.sin(h) * q, this.z + Math.cos(h) * q, h, 0.24, 0.11, 0.8);
+      if (this.speedNow > 5.5) kickUp(this.x - Math.cos(h) * 0.3, this.z - Math.sin(h) * 0.3, this.y, h + Math.PI, 1, 2, 0.11);
+    } }
     this.sync(dt);
     if (this.weapon && this.weapon.epic && dt > 0) { const h = this.handPos(); shimmer(this.weapon.epic, h.x, h.y - (R && R.slide ? 0.8 : 0), h.z, dt); }
     this.showAim(mv, ml);
@@ -276,7 +288,7 @@ export class Player {
       this.y += this.vy * dt;
       if (this.y <= gy && this.vy <= 0) {
         this.y = gy; this.grounded = true;
-        if (this.vy < -5) { Audio.play('land'); FX.dust(this.x, this.z, 5, gy + 0.1); }
+        if (this.vy < -5) { Audio.play('land'); FX.dust(this.x, this.z, 5, gy + 0.1); this.rig.squash = -0.24; const h = this.facing; for (const q of [-1, 1]) Scars.add(PRINT, this.x - Math.sin(h) * 0.2 * q, this.z + Math.cos(h) * 0.2 * q, h + 0.2 * q, 0.26, 0.13, 1); }
         this.vy = 0; this.floatLeft = 0.6; this.floatT = 0;
         if (this.plunge) this.landDive();
       }
@@ -416,7 +428,11 @@ export class Player {
       if (melee) { this.plunge = true; this.dive = { t: 0, x: this.x, z: this.z, fell: false }; a.dur = 5; this.vy = Math.max(this.vy, 1.6); this.markDive(mv, ml); }
       else this.hover();
     } else if (melee && !way && (ml > 0.2 || target)) a.lunge = M.lunge;
-    if (melee) Audio.play(way === 'above' ? 'whoosh' : M.sound);
+    if (melee) {
+      Audio.play(way === 'above' ? 'whoosh' : M.sound);
+      const E = w && w.epic, R = (M.r && M.anim !== 'chop' ? M.r : M.range) * this.mods.reach;
+      this.rig.paint = paintOf(this.hand, Math.max(R, 1.2), E); this.rig.squash = way ? 0 : -0.07;
+    }
   }
   // out of breath: the blow comes late and lands weakly, and the rhythm is lost
   winded(M) {
@@ -466,7 +482,8 @@ export class Player {
   blow(M, o = {}) {
     const way = o.way, bare = M.name === WEAPONS.fists.name, w = this.weapon, E = w && w.epic, f = o.ang ?? this.facing, c = Math.cos(f), s = Math.sin(f), x = o.x ?? this.x, z = o.z ?? this.z, y = this.y;
     const reach = this.mods.reach, big = !!(M.fin || way), base = this.worth(M, way) * (bare ? this.mods.fist : 1) * (o.k ?? 1);
-    const H = { kb: M.kb * (bare ? this.mods.fist : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip };
+    const T = this.hand, cut = o.ghost ? null : { type: T, dir: this.atk ? this.atk.variant : 1, up: M.upright || M.anim === 'xUpper', way, fin: M.fin, stab: M.anim === 'stab' || M.anim === 'xThrust', pal: E ? E.pal : T === 'fists' ? null : HANDS[T] && HANDS[T].pal };
+    const H = { cut, kb: M.kb * (bare ? this.mods.fist : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip };
     const cx = x + c * (M.ahead || 0), cz = z + s * (M.ahead || 0), R = (M.r || 0) * reach, range = M.range * reach;
     let stabbed = false;
     const worth = (e) => {
@@ -478,7 +495,8 @@ export class Player {
     if (o.ghost) { if (hits.length) Audio.play('hit'); return hits; }
     if (hits.length) {
       Audio.play(M.hit || 'hit');
-      FX.impact(M.heavy ? 1.5 : big ? 1.3 : bare ? 0.6 : 1);
+      const P = HANDS[T] || HANDS.sword;
+      FX.impact(P.stop * (big ? 1.35 : 1)); FX.kick(f, P.kick * (big ? 1.6 : 1)); this.rig.squash = 0.06;
       if (stabbed) FX.text(x, y + 2.4, z, 'BACKSTAB', 'word');
       if (M.counter) { FX.text(x, y + 3, z, 'COUNTER', 'word gold'); Crowd.cheer(0.2); G.slowmo = Math.max(G.slowmo, 0.12); this.addUlt(5); if (G.round) G.round.perf.counters = (G.round.perf.counters || 0) + 1; }
       if (big) rumble(0.5, 0.7, 110);
@@ -489,7 +507,12 @@ export class Player {
   }
   // the look of it
   showBlow(M, b) {
-    const y = this.y, dir = this.atk ? this.atk.variant : 1, tint = b.tint, opacity = b.ghost ? 0.5 : 1, heavy = M.heavy;
+    const y = this.y, dir = this.atk ? this.atk.variant : 1, tint = b.tint, opacity = b.ghost ? 0.5 : 1, heavy = M.heavy, E = this.weapon && this.weapon.epic;
+    if (!b.ghost) {
+      swing(this.hand, M, { ...b, y, dir, pal: E ? E.pal : null });
+      if (b.way === 'above' || (M.r && M.upright)) { Audio.play('heavyHit'); this.rig.squash = -0.2; }
+      return;
+    }
     if (b.way === 'above') {
       const R = b.R || 2;
       if (M.range && !M.r) FX.slash(b.x + b.c * 0.2, y + 0.2, b.z + b.s * 0.2, b.f, b.range * 1.05, 2.5, { upright: true, dur: 0.24, tint, opacity });
@@ -538,7 +561,7 @@ export class Player {
     ro = this.rolling = { t: 0, dur: SLIDE, dx: Math.cos(ang), dz: Math.sin(ang), slide: M.anim, struck: new Set(), swept: 0 };
     this.lowT = 0; this.iT = Math.max(this.iT, 0.16);
     if (M.kind === 'melee') { this.facing = ang; this.atk.dur = SLIDE; }
-    FX.dust(this.x, this.z, 5, this.y + 0.1, 3); Audio.play('slide');
+    FX.dust(this.x, this.z, 5, this.y + 0.1, 3); kickUp(this.x, this.z, this.y, ang + Math.PI, 4, 5, 0.24); Audio.play('slide'); ro.mx = this.x; ro.mz = this.z;
   }
   // a blow carried along the ground strikes everyone it passes, once
   tickSlide(dt) {
@@ -549,9 +572,7 @@ export class Player {
     if (k < 0.08 || k > 0.86) return;
     if (k >= ro.swept) {              // the stroke itself: one low cut, or a turning one
       ro.swept += M.spin ? 0.2 : 0.55;
-      const E = this.weapon && this.weapon.epic, tint = E ? E.acc.core : undefined;
-      if (M.name === WEAPONS.fists.name) FX.dust(this.x + ro.dx * 0.8, this.z + ro.dz * 0.8, 6, this.y + 0.1, 3);
-      else FX.slash(this.x, this.y + 0.38, this.z, M.spin ? this.facing : Math.atan2(ro.dz, ro.dx), M.r * this.mods.reach, M.spin ? 3.4 : 3, { dir: a.variant, dur: M.spin ? 0.2 : 0.24, tint });
+      if (M.name === WEAPONS.fists.name) { FX.dust(this.x + ro.dx * 0.8, this.z + ro.dz * 0.8, 6, this.y + 0.1, 3); FX.gust(this.x + ro.dx * 0.9, this.y + 0.4, this.z + ro.dz * 0.9, ro.dx, 0, ro.dz, 0.6, 'gust', { vx: ro.dx * 9, vz: ro.dz * 9 }); }
     }
     a.hit = true;
     const f = this.facing; this.facing = Math.atan2(ro.dz, ro.dx);
@@ -588,7 +609,7 @@ export class Player {
     if (!this.atk || this.atk.hit) this.atk = { def, t: 0, dur: def.time, hit: true, way: null, variant: this.combo++ % 2 ? -1 : 1, lunge: 0, target: null, held: 0, waits: 0 };
     this.atk.t = Math.max(this.atk.t, this.atk.dur * def.hitAt * 0.95);
     const back = Math.atan2(p.vz, p.vx);
-    FX.slash(this.x + c * 0.2, this.y + 1.15, this.z + s * 0.2, f, Math.min(1.9, def.range), 2.0, { dir: this.atk.variant });
+    FX.spray(x, y, z, 1.6, pal.id, { n: 15, dur: 0.18 }); FX.cut(x, y, z, -s, 0.6, c, 2.2, 'steel', { wide: 0.1, dur: 0.18 });
     FX.star(x, y, z, 1.25, 'white', { dur: 0.1, points: 11 }); FX.star(x, y, z, 0.8, pal.id, { dur: 0.16, points: 7 });
     FX.sparks(x, y, z, 12, Math.cos(back), Math.sin(back), pal.ramp);
     FX.flare(x, y, z, { size: 2.6, grow: 1.8, dur: 0.2, color: pal.acc.core, opacity: 0.6 });
@@ -636,7 +657,8 @@ export class Player {
     a.pitch = this.rig.anim.pitch = way === 'above' ? Math.atan2(-o.vy, o.speed) : 0;
     spawnProjectile(o);
     muzzleFlash(o.x, o.y, o.z, this.facing, o.epic ? tinted(shotLook(def.proj, 'player'), o.epic) : shotLook(def.proj, 'player'), def.proj === 'bolt' ? 7 : 4);
-    Audio.play(def.sound);
+    Audio.play(def.sound); FX.kick(this.facing + Math.PI, def.proj === 'bolt' ? 0.2 : 0.05);
+    if (def.proj === 'bolt' && !way && this.grounded) { kickUp(this.x - Math.cos(ang) * 0.4, this.z - Math.sin(ang) * 0.4, this.y, ang + Math.PI, 3, 3.2, 0.16); this.rig.squash = -0.08; }
     if (def.proj === 'bolt') {
       FX.shake(0.18); rumble(0.5, 0.3, 80);
       if (way === 'above') { if (this.floatLeft > 0) { this.floatLeft -= 0.2; this.vy = Math.max(this.vy, def.kick); } }
@@ -666,6 +688,9 @@ export class Player {
     const o = this.throwShot(s.ang, s.e, M, a.way);
     a.pitch = this.rig.anim.pitch = a.way === 'above' ? Math.atan2(-o.vy, o.speed) : 0;
     spawnProjectile(o);
+    const c = Math.cos(s.ang), n = Math.sin(s.ang);
+    if (w.def.kind !== 'gun') { for (let i = 0; i < 3; i++) FX.gust(o.x + c * (0.2 + i * 0.75), o.y + (o.vy / o.speed) * i * 0.75, o.z + n * (0.2 + i * 0.75), c, 0, n, 0.85 - i * 0.2, w.epic ? w.epic.pal : 'gust', { dur: 0.22, delay: i * 0.02, vx: c * 2, vz: n * 2 }); FX.kick(s.ang, 0.15); if (this.grounded) { kickUp(this.x, this.z, this.y, s.ang + Math.PI, 4, 3.6, 0.18); Scars.add(TROUGH, this.x + c * 0.3, this.z + n * 0.3, s.ang, 0.6, 0.2, 0.6); } }
+    this.rig.squash = 0.12;
     if (w.def.kind === 'gun') FX.text(this.x, this.y + 2.3, this.z, 'THROWN', 'dim');
     Audio.play('throw');
     this.weapon = null; this.setHeld();
@@ -958,7 +983,7 @@ export class Player {
     r.rotation.y = Math.PI / 2 - this.facing;
     // blink while invulnerable after a hit
     r.visible = !(this.alive && this.hurtT > 0 && this.iT > 0 && Math.sin(G.time * 50) > 0.3);
-    this.rig.update(dt, this.speedNow);
+    this.rig.update(dt, this.speedNow); this.rig.brush();
     const gy = Terrain.heightAt(this.x, this.z);
     this.aura.position.set(this.x, (gy > this.y - 6 ? gy : this.y) + 0.07, this.z);
     // the light of Wrath on the ground: goes out with it, whatever ended it

@@ -65,7 +65,7 @@ const mono = !!chosen.colour && chosen.colour !== 'full';
 document.documentElement.classList.toggle('mono', mono);
 function paint() {
   if (!gate.isConnected) return;
-  const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3), smooth = chosen.picture === 'smooth';
+  const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3), smooth = !(chosen.look === 2 && /pixel/.test(chosen.picture));      // as in state.js
   if (!w || !h) return;                                                      // not on show yet: it is painted when it is given a size
   const cell = Math.max(2, Math.round((h * dpr) / Math.max(15, (13 * h) / w) / (chosen.picture === 'big pixel' ? 18 : 30) - 0.1));       // as in core/pixels.js
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / 10;      // 1 in a small window; the display grows with a large one (css/style.css)

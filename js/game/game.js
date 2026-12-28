@@ -13,6 +13,8 @@ import { buildSpace } from '../world/space.js';
 import { Crowd } from '../world/crowd.js';
 import { Terrain } from '../world/terrain.js';
 import { Shade } from '../world/shade.js';
+import { Scars } from '../world/scars.js';
+import { Props } from '../world/props.js';
 import { Player } from './player.js';
 import { updateEnemies, clearEnemies } from './enemy.js';
 import './gladiators.js';
@@ -45,7 +47,7 @@ export const Game = {
     G.space = buildSpace();
     FX.init(); Plate.init();
     Crowd.init(G.arena);
-    Terrain.init(); Shade.init(); AimLine.init();
+    Terrain.init(); Shade.init(); Scars.init(); Props.init(); AimLine.init();
     G.player = new Player();
     G.player.root.visible = false;
     UI.init();
@@ -142,7 +144,7 @@ export const Game = {
     const m = G.player.mount;                               // a ridden beast is in no list: it goes with its rider
     if (m) { G.player.mount = null; m.dispose(); }
     clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
-    Terrain.clear();
+    Terrain.clear(); Scars.clear(); Props.clear();
     if (Terrain.mode === 'void' || G.arena.floorTarget !== 0) Terrain.dropFloor(false);
     FX.reset(); Plate.clear(); G.player.exec = null;
     G.hitstop = 0; G.slowmo = 0;
@@ -159,6 +161,7 @@ export const Game = {
     const rd = makeRound(def);
     G.round = rd;
     p.place(rd.start[0], rd.start[1]);
+    if (rd.dressed) Props.dress((run.seed ^ (i * 7919)) >>> 0, [[rd.start[0], rd.start[1], 4.5]], rd.dressed);
     p.root.visible = true;
     this.cut = true;
     this.setState('intro');
@@ -351,9 +354,10 @@ export const Game = {
       }
       Pickups.update(dt);
       Terrain.update(dt);
+      Props.update(dt);
       AimLine.update(dt);
     }
-    FX.update(dt, realDt); Plate.update(realDt); Shade.update();
+    FX.update(dt, realDt); Plate.update(realDt); Shade.update(); Scars.update(dt);
     G.arena.update(dt || (G.paused ? 0 : realDt), realDt);
     this.camera(realDt);
     Crowd.update(G.paused ? 0 : realDt);           // after the camera: only those in the picture are drawn

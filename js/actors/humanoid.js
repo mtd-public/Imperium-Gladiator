@@ -7,6 +7,7 @@
 // Limb joints: negative X rotation swings a limb forward.
 // Held weapons sit in the grip with their business end along +Z.
 
+import { Strokes } from '../core/strokes.js';
 import { THREE, Geo } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { damp, clamp01, smooth, lerp } from '../core/util.js';
@@ -654,6 +655,9 @@ export function makeHumanoid(lookName, scale = 1) {
     // animation inputs, set by the owner each frame
     anim: { action: 'idle', u: 0, variant: 0, moving: 0, look: 0, kick: 1, phase: 0, armed: false, shield: false, twoHand: false, carry: 'blade', t: Math.random() * 10, snap: false, lookY: 0, speed: 0, pitch: 0.2 },
     held: null, shieldMesh: null,
+    // What its weapon paints in the air: { pal, rag, twin, to (metres from the hand), life }, or null for nothing (core/strokes.js).
+    paint: null, stroke: null,
+    squash: 0,                 // below zero pressed flat, above it drawn out: a push that springs back by itself
     setHeld(m) {
       if (rig.held) hand.remove(rig.held);
       rig.held = m;
@@ -670,10 +674,13 @@ export function makeHumanoid(lookName, scale = 1) {
       a.t += dt; a.speed = moveSpeed;
       a.phase += dt * (4.5 + moveSpeed * 1.25) * (a.moving > 0.05 ? 1 : 0);
       computePose(a, tgt, M);
-      const snap = a.snap, k = snap ? 1000 : 26;
+      const snap = a.snap, busy = STROKE[a.action], k = snap ? 1000 : busy ? 62 : 26;          // a blow is quick: the limbs do not swim after it
       for (const key of POSE_KEYS) cur[key] = key === 'tumX' ? tgt[key] : damp(cur[key], tgt[key], k, dt);
       a.snap = false;
       const c = cur, breath = Math.sin(a.t * 1.9) * 0.014;
+      const Q = rig.squash; rig.squash = damp(Q, 0, 13, dt); sc.scale.set(scale * (1 - Q * 0.45), scale * (1 + Q), scale * (1 - Q * 0.45));
+      const cutting = !!busy && a.u >= busy[0] && a.u <= busy[1];
+      if (rig.held) { const L = busy ? 1 + (busy[2] || 0) * Math.sin(clamp01((a.u - busy[0]) / (busy[1] - busy[0])) * PI) : 1; rig.held.scale.set(1, 1, L); }      // the smear: a blade at full speed is longer than it is
       J.pelvis.position.y = c.hy;
       J.pelvis.rotation.set(c.pelX, c.pelY, c.pelZ);
       tumble.rotation.x = c.tumX; tumble.position.y = M.hip + c.tumY;
@@ -704,6 +711,12 @@ export function makeHumanoid(lookName, scale = 1) {
         }
       }
     },
+    // Once the figure stands where it stands: let the blade paint while it is cutting.
+    brush() {
+      const a = rig.anim, W = STROKE[a.action], P = rig.paint, on = P && W && a.u >= W[0] && a.u <= W[1] && (rig.held || W[3]);
+      if (on && !rig.stroke) rig.stroke = Strokes.start(hand, W[3] ? { ...P, from: -0.1, to: 0.5 } : P);
+      else if (!on && rig.stroke) { rig.stroke.end(); rig.stroke = null; }
+    },
     // world position of the weapon hand (for muzzle flashes, thrown items)
     handPos(out) { return hand.getWorldPosition(out); },
   };
@@ -712,6 +725,13 @@ export function makeHumanoid(lookName, scale = 1) {
 
 // windup fraction of each attack animation: owners map their telegraph onto [0, W]
 export const WINDUP = { slash: 0.28, chop: 0.4, stab: 0.3, punch: 0.25, throw: 0.45, slam: 0.5, kick: 0.3 };
+// While the edge is moving: from and to (shares of the whole animation), how much longer the weapon is drawn at full speed,
+// and whether a bare hand paints too.
+const STROKE = {
+  slash: [0.27, 0.6, 0.3], chop: [0.38, 0.64, 0.3], slam: [0.4, 0.64, 0.25], stab: [0.24, 0.46, 0.35], punch: [2, 2, 0], xChop: [0.31, 0.5, 0.35], xThrust: [0.32, 0.46, 0.4], xUpper: [0.32, 0.5, 0, true],
+  dCut: [0.38, 0.72, 0.3], dChop: [0.38, 0.72, 0.3], dStab: [0.4, 0.7, 0.4], dFists: [0.4, 0.7, 0, true], slideCut: [0.08, 0.66, 0.2], slideReap: [0.04, 0.9, 0.15], throw: [2, 2, 0], shoot: [2, 2, 0], airShot: [2, 2, 0],
+};
+const out3 = (x) => 1 - (1 - x) ** 3, out5 = (x) => 1 - (1 - x) ** 5;      // off like a shot, then easing
 const seg = (u, a, b) => clamp01((u - a) / (b - a));
 // turn the wrist so that what is held points at world pitch A: 0 level ahead, +PI/2 straight down, -PI/2 straight up
 const point = (P, A) => { P.rWr = A - P.lean - P.rSx + P.rEl; };
@@ -761,61 +781,71 @@ function computePose(a, P, M) {
   const u = a.u, dir = a.variant < 0 ? -1 : 1;
   switch (a.action) {
     case 'slash': {
-      const w = smooth(seg(u, 0, 0.28)), st = smooth(seg(u, 0.28, 0.58)), rec = smooth(seg(u, 0.72, 1));
-      let yaw = lerp(-0.3, -1.55, w); yaw = lerp(yaw, 1.3, st); yaw = lerp(yaw, 0.2, rec);
-      P.rSx = -1.45; P.rSy = yaw * dir; P.rEl = lerp(0.9, 0.15, w); P.rWr = 1.3;
-      P.twist = yaw * 0.55 * dir; P.lean = 0.12 + st * 0.14; P.pelY = yaw * 0.2 * dir;
-      P.lSx = 0.3; P.lEl = 0.8;
-      if (a.twoHand) { P.lSx = -1.3; P.lSy = yaw * dir - 0.5; P.lEl = 0.6; }
-      // the leading foot steps into the cut
-      const step = st * (1 - rec);
-      P.lHip -= 0.3 * step; P.lKnee += 0.35 * step; P.rHip += 0.25 * step; P.hy -= 0.05 * step;
+      // wound up from the hips; loosed in a sixth of a second; carried on past the mark by its own weight; gathered in again.
+      // The forehand comes down from the shoulder, the backhand climbs from the knee.
+      const w = out3(seg(u, 0, 0.27)), st = out3(seg(u, 0.27, 0.52)), on = smooth(seg(u, 0.5, 0.74)), rec = smooth(seg(u, 0.74, 1)), step = st * (1 - rec);
+      let yaw = lerp(-0.3, -1.85, w); yaw = lerp(yaw, 1.3, st) + 0.22 * on; yaw = lerp(yaw, 0.2, rec);
+      const high = dir > 0 ? lerp(-2.05, -1.15, st) : lerp(-1.0, -1.85, st);
+      P.rSx = lerp(high, -1.1, rec); P.rSy = yaw * dir; P.rEl = lerp(lerp(0.9, 0.55, w), 0.06, st) + 0.6 * rec;
+      P.twist = yaw * 0.52 * dir; P.pelY = yaw * 0.3 * dir; P.lean = lerp(-0.06 * w, 0.34, st) * (1 - 0.6 * rec); P.tilt = dir * lerp(0.2 * w, -0.24, st) * (1 - rec);
+      point(P, lerp(lerp(-0.5 * dir, 0.18 * dir, st), 0.1, rec));
+      P.lSx = lerp(-0.7 * w, 0.75, st) * (1 - 0.5 * rec); P.lEl = lerp(0.9, 0.35, st); P.lSz = 0.2 + 0.5 * step; P.lSy = 0;
+      if (a.twoHand) { P.lSx = P.rSx + 0.1; P.lSy = yaw * dir - 0.6; P.lEl = 0.5; P.lSz = 0.1; }
+      if (a.shield) { P.lSx = -0.35; P.lEl = 1.1; P.lSz = 0.35; }
+      // the weight goes back on the rear leg, then all of it onto the leading one, thrown out into the cut
+      P.hy -= 0.08 * w * (1 - st) + 0.15 * step; P.rKnee += 0.4 * w * (1 - st) + 0.12 * step; P.lKnee += 0.2 * w * (1 - st) + 0.62 * step;
+      P.lHip -= 0.15 * w * (1 - st) + 0.66 * step; P.rHip += 0.5 * step; P.rAnk += 0.5 * step; P.headY = -P.twist * 0.25;
       break;
     }
     case 'chop': case 'slam': {
-      const w = smooth(seg(u, 0, 0.4)), st = smooth(seg(u, 0.4, 0.58)), rec = smooth(seg(u, 0.8, 1));
-      let sx = lerp(-0.6, -3.0, w); sx = lerp(sx, -0.5, st); sx = lerp(sx, -0.55, rec);
-      P.rSx = sx; P.rEl = lerp(0.9, 0.3, w) * (1 - st) + 0.08; P.rWr = 0.95; P.rSy = 0.15;
-      P.lean = lerp(0, -0.28, w); P.lean = lerp(P.lean, 0.55, st); P.lean = lerp(P.lean, 0.1, rec);
-      if (a.twoHand || a.action === 'slam') { P.lSx = sx; P.lEl = P.rEl; P.lSy = -0.35; P.rSy = 0.35; }
-      P.hy -= st * 0.14 * (1 - rec);
-      P.rKnee += st * 0.45 * (1 - rec); P.lKnee += st * 0.45 * (1 - rec); P.rHip -= st * 0.3 * (1 - rec); P.lHip -= st * 0.3 * (1 - rec);
-      P.headX = lerp(-0.25 * w, 0.2, st);
+      // swung up and back with the whole spine, off the toes, off the ground; then driven down through the knees
+      const w = out3(seg(u, 0, 0.4)), st = out3(seg(u, 0.4, 0.53)), rec = smooth(seg(u, 0.8, 1)), in_ = st * (1 - rec), up = w * (1 - st);
+      let sx = lerp(-0.6, -3.15, w); sx = lerp(sx, -0.78, st); sx = lerp(sx, -0.55, rec);
+      P.rSx = sx; P.rEl = lerp(lerp(0.9, 0.75, w), 0.05, st) + 0.5 * rec; P.rSy = 0.15;
+      P.lean = lerp(lerp(lerp(0, -0.46, w), 0.8, st), 0.1, rec); P.twist = lerp(-0.35 * w, 0.2, st) * (1 - rec); P.pelY = 0; P.pelZ = 0;
+      if (a.twoHand || a.action === 'slam') { P.lSx = sx; P.lEl = P.rEl; P.lSy = -0.38; P.rSy = 0.33; } else { P.lSx = lerp(-1.6 * w, 0.8, st) * (1 - rec); P.lSz = 0.2 + 0.4 * in_; P.lEl = 0.4; }
+      point(P, lerp(lerp(lerp(-1.1, -2.6, w), 0.62, st), 0.4, rec));
+      P.tumY = 0.16 * Math.sin(clamp01(seg(u, 0.22, 0.47)) * PI);
+      P.hy -= in_ * 0.3; P.rKnee += in_ * 0.95 + up * 0.5; P.lKnee += in_ * 1.0 + up * 0.15; P.rHip += -in_ * 0.35 + up * 0.35; P.lHip -= in_ * 0.95 + up * 0.35; P.rAnk += 0.5 * up + 0.35 * in_; P.lAnk += 0.35 * up;
+      P.headX = lerp(-0.3 * w, 0.15, st);
       break;
     }
     case 'stab': case 'punch': {
       const left = a.action === 'punch' && a.variant === 1;
-      const w = smooth(seg(u, 0, 0.26)), st = smooth(seg(u, 0.26, 0.48)), rec = smooth(seg(u, 0.62, 1));
-      let sx = lerp(-0.5, -0.75, w); sx = lerp(sx, -1.52, st); sx = lerp(sx, -0.6, rec);
-      let el = lerp(1.2, 2.0, w); el = lerp(el, 0.05, st); el = lerp(el, 1.2, rec);
-      const tw = lerp(0, -0.45, w) + st * 0.95 - rec * 0.5;
-      if (left) { P.lSx = sx; P.lEl = el; P.lSy = 0; P.twist = -tw; P.rSx = -0.6; P.rEl = 1.6; P.pelY = -tw * 0.35; }
-      else { P.rSx = sx; P.rEl = el; P.rSy = 0; P.twist = tw; P.pelY = tw * 0.35; P.rWr = a.action === 'stab' ? 1.45 : 0.3; if (!a.shield) { P.lSx = -0.6; P.lEl = 1.6; } }
-      P.lean = 0.14 + st * 0.22;
-      const step = st * (1 - rec);
-      P.lHip -= 0.28 * step; P.lKnee += 0.3 * step; P.rHip += 0.2 * step; P.hy -= 0.04 * step;
+      const w = out3(seg(u, 0, 0.26)), st = out5(seg(u, 0.26, 0.42)), rec = smooth(seg(u, 0.6, 1)), step = st * (1 - rec), stab = a.action === 'stab';
+      let sx = lerp(-0.5, stab ? 0.25 : -0.55, w); sx = lerp(sx, -1.68, st); sx = lerp(sx, -0.6, rec);
+      let el = lerp(1.2, stab ? 1.9 : 2.25, w); el = lerp(el, 0.0, st); el = lerp(el, 1.2, rec);
+      const tw = (lerp(lerp(0, -0.85, w), 0.8, st)) * (1 - rec);
+      if (left) { P.lSx = sx; P.lEl = el; P.lSy = tw * 0.75; P.twist = -tw; P.rSx = -0.7; P.rEl = 2.0; P.rSy = 0.3; P.pelY = -tw * 0.45; }
+      else { P.rSx = sx; P.rEl = el; P.rSy = -tw * 0.75; P.twist = tw; P.pelY = tw * 0.45; if (stab) point(P, lerp(0.35 * w, 0.06, st)); else P.rWr = 0.1; if (!a.shield) { P.lSx = lerp(-0.7, stab ? 0.6 : -0.7, step); P.lEl = lerp(2.0, stab ? 0.5 : 2.0, step); P.lSy = -0.3 * (1 - step); P.lSz = 0.15 + (stab ? 0.4 : 0) * step; } }
+      P.lean = lerp(0.1 + 0.06 * w, 0.44, step); P.tilt = (left ? 1 : -1) * 0.12 * step;
+      // all of it behind the arm: a long step in, the back leg stretched to the toes
+      P.lHip -= 0.72 * step; P.lKnee += 0.6 * step; P.rHip += 0.6 * step; P.rKnee += 0.35 * w * (1 - st); P.rAnk += 0.6 * step; P.hy -= 0.05 * w * (1 - st) + 0.15 * step;
       break;
     }
     case 'throw': {
-      const w = smooth(seg(u, 0, 0.45)), st = smooth(seg(u, 0.45, 0.62)), rec = smooth(seg(u, 0.75, 1));
+      const w = smooth(seg(u, 0, 0.45)), st = out3(seg(u, 0.45, 0.6)), rec = smooth(seg(u, 0.78, 1));
       let sx = lerp(-0.6, -2.75, w); sx = lerp(sx, -1.0, st); sx = lerp(sx, -0.3, rec);
       P.rSx = sx; P.rEl = lerp(lerp(0.8, 1.5, w), 0.1, st); P.rWr = 1.35;
-      P.twist = lerp(0, -0.6, w) + st * 1.1 - rec * 0.5; P.lean = lerp(0, -0.22, w) + st * 0.55 - rec * 0.3;
+      P.twist = lerp(lerp(lerp(0, -0.95, w), 0.75, st), 0, rec); P.lean = lerp(lerp(lerp(0, -0.36, w), 0.62, st), 0.05, rec);
       P.pelY = P.twist * 0.3;
       P.lSx = lerp(-0.4, -1.3, w) * (1 - st); P.lEl = 0.4; P.lSy = 0;
       if (a.carry === 'pole') {        // a spear is drawn back over the shoulder with its point on the mark all the way
         P.rSx = lerp(lerp(lerp(-0.6, -2.4, w), -1.0, st), -0.3, rec); P.rEl = lerp(lerp(0.8, 1.35, w), 0.1, st);
         P.rSy = -P.twist; P.rWr = lerp(-0.1, 0.06, st) - P.lean - P.rSx + P.rEl;
       }
-      const step = st * (1 - rec);
-      P.lHip -= 0.35 * step; P.lKnee += 0.3 * step; P.rHip += 0.3 * step; P.hy -= 0.05 * step;
+      // the front leg comes up as the arm goes back, and the throw is a stride
+      const step = st * (1 - rec), up = w * (1 - st);
+      P.lHip -= 0.75 * step + 0.65 * up; P.lKnee += 0.6 * step + 0.7 * up; P.rHip += 0.6 * step - 0.1 * up; P.rKnee += 0.35 * up; P.rAnk += 0.6 * step; P.hy -= 0.13 * step + 0.04 * up;
       break;
     }
     case 'shoot': case 'aim': {
-      const kick = a.action === 'shoot' ? (1 - clamp01(u * 2.5)) * 0.35 : 0;
-      P.rSx = -1.5 - kick; P.rSy = 0.12; P.rEl = 0.06; P.rWr = PI / 2 + kick;
-      P.lSx = -1.25; P.lSy = -0.55; P.lEl = 0.75;
-      P.lean = 0.08 - kick * 0.3; P.twist *= 0.3; P.headY = 0;
+      // side on, one leg back to take it; the kick runs up the arm into the shoulder and rocks the whole body
+      const k0 = a.action === 'shoot' ? (1 - clamp01(u * 2.2)) ** 2 : 0, big = a.heavy ? 1.7 : 1, kick = k0 * 0.42 * big;
+      P.rSx = -1.5 - kick; P.rSy = 0.3; P.rEl = 0.04 + k0 * 0.5 * big; P.rWr = PI / 2 + kick - k0 * 0.2;
+      P.lSx = a.heavy ? -1.25 : 0.25; P.lSy = a.heavy ? -0.45 : 0; P.lEl = a.heavy ? 0.7 : 0.5; P.lSz = a.heavy ? 0.1 : 0.45;
+      P.lean = 0.1 - kick * 0.65; P.twist = -0.3 - kick * 0.35; P.pelY = -0.15; P.headY = 0.12; P.headX = -0.04;
+      P.lHip -= 0.3; P.lKnee += 0.35; P.rHip += 0.3 + kick * 0.2; P.rKnee += 0.1; P.hy -= 0.07 + 0.05 * k0;
       break;
     }
     case 'block':
@@ -1034,7 +1064,7 @@ function computePose(a, P, M) {
       P.rSx = lerp(lerp(lerp(-0.7, -3.05, w), -1.0, st), -0.6, out); P.rEl = lerp(lerp(1.1, 0.75, w), 0.08, st); P.rSy = 0.3; P.lSx = P.rSx + 0.05; P.lEl = P.rEl; P.lSy = -0.42;
       P.lean = lerp(lerp(lerp(0, -0.34, w), 0.78, st), 0.12, out); P.twist = 0; P.pelY = 0; P.pelZ = 0;
       point(P, lerp(lerp(lerp(-1.2, -2.3, w), a.pitch + 0.35, st), 0.6, out));
-      P.hy = lerp(0.02 * w, -0.3, in_); P.headX = lerp(-0.3 * w, 0.1, st);
+      P.hy = lerp(0.02 * w, -0.3, in_); P.headX = lerp(-0.3 * w, 0.1, st); P.tumY = 0.3 * Math.sin(clamp01(seg(u, 0.12, 0.39)) * PI);          // off the ground with it
       P.lHip = lerp(-0.45 * w, -0.95, in_); P.lKnee = lerp(0.3, 1.1, in_); P.rHip = lerp(0.15 * w, 0.25, in_); P.rKnee = lerp(0.2, 0.85, in_); P.rAnk = 0.45 * in_ + 0.25 * w * (1 - st);
       break;
     }

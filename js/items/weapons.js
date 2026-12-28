@@ -15,26 +15,26 @@ import { ACCENT } from '../config.js';
 
 export const WEAPONS = {
   fists: {
-    name: 'Fists', kind: 'melee', anim: 'punch', dmg: 10, range: 1.45, arc: 1.8, time: 0.25, hitAt: 0.4, kb: 3.5, lunge: 2.8, stam: 5, sound: 'punch', hit: 'hit',
+    name: 'Fists', kind: 'melee', anim: 'punch', dmg: 10, range: 1.45, arc: 1.8, time: 0.25, hitAt: 0.34, kb: 3.5, lunge: 2.8, stam: 5, sound: 'punch', hit: 'hit',
     chain: [{ v: 1 }, { v: -1 }, { v: 1 }, { anim: 'xUpper', mul: 2.4, time: 0.46, hitAt: 0.41, kb: 11, lunge: 4.6, stun: 0.6, stam: 10, rest: 0.2, fin: true }],
     air: { anim: 'dFists', mul: 2.4, r: 2.3, stun: 0.8, kb: 9, stam: 10 },
     slide: { anim: 'slideKick', mul: 1.8, r: 1.35, stun: 0.9, kb: 11, stam: 6 },
   },
   sword: {
-    name: 'Gladius', kind: 'melee', anim: 'slash', dmg: 21, range: 2.3, arc: 2.3, time: 0.34, hitAt: 0.42, kb: 5.5, lunge: 3.4, dur: 40, parry: 0.22, stam: 9, sound: 'swing', hit: 'hit', model: 'sword',
+    name: 'Gladius', kind: 'melee', anim: 'slash', dmg: 21, range: 2.3, arc: 2.3, time: 0.34, hitAt: 0.35, kb: 5.5, lunge: 3.4, dur: 40, parry: 0.22, stam: 9, sound: 'swing', hit: 'hit', model: 'sword',
     chain: [{ v: 1 }, { v: -1 }, { anim: 'xChop', mul: 2, time: 0.54, hitAt: 0.4, range: 2.7, arc: 1.5, kb: 10, lunge: 5, stun: 0.4, stam: 15, rest: 0.2, fin: true, upright: true }],
     air: { anim: 'dCut', mul: 1.9, range: 3, arc: 2.6, stun: 0.45, kb: 9, stam: 14 },
     slide: { anim: 'slideCut', mul: 1.25, r: 2.05, stun: 0.45, kb: 4, stam: 8 },
   },
   dagger: {
-    name: 'Dagger', kind: 'melee', anim: 'stab', dmg: 13, range: 1.75, arc: 1.3, time: 0.19, hitAt: 0.4, kb: 2, lunge: 3.8, dur: 56, backstab: 2.2, parry: 0.19, stam: 5, sound: 'swing', hit: 'hit', model: 'dagger',
+    name: 'Dagger', kind: 'melee', anim: 'stab', dmg: 13, range: 1.75, arc: 1.3, time: 0.19, hitAt: 0.35, kb: 2, lunge: 3.8, dur: 56, backstab: 2.2, parry: 0.19, stam: 5, sound: 'swing', hit: 'hit', model: 'dagger',
     chain: [{ v: 1 }, { anim: 'slash', arc: 1.9, v: -1 }, { v: 1 }, { anim: 'xThrust', mul: 2.6, time: 0.4, hitAt: 0.38, range: 2.4, arc: 0.9, kb: 5, lunge: 8.5, stun: 0.25, stam: 11, rest: 0.16, fin: true }],
     air: { anim: 'dStab', mul: 3.4, r: 1.5, one: true, stun: 0.5, kb: 3, stam: 10 },
     slide: { anim: 'slideCut', mul: 1.9, r: 1.45, stun: 0.2, kb: 1, stam: 6 },
   },
   axe: {
-    name: 'War Axe', kind: 'melee', anim: 'slash', dmg: 38, range: 2.6, arc: 2.9, time: 0.58, hitAt: 0.42, kb: 11, lunge: 2.2, dur: 28, heavy: true, stam: 17, sound: 'heavySwing', hit: 'heavyHit', model: 'axe',
-    chain: [{ v: 1 }, { v: -1 }, { anim: 'chop', mul: 1.7, time: 0.76, hitAt: 0.5, r: 2.1, ahead: 1.7, kb: 15, lunge: 3, stun: 0.8, stam: 26, rest: 0.34, fin: true, upright: true }],
+    name: 'War Axe', kind: 'melee', anim: 'slash', dmg: 38, range: 2.6, arc: 2.9, time: 0.58, hitAt: 0.35, kb: 11, lunge: 2.2, dur: 28, heavy: true, stam: 17, sound: 'heavySwing', hit: 'heavyHit', model: 'axe',
+    chain: [{ v: 1 }, { v: -1 }, { anim: 'chop', mul: 1.7, time: 0.76, hitAt: 0.47, r: 2.1, ahead: 1.7, kb: 15, lunge: 3, stun: 0.8, stam: 26, rest: 0.34, fin: true, upright: true }],
     air: { anim: 'dChop', mul: 1.6, r: 3.2, stun: 0.9, kb: 14, stam: 24 },
     slide: { anim: 'slideReap', mul: 1.05, r: 2.8, stun: 0.6, kb: 12, stam: 15, spin: true },
   },

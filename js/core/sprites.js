@@ -47,20 +47,24 @@ const PALS = {
   smoke: [0x0c0c0e, 0x25252a, 0x47474f, 0x787882],
   dust: [0x4a4a4f, 0x77777d, 0xa0a0a6, 0xc8c8ce],
   white: [0x9b9ba0, 0xe4e4e8, 0xffffff, 0xffffff],
+  // what a blade paints into the air: sword and dagger, axe, fist and shaft, and those of the enemy
+  steel: [0x1f6f8c, 0x7fd8dc, 0xf4fff6, 0xffffff], grit: [0x8c3f22, 0xeb9c4e, 0xfff0c8, 0xffffff], gust: [0xa8814e, 0xecd09a, 0xfff8e2, 0xffffff], ire: [0x5a0a2a, 0xd62a4c, 0xff9c84, 0xfff2dc],
+  chalk: [0x5a5a60, 0x8c8c92, 0xb8b8be, 0xdcdce0], spice: [0x8a3a1e, 0xd8692a, 0xf6a23c, 0xffd884], coral: [0x5c2a52, 0xb0506a, 0xe88a78, 0xffc8a4],
 };
 // In colour, what is only smoke, dust or steel takes its tones from the dyes of palette.js, and so from the mood of the round.
-const DYED = { smoke: ['smoke', 0.07, 0.2, 0.34, 0.52], dust: ['sand', 0.34, 0.5, 0.64, 0.8], white: ['bone', 0.62, 0.86, 1, 1] };      // dust: of whatever is underfoot (gfx.ground)
-const PAL = {};
+const DYED = { smoke: ['smoke', 0.07, 0.2, 0.34, 0.52], dust: ['sand', 0.34, 0.5, 0.64, 0.8], white: ['bone', 0.62, 0.86, 1, 1], chalk: ['stone', 0.36, 0.52, 0.68, 0.86] };      // dust: of whatever is underfoot (gfx.ground)
+const GREY = new Set(['steel', 'grit', 'gust', 'ire', 'spice', 'coral']);         // in black and white these are only light and dark
+export const PAL = {};
 Object.keys(PALS).forEach((k, i) => { PAL[k] = i; });
 
-const U = {       // uniforms, shared by reference
+export const U = {       // uniforms, shared by reference
   uNoise: { value: null }, uTime: { value: 0 }, uDim: { value: 1 }, uInvDepth: { value: 1 }, uSoft: { value: 1 }, uGrain: { value: 0 },
   uPal: { value: [] },
   uOwn: { value: 1 }, uInk: { value: new THREE.Color(0, 0, 0) }, uSoot: { value: new THREE.Color(0, 0, 0) }, uWarn: { value: new THREE.Color(1, 1, 1) }, uHatch: { value: new THREE.Color(1, 1, 1) }, uCrust: { value: [new THREE.Color(), new THREE.Color()] }, uFog: { value: [new THREE.Color(0.3, 0.3, 0.3), new THREE.Color(0.62, 0.62, 0.62)] },
 };
 function mixPalettes() {
   Object.entries(PALS).forEach(([name, hexes], i) => hexes.forEach((hex, k) => {
-    const d = DYED[name], c = (d && dyeAt(name === 'dust' && gfx.ground ? gfx.ground.value : d[0], d[k + 1])) || tint(hex);
+    const d = DYED[name], c = (d && dyeAt(name === 'dust' && gfx.ground ? gfx.ground.value : d[0], d[k + 1])) || tint(!gfx.colour.value && GREY.has(name) ? [0x4a4a4f, 0xb4b4b8, 0xffffff, 0xffffff][k] : hex);
     U.uPal.value[i * 4 + k].set(c.r, c.g, c.b);
   }));
   const on = gfx.colour.value;
@@ -69,7 +73,7 @@ function mixPalettes() {
   if (on) { dyeAt('smoke', 0.03, U.uInk.value); U.uSoot.value.set(0x190e30); dyeAt('bone', 1, U.uWarn.value); dyeAt('haunt', 0.34, U.uFog.value[0]); dyeAt('haunt', 0.7, U.uFog.value[1]); }
   else { U.uInk.value.setRGB(0, 0, 0); U.uSoot.value.setRGB(0, 0, 0); U.uWarn.value.setRGB(1, 1, 1); U.uFog.value[0].setRGB(0.3, 0.3, 0.3); U.uFog.value[1].setRGB(0.62, 0.62, 0.62); }
 }
-const HEAD = /* glsl */`
+export const HEAD = /* glsl */`
 uniform sampler2D uNoise; uniform float uTime, uDim, uInvDepth, uSoft, uGrain, uOwn; uniform vec3 uInk, uSoot, uWarn, uHatch, uCrust[2], uFog[2], uPal[${Object.keys(PALS).length * 4}];
 float ramp(float edge, float v) { return clamp((v - edge) / max(fwidth(v) * uSoft, 1e-4) + 0.5, 0.0, 1.0); }      // a hard edge, one pixel soft (or not at all: see pixels.js)
 float bayer(vec2 p) {             // 0..1 in sixteen steps
@@ -110,7 +114,7 @@ const OPAQUE = { alphaToCoverage: true }, OVERLAY = { transparent: true, depthWr
 const move = (cols, i, n) => { for (const c of cols) c[n] = c[i]; };
 
 // ---------------------------------------------------------------- Blobs
-export const TONGUE = 0, BILLOW = 1, PUFF = 2, STAR = 3, TAIL = 4, BEAM = 5;
+export const TONGUE = 0, BILLOW = 1, PUFF = 2, STAR = 3, TAIL = 4, BEAM = 5, SLIT = 6, SPRAY = 7, GUST = 8;
 const MAXB = 1000, ONCE = 160;
 const F = () => new Float32Array(MAXB);
 const B = {
@@ -128,8 +132,8 @@ attribute vec4 aExt;              // cos and sin of its roll on the screen, widt
 varying vec2 vP; flat varying vec4 vDat; flat varying vec2 vSz;
 void main() {
   vP = position.xy; vDat = aDat; vSz = vec2(aPos.w, aExt.z);
-  bool rooted = aDat.z < 0.5 || aDat.z > 3.5;            // tongues, tails and beams grow from a root, the rest is centred
-  vec2 p = rooted ? vec2(position.x * 0.5 * aExt.z, position.y * 0.53 + 0.47) : position.xy;
+  float K = aDat.z; bool rooted = K < 0.5 || (K > 3.5 && K < 5.5);            // tongues, tails and beams grow from a root, the rest is centred
+  vec2 p = rooted ? vec2(position.x * 0.5 * aExt.z, position.y * 0.53 + 0.47) : K > 5.5 && K < 6.5 ? vec2(position.x * aExt.z, position.y) : K > 7.5 ? vec2(position.x, position.y * aExt.z) : position.xy;
   p *= aPos.w;
   vec4 mv = viewMatrix * vec4(aPos.xyz, 1.0);
   mv.xy += vec2(p.x * aExt.x - p.y * aExt.y, p.x * aExt.y + p.y * aExt.x);
@@ -188,6 +192,22 @@ void main() {
     float heat = 1.35 - r * 1.35 / max(len, 0.4) - k * 0.35;
     col = bands(pl, heat, 0.1, 0.4, 0.75);
     push = 0.6 + heat * 0.3;
+  } else if (kind > 7.5) {        // ---- a ring of air torn open by something that went through it
+    float r = length(p), a = atan(p.y, p.x), n = texture2D(uNoise, vec2(a * 0.24 + seed, k * 0.2 + seed)).r;
+    float R = 0.62 + 0.3 * k, w = 0.2 * pow(1.0 - k, 1.5) + 0.01;
+    f = min(w - abs(r - R - (n - 0.45) * 0.12), (n - 0.3 - k * 0.45) * 0.5 + 0.1);
+    rim *= 0.8 * (1.0 - k); if (f < 0.006) discard; col = bands(pl, 0.95 - k * 0.8 + (r - R) * 1.5, 0.2, 0.45, 0.75); push = 0.2;
+  } else if (kind > 6.5) {        // ---- lines flung out from a blow
+    float r = length(p), c = (atan(p.y, p.x) / 6.28318 + 0.5) * vSz.y, id = floor(c), h = hash(id + seed * 5.0), g = hash(id * 2.3 + seed);
+    float r0 = 0.24 + 0.55 * k + 0.12 * g, r1 = mix(0.55, 1.0, h) * (0.55 + 0.45 * min(1.0, k * 4.0)), t = (r - r0) / max(r1 - r0, 0.02);
+    f = t < 0.0 || t > 1.0 ? -1.0 : (0.55 - 0.35 * k) * (1.0 - t) * smoothstep(0.0, 0.12, t) * r * 3.1416 / vSz.y - abs(fract(c) - 0.5 - (g - 0.5) * 0.4) * 6.28318 / vSz.y * r;
+    rim *= 0.6 * clamp(1.0 - t, 0.0, 1.0) * (1.0 - k); if (f < 0.004) discard; col = bands(pl, 1.0 - t * 0.7 - k * 0.3, 0.2, 0.42, 0.6); push = 0.8;
+  } else if (kind > 5.5) {        // ---- a slit: the line of a cut, open for an instant
+    float y = p.y, w = pow(max(1.0 - y * y, 0.0), 1.7) * pow(1.0 - k, 1.7);
+    vec4 b = texture2D(uNoise, vec2(y * 0.35 + seed, seed));
+    f = w * (0.85 + (b.r - 0.45) * 0.5) - abs(p.x + (b.g - 0.45) * 0.25 * (1.0 - w));
+    rim = min(INK * 0.9 / (size * vSz.y), w * 0.45); if (w < 0.05) discard;
+    col = bands(pl, f * 1.5 + 0.32, 0.12, 0.42, 0.62); push = 0.75;
   } else if (kind > 4.5) {        // ---- a beam: a pillar of fire falling out of the sky
     float m = (p.y * 0.53 + 0.47) * size, half_ = 0.5 * vSz.y * size;                      // metres up it, and half its width in metres
     float n = texture2D(uNoise, vec2(p.x * 0.07 + seed, m * 0.03 + uTime * 3.1)).r, q = texture2D(uNoise, vec2(p.x * 0.13 - seed, m * 0.055 + uTime * 4.3)).g;
@@ -214,7 +234,7 @@ void main() {
 }`;
 
 const seedOf = () => Math.random() * 40;
-const WIDE = [0.8, 1, 1, 9, 0.3, 0.05], PULL = [0.15, 0.9, 0.9, 0.6, 0.1, 0.5];        // by kind; for billows and puffs PULL counts in sizes
+const WIDE = [0.8, 1, 1, 9, 0.3, 0.05, 0.1, 14, 0.45], PULL = [0.15, 0.9, 0.9, 0.6, 0.1, 0.5, 1.2, 1.2, 0.5];        // by kind; for billows and puffs PULL counts in sizes
 function putBlob(a, w, x, y, z, size, k, seed, kind, pal, rot, wide, pull) {
   const [p, d, e] = a, q = w * 4;
   p[q] = x; p[q + 1] = y; p[q + 2] = z; p[q + 3] = size;

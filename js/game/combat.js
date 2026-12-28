@@ -1,10 +1,12 @@
 // Shared combat helpers: movement against the arena and terrain, hit queries,
 // separation, and explosions.
 
+import { Scars, SOOT, CRATER, CRACKS } from '../world/scars.js';
 import { G } from '../state.js';
 import { ARENA_R as R } from '../config.js';
 import { Terrain, STEP_UP } from '../world/terrain.js';
 import { angDiff } from '../core/util.js';
+import { Props, Shards } from '../world/props.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 
@@ -54,9 +56,12 @@ export function moveEntity(e, dx, dz, climb = false) {
       }
     }
   }
+  if (Props.stop(e, nx, nz, _at)) { nx = _at.x; nz = _at.z; } 
   e.x = nx; e.z = nz;
   return blocked;
 }
+
+const _at = { x: 0, z: 0 };
 
 // Soft separation so bodies don't stack.
 export function separate() {
@@ -116,6 +121,7 @@ function bestPart(parts, e, d) {
 
 // Damage every enemy inside an arc in front of (x,z). Returns the enemies hit.
 export function hitEnemiesInArc(x, z, facing, range, arc, dmg, o = {}) {
+  Props.strike(x, z, range, o.heavy ? 3 : 1.5, { facing, arc, y: o.y });
   const out = [], hit = [];
   let parts = null;
   for (const e of G.enemies) {
@@ -132,6 +138,7 @@ export function hitEnemiesInArc(x, z, facing, range, arc, dmg, o = {}) {
 }
 
 export function hitEnemiesInCircle(x, z, r, dmg, o = {}) {
+  if (!o.ghost) Props.strike(x, z, r, o.src === 'blast' ? 9 : 1.5, { y: o.y });
   const out = [], hit = [];
   let parts = null;
   for (const e of G.enemies) {
@@ -163,6 +170,7 @@ export function hitOne(x, z, r, dmg, o = {}) {
 // Damage the player if inside a circle. o.ground: only when near the ground (can be jumped).
 // A mounted player is judged by the beast under them.
 export function hurtPlayerCircle(x, z, r, dmg, o = {}) {
+  if (!o.ghost && r > 0.9) Props.strike(x, z, r * 0.9, 9, { y: o.y });
   const p = G.player;
   if (!p || !p.alive) return false;
   const b = p.mount || p;
@@ -174,6 +182,7 @@ export function hurtPlayerCircle(x, z, r, dmg, o = {}) {
 }
 
 export function hurtPlayerArc(x, z, facing, range, arc, dmg, o = {}) {
+  Props.strike(x, z, range * 0.95, 3, { facing, arc: arc * 0.9, y: o.y });
   const p = G.player;
   if (!p || !p.alive) return false;
   const b = p.mount || p;
@@ -212,6 +221,7 @@ export function explode(x, y, z, r, dmg, o = {}) {
   const B = blastFloor(x, y, z);
   FX.fireball(x, y, z, r, { floorY: B.y, ringY: B.over === 'void' ? y : undefined, scorch: B.scorch });
   FX.shake(0.9); FX.flash(0.16, '#ffcf8a'); FX.hitstop(0.05);
+  if (B.scorch) { const a = Math.random() * 6.28; Scars.add(SOOT, x, z, a, r * 0.95, r * 0.95, 1); Scars.add(CRATER, x, z, a, r * 0.5, r * 0.5, 1); Scars.add(CRACKS, x, z, a, r * 0.95, r * 0.95, 1); Shards.throw('rock', x, B.y + 0.15, z, Math.round(4 + r * 3), { spread: 3.1, speed: 3 + r * 2.2, up: 8 + r, size: 0.75 }); }
   Audio.play('explode');
   if (owner === 'player' || o.hurtsAll) hitEnemiesInCircle(x, z, r, dmg, { kb: 13, falloff: true, stun: 0.5, src: 'blast' });
   const pd = owner === 'player' ? dmg * 0.28 : dmg;

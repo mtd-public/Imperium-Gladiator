@@ -309,12 +309,14 @@ function rivalFor(rd, k, n) {
 const SETUP = {
   fight(rd, d) {
     fight(rd, d);
+    if (d.twist !== 'saws') rd.dressed = d.twist ? 'rim' : 'all';
     rd.begins.push(() => { dispense(rd); if (d.twist) TWIST[d.twist](rd); });
     if (d.strikes && (rd.tier >= 2 || d.strikes < 5)) eyeStrikes(rd, d.strikes);
   },
 
   // ---- one great rival, or three in a row ----
   elite(rd, d) {
+    rd.dressed = 'all';
     const n = d.trials || 1, names = rd.rng.shuffle([...CHAMPIONS]), list = [];
     for (let k = 0; k < n; k++) {
       const t = rivalFor(rd, k, n), light = COST[t] < 1.8;
@@ -326,6 +328,7 @@ const SETUP = {
 
   // ---- an ancient beast and its young; wear the old one down and it can be ridden ----
   elder(rd, d) {
+    rd.dressed = 'all';
     const pup = { t: d.beast, young: true, ...d.young }, more = rd.tier - 1;
     const old = { t: d.beast, elite: true, title: d.title, size: d.size, hp: d.hp, dmg: 1.2, speed: 1.05, bounty: 30 + 3 * rd.i };
     fight(rd, { pool: [], list: [[old, { ...pup }, { ...pup }], Array.from({ length: 2 + more }, () => ({ ...pup })), Array.from({ length: 3 + more }, () => ({ ...pup }))] });
@@ -335,6 +338,7 @@ const SETUP = {
 
   // ---- a tame beast stands saddled in the pit, and a crowd of foes is coming ----
   saddle(rd, d) {
+    rd.dressed = 'all';
     fight(rd, d);
     rd.zoom = 0.84;
     rd.begins.push(() => {
@@ -348,6 +352,7 @@ const SETUP = {
 
   // ---- fists only: whatever was carried in is handed back at the end ----
   knuckles(rd, d) {
+    rd.dressed = 'all';
     fight(rd, d);
     rd.noArms = true;
     let kept = null, bag = null;
@@ -358,6 +363,7 @@ const SETUP = {
 
   // ---- more grenades than sense ----
   powder(rd, d) {
+    rd.dressed = 'all';
     fight(rd, d);
     const kinds = rd.rng.shuffle(Object.keys(GRENADES));
     const bag = (k, n) => { const A = G.arena, s = A.hatches[k % A.hatches.length]; Pickups.spawn('bag', s.x, s.z, { type: kinds[k % kinds.length], count: n }, { from: { x: s.x, y: -1.2, z: s.z } }); Audio.play('thunk'); };

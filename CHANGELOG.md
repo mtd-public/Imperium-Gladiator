@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8.0 "The Blind", 28 December 2026
+
+**Rest**
+- After ten won rounds there is a third choice beside leaving and Run+: rest. A gate opens in the wall, and the gladiator walks out of the
+  arena through it.
+- Under the pit hangs the Blind, the one place the Eye cannot see: a hall on several levels, with a well, a forge, a gallery of names, a long
+  table and a sparring ring.
+- Thirteen victors spend the time between matches there. They hammer, spar, eat, read, whet blades and doze, look round at whoever comes
+  past, and have something to say. One brought a tiger.
+- Kneeling at the Well mends wounds and weapon. There are seats to sit down on, and the smith opens the Store.
+- The door at the top of the stair leads back up to Run+, with everything kept. The Way Out ends the run as champion.
+- It can be visited again after every ten rounds.
+
+**Menus**
+- With a gamepad or the arrow keys, the choice moves to the button that is really beside the current one.
+- The victory screen fits the narrowest phones.
+
 ## 1.7.0 "Live from the Pit", 28 December 2026
 
 **Run+**

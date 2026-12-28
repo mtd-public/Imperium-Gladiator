@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = '7c045e67afec';
+const STAMP = 'b38a9af3a56f';
 const FILES = [
   './css/fonts.css',
   './css/style.css',
@@ -20,6 +20,7 @@ const FILES = [
   './js/actors/rig.js',
   './js/actors/scarab.js',
   './js/actors/tiger.js',
+  './js/actors/victors.js',
   './js/actors/widow.js',
   './js/boot.js',
   './js/config.js',
@@ -51,6 +52,7 @@ const FILES = [
   './js/game/kit.js',
   './js/game/player.js',
   './js/game/progress.js',
+  './js/game/rest.js',
   './js/game/roundlist.js',
   './js/game/rounds.js',
   './js/game/scarabs.js',
@@ -67,6 +69,7 @@ const FILES = [
   './js/ui/ui.js',
   './js/ui/wordmark.js',
   './js/world/arena.js',
+  './js/world/blind.js',
   './js/world/crowd.js',
   './js/world/floortex.js',
   './js/world/jumbotron.js',

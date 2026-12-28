@@ -688,6 +688,7 @@ export const UI = {
       ['Wrath.', 'When the gauge is full, unleash it.'],
       ['Credits', 'are paid for every foe and every round, more for clean, fast, stylish fighting.'],
       ['Claim weapons.', 'Fell a rival whose weapon you have never held and it stands in the light. Claim it, and later runs can begin with it.'],
+      ['Win ten rounds', 'and you may leave as champion, stay for Run+, or rest: walk out under the arena, to those who won before you.'],
       ['Laurels', 'outlive you. Spend them in the store on the title screen.'],
     ];
     n.innerHTML = `<div class="panel wide primer"><h2>How to Fight</h2>

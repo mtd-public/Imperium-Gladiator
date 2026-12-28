@@ -82,7 +82,11 @@ lighter or darker. On a slow device the picture is drawn a little coarser until 
 6. **Step into the exo-skeleton** if one falls. It takes every blow in your place. Keep at least a quarter of its plating to the end of the
    round and you wear it into the next; the armory can weld it.
 7. **Face a boss** in round ten: the Devourer or the Imperator's Hand.
-8. **Leave as champion, or stay for Run+:** ten harder rounds with everything you carry, for double credits and laurels.
+8. **Leave as champion, stay for Run+, or rest.** Run+ is ten harder rounds with everything you carry, for double credits
+   and laurels.
+9. **Rest** opens a gate in the wall. Walk out through it and down under the arena, into the Blind, where those who won before
+   you spend the time between matches. Talk to them, sit down with them, kneel at the Well to mend your wounds and your
+   weapon, or let the smith open the Store. The door at the top of the stair leads back up to Run+; the Way Out ends the run.
 
 Laurels outlive the run. Spend them in the **Store** on the title screen, on upgrades that are kept.
 
@@ -112,6 +116,7 @@ screen.
 | `js/game/strikes.js`, `js/core/strokes.js` | What each weapon paints in the air and leaves on the ground |
 | `js/game/upgrades.js`, `progress.js` | Armory, boons, store |
 | `js/world/` | The arena, the crowd, the big screens, the ground, the desert and its sky |
+| `js/world/blind.js`, `js/actors/victors.js`, `js/game/rest.js` | The hall under the arena, the victors in it, and what they do and say |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |
 | `css/style.css` | Menus and the display over the arena |
 

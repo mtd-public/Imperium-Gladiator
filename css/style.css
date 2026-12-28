@@ -626,6 +626,7 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   .bar-row { grid-template-columns: 6.2rem 1fr; }
   .bar-label { font-size: 1.1rem; letter-spacing: 0.02em; }
   #round-label { font-size: 2.6rem; }
+  @media (max-width: 600px) { #hud-tl { width: 26vw; } }          /* clear of the words in the middle */
   body[data-device="touch"] #prompt { bottom: calc(1.2rem + var(--sab)); }          /* not at their feet, where the warnings are drawn */
   body[data-device="touch"] #hud:has(#boss:not([hidden])) #prompt { bottom: calc(7.4rem + var(--sab)); }
   @media (max-width: 660px) { body[data-device="touch"] #prompt { left: calc(1.2rem + var(--sal)); transform: none; } }          /* clear of the buttons */

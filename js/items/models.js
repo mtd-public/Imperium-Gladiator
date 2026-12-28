@@ -175,6 +175,18 @@ const BUILDERS = {
     for (const y of [-0.17, 0, 0.17]) g.cone(0.13, 0.2, 4, { p: [0, y, 0], r: [0, y * 3, 0], c: [ACCENT.las.mid, ACCENT.las.hot] });
     capsule(g);
   },
+  boots(g) {            // a pair of them, all points
+    const A = ACCENT.steel, P = { c: [A.mid, A.hot], sm: false };
+    for (const s of [-1, 1]) g.at([s * 0.085, 0, 0], [0, s * 0.18, 0], () => {
+      g.loft([[0, 0.17, -0.05, 0.062], [0, 0.04, -0.05, 0.054], [0, -0.08, -0.045, 0.06], [0, -0.13, 0.0, 0.066, 1, 1.2]], { sides: 8, v: 0.34, dye: 'leather', capA: true, capB: true });
+      g.loft([[0, -0.12, -0.08, 0.06, 1, 0.8], [0, -0.13, 0.05, 0.062, 1, 0.75], [0, -0.145, 0.15, 0.045, 1, 0.7]], { sides: 8, v: 0.3, dye: 'iron', capA: true, capB: true });
+      for (const y of [0.15, 0.02]) g.torus(0.064, 0.014, 4, 10, { p: [0, y, -0.05], r: X90, v: 0.7, dye: 'brass' });
+      for (const z of [-0.08, 0.03, 0.13]) g.cone(0.024, 0.09, 4, { p: [0, -0.215, z], r: [Math.PI, 0, 0], ...P });
+      g.cone(0.026, 0.13, 4, { p: [0, -0.14, 0.235], r: [Math.PI / 2, 0, 0], ...P }); g.cone(0.026, 0.12, 4, { p: [0, -0.1, -0.175], r: [-Math.PI / 2, 0, 0], ...P });
+      for (const y of [-0.03, 0.09]) g.cone(0.022, 0.1, 4, { p: [s * 0.105, y, -0.05], r: [0, 0, -s * Math.PI / 2], ...P });
+    });
+    capsule(g);
+  },
   aegis(g) {            // a round shield, seen from both sides
     g.sph(0.2, 10, 8, { s: [1, 1, 0.45], c: [ACCENT.boon.mid, ACCENT.boon.core] }); g.sph(0.08, 8, 6, { s: [1, 1, 1.5], c: ACCENT.boon.hot });
     capsule(g);

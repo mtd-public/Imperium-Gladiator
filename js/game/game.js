@@ -308,6 +308,7 @@ export const Game = {
     if (o.src === 'execute') { mul += 0.6; tag = 'EXECUTED'; perf.flair++; }
     else if (o.src === 'hazard' || o.fell) { mul += 0.5; tag = 'CUNNING'; perf.flair++; }
     else if (p.mount) { mul += 0.25; tag = 'TRAMPLED'; perf.flair++; }
+    else if (o.src === 'stomp') { mul += 0.4; tag = 'TRAMPLED'; perf.flair++; }
     else if (o.src === 'deflect') { mul += 0.5; tag = 'RETURNED'; perf.flair++; }
     else if (o.way) { mul += 0.3; tag = o.way === 'above' ? 'FROM ABOVE' : 'FROM BELOW'; perf.flair++; }
     else if (o.src === 'spear' || o.src === 'thrown') { mul += 0.3; tag = 'SKEWERED'; perf.flair++; }
@@ -330,6 +331,7 @@ export const Game = {
     const amount = this.addCredits(base * (0.5 + (score / 100) * 1.5));
     return { grade, score, amount, fromKills, time: rd.t, taken: Math.round(perf.taken), kills: perf.kills, dodges: perf.dodges, deflects: perf.deflects, flair: perf.flair, untouched: perf.taken === 0 };
   },
+  tell(what, more) { UI.toast(what, more); },
   weaponClaimed(w) { UI.toast(w.def.name + ' claimed', 'From now on a run can begin with it'); },
   epicTaken(w) { UI.toast(w.name, w.epic.desc, w.epic); },
   setWrath(on) { UI.setWrath(on); if (on) Crowd.cheer(1); },

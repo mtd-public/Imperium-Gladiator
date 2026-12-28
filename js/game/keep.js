@@ -18,7 +18,7 @@ export const Keep = {
       if (r && r.v === 1 && Number.isFinite(r.seed)) {
         const w = r.weapon && (WEAPONS[r.weapon.type] || epicOf(r.weapon.epic)) && r.weapon.type !== 'fists' ? r.weapon : null;
         held = {
-          seed: r.seed | 0, plus: num(r.plus, 999), credits: num(r.credits), earned: num(r.earned), rests: num(r.rests), hp: num(r.hp), ult: num(r.ult, 100), laurels: num(r.laurels), oath: !!r.oath, exo: num(r.exo), at: r.at === 'gyre' ? 'gyre' : 'blind',
+          seed: r.seed | 0, plus: num(r.plus, 999), credits: num(r.credits), earned: num(r.earned), rests: num(r.rests), hp: num(r.hp), ult: num(r.ult, 100), laurels: num(r.laurels), oath: !!r.oath, exo: num(r.exo), boots: num(r.boots, 99), at: r.at === 'gyre' ? 'gyre' : 'blind',
           levels: Object.fromEntries(TRACKS.map((t) => [t.id, num(r.levels && r.levels[t.id], t.max)])), boons: (Array.isArray(r.boons) ? r.boons : []).filter((id) => BOONS.some((b) => b.id === id)).slice(0, 2000),
           epics: (Array.isArray(r.epics) ? r.epics : []).filter(epicOf), stats: Object.fromEntries(['kills', 'executions', 'dealt', 'taken', 'time', 'mounts', 'deflects'].map((k) => [k, num(r.stats && r.stats[k])])),
           weapon: w && { type: w.type, epic: epicOf(w.epic) ? w.epic : null, dur: num(w.dur), ammo: num(w.ammo) }, bag: r.bag && GRENADES[r.bag.type] && num(r.bag.count, 99) ? { type: r.bag.type, count: num(r.bag.count, 99) } : null,
@@ -32,7 +32,7 @@ export const Keep = {
   save(at = 'blind') {
     const run = G.run, p = G.player, w = p.weapon; if (!run) return;
     held = {
-      v: 1, at, seed: run.seed, plus: run.plus, credits: run.credits, earned: run.earned, rests: run.rests || 0, hp: Math.max(1, Math.round(p.hp)), ult: Math.round(p.wrath ? 0 : p.ult), laurels: run.laurels, oath: !!p.oathUsed, exo: p.exo ? Math.ceil(p.exo.plate) : 0,
+      v: 1, at, seed: run.seed, plus: run.plus, credits: run.credits, earned: run.earned, rests: run.rests || 0, hp: Math.max(1, Math.round(p.hp)), ult: Math.round(p.wrath ? 0 : p.ult), laurels: run.laurels, oath: !!p.oathUsed, exo: p.exo ? Math.ceil(p.exo.plate) : 0, boots: p.boots ? p.boots.left : 0,
       levels: { ...run.levels }, boons: [...run.boons], epics: [...run.epics], stats: { ...run.stats }, weapon: w ? { type: w.type, epic: w.epic ? w.epic.id : null, dur: w.dur || 0, ammo: w.ammo || 0 } : null, bag: p.bag ? { ...p.bag } : null, arm: run.arm || null, lost: run.lost || null,
     };
     try { localStorage.setItem(KEY, JSON.stringify(held)); } catch (e) { /* storage unavailable: they are there for this visit only */ }
@@ -48,6 +48,7 @@ export const Keep = {
     const w = c.weapon ? makeWeapon(c.weapon.type, 1, c.weapon.epic) : null; p.weapon = w;
     if (w) { p.tune(w); if (w.maxDur) w.dur = Math.max(1, Math.min(w.maxDur, c.weapon.dur)); if (w.maxAmmo) w.ammo = Math.max(1, Math.min(w.maxAmmo, c.weapon.ammo)); }
     if (c.exo) { p.wearExo(); if (p.exo) p.exo.plate = Math.min(p.exo.max, c.exo); p.dressExo(); }
+    if (c.boots) { p.wearBoots(true); p.boots.left = Math.min(p.boots.max, c.boots); }
     p.setHeld(); p.stamina = p.maxStamina;
   },
 };

@@ -18,7 +18,7 @@ export async function warmUp(report = () => {}) {
   gfx.scene.add(stand);
   try {
     for (const id of ids) { const [type, kind] = id.split(':'); spawnEnemy(type, (done % 5) * 3 - 6, Math.floor(done / 5) * 3 - 3, { silent: true, y: 0, kind }); await step(); }
-    for (const id of [...Object.keys(WEAPONS), ...Object.keys(GRENADES), 'fury', 'haste', 'aegis', 'exo']) { const m = weaponModel(id); if (m) stand.add(m); }
+    for (const id of [...Object.keys(WEAPONS), ...Object.keys(GRENADES), 'fury', 'haste', 'aegis', 'boots', 'exo']) { const m = weaponModel(id); if (m) stand.add(m); }
     stand.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), MAT.white));
     G.player.root.visible = true;
     FX.star(0, 1, 0, 1, 'fire'); FX.sparks(0, 1, 0); FX.ring(0, 0, 0.5, 2); FX.slash(0, 1, 0, 0, 1.5, 2); FX.teleCircle(2, 2, 1, 1); FX.flare(0, 1, 0); FX.splat(1, 0, 1, 1);

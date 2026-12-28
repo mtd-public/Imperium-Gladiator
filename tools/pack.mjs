@@ -11,14 +11,14 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (f) => readFileSync(join(root, f)), conf = String(read('js/config.js')), get = (k) => conf.match(new RegExp(`export const ${k} = '([^']*)'`))[1];
 export const version = get('VERSION'), name = get('BUILD_NAME'), date = get('BUILD_DATE').split('-').map(Number);
-export const licences = new Map(['three.LICENSE', 'fonts.LICENSE'].map((f) => [`${f}.txt`, read(`vendor/${f}`)]));
+export const licences = new Map(['three.LICENSE', 'fonts.LICENSE', 'music.LICENSE'].map((f) => [`${f}.txt`, read(`vendor/${f}`)]));
 export const files = new Map();          // name: contents
 
 // ---- the scripts, joined
 const tmp = mkdtempSync(join(tmpdir(), 'imperium-'));
 try {
   const cut = `${tmp}/game.js`, opt = [join(root, 'js/boot.js'), '--bundle', '--minify', '--format=iife', '--target=es2021', '--external:./debug.js', '--legal-comments=inline', '--log-level=error',
-    '--define:import.meta.url=__HERE', `--banner:js=var __HERE = new URL('js/core/offline.js', document.baseURI).href;`, `--outfile=${cut}`];
+    '--define:import.meta.url=__HERE', '--define:__SCRIPTED=true', `--banner:js=var __HERE = new URL('js/core/offline.js', document.baseURI).href;`, `--outfile=${cut}`];
   if (process.env.ESBUILD) execFileSync(process.env.ESBUILD, opt, { stdio: 'inherit' });
   else execFileSync('npx', ['--yes', 'esbuild@0.25.12', ...opt], { stdio: 'inherit', shell: process.platform === 'win32' });
   files.set('game.js', readFileSync(cut));
@@ -29,6 +29,8 @@ const TAG = '<script type="module" src="js/boot.js"></script>', page = String(re
 if (!page.includes(TAG)) throw new Error('index.html does not load js/boot.js as expected');
 files.set('index.html', Buffer.from(page.replace(TAG, '<script src="game.js"></script>')));
 for (const f of ['manifest.webmanifest', ...['css', 'icons'].flatMap((d) => readdirSync(join(root, d)).map((n) => `${d}/${n}`))]) files.set(f, read(f));
+// the themes, each inside a script: a page opened from a disk may load scripts, but not read files (js/core/music.js)
+for (const n of readdirSync(join(root, 'music'))) { const id = n.replace(/\.mp3$/, ''); files.set(`music/${id}.js`, Buffer.from(`(window.__music = window.__music || {})['${id}'] = '${read(`music/${n}`).toString('base64')}';\n`)); }
 
 // ---- the offline copy of exactly these files
 const list = [...files.keys()].sort(), sum = createHash('sha256');

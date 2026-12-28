@@ -11,6 +11,7 @@ import { Pixels } from '../core/pixels.js';
 import { TitleView } from '../world/titleview.js';
 import { paintWordmark, MARK_TALL } from './wordmark.js';
 import { Audio } from '../core/audio.js';
+import { Music, THEMES } from '../core/music.js';
 import { FX } from '../core/fx.js';
 import { clamp, roman } from '../core/util.js';
 import { GRENADES, bagLabel } from '../items/weapons.js';
@@ -126,7 +127,7 @@ export const UI = {
       D.weaponCard.dataset.shot = !p.mount && w && (w.def.proj || (E ? 'epic' : '')) || ''; D.weaponCard.classList.toggle('epic', !!E); D.weaponCard.style.setProperty('--glow', E ? css(E.acc.core) : '');
     });
     // what the drones have given them, for as long as it lasts
-    const S = p.surge, on = [p.exo && ['exo', Math.ceil((p.exo.plate / p.exo.max) * 50) / 50, 'Exo-skeleton', p.exo.plate <= p.exo.max * EXO.keep], S.fury > 0 && ['fury', S.fury / 12], S.haste > 0 && ['haste', S.haste / 12], p.shell > 0 && ['aegis', p.shell / 45]].filter(Boolean);
+    const S = p.surge, on = [p.exo && ['exo', Math.ceil((p.exo.plate / p.exo.max) * 50) / 50, 'Exo-skeleton', p.exo.plate <= p.exo.max * EXO.keep], S.fury > 0 && ['fury', S.fury / 12], S.haste > 0 && ['haste', S.haste / 12], p.shell > 0 && ['aegis', p.shell / 45], p.boots && ['boots', p.boots.left / p.boots.max, null, p.boots.left <= 3]].filter(Boolean);
     set('surges', on.map((q) => q[0] + q[1].toFixed(2) + (q[3] ? '!' : '')).join(), () => { D.surges.innerHTML = on.map(([id, k, name, low]) => `<span class="surge ${id}${low ? ' low' : ''}">${name || SURGES[id].name}<i style="--k:${k.toFixed(2)}"></i></span>`).join(''); });
     // grenade bag
     const b = p.bag;
@@ -198,6 +199,7 @@ export const UI = {
 
   // ------------------------------------------------------------------ screens
   get open() { return stack.length > 0; },
+  has(name) { return stack.some((s) => s.name === name); },
   get top() { return stack.length ? stack[stack.length - 1].name : null; },
 
   // o.calm: this screen opens by itself in the middle of a fight, so for a moment it takes no presses meant for that
@@ -471,7 +473,8 @@ export const UI = {
     const rows = [
       { k: 'master', label: 'Master volume', type: 'range', min: 0, max: 1, step: 0.1 },
       { k: 'sfx', label: 'Effects volume', type: 'range', min: 0, max: 1, step: 0.1 },
-      { k: 'music', label: 'Choir volume', type: 'range', min: 0, max: 1, step: 0.1 },
+      { k: 'music', label: 'Music volume', type: 'range', min: 0, max: 1, step: 0.1 },
+      { k: 'theme', label: 'Theme', type: 'pick', opts: [...Object.keys(THEMES), 'off'], names: { off: 'None', ...Object.fromEntries(Object.entries(THEMES).map(([k, t]) => [k, t.name])) } },
       { k: 'shake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.25 },
       { k: 'colour', label: 'Colour', type: 'pick', opts: ['full', ...Object.keys(PIGMENTS)], names: { full: 'Full colour', ...Object.fromEntries(Object.entries(PIGMENTS).map(([k, p]) => [k, p.name])) } },
       { k: 'picture', label: 'Picture', type: 'pick', opts: ['smooth', 'retro', 'pixel', 'big pixel'], names: { smooth: 'Cel shaded', retro: 'Retro 64', pixel: 'Pixel art', 'big pixel': 'Big pixels' } },
@@ -725,6 +728,7 @@ export const UI = {
       ['Execute.', 'The beaten fall to one knee, or reel, with a hooked blade over them. Strike beside them: it mends you, feeds your Wrath and pays more. Left alone, they get up again.'],
       ['Or ride.', 'Climb onto the reeling beast and set it on the rest.'],
       ['Watch the sky.', 'Pale drones help: stand in the ring under one to be refuelled, and take what the others drop. Red ones bring another foe. Shoot them down first.'],
+      ['Spiked boots', 'turn every landing into a blow. Jump on them: the harder you fall, the more it hurts, and not even a shark under the sand is safe. Fourteen stomps and the spikes are blunt; the armory whets them.'],
       ['The exo-skeleton', 'takes every blow for you until it is torn off. End a round with a quarter of its plating left and you wear it into the next.'],
       ['Wrath.', 'When the gauge is full, unleash it.'],
       ['Credits', 'are paid for every foe and every round, more for clean, fast, stylish fighting.'],
@@ -980,6 +984,7 @@ function neighbour(list, cur, dx, dy) {
 function applySetting(k) {
   const S = G.settings;
   if (k === 'master' || k === 'sfx' || k === 'music') Audio.applyVolumes();
+  if (k === 'music' || k === 'theme') Music.hear(k === 'theme');
   if (k === 'colour') { applyPigment(S.colour); if (gfx.look === 'wrath') setLook('wrath'); UI.wordmark(); }
   if (k === 'quality') { Pace.reset(); setQuality(S.quality); }
   if (k === 'picture') { Pace.reset(); setPicture(S.picture); UI.wordmark(); }

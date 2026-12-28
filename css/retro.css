@@ -48,6 +48,9 @@
 .retro :is(#toast, #prompt, #weapon-card, #bag-card, .surge, .sums, #gate-input, .arrange .panel) { background: var(--rock), var(--stone) center / var(--tile), #10161f; box-shadow: var(--thin), var(--cut); }
 .retro .screen + .screen.veil .panel { background: var(--rock), var(--stone) center / var(--tile), #0b0f17; }
 .retro .side > :is(.hearth, .rack.full) > .menu { background: linear-gradient(rgba(12, 17, 28, 0), #0d131e 1.2rem); }
+.retro .panel .menu.foot { background: none; isolation: isolate; }
+.retro .panel .menu.foot::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(10, 15, 26, 0.6), rgba(6, 9, 18, 0.8)), var(--stone) center / var(--tile), #10161f; -webkit-mask-image: linear-gradient(transparent, #000 1.6rem); mask-image: linear-gradient(transparent, #000 1.6rem); }          /* the panel's own stone, not a black bar */
+.retro .wares-side { position: relative; z-index: 1; }          /* the grade beside or behind it is a layer of its own here */
 .retro #say b, .retro .arm em { background: var(--plate); box-shadow: 0 0 0 0.14rem var(--ring); }
 .retro #hud-tl { isolation: isolate; }
 .retro #hud-bl { gap: 1.2rem; }
@@ -113,7 +116,9 @@
 .retro .arm.epic { background: linear-gradient(color-mix(in srgb, var(--glow) 34%, transparent), rgba(12, 17, 28, 0.7) 76%), var(--stone) center / 12.8rem, #1c2534; }
 .retro .arm.epic.focus { background: var(--plate); }
 .retro .arm.locked { background: var(--rock), var(--stone) center / 12.8rem, #10151e; }
-.retro .arm.locked.focus { background: linear-gradient(#d9cdb4, #a3947a); }
+.retro .arm.locked.focus, .retro .ware.poor.focus { background: linear-gradient(#d9cdb4, #a3947a); }
+.retro.mono .ware.poor.focus { background: linear-gradient(#c9c9cd, #8f8f95); }
+.retro .ware.poor.focus .w-name { background: none; }
 .retro :is(.boons, .wares, .arms, .hearth .ways) { gap: 1.2rem; }
 .retro .store .wares { gap: 1.3rem 1.6rem; }
 

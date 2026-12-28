@@ -6,6 +6,7 @@ import { initGfx, applyPigment, render, resize } from './core/gfx.js';
 import { Pixels } from './core/pixels.js';
 import { initInput, pollInput, endFrame } from './core/input.js';
 import { Audio } from './core/audio.js';
+import { Music } from './core/music.js';
 import { Awake } from './core/awake.js';
 import { Jumbotron } from './world/jumbotron.js';
 import { Game } from './game/game.js';
@@ -24,13 +25,14 @@ export async function start(report) {
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', fit);
   initInput(document.body);
+  if (window.__sound) Audio.unlock();             // the hand at the gate has allowed it already: the title comes with its theme
   Game.init();
   try { await warmUp(report); } catch (e) { console.warn('warm-up skipped:', e); }      // it only saves stutter: the game runs without it
   Offline.onChange = () => UI.offline();
   Offline.begin();
 
   const away = () => { if ((G.state === 'play' || G.state === 'rest') && !G.paused) Game.setPaused(true); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) Audio.unlock(); else away(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) Audio.unlock(); else { away(); Audio.sleep(); } });
   window.addEventListener('blur', away);          // another window has the keys now, though this one may still be in view
   // sound and a lit screen are given only to a hand: some browsers count it when it comes down, others when it lifts
   const hand = (e) => { Audio.unlock(e); Awake.tick(true); };
@@ -49,7 +51,7 @@ export async function start(report) {
     pollInput(realDt);
     if (G.debug && G.debug.pre) G.debug.pre(realDt);
     Game.update(realDt);
-    Awake.tick(); UI.hush();
+    Awake.tick(); UI.hush(); Music.tick(UI.has('settings'));
     render(); Jumbotron.film();
     if ((G.state === 'play' || G.state === 'intro' || G.hall) && !G.paused) Pace.tick(took);
     endFrame();

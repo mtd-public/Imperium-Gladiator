@@ -45,6 +45,10 @@ export const PLAYER = {
   hurtIFrames: 0.7,
 };
 
+// The Spiked Boots: what a landing does to whoever is there. near: how close counts as right on top of them, and top what that
+// is worth; stomps: how many the points last
+export const BOOTS = { stomps: 14, dmg: 26, r: 2.2, near: 0.5, top: 1.6, kb: 8, stun: 0.55 };
+
 export const RUN_LENGTH = 10; // rounds per run; the last one is the boss
 
 // Accent colours: the only saturated hues in the picture, kept for what fires, burns or explodes, for eyes that
@@ -58,8 +62,9 @@ export const ACCENT = {
   acid: { hot: 0xf0ff8a, core: 0xb4f01c, mid: 0x86c80a, deep: 0x4f8a00 },                   // the Devourer's spit
   brood: { hot: 0xf3dfff, core: 0xb67dff, mid: 0x7d3df2, deep: 0x3b1596 },                  // the light in the Widow
   eye:  { hot: 0xfff3b0, core: 0xffc400, mid: 0xff9a00, deep: 0xd06000 },                   // the Void Tiger's eyes
-  // these three only in colour: in black and white they are white (hue() in gfx.js)
+  // these four only in colour: in black and white they are white (hue() in gfx.js)
   boon: { hot: 0xe6fff6, core: 0x9ceadb, mid: 0x4fb8ac, deep: 0x1c6a6c },                   // what helps: relics, stones to hold, where a weapon lies
+  steel: { hot: 0xffffff, core: 0xc4d0ff, mid: 0x8496e4, deep: 0x37407c },                  // the points of the Spiked Boots
   vita: { hot: 0xffd9cf, core: 0xff7f7a, mid: 0xd8404f, deep: 0x7e1c38 },                   // blood given back
   gold: { hot: 0xfff2c4, core: 0xffd277, mid: 0xd99c3c, deep: 0x7d4f1c },                   // credits, trophies, and the crowns of the few
 };
@@ -76,6 +81,7 @@ export const RAMP = {
   gold:  { pal: 'gold', from: [ACCENT.gold.hot, ACCENT.gold.core], to: ACCENT.gold.deep },
   brood: { pal: 'brood', from: [ACCENT.brood.hot, ACCENT.brood.core], to: ACCENT.brood.deep },
   boon:  { pal: 'boon', from: [ACCENT.boon.hot, ACCENT.boon.core], to: ACCENT.boon.deep },
+  steel: { pal: 'steel', from: [ACCENT.steel.hot, ACCENT.steel.core], to: ACCENT.steel.deep },
   vita:  { pal: 'vita', from: [ACCENT.vita.hot, ACCENT.vita.core], to: ACCENT.vita.deep },
 };
 

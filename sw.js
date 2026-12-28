@@ -4,9 +4,10 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = 'f0564aa02cc4';
+const STAMP = '02bf70d3df49';
 const FILES = [
   './css/fonts.css',
+  './css/retro.css',
   './css/style.css',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
@@ -14,6 +15,7 @@ const FILES = [
   './icons/icon.svg',
   './icons/maskable-512.png',
   './index.html',
+  './js/actors/boots.js',
   './js/actors/drone.js',
   './js/actors/exo.js',
   './js/actors/humanoid.js',
@@ -29,12 +31,17 @@ const FILES = [
   './js/core/fx.js',
   './js/core/gfx.js',
   './js/core/input.js',
+  './js/core/low.js',
+  './js/core/music.js',
   './js/core/offline.js',
   './js/core/pace.js',
   './js/core/padmap.js',
   './js/core/pixels.js',
+  './js/core/puffs.js',
+  './js/core/retro.js',
   './js/core/sprites.js',
   './js/core/strokes.js',
+  './js/core/texels.js',
   './js/core/touchmap.js',
   './js/core/util.js',
   './js/game/aim.js',
@@ -88,6 +95,8 @@ const FILES = [
   './js/world/titleview.js',
   './js/world/waters.js',
   './manifest.webmanifest',
+  './music/skull-fields.mp3',
+  './music/throne-march.mp3',
   './vendor/three.module.min.js',
 ];
 // end

@@ -67,8 +67,9 @@ tablet, **Settings, On-screen buttons** moves, resizes and renames the buttons o
 
 The game is cel shaded: ink outlines, flat bands of light and strong colour, with fire, shots and glowing eyes the
 brightest things in it. **Settings, Colour** shows it in black and white instead, where only those keep their colour.
-**Settings, Picture** also offers pixel art, in small pixels or big ones; **Settings, Brightness** makes everything
-lighter or darker. On a slow device the picture is drawn a little coarser until the fight runs smoothly.
+**Settings, Picture** also offers pixel art, in small pixels or big ones, and **Retro 64**: the whole game as a console of the
+late nineties would have drawn it, in few large faces, with a view in real perspective. **Settings, Brightness** makes everything
+lighter or darker. **Settings, Theme** picks the music of the title screen and the menus: Throne March, Skull Fields or none. On a slow device the picture is drawn a little coarser until the fight runs smoothly.
 
 - **Aim a throw:** hold attack with a spear, a dagger or an empty gun, and let go to throw. Spears and daggers stick in
   whoever they hit: walk over them, or over the body, to have them back.
@@ -95,6 +96,8 @@ lighter or darker. On a slow device the picture is drawn a little coarser until 
 5. **Watch the sky.** Drones fly in while you fight. Some hang over a ring that refills guns, hones blades and feeds
    Wrath; some drop a weapon, grenades or a surge of strength, speed or protection. Red ones bring another foe: shoot
    them down first and nobody lands.
+   Spiked boots are among what they drop: with them on, landing from a jump hurts whoever is beneath you, fourteen times over.
+   They last from round to round, and the armory sells and whets them.
 6. **Step into the exo-skeleton** if one falls. It takes every blow in your place. Keep at least a quarter of its plating to the end of the
    round and you wear it into the next; the armory can weld it.
 7. **Face a boss** in round ten: the Devourer or the Imperator's Hand.
@@ -181,5 +184,6 @@ For testing, `index.html?debug` puts a small toolkit in the browser's console as
 
 Three.js is under the MIT licence (`vendor/three.LICENSE`). The typefaces Federo (from which the
 title lettering is set), Cinzel and Alegreya are under the SIL Open Font License (`vendor/fonts.LICENSE`). All models,
-effects, sounds and music are made in code, for this game. The Mac app also contains Electron and Chromium; their licences
+effects and sounds are made in code, for this game. The two themes, Throne March and Skull Fields (`music/`), were written for it
+too; whose instruments and voices play them is told in `vendor/music.LICENSE`. The Mac app also contains Electron and Chromium; their licences
 are inside it, in `Contents/Resources/licences`.

@@ -18,7 +18,7 @@ import { makeWeapon, rollEpic } from '../items/weapons.js';
 
 export const TYPES = {};
 const GRAV = 24;
-const BY_HAND = new Set(['melee', 'plunge', 'slide']);
+const BY_HAND = new Set(['melee', 'plunge', 'slide', 'stomp']);
 
 const _g = new THREE.Vector3();
 export class Enemy {

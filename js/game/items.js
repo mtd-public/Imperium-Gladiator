@@ -575,7 +575,7 @@ export const FirePools = {
 
 // ------------------------------------------------------------------ pickups
 const ringGeo = (() => { const g = new THREE.RingGeometry(0.5, 0.62, 20); g.rotateX(-Math.PI / 2); return g; })();
-const SURGE_HUE = { fury: ACCENT.fire, haste: ACCENT.las, aegis: ACCENT.boon };
+const SURGE_HUE = { fury: ACCENT.fire, haste: ACCENT.las, aegis: ACCENT.boon, boots: ACCENT.steel };
 const MODEL = { vial: 'vial', clip: 'clip', credit: 'credit', relic: 'relic', bag: 'bag' };
 
 export const Pickups = {

@@ -94,6 +94,12 @@ window.addEventListener('resize', paint);
 const remembered = () => { try { return sessionStorage.getItem(KEY) === PASS_HASH; } catch (e) { return false; } };
 const remember = () => { try { sessionStorage.setItem(KEY, PASS_HASH); } catch (e) { /* storage unavailable */ } };
 
+// Sound is given only to a hand, and this may be the last one before the title: js/core/audio.js takes it from here.
+function sound() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC || window.__sound) return;
+  try { const c = window.__sound = new AC(); c.resume().catch(() => {}); } catch (e) { window.__sound = null; }
+}
+
 async function open() {
   if (opening) return;
   opening = true;
@@ -118,7 +124,7 @@ function attempt() {
   if (opening) return;
   const word = input.value.trim().toLowerCase();
   if (!word) { msg.textContent = 'Speak the word.'; return; }
-  if (sha256(word) === PASS_HASH) { remember(); open(); return; }
+  if (sha256(word) === PASS_HASH) { remember(); sound(); open(); return; }
   msg.textContent = 'The Eye does not know you.';
   glance(0, 0.25, 1900, 0.5, 'cross');
   input.value = '';

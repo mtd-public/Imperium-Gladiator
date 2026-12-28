@@ -13,6 +13,7 @@ import { ACCENT } from '../config.js';
 import { damp, clamp, clamp01, smooth, lerp } from '../core/util.js';
 import { makeBones, skinMesh, brawn, Dangle } from './rig.js';
 import { exoLayers } from './exo.js';
+import { bootLayer } from './boots.js';
 
 const HIP = 0.93;
 const PI = Math.PI;
@@ -703,7 +704,7 @@ export function makeHumanoid(lookName, scale = 1) {
     hand, handL, offhand: J.foreL, scale, look: L, height: M.top * scale,
     // animation inputs, set by the owner each frame
     anim: { action: 'idle', u: 0, variant: 0, moving: 0, look: 0, nod: 0, seat: 0.5, kick: 1, phase: 0, armed: false, shield: false, twoHand: false, carry: 'blade', t: Math.random() * 10, snap: false, lookY: 0, speed: 0, pitch: 0.2 },
-    held: null, shieldMesh: null, exo: null, grow: 1,
+    held: null, shieldMesh: null, exo: null, boots: null, grow: 1,
     // What its weapon paints in the air: { pal, rag, twin, to (metres from the hand), life }, or null for nothing (core/strokes.js).
     paint: null, stroke: null,
     squash: 0,                 // below zero pressed flat, above it drawn out: a push that springs back by itself
@@ -719,6 +720,11 @@ export function makeHumanoid(lookName, scale = 1) {
       if (n && !rig.exo) rig.exo = exoLayers(M.table).map((geo) => { const m = new THREE.SkinnedMesh(geo, MAT.toon); m.castShadow = true; m.userData.sharedGeo = true; m.boundingSphere = mesh.boundingSphere; m.bind(mesh.skeleton, mesh.bindMatrix); sc.add(m); return m; });
       rig.grow = n ? 1.16 : 1;
       if (rig.exo) rig.exo.forEach((m, i) => { m.visible = i < n; });
+    },
+    // the Spiked Boots over whatever they have on their feet (boots.js)
+    setBoots(on) {
+      if (on && !rig.boots) { const m = rig.boots = new THREE.SkinnedMesh(bootLayer(M.table), MAT.toon); m.castShadow = true; m.userData.sharedGeo = true; m.boundingSphere = mesh.boundingSphere; m.bind(mesh.skeleton, mesh.bindMatrix); sc.add(m); }
+      if (rig.boots) rig.boots.visible = !!on;
     },
     setShield(m) {
       if (rig.shieldMesh) J.foreL.remove(rig.shieldMesh);

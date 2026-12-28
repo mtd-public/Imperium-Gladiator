@@ -14,7 +14,7 @@ function ensure() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return false;
   try {
-    ctx = new AC();
+    ctx = window.__sound || new AC(); window.__sound = null;
   } catch (e) { return false; }
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.18;
@@ -87,6 +87,7 @@ const SOUNDS = {
   roll: () => noise(0.24, 0.2, { f0: 500, f1: 1400, q: 0.8 }),
   jump: () => tone('sine', 220, 480, 0.13, 0.22),
   land: () => { noise(0.1, 0.32, { f0: 320, type: 'lowpass' }); tone('sine', 110, 55, 0.1, 0.35); },
+  stomp: () => { noise(0.13, 0.6, { f0: 700, f1: 160, type: 'lowpass' }); tone('sine', 140, 38, 0.22, 0.75); noise(0.06, 0.4, { f0: 5200, q: 1.2 }); tone('triangle', 2350, 1500, 0.16, 0.13, { delay: 0.012 }); tone('square', 1420, 900, 0.08, 0.08, { delay: 0.02 }); },
   step: () => noise(0.04, 0.07, { f0: 650, type: 'lowpass' }),
   pickup: () => { tone('triangle', 520, 520, 0.07, 0.22); tone('triangle', 780, 780, 0.1, 0.22, { delay: 0.06 }); },
   coin: () => { tone('square', 1320, 1320, 0.05, 0.1); tone('square', 1760, 1760, 0.09, 0.1, { delay: 0.05 }); },
@@ -165,6 +166,9 @@ export const Audio = {
     sfxBus.gain.value = s.sfx;
     musicBus.gain.value = s.music;
   },
+  hush: false,                 // while a theme plays (core/music.js) the ambience keeps silent
+  port() { return ctx; },
+  sleep() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); },          // nobody is looking
   below: 0,                    // while the gladiator is under the arena: 1 in the Blind, 2 in the Gyre
   play(name, arg) {
     if (!ctx || ctx.state !== 'running') return;
@@ -201,13 +205,15 @@ export const Audio = {
   tick(realDt, excitement = 0, tense = 0) {
     if (!ctx || ctx.state !== 'running' || ctx.currentTime !== clock) { moved = performance.now(); clock = ctx ? ctx.currentTime : -1; }
     if (!ctx || !ambient || ctx.state !== 'running') return;
+    if (this.hush !== ambient.hushed) { if (this.hush || ambient.hushed !== undefined) { ambient.out.gain.cancelScheduledValues(ctx.currentTime); ambient.out.gain.setTargetAtTime(this.hush ? 0 : 1, ctx.currentTime, this.hush ? 0.35 : 0.9); } ambient.hushed = this.hush; }
+    if (this.hush) { ambient.timer = Math.min(ambient.timer, 1); return; }
     ambient.crowd.gain.setTargetAtTime(this.below ? 0.012 : 0.045 + excitement * 0.16, ctx.currentTime, 0.2);
     ambient.lp.frequency.setTargetAtTime(this.below ? 120 : 210, ctx.currentTime, 0.6);
     ambient.timer -= realDt;
     if (ambient.timer <= 0 && this.below) {          // the hall: slow, open chords, and a few notes let fall into them
       const chords = [[73.4, 110, 146.8, 174.6], [65.4, 98, 146.8, 164.8], [58.3, 87.3, 116.5, 174.6], [65.4, 98, 130.8, 196]], deep = [[55, 82.4, 110, 116.5], [51.9, 77.8, 103.8, 155.6], [49, 73.4, 98, 103.8], [46.2, 69.3, 92.5, 138.6]], ch = (this.below > 1 ? deep : chords)[ambient.step++ % chords.length], dur = 8.5;
-      for (const f of ch) { tone('sine', f, f, dur, 0.075, { attack: 2.6, bus: musicBus }); tone('triangle', f * 2.003, f * 2.003, dur, 0.02, { attack: 3.2, bus: musicBus }); }
-      const scale = [293.7, 349.2, 392, 440, 523.3, 587.3]; let at = 1 + Math.random(); for (let i = 0; i < 3; i++) { const f = scale[Math.floor(Math.random() * scale.length)]; tone('triangle', f, f, 3.4, 0.05, { delay: at, attack: 0.02, bus: musicBus }); tone('sine', f * 2, f * 2, 1.8, 0.016, { delay: at, bus: musicBus }); at += 0.7 + Math.random() * 1.9; }
+      for (const f of ch) { tone('sine', f, f, dur, 0.075, { attack: 2.6, bus: ambient.out }); tone('triangle', f * 2.003, f * 2.003, dur, 0.02, { attack: 3.2, bus: ambient.out }); }
+      const scale = [293.7, 349.2, 392, 440, 523.3, 587.3]; let at = 1 + Math.random(); for (let i = 0; i < 3; i++) { const f = scale[Math.floor(Math.random() * scale.length)]; tone('triangle', f, f, 3.4, 0.05, { delay: at, attack: 0.02, bus: ambient.out }); tone('sine', f * 2, f * 2, 1.8, 0.016, { delay: at, bus: ambient.out }); at += 0.7 + Math.random() * 1.9; }
       ambient.timer = 6.4;
     }
     if (ambient.timer <= 0) {
@@ -215,10 +221,10 @@ export const Audio = {
       const ch = chords[ambient.step++ % chords.length];
       const dur = 5.2;
       for (const f of ch) for (const m of [1, 2]) {
-        tone('triangle', f * m, f * m, dur, m === 1 ? 0.07 : 0.035, { attack: 1.6, bus: musicBus });
-        tone('sine', f * m * 1.005, f * m * 1.005, dur, 0.04, { attack: 2.0, bus: musicBus });
+        tone('triangle', f * m, f * m, dur, m === 1 ? 0.07 : 0.035, { attack: 1.6, bus: ambient.out });
+        tone('sine', f * m * 1.005, f * m * 1.005, dur, 0.04, { attack: 2.0, bus: ambient.out });
       }
-      if (tense > 0.5) tone('sawtooth', ch[0] / 2, ch[0] / 2, dur, 0.1, { attack: 0.8, bus: musicBus });
+      if (tense > 0.5) tone('sawtooth', ch[0] / 2, ch[0] / 2, dur, 0.1, { attack: 0.8, bus: ambient.out });
       ambient.timer = dur - 1.2 - tense;
     }
   },

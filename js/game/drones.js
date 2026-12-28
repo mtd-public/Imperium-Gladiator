@@ -1,6 +1,6 @@
 // The drones of the Eye. While a fight is on they come in over the stands, one at a time, and change it:
 //   fuel     hangs over a ring of light; whoever stands in it has their blade honed, their gun filled, or their Wrath fed
-//   surge    lets fall a surge: Fury, Haste or Aegis
+//   surge    lets fall a surge (Fury, Haste or Aegis), or a pair of Spiked Boots
 //   arms     lets fall a weapon, or a bag of grenades
 //   carrier  brings somebody else to fight. Shot down before it lets go, it brings nobody
 // Each is an Enemy that is nobody's enemy: it can be struck and shot like one (and gives up what it carries), but no round waits for it.
@@ -23,11 +23,12 @@ import { weaponModel } from '../items/models.js';
 import { makeWeapon, modelOf, rollEpic, WEAPON_POOL, GRENADES } from '../items/weapons.js';
 
 const FUEL_R = 2.5;
-const WORD = { fuel: 'FUEL', surge: 'SURGE', arms: 'ARMS', exo: 'POWER ARMOUR', carrier: 'INCOMING' };
+const WORD = { fuel: 'FUEL', surge: 'SURGE', arms: 'ARMS', boots: 'SPIKED BOOTS', exo: 'POWER ARMOUR', carrier: 'INCOMING' };
 export const SURGES = {
   fury:  { id: 'fury',  name: 'Fury',  note: 'Blows half as strong again', t: 12, acc: ACCENT.fire },
   haste: { id: 'haste', name: 'Haste', note: 'Faster, and never out of breath', t: 12, acc: ACCENT.las },
   aegis: { id: 'aegis', name: 'Aegis', note: 'A shell that takes the next 45 harm', shell: 45, acc: ACCENT.boon },
+  boots: { id: 'boots', name: 'Spiked Boots', note: 'Jump on them: landing hurts whoever is beneath you', acc: ACCENT.steel },
 };
 
 // ---------------------------------------------------------------- the machine
@@ -185,8 +186,8 @@ export const Drones = {
       const m = weaponModel(cargo.kind === 'weapon' ? modelOf(cargo.data.weapon) : cargo.kind === 'bag' ? 'bag' : cargo.kind === 'surge' ? cargo.data.id : 'exo');
       if (m) { const g = D.shown = new THREE.Group(); m.position.y = -0.8; m.scale.setScalar(cargo.kind === 'weapon' ? 1.1 : 1.35); if (cargo.kind === 'weapon') m.rotation.x = Math.PI / 2; g.add(m); e.root.add(g); }
     }
-    Audio.play('drone'); e.word = WORD[kind];
-    FX.text(clamp(e.x, -R + 4, R - 4) * 0.72, 5, clamp(e.z, -R + 4, R - 4) * 0.72, WORD[kind], 'dim');
+    Audio.play('drone'); e.word = (kind === 'surge' && WORD[cargo.data.id]) || WORD[kind];
+    FX.text(clamp(e.x, -R + 4, R - 4) * 0.72, 5, clamp(e.z, -R + 4, R - 4) * 0.72, e.word, 'dim');
     return e;
   },
   // who comes during a round, and when. Not where nothing fights, nor into a duel of fists
@@ -202,11 +203,11 @@ export const Drones = {
       t = rand(13, 19) - Math.min(3, rd.plus); n++;
       const worn = w ? (w.maxDur ? 1 - w.dur / w.maxDur : 1 - w.ammo / w.maxAmmo) : 0, bag = [];
       const add = (k, c) => { for (let i = 0; i < Math.round(c * 2); i++) bag.push(k); };
-      add('fuel', w ? 1 + worn * 6 : 0.5); add('surge', 2 + (p.hp < p.maxHp * 0.5 ? 2 : 0)); add('arms', w ? 1.5 : 6);
+      add('fuel', w ? 1 + worn * 6 : 0.5); add('surge', 2 + (p.hp < p.maxHp * 0.5 ? 2 : 0)); add('arms', w ? 1.5 : 6); if (!p.boots && !G.pickups.some((q) => q.data.id === 'boots' && !q.dead)) add('boots', 2);
       if (!lone && rd.i >= 2 && n !== 1) add('carrier', Math.min(4, 0.6 + rd.tier + rd.plus));
       // power armour comes once in most runs, never before round three, and again only if it was lost
       const seen = G.run ? G.run.exos || 0 : 0, k = rd.i >= 3 && !p.exo && !G.pickups.some((q) => q.kind === 'exo' && !q.dead) && chance(seen ? 0.06 : 0.1 + 0.07 * (rd.i - 3)) ? 'exo' : pick(bag);
-      if (k === 'carrier') { if (rd.stranger) Drones.send('carrier', { cargo: rd.stranger() }); } else Drones.send(k);
+      if (k === 'carrier') { if (rd.stranger) Drones.send('carrier', { cargo: rd.stranger() }); } else if (k === 'boots') Drones.send('surge', { cargo: { kind: 'surge', data: { id: k } } }); else Drones.send(k);
     });
   },
 };

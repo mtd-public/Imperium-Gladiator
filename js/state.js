@@ -28,6 +28,7 @@ const BEST = 'imperium-gladiator.best.v1';
 
 export const DEFAULT_SETTINGS = {
   master: 0.8, sfx: 1.0, music: 0.6,
+  theme: 'throne',                  // which march plays on the title screen and in the menus (core/music.js), or 'off'
   shake: 1.0,
   colour: 'full',                   // 'full', or one of the PIGMENTS of config.js: the picture in black and white
   bright: 1,                        // 0.8 to 1.6: a curve over the finished picture

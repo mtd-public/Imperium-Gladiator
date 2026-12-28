@@ -10,6 +10,7 @@
 // how well the gladiator fought (see Game.enemyDefeated / Game.payout).
 
 import { G } from '../state.js';
+import { BOOTS } from '../config.js';
 import { GRENADES, WEAPONS, makeWeapon, rollEpic, modelOf, bagLabel } from '../items/weapons.js';
 import { KIT } from './kit.js';
 
@@ -88,6 +89,12 @@ export function rollSupplies(rng, run) {
       can: () => p.exo && p.exo.plate < p.exo.max,
       buy() { p.exo.plate = p.exo.max; p.dressExo(); },
     }] : []),
+    {
+      id: 'boots', name: p.boots ? 'Whet the Spiked Boots' : 'Spiked Boots', cost: p.boots ? 20 : 35, model: 'boots',
+      note: () => (p.boots ? `${p.boots.left} stomps left → ${p.boots.max}` : `Landing from a jump hurts whoever is beneath you. ${BOOTS.stomps} stomps`),
+      can: () => !p.boots || p.boots.left < p.boots.max,
+      buy() { p.wearBoots(true); this.name = 'Whet the Spiked Boots'; this.cost = 20; },
+    },
     {
       id: 'bag', name: bagLabel(bag), cost: 35,
       note: () => (p.bag && p.bag.type !== gType ? 'Replaces your ' + GRENADES[p.bag.type].name : gType === 'frag' ? 'Timed fuse, wide blast' : gType === 'flame' ? 'Bursts into burning ground' : 'Clings to what it hits'),

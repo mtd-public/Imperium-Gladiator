@@ -2,7 +2,7 @@
 
 import { THREE, gfx, MAT, hue, screenToWorldDir, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { PLAYER, FAR_ANG, ACCENT, RAMP } from '../config.js';
+import { PLAYER, BOOTS, FAR_ANG, ACCENT, RAMP } from '../config.js';
 import { Input, rumble, glyph } from '../core/input.js';
 import { clamp, clamp01, damp, angDamp, angDiff, rand, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -75,7 +75,7 @@ export class Player {
     this.mods = { ...BASE_MODS };
     this.maxHp = PLAYER.hp; this.hp = this.maxHp; this.shownHp = this.hp;
     this.surge = { fury: 0, haste: 0 }; this.shell = 0;          // what the drones have dropped them (drones.js)
-    this.weapon = null; this.bag = null; this.exo = null;
+    this.weapon = null; this.bag = null; this.exo = null; this.boots = null;
     this.ult = 0; this.ultT = 0; this.ultDur = ULT_TIME; this.oathUsed = false;
     this.wearKit(0);
     this.setHeld();
@@ -121,7 +121,7 @@ export class Player {
     gfx.scene.remove(old.root); disposeTree(old.root);
     this.rig = rig; this.root = rig.root; this.height = rig.height;
     gfx.scene.add(this.root);
-    this.setHeld(); this.dressExo(); this.sync(0);
+    this.setHeld(); this.dressExo(); this.rig.setBoots(this.boots); this.ownLight(); this.sync(0);
   }
 
   // begin with this weapon in hand ('fists' for none)
@@ -346,8 +346,10 @@ export class Player {
       if (this.y <= gy && this.vy <= 0) {
         this.y = gy; this.grounded = true;
         if (this.vy < -5) { Audio.play('land'); FX.dust(this.x, this.z, 5, gy + 0.1); this.rig.squash = -0.24; const h = this.facing; for (const q of [-1, 1]) Scars.add(PRINT, this.x - Math.sin(h) * 0.2 * q, this.z + Math.cos(h) * 0.2 * q, h + 0.2 * q, 0.26, 0.13, 1); }
+        const fell = -this.vy;
         this.vy = 0; this.floatLeft = 0.6; this.floatT = 0;
         if (this.plunge) this.landDive();
+        if (this.boots && fell > 5) this.stomp(fell);
       }
     }
     this.onBlock = this.grounded ? Terrain.blockAt(this.x, this.z) : null;
@@ -624,6 +626,28 @@ export class Player {
     this.iT = Math.max(this.iT, 0.12); this.fireT = 0; this.vy = 0;
     this.rig.anim.snap = true;                  // the blade is down in the same instant
     this.blow(a.def, { way: 'above' });
+  }
+  // ---- the Spiked Boots ----
+  wearBoots(quiet) {
+    this.boots = { left: BOOTS.stomps, max: BOOTS.stomps }; this.rig.setBoots(true); this.ownLight();
+    if (!quiet) G.game.tell('Spiked Boots', 'Jump on them: landing hurts whoever is beneath you');
+  }
+  // Down on both feet, fell: how fast. Whoever stands right under it takes the most; those close by take some, and are thrown back.
+  // Only a landing that hurts somebody blunts the points
+  stomp(fell) {
+    const B = BOOTS, x = this.x, z = this.z, y = this.y, k = clamp(fell / PLAYER.jumpVel, 0.8, 1.7), r = B.r * (this.exo ? 1.2 : 1), up = new Set(G.enemies.filter((e) => e.def.aloft)), top = [];
+    for (const e of G.enemies) if (e.alive && e.untargetable && e.def.unearth && Math.hypot(e.x - x, e.z - z) < r + 0.4) e.def.unearth(e);          // even what swims under the sand
+    const base = B.dmg * k * this.dmgMul('melee') * this.mods.high, near = (e) => Math.hypot(e.x - x, e.z - z) - e.r < B.near;
+    const hits = hitEnemiesInCircle(x, z, r, (e) => { if (near(e)) { top.push(e); return base * B.top; } return base; }, { fromX: x, fromZ: z, y, kb: B.kb * k, stun: B.stun, src: 'stomp', heavy: true, skip: up });
+    FX.ring(x, z, 0.3, r, 0.24, { y, color: hue(ACCENT.steel.core) }); FX.sparks(x, y + 0.1, z, hits.length ? 12 : 5, 0, 0, 5);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.3; Scars.add(PRINT, x + Math.cos(a) * 0.5, z + Math.sin(a) * 0.5, -a, 0.12, 0.05, 1); }
+    if (!hits.length) { Audio.play('spike'); return; }
+    Audio.play('stomp'); this.iT = Math.max(this.iT, 0.3); this.rig.squash = -0.34;
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; FX.cut(x + Math.cos(a) * 0.7, y + 0.2, z + Math.sin(a) * 0.7, Math.cos(a), 0.55, Math.sin(a), r * 0.62, 'steel', { wide: 0.1, dur: 0.16 }); }
+    FX.star(x, y + 0.35, z, top.length ? 1.9 : 1.2, 'steel', { dur: 0.12, points: 11 }); FX.light(x, y + 0.6, z, { color: ACCENT.steel.core, r: 6, power: 2.4, dur: 0.24 }); FX.dust(x, z, 7, y + 0.1, 4);
+    FX.impact(top.length ? 0.075 : 0.05); FX.shake(top.length ? 0.34 : 0.22); rumble(0.8, 0.5, 120); Crowd.cheer(top.length ? 0.3 : 0.12); this.addUlt(2 + 2 * top.length);
+    if (top.length) FX.text(x, y + 3.9, z, hits.length > 2 ? `STOMP ×${hits.length}` : 'STOMP', 'word');
+    if (--this.boots.left <= 0) { this.boots = null; this.rig.setBoots(false); FX.text(x, y + 2.5, z, 'SPIKES BLUNT', 'dim'); Audio.play('break'); Shards.throw('metal', x, y + 0.2, z, 9, { speed: 5 }); }
   }
   // a shot loosed in the air holds the gladiator up a moment, for a while
   hover() { if (this.floatLeft > 0) { this.floatT = 0.2; this.floatLeft -= 0.2; if (this.vy < 0) this.vy *= 0.25; } }
@@ -1033,7 +1057,7 @@ export class Player {
   }
   surged(id) {
     const S = SURGES[id];
-    if (S.shell) this.shell = S.shell; else this.surge[id] = S.t;
+    if (id === 'boots') this.wearBoots(); else if (S.shell) this.shell = S.shell; else this.surge[id] = S.t;
     if (id === 'haste') this.stamina = this.maxStamina;
     FX.text(this.x, this.y + 2.8, this.z, S.name.toUpperCase(), 'word'); FX.ring(this.x, this.z, 0.4, 3.2, 0.4, { y: this.y, color: hue(S.acc.core) }); FX.light(this.x, this.y + 1, this.z, { color: S.acc.core, r: 6, power: 2, dur: 0.4 });
     Audio.play('epic'); Crowd.cheer(0.3);

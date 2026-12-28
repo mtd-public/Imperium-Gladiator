@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.10.0 "Throne March", 28 December 2026
+
+**Music**
+- The game has a theme song. *Throne March* plays on the title screen and at the choice of weapons; in the armory it takes up again further on,
+  the higher the round, and victory gets its last and loudest part. The fights themselves keep their own sounds.
+- **Settings, Theme** changes it for *Skull Fields*, which is faster and more aggressive, or for none. "Choir volume" is now called "Music volume".
+
+**A new picture: Retro 64**
+- **Settings, Picture** offers a fourth way to see the game: as a console of the late nineties would have drawn it. Everything has a second
+  shape of few, large faces with small painted textures: gladiators, beasts, guardians, bosses, weapons, drones, the pit, the crowd, the hall
+  of victors and the whole Gyre.
+- It comes with a view in real perspective, soft edges, short sight in coloured mist, spells and fire made of flat glowing pictures, and bars,
+  menus and lettering to match. It switches at once, also in the middle of a fight, and works in black and white too.
+- Cel shading stays the picture the game starts with.
+
+**Spiked boots**
+- A new find: with them on, landing from a jump hurts and staggers whoever is beneath, and drags a burrowed shark out of the sand.
+- Drones drop them; the armory sells them and whets their spikes. They last for fourteen landings that hurt someone, and from round to round.
+
 ## 1.9.3 "The Gyre", 28 December 2026
 
 - Mac app: full screen works, by the green button or Control + Command + F, and the app remembers it. The bar over the window is dark.

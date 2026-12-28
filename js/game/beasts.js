@@ -595,6 +595,8 @@ TYPES.shark = {
       if (e.modeT <= 0) sharkMode(e, 'burrow', rand(1.8, 3.2));
     }
   },
+  // spikes come down on it through the sand: it is up, and not ready
+  unearth(e) { if (e.atk) e.endAttack(1); e.rush = null; sharkMode(e, 'surfaced', 3.2); e.cd = 1.4; FX.dust(e.x, e.z, 16, e.y + 0.1, 6); FX.debris(e.x, e.y + 0.3, e.z, 8, [0.25, 0.55]); FX.text(e.x, e.y + 2.6, e.z, 'UNEARTHED', 'word'); },
   onDaze(e) { e.rush = null; sharkMode(e, 'surfaced', 3); },
   onTame(e) { e.rush = null; sharkMode(e, 'surfaced', 0); },
   ride(e, dt, mv, input, rider) {

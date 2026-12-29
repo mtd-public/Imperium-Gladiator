@@ -672,6 +672,7 @@ function updateArena(A, dt, realDt) {
     let open = 1;
     if (A.blinkT < 0.16) open = Math.abs(A.blinkT - 0.08) / 0.08;
     if (A.blinkT <= 0) A.blinkT = 5 + Math.random() * 7;
+    if (A.shut) open = 0;                             // for good (titleview.js)
     A.eyeOpen = damp(A.eyeOpen, Math.max(0.04, open) * (1 + A.eyeWide * 0.12), 30, realDt);
     E.group.scale.y = A.eyeOpen;
     A.eyeWide = Math.max(0, A.eyeWide - realDt * 0.4);

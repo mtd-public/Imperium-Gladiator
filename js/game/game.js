@@ -92,7 +92,7 @@ export const Game = {
   // ------------------------------------------------------------------ flow
   // an empty pit, no run: the ground both the title and the arms rack stand on
   outOfRun() {
-    Descent.leave(); Rest.end(); TitleView.leave(G.player);
+    Descent.leave(); Rest.end(); TitleView.leave(G.player, G.arena);
     this.clearWorld();
     G.run = null; G.round = null;
     G.player.root.visible = false; G.player.aura.material.opacity = 0;
@@ -143,7 +143,7 @@ export const Game = {
   },
   newcomer(seed) {
     Audio.unlock(); Audio.startAmbient();
-    UI.closeAll(); TitleView.leave(G.player);
+    UI.closeAll(); TitleView.leave(G.player, G.arena);
     const s = seed ?? ((Math.random() * 2 ** 31) | 0);
     G.run = this.blankRun(s);
     Profile.d.runs++; Profile.seen(); Profile.save();

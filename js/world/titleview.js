@@ -1,19 +1,22 @@
 // The title picture. The arena itself is the set: the camera looks up at the crown of black spires, and the gladiator
 // stands before it as big as a tower, seen from behind, in the one beam that falls from the Eye. They wear what the store
-// has given them and hold the weapon they will begin with.
+// has given them and hold the weapon they will begin with. About them stand the seven pyres (pyres.js): one burns for each guardian of
+// the Gyre they have beaten, and goes up before their eyes the first time they come back here. Once all is done the Eye is shut.
 
 import { THREE, Geo, MAT, gfx, cam, setDim, setMood, updateLights, updateCamera, glowSprite, hue, faded } from '../core/gfx.js';
 import { Pixels } from '../core/pixels.js';
 import { CAM, FAR_ANG } from '../config.js';
 import { clamp01, smooth, TAU } from '../core/util.js';
-import { Profile } from '../game/progress.js';
+import { Profile, PYRES } from '../game/progress.js';
+import { Audio } from '../core/audio.js';
+import { makeSeven } from './pyres.js';
 
 const S2 = Math.SQRT1_2, UP_Y = Math.sqrt(2 / 3), UP_G = 1 / Math.sqrt(3);      // what a metre of height, and one of ground, is worth on the screen
 const SIZE = 15, HIGH = 40;                                                       // how big they stand, and how high over the pit
 const EYE_UP = 61.7;                                                              // the Eye, in metres up the screen from the middle of the pit
 const FEET = { wide: 15.4, tall: 14.6 };
 
-let beam = null, rock = null, pool = null, dusk = null, t = 0;
+let beam = null, rock = null, pool = null, dusk = null, seven = null, lids = null, due = [], t = 0;
 
 // A beam of light in the plane of the screen: narrow at the pupil, broad at the ground, softer toward its edges and its end.
 function makeBeam() {
@@ -45,6 +48,16 @@ function makeRock() {
   return g.mesh(MAT.toon, false);
 }
 
+// The lids of the Eye, for good: two rows of plates that meet in its middle, each edged with brass.
+function makeLids(E) {
+  const g = new Geo({ gloss: 0.5 });
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const a = (i - 4) * 1.32, h = 2.8 * Math.max(0, 1 - (a / 6.2) ** 2), z = (i % 2) * 0.08;
+    g.box(1.3, h + 0.25, 0.3, { p: [a, s * (h / 2 + 0.05), 1.0 + z], v: s > 0 ? [0.12, 0.34] : [0.2, 0.1], dye: 'iron' }); g.box(1.3, 0.16, 0.36, { p: [a, s * 0.12, 1.04 + z], v: 0.6, dye: 'brass' });
+  }
+  const m = g.mesh(MAT.toon, false); m.position.set(E.x, E.y, E.z); m.rotation.y = E.yaw; return m;
+}
+
 export const TitleView = {
   on: false,
   words: 0,                  // on an upright screen: where the lettering begins, as a part of its height (UI.wordmark)
@@ -67,31 +80,36 @@ export const TitleView = {
     p.root.traverse((o) => { if (o.castShadow) { o.castShadow = false; o.userData.threw = true; } if (o.material === MAT.own) o.material = dusk; });
   },
   enter(p, A) {
-    this.on = true; t = 0;
+    this.on = true; t = 0; const over = Profile.d.crowned > 0;
     if (!beam) {
       beam = makeBeam(); rock = makeRock(); pool = glowSprite(1, 0.5);
       pool.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); pool.scale.setScalar(30);
-      gfx.scene.add(beam, rock, pool);
+      seven = makeSeven(); lids = makeLids(A.eye);
+      gfx.scene.add(beam, rock, pool, seven.group, lids);
       dusk = MAT.own.clone(); dusk.onBeforeCompile = MAT.own.onBeforeCompile; dusk.color.setScalar(0.25);      // against the light: the same colours, sunk
     }
     this.dress(p);
-    beam.visible = rock.visible = pool.visible = true;
+    rock.visible = seven.group.visible = true; beam.visible = pool.visible = !over; lids.visible = over; A.shut = over;
+    // those that were lit since the last time wait a moment, and then go up one after another
+    due = []; PYRES.forEach((id, i) => { const on = Profile.burns(id), first = on && !Profile.d.shown.includes(id); seven.set(i, on && !first); if (first) due.push([1.6 + due.length * 0.9, i, id]); });
     gfx.big = SIZE; Pixels.both = 0.3;
     setMood('dusk'); setDim(0.5); gfx.dim = 0.503;      // at once: the next frame settles it
   },
-  leave(p) {
+  leave(p, A_) {
     if (!this.on) return;
     this.on = false;
     p.root.scale.setScalar(1);
     p.root.traverse((o) => { if (o.userData.threw) { o.castShadow = true; o.userData.threw = false; } });
     p.root.traverse((o) => { if (o.material === dusk) o.material = MAT.own; });
-    beam.visible = rock.visible = pool.visible = false; gfx.big = 1; Pixels.both = 0; Pixels.edge = 1;
+    beam.visible = rock.visible = pool.visible = seven.group.visible = lids.visible = false; A_.shut = false; due = []; gfx.big = 1; Pixels.both = 0; Pixels.edge = 1;
     setDim(1);
   },
 
   update(realDt, p, A) {
     t += realDt;
-    const F = this.frame(), feet = F.tall ? FEET.tall : FEET.wide, d = ((HIGH * UP_Y - feet) / UP_G) * S2;
+    while (due.length && t > due[0][0]) { const [, i, id] = due.shift(); seven.all[i].want = 1; Profile.showed(id); Audio.play('fire'); Audio.play('bell'); }
+    const F = this.frame(); seven.frame(F.tall); seven.update(realDt);
+    const feet = F.tall ? FEET.tall : FEET.wide, d = ((HIGH * UP_Y - feet) / UP_G) * S2;
     // the gladiator: breathing, the weapon hanging low, the head raised to the Eye
     const R = p.rig.anim; R.action = 'behold'; R.moving = 0;
     p.x = p.z = 0; p.y = 0; p.facing = FAR_ANG; p.sync(realDt);

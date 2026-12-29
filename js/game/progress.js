@@ -48,12 +48,15 @@ export const RELICS = [
   { id: 'tear', name: 'Tear of the Eye', unit: 'Take 4% less damage', now: (n) => `${Math.round((1 - 0.96 ** n) * 100)}% less`, apply(p, n) { p.mods.armor *= 0.96 ** n; } },
   { id: 'crown', name: 'The First Crown', unit: '+10 maximum vitae, and +4% damage with everything', now: (n) => `+${n * 10}, +${n * 4}%`, apply(p, n) { p.mods.hp += 10 * n; p.mods.power += 0.04 * n; } },
 ];
+// The seven who hold the seven levels of the Gyre (GUARDIANS in gyreposts.js), in the order in which their pyres stand over the arena
+// from left to right (world/titleview.js). Whoever beats one of them lights it, and it burns for good.
+export const PYRES = ['night', 'founder', 'matriarch', 'high', 'victor', 'young', 'master'];
 export const RELIC_MAX = 9;                     // what is found after that is worth laurels
 export const relicOf = (id) => RELICS.find((r) => r.id === id);
 
 // How far the Gyre is known. turn: how often its last gate has been passed. fire: the camp to come back to. The four lists are of this turn.
 const unwound = (turn = 0, best = 0) => ({ turn, best: Math.max(turn, best), seen: false, fire: '', lit: [], open: [], taken: [], slain: [] });
-const blank = () => ({ laurels: 0, won: 0, weapon: 'fists', epic: '', claimed: [], fresh: [], store: {}, runs: 0, wins: 0, relics: {}, rack: [], gyre: unwound() });
+const blank = () => ({ laurels: 0, won: 0, weapon: 'fists', epic: '', claimed: [], fresh: [], store: {}, runs: 0, wins: 0, relics: {}, rack: [], gyre: unwound(), pyres: [], shown: [], crowned: 0 });
 const num = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
 export const Profile = {
@@ -75,6 +78,11 @@ export const Profile = {
       if (d.rack.includes(raw.epic)) d.epic = raw.epic;
       const g = raw.gyre, ids = (a) => (Array.isArray(a) ? [...new Set(a.filter((q) => typeof q === 'string' && q.length < 24))].slice(0, 40) : []);
       if (g && typeof g === 'object') { d.gyre = unwound(num(g.turn), num(g.best)); d.gyre.seen = !!g.seen; for (const k of ['lit', 'open', 'taken', 'slain']) d.gyre[k] = ids(g[k]); if (d.gyre.lit.includes(g.fire)) d.gyre.fire = g.fire; }
+      // pyres. From before there were any: whoever lies slain in this turn has lit theirs, and nobody has ever come round to a second
+      // turn but past these two. (best, not turn: that one goes back when the Gyre is begun anew)
+      const seven = (a) => PYRES.filter((id) => Array.isArray(a) && a.includes(id));
+      d.pyres = Array.isArray(raw.pyres) ? seven(raw.pyres) : seven([...d.gyre.slain, ...(d.gyre.best > 0 ? ['matriarch', 'victor'] : [])]);
+      d.shown = seven(raw.shown).filter((id) => d.pyres.includes(id)); d.crowned = num(raw.crowned);
     }
     this.d = d;
     return this;
@@ -100,6 +108,13 @@ export const Profile = {
   hang(id) { if (!epicOf(id) || this.d.rack.includes(id)) return false; this.d.rack.push(id); this.save(); return true; },
   relic(id) { return this.d.relics[id] || 0; },
   find(id) { if (this.relic(id) >= RELIC_MAX) return false; this.d.relics[id] = this.relic(id) + 1; this.save(); return true; },
+  // ---- the seven pyres ----
+  // true if it was dark until now
+  light(id) { if (!PYRES.includes(id) || this.d.pyres.includes(id)) return false; this.d.pyres = PYRES.filter((q) => q === id || this.d.pyres.includes(q)); this.save(); return true; },
+  burns(id) { return this.d.pyres.includes(id); },
+  get ablaze() { return this.d.pyres.length >= PYRES.length; },
+  // the title has shown it going up: it does so once
+  showed(id) { if (this.d.shown.includes(id)) return; this.d.shown.push(id); this.save(); },
   // has anything been done down there, in this turn or in one before?
   get begun() { const g = this.d.gyre; return g.turn > 0 || ['lit', 'open', 'taken', 'slain'].some((k) => g[k].length > 0); },
   // the First Turn once more, as on the first day. What the Gyre has given stays given

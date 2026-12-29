@@ -38,7 +38,7 @@ import { Hazards, spikes, mouth, flameBars, saw } from './hazards.js';
 import { AimLine } from './aim.js';
 import { Epic } from './epic.js';
 import { Plate } from './execute.js';
-import { Profile, relicOf, RELIC_MAX } from './progress.js';
+import { Profile, relicOf, RELIC_MAX, PYRES } from './progress.js';
 import { Keep } from './keep.js';
 import { POSTS, GUARDIANS, TRAPS, HOLDS, VIALS, CLIPS, STUFF, might as mightAt, turnName } from './gyreposts.js';
 
@@ -50,6 +50,7 @@ const SHOOTS = new Set(['gunner', 'breacher', 'firebrand', 'spearman', 'rider', 
 
 let game = null, p = null, B = null, S = null;            // S: this visit
 const gy = () => Profile.d.gyre;
+const numeral = (n) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][n];
 const might = (area, turn) => mightAt(area, turn, !!G.run.fresh);
 const has = (list, id) => gy()[list].includes(id);
 const note = (list, id) => { if (!has(list, id)) gy()[list].push(id); };
@@ -174,11 +175,11 @@ export const Descent = {
   },
   beaten(e, tamed = false) {
     const H = S.guards[e.guard]; if (!H || H.dead) return;
-    const D = H.D, turn = gy().turn; H.dead = true; S.ring = null; G.round.boss = null; note('slain', H.id);
+    const D = H.D, turn = gy().turn; H.dead = true; S.ring = null; G.round.boss = null; note('slain', H.id); const fresh = Profile.light(H.id), burning = Profile.d.pyres.length;
     for (const q of B.gates) if (q.ring === H.id || q.by === H.id) this.sink(q);
     if (H.id === 'victor') B.lids.want = 1;
     Profile.award(D.laurels + 2 * turn); G.run.laurels += D.laurels + 2 * turn;
-    S.say = { t: 1.6, fn: () => { UI.banner(tamed ? `${D.name} is yours` : `${D.name} has fallen`, H.id === 'victor' ? 'The Last Gate Opens' : 'The Way Is Open', `+${D.laurels + 2 * turn} laurels`, 3.4); Audio.play('bell'); } };
+    S.say = { t: 1.6, fn: () => { UI.banner(tamed ? `${D.name} is yours` : `${D.name} has fallen`, H.id === 'victor' ? 'The Last Gate Opens' : 'The Way Is Open', `+${D.laurels + 2 * turn} laurels`, 3.4); Audio.play('bell'); if (fresh) S.say = { t: 3.6, fn: () => { UI.banner('Far above', 'A Pyre Burns', burning < PYRES.length ? `${numeral(burning)} of seven, before the Eye` : 'All seven, before the Eye', 3.2); Audio.play('fire'); } }; } };
     if (D.arms) { const E = epicOf(D.arms[turn % 2]); this.give(E, e.x, e.z, { x: e.x, y: e.y + 1.4, z: e.z }); }
     if (D.relic) { const have = Profile.relic(D.relic), own = have < RELIC_MAX && have <= turn; if (own) Profile.find(D.relic); S.gift = { t: 4.6, id: D.relic, own }; }          // theirs from this moment, whatever happens next; shown when the banner has gone
     if (!tamed) for (const q of G.enemies) if (q.alive && !q.guard && !q.man && !q.gift) q.hurt(1e4, { src: 'hazard', noReward: true });       // her brood goes with her

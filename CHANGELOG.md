@@ -19,6 +19,8 @@
 - In the Gyre, footprints, blood, scorch marks and cracks were missing almost everywhere, and now and then one of them was drawn as a long line
   across the floor. They stay where they belong now.
 - With the Retro 64 picture, the sand around the second and every later shark was black.
+- Choosing a weapon: "Thunderhead" stuck out of its card on upright phones. And whoever had only looked at another weapon went on reading about that
+  one on the way into the pit; now the text returns to the one they will be carrying.
 
 ## 1.11.1 "Cast in Bronze", 29 December 2026
 

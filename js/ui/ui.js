@@ -365,8 +365,9 @@ export const UI = {
       grid.appendChild(b);
     }
     wire(n, { start: () => UI.actions.start(), back: () => UI.actions.title() });
-    UI.push('arms', n, { onBack: () => UI.actions.title(), focus: go });
-    if (Profile.d.epic) note.innerHTML = epicNote(epicOf(Profile.d.epic)); else tell(ARMS.find((a) => a.id === Profile.d.weapon));
+    const mine = () => { if (Profile.d.epic) note.innerHTML = epicNote(epicOf(Profile.d.epic)); else tell(ARMS.find((a) => a.id === Profile.d.weapon)); };
+    go._focus = mine;                    // whoever has only looked at another one, and goes on, reads again what they will be carrying
+    UI.push('arms', n, { onBack: () => UI.actions.title(), focus: go }); mine();
   },
 
   // ---- at a camp of the Gyre ----

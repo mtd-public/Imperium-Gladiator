@@ -1,9 +1,9 @@
 // Imperium Gladiator — global configuration and tuning.
 // Bump VERSION on every release; it is shown on the title screen and in Settings.
 
-export const VERSION = '1.11.1';
+export const VERSION = '1.12.0';
 export const BUILD_DATE = '2026-12-29';
-export const BUILD_NAME = 'Cast in Bronze';
+export const BUILD_NAME = 'The Beast Master';
 
 // SHA-256 of the boot password (lower-cased, trimmed). Change with:
 //   node tools/set-password.mjs "new password"

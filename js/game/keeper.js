@@ -84,7 +84,7 @@ function relit(e, i) {
 }
 TYPES.keeper = {
   id: 'keeper', name: 'The Keeper of the Empire', r: 0.95, mass: 14, hp: 900, speed: 2.4, credits: 200, boss: true, giant: true, poise: true, kbMul: 0, stunMul: 0, unmoved: true, trail: null, noHop: true, build,
-  init(e) { e.broken = Array(N).fill(false); e.lost = 0; e.bare = 0; e.drop = Finale.on ? 5.2 : 0; e.untargetable = !!Finale.on; e.last = ''; e.turnT = 3.5; if (Finale.on) { e.flying = true; e.facing = FRONT; e.y = Y + 9; } },
+  init(e) { e.broken = Array(N).fill(false); e.lost = 0; e.bare = 0; e.drop = Finale.on ? 5.2 : 0; e.untargetable = Finale.on; e.last = ''; e.turnT = 3.5; if (Finale.on) { e.flying = true; e.facing = FRONT; e.y = Y + 9; } },
   hurtMul(e) {
     if (e.bare > 0 || e.lost >= N) return 1;
     if (e.t - (e.rangT || -9) > 1) { e.rangT = e.t; Audio.play('clang'); FX.sparks(e.x, e.y + e.height * 0.6, e.z, 8); FX.text(e.x, e.y + e.height + 0.9, e.z, 'THE KEYS HOLD', 'dim'); } return 0.2;
@@ -92,6 +92,7 @@ TYPES.keeper = {
   // nobody ends them here: at the last of it they call the Eye to them
   guard(e, dmg, o) { if (!Finale.on || Finale.boss !== e) return false; if (e.leaving) return true; if (e.hp - dmg * this.hurtMul(e, o) > 1) return false; leave(e); return true; },
   ai(e, dt) {
+    if (Finale.on && !e.told) { e.told = true; Finale.whenLit((i) => relit(e, i)); }
     if (e.bare > 0) e.bare -= dt; e.cd -= dt; e.turnT -= dt; const P = stalk(e, dt, { range: 3.6, turn: 4 });
     if (e.cd > 0 || !G.player.alive) return;
     if (Finale.on && e.lost < N && e.turnT < 0 && !Finale.ghosts.length) { e.turnT = 2.2; if (BLOWS.key(e)) { e.last = 'key'; return; } }
@@ -118,7 +119,7 @@ function round(e) {          // all but two go out, and it looks again
   const C = Finale.place, keep = new Set(); while (keep.size < 2) keep.add(Math.floor(Math.random() * N)); C.pyres.forEach((q) => { if (!keep.has(q.i)) Finale.douse(q.i); }); e.stage = 'look'; e.stageT = 0; e.windT = 9; e.sinkT = 5; e.stareT = 6; e.untargetable = true; e.flying = true; Audio.play('bossRoar'); FX.shake(0.8);
 }
 function shutIt(e) {
-  const C = Finale.place; e.stage = 'fall'; e.stageT = 0; C.dark(); if (e.tele) { e.tele.cancel(); e.tele = null; } e.sink = 0; for (const q of C.pyres) { q.wantY = 0; q.fall = false; q.shake = 0; } C.hub.fall = false; C.hub.wantY = 0; C.hub.y = Math.max(C.hub.y, -4);
+  const C = Finale.place; e.stage = 'fall'; e.stageT = 0; C.dark(); if (e.tele) { e.tele.cancel(); e.tele = null; } for (const q of C.pyres) { q.wantY = 0; q.fall = false; q.shake = 0; } C.hub.fall = false; C.hub.wantY = 0; C.hub.y = Math.max(C.hub.y, -4);
   UI.toast('Nowhere left to look', 'Now they are only a person'); FX.text(e.x, e.y + e.height + 1, e.z, 'THE EYE SHUTS', 'word gold'); FX.flash(0.3, '#fff0c0'); FX.shake(1); Audio.play('gate'); Audio.play('bell'); G.slowmo = Math.max(G.slowmo, 0.5);
 }
 // the piece under somebody: it shakes, and then it is gone for a while

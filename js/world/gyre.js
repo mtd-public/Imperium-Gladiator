@@ -569,7 +569,7 @@ export const Gyre = {
     for (const f of B.spire.visible ? B.top.flames : B.flames) { if (Math.abs(f.x - p.x) + Math.abs(f.z - p.z) < 60) f.glow.material.opacity = f.k * (0.3 + (Math.sin(t * 13 + f.ph) * 0.14 + Math.sin(t * 23.7 + f.ph * 2) * 0.1) * 0.45); if (f.lamp) f.lamp.power = (0.85 + f.s * 0.5) * f.k; }
     gfx.sun.target.position.set(p.x, p.y, p.z); gfx.sun.position.set(p.x - 38, p.y + 62, p.z + 24);
   },
-  get top() { return B.top; }, get crown() { return B.crown; },          // the rooms of the Spire, and what stands over them
+  get top() { return B && B.top; }, get crown() { return B && B.crown; },          // the rooms of the Spire, and what stands over them
   get caps() { return B.caps; },          // descent.js moves them, in the fight's own time
   get moat() { return B.moat; },          // and young.js the poison round the Cradle, and what hangs over it
   get pods() { return B.pods; },

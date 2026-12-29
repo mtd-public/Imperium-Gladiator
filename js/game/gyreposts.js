@@ -77,6 +77,9 @@ post('assistant', 66.6, 240.6, 120, { g: 'pk', see: 12 }); post('assistant', 71,
 post('addict', 86, 224.5, 90, { g: 'a3', see: 4 }); post('addict', 72, 217.5, 0, { g: 'a4', see: 4 }); post('addict', 86, 210.5, 90, { g: 'a5', see: 4 }); post('addict', 86, 189.5, 180, { g: 'a6', see: 4 }); post('assistant', 51, 196.5, 90, { g: 'd2', see: 10 }); post('addict', 79, 231.5, 0, { g: 'a7', see: 4 }); post('addict', 51, 252.5, 0, { g: 'a8', see: 4 }); post('addict', 30, 231.5, 0, { g: 'a9', see: 4 });
 post('straggler', 9, 189.5, 90, { g: 'w5', see: 8 }); post('straggler', 86, 238.5, 90, { g: 'w6', see: 8 }); post('straggler', 9, 210.5, 90, { g: 'w7', see: 8 }); post('straggler', 9, 231.5, 90, { g: 'w8', see: 8 }); post('assistant', 30, 252.5, 0, { g: 'd3', see: 10 });
 post('duster', 58, 217.5, 180, { g: 'gs', turn: 1, see: 13 }); post('gunner', 24, 196.4, 0, { g: 'dw', turn: 1, see: 14 }); post('addict', 51, 203.5, 0, { g: 'a10', turn: 1, see: 4 }); post('straggler', 65, 224.5, 0, { g: 'w9', turn: 1, see: 8 }); post('censer', 71.8, 241.6, -90, { g: 'pk', turn: 2, see: 12 }); post('duster', 86, 217.5, -90, { g: 'd4', turn: 2, see: 12 });
+// ---- the Spire ---- (the control room is at work: six of them at the levers, and one who has tasted what goes up in the lift)
+post('assistant', 141.6, 219.6, -135, { g: 'cr1', see: 8 }); post('assistant', 146.2, 219.0, -100, { g: 'cr1', see: 8 }); post('assistant', 140.8, 223.4, 170, { g: 'cr2', see: 8 }); post('assistant', 151.0, 219.4, -45, { g: 'cr2', see: 8 }); post('assistant', 152.6, 226.6, 40, { g: 'cr3', see: 8 }); post('assistant', 146.6, 229.0, 90, { g: 'cr3', see: 8 });
+post('addict', 154.2, 221.4, 0, { g: 'ca', see: 5 }); post('duster', 142.4, 227.6, -45, { g: 'cr2', turn: 1, see: 9 });
 
 // ---- the seven who hold the way ----
 // room: where the fight is held: centre, and how far in one has to be for it to begin. gives: what falls with them
@@ -87,6 +90,8 @@ export const GUARDIANS = {
   master: { type: 'master', x: 14, z: 130.4, face: -90, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The Beast Master', sub: 'Who has broken every beast but one', room: [14, 126, 11.8], laurels: 9, pay: 70, arms: ['ramshead', 'goad'], bare: true, call: 'warhorn' },
   young: { type: 'young', x: 168, z: 115, face: -90, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The Devourer\'s Young', sub: 'One blood, many mouths', room: [168, 115, 9.4], laurels: 11, pay: 90, arms: ['exhale', 'canker'], bare: true, wide: true, call: 'brood' },
   high: { type: 'highest', x: 79, z: 281, face: -90, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The Most High', sub: 'First of the Dust Masters', room: [79, 276, 12.4], laurels: 14, pay: 120, arms: ['ladle', 'sight'], relic: 'still', bare: true, wide: true },
+  // no pyre of their own: they stand before the last lift, and teach what the last fight asks for
+  lens: { type: 'oculist', x: 144, z: 190.4, face: 90, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The Projectionist', sub: 'Who makes what the crowd is shown', room: [146, 194, 8.6], laurels: 6, pay: 60, bare: true, wide: true, tall: 3 },
   victor: { type: 'victor', x: 22.4, z: 157, face: 0, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The First Victor', sub: 'Who won ten rounds, and went down', room: [30, 157, 14.6], laurels: 25, pay: 200, arms: ['thirst', 'nettle'], relic: 'crown', bare: true },
 };
 

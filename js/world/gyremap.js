@@ -274,7 +274,7 @@ export const GATES = [
   // whoever is behind these comes out when they are let out
   { id: 'pen1', x: 33.2, z: 72.6, axis: 'z', half: 2.9, pen: [33.2, 69.6] }, { id: 'pen2', x: 40.4, z: 72.6, axis: 'z', half: 2.9, pen: [40.4, 69.6] }, { id: 'den1', x: 22, z: 112, axis: 'z', half: 3.1, pen: [22, 109.6] }, { id: 'den2', x: 0.2, z: 134.6, axis: 'x', half: 3.1, pen: [-2.5, 134.6] },
   { id: 'victor2', x: 30, z: 176.4, axis: 'z', half: 3.2, by: 'victor' }, { id: 'high1', x: 79, z: 261, axis: 'z', half: 2.6, ring: 'high' }, { id: 'high2', x: 94.4, z: 276, axis: 'x', half: 2.2, by: 'high' },
-  { id: 'lens1', x: 146, z: 208.9, axis: 'z', half: 2.0, hand: true, lens: true },
+  { id: 'lens1', x: 146, z: 208.9, axis: 'z', half: 2.0, hand: true, lens: true, ring: 'lens' },
   // and walls that stand for whoever is sober (game/haze.js)
   ...DREAMS.map((q) => ({ ...q, half: 2.3, dream: true })),
 ];

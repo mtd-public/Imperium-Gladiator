@@ -26,6 +26,7 @@ import * as Map from '../world/gyremap.js';
 import { Gyre } from '../world/gyre.js';
 import { HUES } from '../world/fumes.js';
 import { LIFT_R } from '../world/gyrethings.js';
+import { HOIST_R } from '../world/spire.js';
 import { UI } from '../ui/ui.js';
 import { GRENADES, makeWeapon, epicOf } from '../items/weapons.js';
 import { spawnEnemy, updateEnemies, clearEnemies, crown } from './enemy.js';
@@ -41,6 +42,7 @@ import { Plate } from './execute.js';
 import { Profile, relicOf, RELIC_MAX, PYRES } from './progress.js';
 import { Keep } from './keep.js';
 import { High } from './haze.js';
+import { Finale } from './crown.js';
 import { POSTS, GUARDIANS, TRAPS, HOLDS, VIALS, CLIPS, STUFF, might as mightAt, turnName } from './gyreposts.js';
 
 const NEAR = 33, FAR = 43;             // how close somebody has to come for a post to be manned, and how far away it is given up
@@ -109,7 +111,7 @@ export const Descent = {
   // ================================================================ who and what is there
   wipe() {
     Stuck.clear(); clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear(); Props.clear(); FX.reset(); Plate.clear();
-    High.reset(S.mood); if (S.mood) setMood(S.mood, 0); Gyre.caps.still(); Gyre.moat.set(0, 12.4); p.exec = null; G.hitstop = G.slowmo = 0; S.men = []; S.guards = {}; S.traps = []; S.ring = null; if (G.round) G.round.boss = null;
+    Finale.end(); High.reset(S.mood); if (S.mood) setMood(S.mood, 0); Gyre.caps.still(); Gyre.moat.set(0, 12.4); p.exec = null; G.hitstop = G.slowmo = 0; S.men = []; S.guards = {}; S.traps = []; S.ring = null; if (G.round) G.round.boss = null;
   },
   // everybody at their posts again
   lay() {
@@ -203,6 +205,23 @@ export const Descent = {
     for (const k in p.mods) if (now[k] !== was[k]) p.mods[k] = k === 'speed' || k === 'blast' || k === 'ultGain' || k === 'beast' || k === 'armor' || k === 'tire' || k === 'breath' || k === 'firm' || k === 'dust' || k === 'credits' ? p.mods[k] * (now[k] / was[k]) : p.mods[k] + now[k] - was[k];
     p.recalc(); p.raiseT = 1.3; FX.text(p.x, p.y + 3.2, p.z, r.name.toUpperCase(), 'word gold'); FX.star(p.x, p.y + 1.6, p.z, 2, 'gold', { dur: 0.16, points: 11 }); FX.ring(p.x, p.z, 0.3, 4, 0.6, { y: p.y, color: ACCENT.gold.core });
     UI.toast(r.name, `${r.unit}, in every run from now on${n > 1 ? `. So far ${r.now(n)}` : ''}`); Audio.play('epic'); this.save();
+  },
+
+  // ---- the Crown ---- (the fight itself: crown.js)
+  // It begins once somebody steps off the lift. Whoever has got as far as the second part begins there the next time
+  last() {
+    const m = might(Map.byId.crown.area, gy().turn), part = has('open', 'crown3') ? 3 : has('open', 'crown2') ? 2 : 1; S.ring = 'crown'; S.say = null; UI.hideToast();
+    Finale.begin(part, { hp: m.hp, dmg: m.dmg, reached: (n) => { if (n > 1) note('open', 'crown' + n); this.save(); if (n > 1) p.heal(p.maxHp * 0.5); }, won: () => this.won() });
+  },
+  won() {
+    const n = 40 + 5 * gy().turn; S.ring = null; note('slain', 'crown'); Profile.award(n); G.run.laurels += n; Profile.d.crowned = (Profile.d.crowned || 0) + 1; this.save();
+    S.say = { t: 2.4, fn: () => { p.recover(); this.scene('ending', { laurels: n }); Audio.below = 0; } };
+  },
+  // out of the lift, at its other end
+  alight(Q) {
+    const T = Gyre.top, to = Q.to; if (to === 'crown') { p.place(Map.CROWN.x, Map.CROWN.z); p.facing = Math.atan2(-1, -1); Gyre.crown.still(); if (has('slain', 'crown')) Object.assign(Gyre.crown.eye, { state: 'dead', want: 0, open: 0 }); for (let i = 0; i < 7; i++) Gyre.crown.set(i, true, true); }
+    else { const h = to === 'shaft' ? T.below : T.above; p.place(h.x, h.z); p.facing = to === 'shaft' ? Math.PI : -0.8; }
+    this.where(true); this.shot(1, true); UI.fade(false);
   },
 
   // ================================================================ gates and levers
@@ -313,6 +332,13 @@ export const Descent = {
       else if (g.key) put(g.x, g.z, 2.6, has('taken', KEY) ? { text: 'Turn the key', short: 'Unlock', fn: () => this.unshut(g) } : { text: `Locked: ${g.key} has the key`, short: 'Shut', fn: () => { Audio.play('deny'); UI.toast('Locked', `${g.key} carries the key, somewhere out on the caps`); } });
     }
     if (Math.abs(q.y - Map.byId.landing.y) < 0.4) put(0, 0, LIFT_R - 0.3, { text: 'Ride up to the Blind', short: 'Go up', fn: () => this.goUp() });
+    // the lift of the Spire, at its three ends
+    const T = Gyre.top, end = (h, o) => put(h.x, h.z, HOIST_R - 0.1, o);
+    if (T) {
+      end(T.below, Profile.ablaze ? { text: 'Ride to the top of the Spire', short: 'Go up', fn: () => this.ascend() } : { text: 'To the top of the Spire', short: 'Go up', fn: () => { const left = PYRES.filter((id) => !Profile.burns(id)); Audio.play('deny'); UI.toast(left.length === 1 ? 'One pyre is still dark' : `${numeral(left.length)} pyres are still dark`, `It does not move before all seven burn. Still standing: ${left.map((id) => GUARDIANS[id].name).join(', ')}`); } });
+      if (!this.beset) { end(T.above, has('slain', 'lens') ? { text: 'Ride up to the Crown', short: 'Go up', fn: () => this.hoist('crown') } : { text: 'Ride down to the Dust Works', short: 'Go down', fn: () => this.hoist('shaft') }); }
+    }
+    if (!S.ring && Math.abs(q.y - Map.CROWN.y) < 1) put(Map.CROWN.x, Map.CROWN.z, 2.4, { text: 'Ride down to the Control Room', short: 'Go down', fn: () => this.hoist('control') });
     if (B.lids.want === 1) put(B.lids.x, B.lids.z, 3.6, { text: `Go through: ${turnName(gy().turn + 1)}`, short: 'Go on', fn: () => this.askOn() });
     return best;
   },
@@ -327,13 +353,17 @@ export const Descent = {
   pull(l) {
     this.scene('pull', { l }); l.want = 1; note('open', l.id); Audio.play('clang'); rumble(0.3, 0.5, 120);
     for (const q of B.gates) if (q.lever && q.id === l.id) this.sink(q);
-    UI.toast(l.say ? 'A shortcut' : 'A gate has opened', l.say || `The way into ${l.name} is free`); this.save();
+    UI.toast(l.title || (l.say ? 'A shortcut' : 'A gate has opened'), l.say || `The way into ${l.name} is free`); this.save();
   },
   // ---- the chain lifts: the short way back to wherever one has fought through to. Nobody stands up again for them, as they do for a fire
   loose(c) {
     this.scene('loose', { c }); note('open', c.id); Audio.play('clang'); rumble(0.3, 0.6, 160); this.save();
   },
   ride(c, up) { p.recover(); this.scene('ride', { c, up, at: up ? c.at : c.top, to: up ? c.top : c.at, gone: false }); Audio.play('gate'); },
+  // ---- the lift of the Spire. From the Shaft to the top it takes them past every place they have been
+  ascend() { p.recover(); this.scene('ascend', { gone: false, passed: -1 }); Audio.play('gate'); },
+  // to: 'crown', 'control' (down from the Crown) or 'shaft'
+  hoist(to) { p.recover(); this.scene('hoist', { to, gone: false, crown: to !== 'shaft' && to !== 'crown' }); Audio.play('gate'); },
   lift(c) { this.scene('open', { c, given: false }); c.want = 1; Audio.play('crumble'); },
   contents(c) {
     note('taken', c.id);
@@ -408,6 +438,30 @@ export const Descent = {
         }
         if (Q.gone && k <= 0) { one.set(0); p.y = one.y; Audio.play('land'); FX.dust(x, z, 8, one.y + 0.1, 4); FX.shake(0.2); this.save(); this.play(); } break;
       }
+      case 'ascend': {                        // out of the dark, past every wall there was, and into the light of the evening
+        const T = Gyre.top, W = T.ascent, LONG = 9.6, one = T.below; A.action = 'behold';
+        if (!Q.gone) { const k = clamp01(Q.t / 1.4); p.x = damp(p.x, one.x, 8, dt); p.z = damp(p.z, one.z, 8, dt); one.set(7 * k * k); p.y = one.y + 0.12 + one.h; if (Q.t > 0.8 && !Q.dark) { Q.dark = true; UI.fade(true); } if (Q.t > 1.4) { Q.gone = true; Q.t0 = Q.t; one.set(0); T.way.visible = true; p.x = W.x; p.z = W.z; p.facing = 0.8; p.y = W.y; this.shot(1, true); UI.fade(false); } break; }
+        const t = Q.t - Q.t0, k = clamp01(t / LONG), h = W.top * (0.12 * k + 0.88 * smooth(k)), i = Math.min(W.order.length - 1, Math.floor(h / W.step)); T.cage.set(h); p.x = W.x; p.z = W.z; p.y = W.y + 0.12 + h; W.light.y = p.y + 2.5; if (W.light.lamp) W.light.lamp.y = W.light.y;
+        if (i !== Q.passed) { Q.passed = i; const a = W.order[i], F = Map.AREAS[a]; setMood(F.mood, i ? 1.0 : 0); S.mood = F.mood; Audio.play('step'); FX.shake(0.12); if (t < LONG - 1.4) UI.banner('', F.name, '', 1.0); } if (Math.random() < dt * 14) FX.spawn(p.x + rand(-2.4, 2.4), p.y + 9, p.z + rand(-2.4, 2.4), 0, -rand(3, 8), 0, 1.6, rand(0.04, 0.08), 0.4, 0, p.y - 12, ACCENT.fire.hot, ACCENT.fire.deep);
+        if (t > 1 && (Input.confirm || Input.back)) Q.t = Math.max(Q.t, Q.t0 + LONG - 0.5);
+        if (t > LONG - 0.7 && !Q.out) { Q.out = true; UI.hideBanner(); UI.fade(true); } if (t > LONG) { T.way.visible = false; T.cage.set(0); this.scene('hoist', { to: 'control', gone: true, t: 1.35 }); this.alight(S.scene); } break;
+      }
+      case 'hoist': {
+        const T = Gyre.top, C = Gyre.crown, down = Q.crown && !Q.gone, one = Q.gone ? (Q.to === 'shaft' ? T.below : T.above) : T.above, up = Q.to !== 'shaft'; A.action = 'behold';
+        if (!Q.gone) {
+          const k = clamp01(Q.t / 1.3), h = 6 * k * k * (Q.to === 'crown' ? 1 : -1); if (down) { C.whole = false; p.x = damp(p.x, Map.CROWN.x, 8, dt); p.z = damp(p.z, Map.CROWN.z, 8, dt); C.hub.y = C.hub.wantY = h; p.y = Map.CROWN.y + h; } else { p.x = damp(p.x, one.x, 8, dt); p.z = damp(p.z, one.z, 8, dt); one.set(h); p.y = one.y + 0.12 + h; }
+          if (Q.t > 0.7 && !Q.dark) { Q.dark = true; UI.fade(true); } if (Q.t > 1.3) { if (down) C.still(); else one.set(0); Q.gone = true; this.alight(Q); } break;
+        }
+        const k = clamp01(1 - (Q.t - 1.35) / 1.5), h = -6 * k * k * (3 - 2 * k) * (Q.to === 'crown' ? 1 : Q.crown ? -1 : up ? 1 : -1);
+        if (Q.to === 'crown') { p.x = Map.CROWN.x; p.z = Map.CROWN.z; C.whole = k <= 0; C.hub.y = C.hub.wantY = h; p.y = Map.CROWN.y + h; } else { p.x = one.x; p.z = one.z; one.set(h); p.y = one.y + (k > 0 ? 0.12 : 0) + h; }
+        if (k <= 0) { if (Q.to === 'crown') { C.whole = true; C.hub.y = C.hub.wantY = 0; } else one.set(0); Audio.play('land'); FX.dust(p.x, p.z, 8, p.y + 0.1, 4); FX.shake(0.25); this.save(); this.play(); } break;
+      }
+      case 'ending': {                        // nobody looks any more
+        const C = Gyre.crown, E = C.eye; A.action = Q.t > 2.2 ? 'behold' : 'idle'; A.look = 0; p.facing = angDamp(p.facing, Math.atan2(-1, -1), 4, dt); if (E.state === 'dead' || E.state === 'empty') { E.want = Q.t > 1.6 ? 0 : 0.4; E.rate = 0.55; }
+        const at = (t, id, fn) => { if (Q.t > t && !Q[id]) { Q[id] = true; fn(); } }; at(1.6, 'a', () => { Audio.play('crumble'); }); at(3.4, 'b', () => { Audio.play('gate'); FX.shake(0.9); rumble(0.6, 0.6, 260); setMood('dusk', 5); S.mood = 'dusk'; });
+        at(6.2, 'c', () => { Audio.play('bell'); UI.banner('The Keeper has fallen', 'The Eye Is Shut', `+${Q.laurels} laurels`, 4.4); }); at(8.4, 'd', () => Audio.play('bell')); at(10.6, 'e', () => { Audio.play('bell'); UI.banner('', 'Nobody Is Watching', 'Seven fires burn over the sand', 4); }); at(14.6, 'f', () => UI.fade(true));
+        if (Q.t > 7 && (Input.confirm || Input.back)) Q.t = Math.max(Q.t, 14.7); if (Q.t > 15.5) { UI.fade(false); UI.hideBanner(); game.keep(); game.toTitle(); return; } break;
+      }
       case 'open': { const c = Q.c, s = Math.sin(c.yaw), k = Math.cos(c.yaw); to(c.x + s * 1.35, c.z + k * 1.35, c.x, c.z); A.action = 'bow'; A.look = clamp01((Q.t - 0.5) * 2) * 0.6; if (Q.t > 0.9 && !Q.given) { Q.given = true; this.contents(c); } if (Q.t > 1.35) this.play(); break; }
       case 'kindle': {
         const f = Q.f; to(Q.x, Q.z, f.x, f.z); A.action = 'bow'; A.look = Q.t > 1.4 ? 0.7 : 0;
@@ -480,6 +534,8 @@ export const Descent = {
       Gyre.caps.update(dt, [p.mount || p, ...G.enemies]);
       if (S.phase === 'dead') this.dying(dt); else if (S.phase === 'play') p.update(dt); else { this.acting(dt); if (!S) return; }
       this.moving(dt); this.where(false); High.tick(S.phase === 'play' || S.phase === 'dead' ? dt : 0, S.mood || 'plain'); this.people(dt); this.trapping(dt);
+      if (Finale.on) Finale.tick(dt); else if (S.phase === 'play' && !S.ring && p.alive && p.grounded && !has('slain', 'crown') && p.y > Map.CROWN.y - 1 && Math.hypot(p.x - Map.CROWN.x, p.z - Map.CROWN.z) > 3.2) this.last();
+      if (!S) return;
       updateEnemies(dt); separate();
       updateProjectiles(dt); Stuck.update(dt); updateGrenades(dt); Epic.update(dt); FirePools.update(dt); Hazards.update(dt); Pickups.update(dt); Props.update(dt); AimLine.update(dt);
     }
@@ -540,16 +596,20 @@ export const Descent = {
     else if (Q && S.phase === 'up') { y = Map.byId.landing.y + 0.6 + (p.y - Map.byId.landing.y) * 0.5; }
     else if (Q && Q.f && S.phase !== 'travel') { zoom = 1.3; x = (f.x + Q.f.x) / 2; z = (f.z + Q.f.z) / 2; out = 0; if (S.phase === 'kindle') y += 1.9;          // (the words stand above it)
        if (Q.menu && !Q.up) { const vh = Math.max(CAM.viewH, CAM.minViewW / wide) / zoom, d = wide > 1.08 ? screenToWorldDir(vh * wide * 0.24, 0) : screenToWorldDir(0, (-vh * 0.26) / 0.57735); x += d.x; z += d.z; } }
+    else if (Q && S.phase === 'ascend') { zoom = Q.gone ? 0.66 : 0.95; y = Q.gone ? p.y + 1.6 : Gyre.top.below.y + 0.6 + (p.y - Gyre.top.below.y) * 0.35; out = 0; }
+    else if (Q && S.phase === 'hoist') { const b = Q.gone ? (Q.to === 'crown' ? Map.CROWN.y : Q.to === 'shaft' ? Gyre.top.below.y : Gyre.top.above.y) : Q.crown ? Map.CROWN.y : Gyre.top.above.y; y = b + 0.6 + (p.y - b) * 0.35; zoom = p.y > 80 ? 0.66 : 0.95; }
+    else if (Q && S.phase === 'ending') { const k = smooth(clamp01(Q.t / 5)); x = Map.CROWN.x - 5 * k; z = Map.CROWN.z - 5 * k; y = Map.CROWN.y + 3 + 4 * k; zoom = 0.62 - 0.14 * k; out = 0; }
+    else if (Finale.on || (p.y > Map.CROWN.y - 1 && S.phase === 'play')) { const q = Finale.shot(p); x = q.x; y = q.y; z = q.z; zoom = q.zoom; out = 0; }
     else if (Q && S.phase === 'ride') { const b = Q.gone === Q.up ? Q.c.high.y : Q.c.low.y; y = b + 0.6 + (p.y - b) * 0.35; zoom = 0.95; }
     else if (Q && S.phase === 'loose') { zoom = 1.05; y += 1.2; }
     else if (Q && S.phase === 'open') { zoom = 1.25; out = 0.4; }
     else if (guard && guard.alive) {              // both of them, as far as that goes
       const dx = guard.x - f.x, dz = guard.z - f.z, l = Math.hypot(dx, dz) || 1, k = Math.min(0.34, 5 / l); x += dx * k; z += dz * k; out = 0.6; zoom = clamp(0.92 - l * 0.016, 0.56, guard.rig ? 0.84 : 0.72);
-      const D = S.guards[S.ring].D; if (D.wide) { x = f.x + (D.room[0] - f.x) * 0.46; z = f.z + (D.room[1] - f.z) * 0.46; zoom = 0.7; }          // there are many of them, and they come from every side
+      const D = S.guards[S.ring].D; if (D.wide) { x = f.x + (D.room[0] - f.x) * 0.46; z = f.z + (D.room[1] - f.z) * 0.46; zoom = 0.7; if (D.tall) { y += D.tall; zoom = 0.66; } }          // there are many of them, and they come from every side
     } else if (p.wrath) zoom *= 1.06;
     x += UP.x * out; z += UP.z * out;
-    const d = Math.max(realDt, 1e-4), rate = cut ? 1e6 : S.phase === 'down' ? 30 : 6.5;
-    cam.tx = damp(cam.tx, x, rate, d); cam.tz = damp(cam.tz, z, rate, d); cam.ty = damp(cam.ty, y, cut ? 1e6 : S.phase === 'down' || S.phase === 'up' ? 12 : 3.4, d); cam.zoom = damp(cam.zoom, zoom, cut ? 1e6 : S.phase === 'down' ? 30 : p.exec ? 4.5 : 2.4, d);
+    const d = Math.max(realDt, 1e-4), rate = cut ? 1e6 : S.phase === 'down' || S.phase === 'ascend' ? 30 : 6.5;
+    cam.tx = damp(cam.tx, x, rate, d); cam.tz = damp(cam.tz, z, rate, d); cam.ty = damp(cam.ty, y, cut ? 1e6 : S.phase === 'down' || S.phase === 'up' || S.phase === 'ascend' ? 12 : 3.4, d); cam.zoom = damp(cam.zoom, zoom, cut ? 1e6 : S.phase === 'down' ? 30 : p.exec ? 4.5 : 2.4, d);
     if (G.paused) {
       if (Input.panX || Input.panY) { const u = cam.viewH / gfx.h, q = screenToWorldDir(-Input.panX * u, (Input.panY * u) / 0.57735); cam.panX += q.x; cam.panZ += q.z; }
       if (Input.zoomMul !== 1) cam.zoomUser *= Input.zoomMul; if (Input.recenter) { cam.panX = cam.panZ = 0; cam.zoomUser = 1; } clampPan();

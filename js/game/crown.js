@@ -44,9 +44,10 @@ export const Finale = {
     const e = S.boss = spawnEnemy(D.type, D.x, D.z, { silent: true, hpMul: S.o.hp, dmgMul: S.o.dmg, y: part === 1 ? EYE_AT.y : CROWN.y }); e.title = D.title; e.bounty = 60; G.round.boss = e; S.o.reached(part);
     this.later(first ? 0.9 : 0.4, () => { UI.banner(D.sub, D.name, '', 3); Audio.play('bossRoar'); FX.shake(0.7); }); this.later(4.4, () => { UI.toast(...D.hint); });
   },
-  // for whoever is told something by a blow, and is not told again at once
   later(t, fn) { S.wait.push({ t, fn }); },
   clear() { if (!S) return; S.wait.length = 0; for (const q of S.ghosts) q.dispose(); S.ghosts.length = 0; },
+  // what is to happen when a pyre goes up again (keeper.js)
+  whenLit(fn) { if (S) S.lit = fn; },
   end() { if (S) this.clear(); if (C) { C.still(); for (let i = 0; i < N; i++) C.set(i, true, true); } S = null; },
   won() { S.ended = true; const o = S.o; this.clear(); G.round.boss = null; for (let i = 0; i < N; i++) { C.set(i, true); C.pyres[i].wantY = 0; C.pyres[i].fall = false; } C.hub.wantY = 0; C.hub.fall = false; C.dark(); o.won(); },
   get ghosts() { return S ? S.ghosts : []; },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.1 "Cast in Bronze", 29 December 2026
+
+- Retro 64: the chosen weapon stands out from the others, locked ones are dark, epic ones glow in their own colour, a boon you have taken is
+  framed, and what you cannot afford has a grey price. All of that had been written, but another rule hid it.
+- The Mac app waits for the game to save before it closes, also on a Mac that needs long for each picture. Until now such a Mac could lose
+  what had happened in the Gyre since the last camp, gate or lift.
+
 ## 1.11.0 "Cast in Bronze", 29 December 2026
 
 **Retro 64**

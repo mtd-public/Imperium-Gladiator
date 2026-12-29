@@ -37,7 +37,15 @@ function open() {
   });
   if (was.wide && !was.full) win.maximize();
   win.once('ready-to-show', () => win.show());
-  win.on('close', keep);
+  // A page that is closed gets half a second to save, which is not enough where one picture takes longer than that to draw. So it is
+  // asked to save first, and waited for; but not for ever.
+  let parting = 0;          // 1: the page is saving, 2: it may go
+  win.on('close', (e) => {
+    keep(); if (parting === 2) return;
+    e.preventDefault(); if (parting) return;
+    parting = 1; const go = () => { if (parting === 2) return; parting = 2; if (win) win.close(); };          // and with the last window goes the app
+    setTimeout(go, 5000); win.webContents.executeJavaScript("dispatchEvent(new Event('pagehide'))").then(go, go);
+  });
   win.on('closed', () => { win = null; });
   win.webContents.on('render-process-gone', (e, d) => { if (win && d.reason !== 'clean-exit') win.reload(); });          // progress is saved as it is made
   win.loadFile(PAGE);

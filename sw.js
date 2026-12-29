@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = '200f60e15283';
+const STAMP = '3a64dd897418';
 const FILES = [
   './css/fonts.css',
   './css/retro.css',

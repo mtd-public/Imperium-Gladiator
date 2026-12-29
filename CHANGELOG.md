@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1 "Throne March", 29 December 2026
+
+- With the Retro 64 picture in a computer's window, Settings, the Store, How to Fight and the list of gamepad buttons were hidden behind their
+  own stone wall. They can be seen and used again. (Phones and the other pictures were not affected.)
+
 ## 1.10.0 "Throne March", 29 December 2026
 
 **Music**

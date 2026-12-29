@@ -48,8 +48,10 @@
 .retro :is(#toast, #prompt, #weapon-card, #bag-card, .surge, .sums, #gate-input, .arrange .panel) { background: var(--rock), var(--stone) center / var(--tile), #10161f; box-shadow: var(--thin), var(--cut); }
 .retro .screen + .screen.veil .panel { background: var(--rock), var(--stone) center / var(--tile), #0b0f17; }
 .retro .side > :is(.hearth, .rack.full) > .menu { background: linear-gradient(rgba(12, 17, 28, 0), #0d131e 1.2rem); }
-.retro .panel .menu.foot { background: none; isolation: isolate; }
-.retro .panel .menu.foot::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(10, 15, 26, 0.6), rgba(6, 9, 18, 0.8)), var(--stone) center / var(--tile), #10161f; -webkit-mask-image: linear-gradient(transparent, #000 1.6rem); mask-image: linear-gradient(transparent, #000 1.6rem); }          /* the panel's own stone, not a black bar */
+.retro .panel .menu.foot { position: relative; background: none; isolation: isolate; }          /* `relative` holds the backing below inside it: without it that would cover the whole screen */
+@media (max-aspect-ratio: 108/100), (max-height: 640px) { .retro .panel .menu.foot { position: sticky; } .retro .panel .menu.foot::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(10, 15, 26, 0.6), rgba(6, 9, 18, 0.8)), var(--stone) center / var(--tile), #10161f; -webkit-mask-image: linear-gradient(transparent, #000 1.6rem); mask-image: linear-gradient(transparent, #000 1.6rem); } }          /* where a long list scrolls past it (style.css): the panel's own stone, not a black bar */
+.retro .arrange .panel .menu.foot { position: relative; }
+.retro .arrange .panel .menu.foot::before { content: none; }
 .retro .wares-side { position: relative; z-index: 1; }          /* the grade beside or behind it is a layer of its own here */
 .retro #say b, .retro .arm em { background: var(--plate); box-shadow: 0 0 0 0.14rem var(--ring); }
 .retro #hud-tl { isolation: isolate; }

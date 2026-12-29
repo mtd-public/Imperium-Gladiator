@@ -46,7 +46,7 @@ check('it can draw', gl, gl); await shot(WORD ? 'gate' : 'gate-of-the-real-one')
 if (WORD) {
   const state = (s) => page.waitForFunction((q) => document.body.dataset.state === q, s);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1060, 680)); await wait(500);
-  await page.fill('#gate-input', WORD); await page.press('#gate-input', 'Enter'); await state('title'); await page.waitForSelector('.title'); await wait(3000);
+  await page.fill('#gate-input', WORD); await page.press('#gate-input', 'Enter'); await state('title'); await page.waitForSelector('#gate', { state: 'detached' }); await wait(3000);          // while the gate still rises, the title behind it hears no key
   check('the title', true, (await page.innerText('.title')).replace(/\s+/g, ' ')); await shot('title'); desk('screen');
   await page.keyboard.press('Enter'); await state('arms'); await wait(1200); await page.keyboard.press('Enter'); await state('play');
   // a fight of twelve seconds: round the pit, striking

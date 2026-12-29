@@ -55,7 +55,10 @@ if (WORD) {
   const hud = await page.evaluate(() => ({ state: document.body.dataset.state, round: document.querySelector('#round-label').textContent, doing: document.querySelector('#objective').textContent })), n = await page.evaluate(() => window.tryFrames);
   check('it plays', /^Round/.test(hud.round) && ['play', 'clear', 'dead', 'armory'].includes(hud.state), { ...hud, picturesASecond: Math.round(n / ((Date.now() - t0) / 1000)) });
   const full = await app.evaluate(({ BrowserWindow, screen }) => new Promise((r) => { const w = BrowserWindow.getAllWindows()[0]; w.once('enter-full-screen', () => setTimeout(() => r({ full: w.isFullScreen(), size: w.getContentSize(), display: screen.getPrimaryDisplay().size }), 1500)); setTimeout(() => r({ late: true }), 15000); w.setFullScreen(true); }));
-  check('full screen', full.full && full.size[1] >= full.display.height - 40, full); await wait(800); desk('full-screen');
+  check('full screen', full.full && full.size[1] >= full.display.height - 40, full);
+  await page.waitForFunction((k) => window.tryFrames > k + 5, await page.evaluate(() => window.tryFrames));          // until it has drawn again, a slow Mac shows the last small picture in a corner
+  const fills = await page.evaluate(() => { const r = document.querySelector('#game').getBoundingClientRect(); return [innerWidth, innerHeight, Math.round(r.width), Math.round(r.height)]; });
+  check('the game fills it', fills[0] === full.size[0] && fills[1] === full.size[1] && fills[2] === fills[0] && fills[3] === fills[1], fills); desk('full-screen');
   await page.evaluate(() => { localStorage.setItem('try.before', '1'); addEventListener('pagehide', () => localStorage.setItem('try.last', 'kept')); }); check('no errors', !errs.length, errs);
   await quit(); await start();
   const back = await page.evaluate(() => [localStorage.getItem('try.before'), localStorage.getItem('try.last')]), was = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());

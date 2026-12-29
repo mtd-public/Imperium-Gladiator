@@ -75,6 +75,9 @@ export const FUMES = {
   violet: { hot: 0xf6d2ff, core: 0xb866f2, mid: 0x6a28b2, deep: 0x210a40 },
   red:    { hot: 0xffd6a4, core: 0xf2523a, mid: 0xac1826, deep: 0x3c0614 },
 };
+// Worm Dust: amber, and it shines a little; and what it does to people: violet, first of all in the eyes.
+export const DUSTY = { hot: 0xfff0c0, core: 0xffc45a, mid: 0xe88a2c, deep: 0x8a3a1e };
+export const HIGH = { hot: 0xf4d8ff, core: 0xc472ff, mid: 0x8a34e0, deep: 0x3c1478 };
 // Particle ramps: a particle starts on a random `from` colour and cools to `to` over its life. `pal` is the
 // palette of the fire and smoke that go with it (sprites.js), `shape` what it flies as if not a spark.
 export const RAMP = {
@@ -84,6 +87,8 @@ export const RAMP = {
   las:   { pal: 'las', from: [ACCENT.las.hot, ACCENT.las.core], to: ACCENT.las.deep },
   bolt:  { pal: 'bolt', from: [ACCENT.bolt.hot, ACCENT.bolt.core], to: ACCENT.bolt.deep },
   foe:   { pal: 'foe', from: [ACCENT.foe.hot, ACCENT.foe.core], to: ACCENT.foe.deep },
+  dust:  { pal: 'dust', from: [DUSTY.hot, DUSTY.core, DUSTY.mid], to: DUSTY.deep },
+  high:  { pal: 'high', from: [HIGH.hot, HIGH.core], to: HIGH.deep },
   acid:  { pal: 'acid', shape: 'drop', from: [ACCENT.acid.hot, ACCENT.acid.core], to: ACCENT.acid.deep },
   bane:  { pal: 'bane', shape: 'drop', from: [ACCENT.bane.hot, ACCENT.bane.core], to: ACCENT.bane.deep },
   gold:  { pal: 'gold', from: [ACCENT.gold.hot, ACCENT.gold.core], to: ACCENT.gold.deep },

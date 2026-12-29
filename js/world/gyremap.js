@@ -9,7 +9,7 @@
 // The plan is drawn once onto a grid of quarter metres: which floor is where, what is wall, what is nothing at all; and how
 // far every spot is from the next wall. Bodies, shots, grenades and foes who look for a way all read that grid.
 
-import { clamp, clamp01, lerp } from '../core/util.js';
+import { clamp, clamp01, lerp, makeRng } from '../core/util.js';
 
 // rank: how far down it counts as, for the strength of whoever lives there
 export const AREAS = [
@@ -20,8 +20,10 @@ export const AREAS = [
   { id: 'root', name: 'The Root', mood: 'root', rank: 4 },
   { id: 'pens', name: 'The Pens', mood: 'pens', rank: 1.5 },
   { id: 'blight', name: 'The Blight', mood: 'blight', rank: 2.5 },
+  { id: 'dust', name: 'The Dust Works', mood: 'dust', rank: 5 },
+  { id: 'spire', name: 'The Spire', mood: 'spire', rank: 6 },
 ];
-export const CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4, PENS = 5, BLIGHT = 6;
+export const DUST = 7, SPIRE = 8, CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4, PENS = 5, BLIGHT = 6;
 const HALF = Math.PI / 2;
 
 // ================================================================== the floors
@@ -158,6 +160,42 @@ room('cradle3', BLIGHT, { R: [150.5, 161, 120.2, 123.8], y: 22, name: 'The Cradl
 room('caul', BLIGHT, { R: [144.9, 150.5, 117.4, 126.6], y: 22, name: 'The Cradle', shut: true });
 stair('s24', BLIGHT, 'x', [143.8, 149.8, 106.2, 109.8], 19, 22);
 
+// And under the Last Floor, behind the First Victor: where the Imperium makes its Worm Dust. The largest place of them all and the last, a
+// labyrinth of white tile, seven metres from one way to the next. Its plan was drawn by tools/dustworks.mjs, which still checks it: there is
+// another way round nearly everything, and nothing cuts the way to the end short but four walls that are not there (GATES, dream).
+stair('s25', DUST, 'z', [27, 33, 173.8, 187.6], 3, 0);
+room('dw_weigh', DUST, { R: [20.9, 39.1, 187.4, 198.6], y: 0, name: 'The Weighing Hall' });
+room('dw_great', DUST, { R: [41.9, 60.1, 208.4, 226.6], y: 0, name: 'The Great Still' });
+room('dw_pits', DUST, { R: [69.9, 81.1, 194.4, 205.6], y: 0, name: 'The Worm Pits' });
+room('dw_lost', DUST, { R: [13.9, 25.1, 215.4, 226.6], y: 0, name: 'The Dormitory' });
+room('dw_table', DUST, { R: [20.9, 39.1, 236.4, 247.6], y: 0, name: "The Masters' Table" });
+room('dw_pack', DUST, { R: [62.9, 74.1, 236.4, 247.6], y: 0, name: 'The Packing Floor' });
+[
+  [6.9, 21.1, 187.4, 191.6], [41.9, 67.1, 187.4, 191.6], [69.9, 88.1, 187.4, 191.6], [6.9, 21.1, 194.4, 198.6], [41.9, 53.1, 194.4, 198.6],
+  [62.9, 70.1, 194.4, 198.6], [6.9, 18.1, 201.4, 205.6], [20.9, 46.1, 201.4, 205.6], [48.9, 60.1, 201.4, 205.6], [62.9, 70.1, 201.4, 205.6],
+  [80.9, 88.1, 201.4, 205.6], [6.9, 18.1, 208.4, 212.6], [20.9, 32.1, 208.4, 212.6], [62.9, 88.1, 208.4, 212.6], [34.9, 42.1, 215.4, 219.6],
+  [62.9, 74.1, 215.4, 219.6], [76.9, 88.1, 215.4, 219.6], [27.9, 42.1, 222.4, 226.6], [62.9, 74.1, 222.4, 226.6], [13.9, 46.1, 229.4, 233.6],
+  [48.9, 67.1, 229.4, 233.6], [69.9, 81.1, 229.4, 233.6], [48.9, 63.1, 236.4, 240.6], [73.9, 88.1, 236.4, 240.6], [6.9, 21.1, 243.4, 247.6],
+  [76.9, 88.1, 243.4, 247.6], [6.9, 81.1, 250.4, 254.6], [6.9, 11.1, 187.4, 247.6], [13.9, 18.1, 194.4, 212.6], [13.9, 18.1, 226.4, 240.6],
+  [20.9, 25.1, 201.4, 215.6], [27.9, 32.1, 208.4, 226.6], [27.9, 32.1, 229.4, 236.6], [34.9, 39.1, 201.4, 212.6], [34.9, 39.1, 215.4, 226.6],
+  [41.9, 46.1, 194.4, 205.6], [41.9, 46.1, 226.4, 233.6], [41.9, 46.1, 236.4, 254.6], [48.9, 53.1, 194.4, 205.6], [48.9, 53.1, 229.4, 254.6],
+  [55.9, 60.1, 187.4, 205.6], [55.9, 60.1, 243.4, 254.6], [62.9, 67.1, 187.4, 198.6], [62.9, 67.1, 201.4, 219.6], [62.9, 67.1, 222.4, 233.6],
+  [69.9, 74.1, 205.4, 233.6], [69.9, 74.1, 247.4, 254.6], [76.9, 81.1, 187.4, 194.6], [76.9, 81.1, 215.4, 233.6], [76.9, 81.1, 243.4, 254.6],
+  [83.9, 88.1, 187.4, 212.6], [83.9, 88.1, 215.4, 240.6], [83.9, 88.1, 243.4, 254.6],
+].forEach((R, i) => room('dw' + (i + 1), DUST, { R, y: 0, name: 'The Dust Works' }));
+// what lies behind the four walls that are not there
+export const DREAMS = [{ id: 'dream1', x: 9, z: 249, axis: 'z' }, { id: 'dream2', x: 40.5, z: 189.5, axis: 'x' }, { id: 'dream3', x: 72, z: 235, axis: 'z' }, { id: 'dream4', x: 58, z: 207, axis: 'z' }];
+for (const q of DREAMS) room(q.id, DUST, { R: q.axis === 'z' ? [q.x - 2.1, q.x + 2.1, q.z - 1.4, q.z + 1.4] : [q.x - 1.4, q.x + 1.4, q.z - 2.1, q.z + 2.1], y: 0, name: 'The Dust Works', dream: true });
+stair('s26', DUST, 'z', [76.6, 81.4, 254.4, 262.6], 0, -3);
+room('retort', DUST, { D: [79, 276, 14.5], y: -3, name: 'The Retort' });
+room('shaftway', DUST, { R: [92.6, 98, 274, 278], y: -3, name: 'The Shaft' });
+room('shaft', DUST, { D: [102, 276, 5], y: -3, name: 'The Shaft' });
+// The top of the spire. It lies on a part of the grid where nothing else is: nobody walks there, the lift in the Shaft carries them.
+room('control', SPIRE, { D: [146, 216, 11.6], y: 60, name: 'The Arena Control Room' });
+room('archway', SPIRE, { R: [156.6, 168, 214, 218], y: 60, name: 'The Arena Projection Room' });
+room('projection', SPIRE, { D: [178, 216, 11.4], y: 60, name: 'The Arena Projection Room' });
+room('crown', SPIRE, { D: [150, 264, 11.75], y: 90, open: true, name: 'The Crown' });
+
 export const byId = Object.fromEntries(FLOORS.map((f, i) => [f.id, (f.n = i + 1, f)]));
 
 // Basins full of mire, with walls about them; what stands in it, stands `in` it. y: where the mire stands. rim: how high the kerb about it is.
@@ -195,6 +233,7 @@ export const FIRES = [
   { id: 'court', name: 'The Cold Court', x: 21.4, z: -1.6 }, { id: 'jaw', name: 'The Jaw', x: 51, z: 53 }, { id: 'cooling', name: 'The Cooling Floor', x: 111.5, z: 82 },
   { id: 'husk', name: 'The Husk Hall', x: 110, z: 130.4 }, { id: 'nave', name: 'The Long Nave', x: 105.8, z: 157.2 }, { id: 'ante', name: 'The Threshold', x: 64.2, z: 159.6 },
   { id: 'stalls', name: 'The Stalls', x: 17, z: 79 }, { id: 'seep', name: 'The Seep', x: 145.2, z: 87.4 },
+  { id: 'weigh', name: 'The Weighing Hall', x: 26.4, z: 193 }, { id: 'pack', name: 'The Packing Floor', x: 71.2, z: 244.2 }, { id: 'control', name: 'The Arena Control Room', x: 143, z: 212.6 },
 ];
 // yaw: which way it opens (0: +z). What is in it is a matter for game/descent.js.
 export const CASKETS = [
@@ -203,6 +242,7 @@ export const CASKETS = [
   { id: 'clutch', x: 154.6, z: 157, yaw: HALF }, { id: 'reliquary', x: 95.4, z: 173.4, yaw: 0 }, { id: 'altar', x: 105.6, z: 173.4, yaw: 0 },
   { id: 'tack', x: -4.6, z: 78, yaw: HALF }, { id: 'run', x: 12.4, z: 94.8, yaw: 0.8 }, { id: 'trophy', x: -9.4, z: 124.7, yaw: HALF },
   { id: 'caps', x: 144.4, z: 48.1, yaw: 0.8 }, { id: 'phials', x: 153.2, z: 29.4, yaw: -HALF }, { id: 'drip', x: 166.5, z: 14.8, yaw: 0 }, { id: 'gloves', x: 183.6, z: 24.4, yaw: 0 }, { id: 'still', x: 164.6, z: 90.6, yaw: HALF }, { id: 'caul', x: 146.6, z: 122, yaw: HALF },
+  { id: 'lye', x: 8.6, z: 252.5, yaw: HALF }, { id: 'scales', x: 86, z: 251.9, yaw: 0 }, { id: 'pantry', x: 44, z: 237.9, yaw: 0 }, { id: 'cot', x: 58, z: 244.9, yaw: 0 },
 ];
 // The chain lifts, one from the beginning of every place but the first. at: where each of them stands down there; top: its
 // shaft in the Wheelhouse. Somebody has to loose the chain down there; from then on it runs both ways, until the turn ends.
@@ -210,6 +250,7 @@ export const CAGES = [
   { id: 'jaw', name: 'the Jaw', at: [45.4, 62], top: [-10, 12.6] }, { id: 'cooling', name: 'the Cooling Floor', at: [115, 89.4], top: [-15.8, 21.4] },
   { id: 'husk', name: 'the Husk Hall', at: [108.6, 138], top: [-4.2, 21.4] }, { id: 'nave', name: 'the Long Nave', at: [110, 162.4], top: [0.4, 21.4] },
   { id: 'stalls', name: 'the Stalls', at: [13, 83.2], top: [-15.8, 12.6] }, { id: 'seep', name: 'the Seep', at: [153.4, 78.6], top: [-10, 21.4] },
+  { id: 'weigh', name: 'the Weighing Hall', at: [35.8, 190.8], top: [-4.5, 12.6] },
 ];
 export const CAGE_R = 1.55, CAPSTAN = [-7.2, 17, 0.95];
 // Gates of blades. half: half their width. lever: opened by one. by: opened by the death of a guardian. ring: they rise about
@@ -226,7 +267,14 @@ export const GATES = [
   { id: 'phials', x: 148, z: 33.25, axis: 'z', half: 1.75, iris: true, hand: true }, { id: 'drip', x: 164.5, z: 33.25, axis: 'z', half: 1.75, iris: true, hand: true }, { id: 'tannery', x: 186.2, z: 33.25, axis: 'z', half: 1.75, iris: true, key: 'The Tanner' },
   // whoever is behind these comes out when they are let out
   { id: 'pen1', x: 33.2, z: 72.6, axis: 'z', half: 2.9, pen: [33.2, 69.6] }, { id: 'pen2', x: 40.4, z: 72.6, axis: 'z', half: 2.9, pen: [40.4, 69.6] }, { id: 'den1', x: 22, z: 112, axis: 'z', half: 3.1, pen: [22, 109.6] }, { id: 'den2', x: 0.2, z: 134.6, axis: 'x', half: 3.1, pen: [-2.5, 134.6] },
+  { id: 'victor2', x: 30, z: 176.4, axis: 'z', half: 3.2, by: 'victor' }, { id: 'high1', x: 79, z: 261, axis: 'z', half: 2.6, ring: 'high' }, { id: 'high2', x: 94.4, z: 276, axis: 'x', half: 2.2, by: 'high' },
+  { id: 'lens1', x: 158.4, z: 216, axis: 'x', half: 2.2, hand: true, iris: true },
+  // and walls that stand for whoever is sober (game/haze.js)
+  ...DREAMS.map((q) => ({ ...q, half: 2.3, dream: true })),
 ];
+// Grates in the floor that clean air comes up through, bells that call a Dust Master, and where the dust lies deep: [x, z, r]
+export const VENTS = [[44.1, 224.4], [23.4, 217.1], [37.3, 245.9], [64.6, 238.6], [69.4, 268.4], [89.2, 268.8], [70.4, 286]], VENT_R = 1.25;
+export const BELLS = [[64.0, 246.6], [59.0, 209.4]];
 export const LEVERS = [{ id: 'vault', x: 7.2, z: 28, yaw: HALF, name: 'the Dry Vault' }, { id: 'reliquary', x: 141.8, z: 105, yaw: -0.8, name: 'the Reliquary' },
   { id: 'bridge', x: 85, z: 106, yaw: -HALF, name: 'the short way', say: 'From the Cooling Floor straight over the lake: the short way is free' },
   { id: 'stills', x: 164.2, z: 81, yaw: HALF, name: 'the Stills', say: 'From the camp in the Seep straight into the Stills, and down to the Cradle' }];
@@ -235,10 +283,28 @@ for (const c of CASKETS) SOLIDS.push([c.x, c.z, 0.85]);
 for (const l of LEVERS) SOLIDS.push([l.x, l.z, 0.4]);
 SOLIDS.push([144.6, 151.6, 22, 23.1], [143.4, 144.5, 28.4, 31.8], [180.6, 30.5, 1.2], [183.0, 28.6, 1.05], [165.1, 78.2, 1.45], [166.4, 77.4, 0.6]);          // racks in the Dispensary, vats in the Tannery; and the still
 SOLIDS.push([155.3, 159.9, 13, 33.6], [173.1, 177.7, 13, 33.6]);          // the rock between the rooms behind the swamp: nothing flies through it
+// the Dust Works: scales, the Great Still, the well of the Worm Pits, beds, the table, crates; and the two stills of the Retort
+SOLIDS.push([23, 190.2, 1.25], [51, 217.5, 3.3], [75.5, 200, 2.25], [17, 24.6, 215.6, 217], [26.9, 33.1, 241.1, 242.9], [63.2, 69.3, 236.6, 237.9], [67.8, 271.6, 1.7], [72.2, 266.2, 1.7], ...BELLS.map(([x, z]) => [x, z, 0.35]));
 SOLIDS.push([...CAPSTAN]); for (const c of CAGES) for (const s of [-1, 1]) SOLIDS.push([c.top[0] + s * 1.95, c.top[1], 0.24]);
 
+// Where the dust lies deep: [x, z, r]. Against the far walls, in the corners, and deepest where nobody goes. One wades through it, and breathes it
+export const DRIFTS = (() => {
+  const rng = makeRng(271), out = [], keep = [...FIRES.map((f) => [f.x, f.z, 2.6]), ...CASKETS.map((c) => [c.x, c.z, 1.6]), ...VENTS.map(([x, z]) => [x, z, 2.2]), ...CAGES.map((c) => [...c.at, 2.4]), ...DREAMS.map((q) => [q.x, q.z, 3.4]), ...SOLIDS.filter((q) => q.length === 3)];
+  const put = (x, z, r) => { if (keep.every(([a, b, q]) => Math.hypot(x - a, z - b) > q + r * 0.7) && out.every(([a, b, q]) => Math.hypot(x - a, z - b) > (q + r) * 0.8)) out.push([+x.toFixed(2), +z.toFixed(2), +r.toFixed(2)]); };
+  for (const F of FLOORS) {
+    if (F.area !== DUST || F.stair || F.dream || F.id === 'shaft' || F.id === 'shaftway') continue;
+    if (F.D) { for (const a of [2.5, 3.0, 3.5, 4.4, 5.0, 1.3, 0.75, 5.6]) put(F.D[0] + Math.cos(a) * (F.D[2] - 1.1), F.D[1] + Math.sin(a) * (F.D[2] - 1.1), rng.range(1.1, 2.0)); continue; }
+    const [a, b, c, d] = F.R, w = b - a, l = d - c;
+    for (const [x, z] of [[a, c], [b, c], [a, d], [b, d]]) if (rng.chance(0.5)) put(x + (x === a ? 0.7 : -0.7), z + (z === c ? 0.7 : -0.7), rng.range(0.9, 1.7));
+    for (let i = 0; i < (w * l) / 24; i++) { const r = rng.range(0.7, 1.5), far = rng.chance(0.7); if (w > l ? rng.chance(0.8) : rng.chance(0.2)) put(rng.range(a + 1, b - 1), far ? c + 0.6 : d - 0.7, r); else put(far ? a + 0.6 : b - 0.7, rng.range(c + 1, d - 1), r); }
+  }
+  return out;
+})();
+// how deep in it somebody stands: 0 not at all, 1 to the knee
+export function driftAt(x, z) { let k = 0; for (const [a, b, r] of DRIFTS) { const d = Math.hypot(x - a, z - b); if (d < r) k = Math.max(k, Math.min(1, (r - d) / (r * 0.6))); } return k; }
+
 // ================================================================== the grid
-const C = 0.25, X0 = -22, Z0 = -26, W = 888, H = 880;               // 222 by 220 metres
+const C = 0.25, X0 = -22, Z0 = -26, W = 888, H = 1304;              // 222 by 326 metres
 export const WALL = 0, FLOOR = 1, VOID = 2, KERB = 3;
 let ids = null, mask = null, sd = null;
 const cell = (x, z) => { const i = Math.floor((x - X0) / C), j = Math.floor((z - Z0) / C); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
@@ -340,12 +406,12 @@ export function beyond(x, z, r, shot, edge) {
   }
   for (const g of shutGates) {
     if (g.r) { const dx = x - g.x, dz = z - g.z, l = Math.hypot(dx, dz), o = g.r + r - l; if (o > over && !shot) { over = o; edge.x = l > 1e-4 ? dx / l : 1; edge.z = l > 1e-4 ? dz / l : 0; } continue; }          // an empty shaft
-    const u = g.axis === 'x' ? x - g.x : z - g.z, w = g.axis === 'x' ? z - g.z : x - g.x; if (Math.abs(w) > g.half + r || Math.abs(u) > THICK + r) continue;
-    const o = THICK + r - Math.abs(u); if (o > over) { const side = g.from && Math.abs(u) < 0.2 ? g.from : Math.sign(u) || 1; over = o; edge.x = g.axis === 'x' ? side : 0; edge.z = g.axis === 'x' ? 0 : side; }
+    const u = g.axis === 'x' ? x - g.x : z - g.z, w = g.axis === 'x' ? z - g.z : x - g.x, T = g.thick || THICK; if (Math.abs(w) > g.half + r || Math.abs(u) > T + r) continue;
+    const o = T + r - Math.abs(u); if (o > over) { const side = g.from && Math.abs(u) < 0.2 ? g.from : Math.sign(u) || 1; over = o; edge.x = g.axis === 'x' ? side : 0; edge.z = g.axis === 'x' ? 0 : side; }
   }
   return over;
 }
-const gated = (x, z) => { for (const g of shutGates) { if (g.r) continue; const u = g.axis === 'x' ? x - g.x : z - g.z, w = g.axis === 'x' ? z - g.z : x - g.x; if (Math.abs(u) < 0.6 && Math.abs(w) < g.half + 0.4) return true; } return false; };
+const gated = (x, z) => { for (const g of shutGates) { if (g.r) continue; const u = g.axis === 'x' ? x - g.x : z - g.z, w = g.axis === 'x' ? z - g.z : x - g.x; if (Math.abs(u) < (g.thick || 0.3) + 0.3 && Math.abs(w) < g.half + 0.4) return true; } return false; };
 
 // Whether somebody of radius r could walk straight from one spot to the other.
 export function open(x0, z0, x1, z1, r = 0.4) {

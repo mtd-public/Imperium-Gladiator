@@ -124,6 +124,11 @@ export const MOODS = {
   warren:  { shade: 0x2c1460, light: 0xf0d2c0, k: 0.44, sky: 0x050209, far: 0xb080e0, land: 0x46305a, haze: 0x341a58, rim: 0xe2c8ff },
   pens:    { shade: 0x0a3a44, light: 0xffdc98, k: 0.42, sky: 0x030607, far: 0xd89a50, land: 0x5e4430, haze: 0x2a3a34, rim: 0xffe9b0 },                 // straw and hide, by the light of torches
   blight:  { shade: 0x2c0e4c, light: 0xf2eea6, k: 0.42, sky: 0x040207, far: 0xb8b464, land: 0x483a56, haze: 0x2a2242, rim: 0xf8f4bc },                 // a sick yellow light, and violet where it does not reach
+  dust:    { shade: 0x34145c, light: 0xffeab4, k: 0.42, sky: 0x05030a, far: 0xe8b060, land: 0x5a4458, haze: 0x3c2450, rim: 0xffeebc },                 // amber light, violet shade
+  high:    { shade: 0x4c0c8c, light: 0xa8ffe4, k: 0.86, sky: 0x12021e, far: 0xff7ad0, land: 0x50308c, haze: 0x6420a0, rim: 0xffc8ff },                 // the same place, to whoever has breathed it
+  spire:   { shade: 0x101c5c, light: 0xffdc9c, k: 0.50, sky: 0x04040f, far: 0xe89468, land: 0x4c3c5c, haze: 0x1a1c4c, rim: 0xffe6b0 },                 // the dusk of the title, higher up
+  lens:    { shade: 0x1c1650, light: 0xf4f2ea, k: 0.44, sky: 0x03030b, far: 0x9ac4d8, land: 0x34406a, haze: 0x1e2350, rim: 0xeafcff },                 // silver light, and violet-blue where it does not fall
+  crown:   { shade: 0x0a1450, light: 0xcfdcf0, k: 0.60, sky: 0x02030b, far: 0x4c78b8, land: 0x20305c, haze: 0x101a4a, rim: 0xcfe8ff },                 // the top of the spire, for as long as its fires are out
   root:    { shade: 0x0c1c58, light: 0xffe0a8, k: 0.46, sky: 0x020309, far: 0x6fa8e0, land: 0x2a3c66, haze: 0x122058, rim: 0xffe9b8 },
   wrath:  { sky: 0x120222, far: 0x7c2440, land: 0x2c0a26, haze: 0x3a0e2c, rim: 0xffd27a },                                                            // only the air: the rest is printed in `wine` and `bane`
 };

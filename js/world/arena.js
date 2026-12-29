@@ -382,11 +382,11 @@ export function lensShape(W, Hh) {
 }
 // The outline of the cowl, from its foot on the left over the top to its foot on the right. k: how far out (1: the rim itself)
 const COWL = [[3.4, -11.5], [5.6, -9.2], [8.2, -6.2], [9.9, -2.4], [10.3, 1.6], [9.5, 5.8], [7.7, 9.8], [5.3, 13.4], [2.9, 16.6], [1.1, 19.2]];
-function cowl(k, foot = 0) {
+export function cowl(k, foot = 0) {
   const top = 21.6 * k + 0.4, half = COWL.slice(foot).map(([x, y]) => [x * k, y > 0 ? y * k : y * (0.55 + 0.45 * k)]);
   return [...half.map(([x, y]) => [-x, y]), [0, top], ...half.reverse()];
 }
-function smoothed(pts, n) {                          // the same line with n points to every stretch
+export function smoothed(pts, n) {                          // the same line with n points to every stretch
   const out = [], P = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
   for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < n; j++) { const u = j / n, [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)]; out.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u * u * u))); }
   out.push(pts[pts.length - 1]);

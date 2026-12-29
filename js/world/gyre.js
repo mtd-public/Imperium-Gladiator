@@ -20,6 +20,8 @@ import { waterMaterial, pourMaterial, mirePool, mireRing, mireTide, mirePour, se
 import { makeCaps } from './caps.js';
 import { landmarks, Sheaf, POURS, DROWNED, GAZE, makePods, makeCamp, makeCasket, makeGate, makeIris, makeLever, makeLift, makeLids, makeCage, makeShaft, makeCapstan } from './gyrethings.js';
 import { tiles, spilled, retortFloor, dustBay, dustKerb, dustDoor, dustColumn, dustThings, makeDream } from './dustworks.js';
+import { makeSpire, makeShutter, slate, controlFloor, lensFloor } from './spire.js';
+import { makeCrown, crownFloor } from './crown.js';
 import { standingFire, Lights, lavaMaterial } from '../core/sprites.js';
 import { byId, AREAS, CISTERN, RIBS, FOUNDRY, WARREN, ROOT, PENS, BLIGHT, DUST, SPIRE, FLOORS, SOLIDS, PILLARS, POOLS, BASINS, FIRES, CASKETS, GATES, LEVERS, CAGES, CAPSTAN, draw, groundAt, floorAt, maskAt, mireAt, clear, VOID, LAVA_Y, POOL_Y } from './gyremap.js';
 
@@ -129,7 +131,7 @@ function* pavements(size) {
     const rng = makeRng(21), [cv, g] = canvas(size, '#120c14'); tiles(g, rng, TILE); spilled(g, rng, 26, () => [rng() * TILE, rng() * TILE], wrap); out.push(done(cv));
   }
   yield;
-  out.push(out[out.length - 1]);                    // the Spire has a painting for each of its floors (OWN)
+  { const [cv, g] = canvas(size, '#07080f'); slate(g, makeRng(14)); out.push(done(cv)); }          // the Spire, where it has no painting of its own
   { // and where they are broken: deep sand, never level, that has been bled on
     const rng = makeRng(89), [cv, g] = canvas(size, hued(0.52, '#b89464', 1, 0.62));
     blot(g, rng, 30, 1.1, 3.8, (i) => hued(i % 3 ? 0.66 : 0.36, i % 3 ? '#d8b87c' : '#7c5a54', 0.36, 0.66), (i) => hued(i % 3 ? 0.66 : 0.36, i % 3 ? '#d8b87c' : '#7c5a54', 0, 0.66));
@@ -142,6 +144,7 @@ function* pavements(size) {
   out.push(cradle(Math.round(size * 1.5)));
   yield;
   { const [cv, g] = canvas(Math.round(size * 1.5), '#120c14', OWN.retort[2]); g.translate(OWN.retort[2] / 2, OWN.retort[2] / 2); retortFloor(g, makeRng(21)); out.push(done(cv)); }
+  for (const [id, fn, seed] of [['control', controlFloor, 14], ['projection', lensFloor, 5], ['crown', crownFloor, 6]]) { yield; const S = OWN[id][2], [cv, g] = canvas(Math.round(size * 1.25), '#07080f', S); g.translate(S / 2, S / 2); fn(g, makeRng(seed)); out.push(done(cv)); }
   return out;
 }
 // The floor of the Cradle, one painting for the whole of it: a mouth, laid in flags, ring within ring, with four lips in the middle. A groove runs
@@ -181,9 +184,9 @@ function cradle(size) {
   for (let i = 0; i < 19; i++) { const a = (i / 19) * TAU + rng.range(-0.12, 0.12), r0 = rng.range(9.6, 10.8), l = rng.range(2.2, 5.2), q = rng.range(-0.3, 0.3); for (let j = 0; j < 3; j++) { const o = (j - 1) * 0.24; for (const [e, w, v, h, k] of [[0.04, 0.055, 0.7, '#e8dfb0', 0.55], [0, 0.07, 0.09, '#2c1640', 0.7]]) { const [x, y] = polar(r0 - (j === 1 ? 0 : 0.3), a), n = [-Math.sin(a) * o + e, Math.cos(a) * o + e], [X, Y] = polar(r0 - l * (j === 1 ? 1 : 0.86), a + q); g.strokeStyle = hued(v, h, k, 1); g.lineWidth = w; g.beginPath(); g.moveTo(x + n[0], y + n[1]); g.quadraticCurveTo((x + X) / 2 + n[0] - Math.sin(a) * q * 1.4, (y + Y) / 2 + n[1] + Math.cos(a) * q * 1.4, X + n[0], Y + n[1]); g.stroke(); } } }
   return done(cv);
 }
-const DYE = ['stone', 'sand', 'basalt', 'husk', 'stone', 'sienna', 'blain', 'wall', 'stone', 'sand', 'blain', 'wall'];
-const GROUND = { sandrun: AREAS.length, ring: AREAS.length, den1: AREAS.length, den2: AREAS.length, cradle: AREAS.length + 1, retort: AREAS.length + 2 };
-const OWN = { cradle: [byId.cradle.D[0], byId.cradle.D[1], 24], retort: [byId.retort.D[0], byId.retort.D[1], 29.4] };          // a painting that is not repeated: where its middle lies, and how many metres it covers
+const DYE = ['stone', 'sand', 'basalt', 'husk', 'stone', 'sienna', 'blain', 'wall', 'stone', 'sand', 'blain', 'wall', 'stone', 'stone', 'stone'];
+const GROUND = { sandrun: AREAS.length, ring: AREAS.length, den1: AREAS.length, den2: AREAS.length, cradle: AREAS.length + 1, retort: AREAS.length + 2, control: AREAS.length + 3, projection: AREAS.length + 4, crown: AREAS.length + 5 };
+const OWN = { cradle: [byId.cradle.D[0], byId.cradle.D[1], 24], retort: [byId.retort.D[0], byId.retort.D[1], 29.4], control: [byId.control.D[0], byId.control.D[1], 24], projection: [byId.projection.D[0], byId.projection.D[1], 24], crown: [byId.crown.D[0], byId.crown.D[1], 24] };          // a painting that is not repeated: where its middle lies, and how many metres it covers
 
 // Everything far below the gladiator sinks into the dark; whatever stands before them opens (see blind.js).
 function sunk(shader) {
@@ -224,8 +227,11 @@ function grounds(B, tex) {
   };
   for (let area = 0; area < AREAS.length; area++) for (const F of FLOORS) {
     if (F.area !== area || F.stair || F.cap) continue;
-    const own = OWN[F.id], lid = F.R && FLOORS.find((o) => o.D && o.name && o.name === F.name && o.y === F.y), P = [], N = [], T = [], K = [], I = [], pt = (x, z) => { P.push(x, F.y - (lid && Math.hypot(x - lid.D[0], z - lid.D[1]) < lid.D[2] - 0.1 ? 0.09 : 0), z); N.push(0, 1, 0); if (own) T.push((x - own[0]) / own[2] + 0.5, 0.5 - (z - own[1]) / own[2]); else T.push(x / TILE, 1 - z / TILE); const k = shade(x, z, F.y, F); K.push(k, k, k); return P.length / 3 - 1; };
-    if (F.D) {
+    const own = OWN[F.part ? 'crown' : F.id], lid = F.R && FLOORS.find((o) => o.D && o.name && o.name === F.name && o.y === F.y), P = [], N = [], T = [], K = [], I = [], pt = (x, z) => { P.push(x, F.y - (lid && Math.hypot(x - lid.D[0], z - lid.D[1]) < lid.D[2] - 0.1 ? 0.09 : 0), z); N.push(0, 1, 0); if (own) T.push((x - own[0]) / own[2] + 0.5, 0.5 - (z - own[1]) / own[2]); else T.push(x / TILE, 1 - z / TILE); const k = shade(x, z, F.y, F); K.push(k, k, k); return P.length / 3 - 1; };
+    if (F.part) {                          // a piece of the Crown
+      const [cx, cz, r] = F.D, [r0, a0, a1] = F.part, rings = 9, n = 14; for (let i = 0; i <= rings; i++) for (let j = 0; j <= n; j++) { const a = lerp(a0, a1, j / n), q = lerp(r0, r, i / rings); pt(cx + Math.cos(a) * q, cz + Math.sin(a) * q); }
+      for (let i = 0; i < rings; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j; I.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); }
+    } else if (F.D) {
       const [cx, cz, r] = F.D, rings = Math.max(2, Math.round(r / 1.1)), n = Math.max(20, Math.round(r * 6)); pt(cx, cz);
       for (let i = 1; i <= rings; i++) for (let j = 0; j < n; j++) { const a = (j / n) * TAU, q = (i / rings) * r; pt(cx + Math.cos(a) * q, cz + Math.sin(a) * q); }
       const at = (i, j) => (i ? 1 + (i - 1) * n + (j % n) : 0);
@@ -236,7 +242,7 @@ function grounds(B, tex) {
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I);
-    const m = new THREE.Mesh(g, mats[GROUND[F.id] ?? area]); m.receiveShadow = true; (area === SPIRE ? B.spire : B.group).add(m);
+    const m = new THREE.Mesh(g, mats[GROUND[F.part ? 'crown' : F.id] ?? area]); m.receiveShadow = true; if (F.part || F.id === 'crown') { (B.tops ??= {})[F.id] = m; continue; } (area === SPIRE ? B.rooms : B.group).add(m);
   }
 }
 
@@ -545,7 +551,7 @@ export const Gyre = {
     this.make();
     away = gfx.scene.children.filter((o) => o.visible && o !== B.group && !o.isLight && !keep.has(o) && !o.userData.everywhere && o !== gfx.sun.target); for (const o of away) o.visible = false;
     B.group.visible = true; B.sunAt = gfx.sun.position.clone();
-    for (const f of B.flames) f.lamp = Lights.add(f.x, f.y + 0.5, f.z, { r: 4 + f.s * 5, power: 0.85 + f.s * 0.5, flicker: 0.28, keep: true, below: true });
+    for (const f of [...B.flames, ...B.top.flames]) f.lamp = Lights.add(f.x, f.y + 0.5, f.z, { r: 4 + f.s * 5, power: 0.85 + f.s * 0.5, flicker: 0.28, keep: true, below: true });
     for (const l of B.glows) l.lamp = Lights.add(l.x, l.y, l.z, { r: l.r, power: l.power, color: l.color, keep: true, below: true });
   },
   leave() {
@@ -553,15 +559,17 @@ export const Gyre = {
     this.climb(false); B.group.visible = false; hole.value.w = 0;
     for (const o of away) o.visible = true; away = [];
     gfx.sun.position.copy(B.sunAt); gfx.sun.target.position.set(0, 0, 0);
-    for (const f of [...B.flames, ...B.glows]) if (f.lamp) { f.lamp.dead = true; f.lamp = null; }
+    for (const f of [...B.flames, ...B.top.flames, ...B.glows]) if (f.lamp) { f.lamp.dead = true; f.lamp = null; }
   },
   // the top of the spire, or everything below it: nobody sees both
-  climb(up) { if (up === B.spire.visible) return; if (up) { B.low = B.group.children.filter((o) => o.visible); for (const o of B.low) o.visible = false; } else { for (const o of B.low || []) o.visible = true; B.low = null; } B.spire.visible = up; },
+  climb(up) { if (up === B.spire.visible) return; B.top.fire.mesh.visible = up; if (up) { B.low = B.group.children.filter((o) => o.visible); for (const o of B.low) o.visible = false; } else { for (const o of B.low || []) o.visible = true; B.low = null; } B.spire.visible = up; },
   update(dt, p) {
-    B.t += dt; const t = B.t; this.climb(p.y > 40);
-    for (const f of B.flames) { if (Math.abs(f.x - p.x) + Math.abs(f.z - p.z) < 60) f.glow.material.opacity = f.k * (0.3 + (Math.sin(t * 13 + f.ph) * 0.14 + Math.sin(t * 23.7 + f.ph * 2) * 0.1) * 0.45); if (f.lamp) f.lamp.power = (0.85 + f.s * 0.5) * f.k; }
+    B.t += dt; const t = B.t; { const F = floorAt(p.x, p.z); if (F) this.climb(F.area === SPIRE); else if (p.y > 80) this.climb(true); }          // (nothing down there lies higher than 46)
+    if (B.spire.visible) { const high = p.y > 82; B.rooms.visible = !high; B.crown.root.visible = high && Math.abs(p.x - 150) < 30; if (high) B.crown.update(dt); else B.top.light(p); }          // (from the Crown one would see the rooms below, beside it)
+    for (const f of B.spire.visible ? B.top.flames : B.flames) { if (Math.abs(f.x - p.x) + Math.abs(f.z - p.z) < 60) f.glow.material.opacity = f.k * (0.3 + (Math.sin(t * 13 + f.ph) * 0.14 + Math.sin(t * 23.7 + f.ph * 2) * 0.1) * 0.45); if (f.lamp) f.lamp.power = (0.85 + f.s * 0.5) * f.k; }
     gfx.sun.target.position.set(p.x, p.y, p.z); gfx.sun.position.set(p.x - 38, p.y + 62, p.z + 24);
   },
+  get top() { return B.top; }, get crown() { return B.crown; },          // the rooms of the Spire, and what stands over them
   get caps() { return B.caps; },          // descent.js moves them, in the fight's own time
   get moat() { return B.moat; },          // and young.js the poison round the Cradle, and what hangs over it
   get pods() { return B.pods; },
@@ -571,16 +579,17 @@ export const Gyre = {
 };
 
 function* build() {
-  const B = { group: new THREE.Group(), spire: new THREE.Group(), flames: [], glows: [], t: 0 }, T = [performance.now()], tick = () => T.push(performance.now());
+  const B = { group: new THREE.Group(), spire: new THREE.Group(), rooms: new THREE.Group(), flames: [], glows: [], t: 0 }, T = [performance.now()], tick = () => T.push(performance.now());
   draw(); tick(); yield; stuff = material();
   const floors = yield* pavements(gfx.quality === 'low' ? 512 : 1024); yield; grounds(B, floors); tick(); yield;
   layOut(B); tick(); yield; stairs(B); yield; columns(B); lamps(B); tick(); yield;
   { const things = new Sheaf({ dye: 'verdigris' }, 24); dustThings(things, B); things.hang(B.group, stuff); } tick(); yield;
+  { const cut = {}; makeSpire(B, stuff, (area, i) => new THREE.Mesh((cut[area] ??= (() => { const g = new Geo({ dye: 'wall' }); BAYS[area](g, makeRng(area * 7 + 3), i % 3, false); redye(g, 0, STUFF[area]); return g.build(); })()), stuff)); } yield; B.crown = makeCrown(B, stuff); tick(); yield;
   liquids(B); yield; falls(B, landmarks(B, stuff)); pour(B); tick(); yield;
-  B.fires = FIRES.map((f) => { const o = makeCamp(f.x, groundAt(f.x, f.z - 1.6), f.z, stuff); o.id = f.id; o.name = f.name; B.group.add(o.root); B.flames.push(o.flame); return o; });
+  B.fires = FIRES.map((f) => { const o = makeCamp(f.x, groundAt(f.x, f.z - 1.6), f.z, stuff); o.id = f.id; o.name = f.name; const up = byId.control === floorAt(f.x + 1.6, f.z + 1.6); (up ? B.rooms : B.group).add(o.root); (up ? B.top.flames : B.flames).push(o.flame); return o; });
   B.caskets = CASKETS.map((c) => { const o = makeCasket(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff); o.id = c.id; B.group.add(o.root); return o; });
-  B.gates = GATES.map((c) => { const o = Object.assign(c.dream ? makeDream(c.x, c.z, c.axis, stuff) : c.iris ? makeIris(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff, !!c.key) : makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); B.group.add(o.root); return o; });
-  B.levers = LEVERS.map((c) => { const o = Object.assign(makeLever(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff), c); o.set(0); B.group.add(o.root); return o; });
+  B.gates = GATES.map((c) => { const o = Object.assign(c.dream ? makeDream(c.x, c.z, c.axis, stuff) : c.lens ? makeShutter(c.x, groundAt(c.x, c.z), c.z, c.half, stuff) : c.iris ? makeIris(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff, !!c.key) : makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); (c.lens ? B.rooms : B.group).add(o.root); return o; });
+  B.levers = LEVERS.map((c) => { const o = Object.assign(makeLever(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff), c); o.set(0); (floorAt(c.x, c.z + 0.6).area === SPIRE ? B.rooms : B.group).add(o.root); return o; });
   B.cages = CAGES.map((c) => { const low = makeCage(c.at[0], groundAt(...c.at), c.at[1], stuff, 30), high = makeCage(c.top[0], byId.wheel.y, c.top[1], stuff), shaft = makeShaft(c.top[0], byId.wheel.y, c.top[1], stuff); B.group.add(low.root, high.root, shaft.root); return { ...c, low, high, shaft }; });
   yield;
   B.capstan = makeCapstan(CAPSTAN[0], byId.wheel.y, CAPSTAN[1], stuff, CAGES.map((c) => c.top)); B.group.add(B.capstan.root);
@@ -588,8 +597,9 @@ function* build() {
   B.caps = makeCaps(stuff); B.pods = makePods(stuff); B.group.add(B.caps.root, B.pods.root);
   B.lift = makeLift(stuff); B.lift.position.set(0, byId.landing.y, 0); B.group.add(B.lift);
   B.fire = standingFire(B.flames); for (const q of B.flames) q.k ??= 1; B.fire.place(); B.group.add(B.fire.mesh); B.fire.mesh.frustumCulled = false;
-  const rng = makeRng(3); for (const q of B.flames) { q.glow = glowSprite(q.s * 4.4, 0.3 * q.k, ACCENT.fire.mid); q.glow.position.set(q.x, q.y + 0.3, q.z); q.ph = rng() * 9; B.group.add(q.glow); }
-  B.spire.visible = false; B.group.add(B.spire); B.group.visible = false; gfx.scene.add(B.group); tick();
+  B.top.fire = standingFire(B.top.flames); for (const q of B.top.flames) q.k ??= 1; B.top.fire.mesh.frustumCulled = false; B.top.fire.mesh.visible = false; B.rooms.add(B.top.fire.mesh); { const place = B.fire.place; B.fire.place = () => { place(); B.top.fire.place(); }; }
+  const rng = makeRng(3); for (const q of [...B.flames, ...B.top.flames]) { q.glow = glowSprite(q.s * 4.4, 0.3 * q.k, ACCENT.fire.mid); q.glow.position.set(q.x, q.y + 0.3, q.z); q.ph = rng() * 9; (B.top.flames.includes(q) ? B.rooms : B.group).add(q.glow); }
+  B.spire.visible = false; B.spire.add(B.rooms); B.group.add(B.spire); B.group.visible = false; gfx.scene.add(B.group); tick();
   B.took = T.slice(1).map((t, i) => Math.round(t - T[i]));
   return B;
 }

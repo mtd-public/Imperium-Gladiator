@@ -191,10 +191,16 @@ room('retort', DUST, { D: [79, 276, 14.5], y: -3, name: 'The Retort' });
 room('shaftway', DUST, { R: [92.6, 98, 274, 278], y: -3, name: 'The Shaft' });
 room('shaft', DUST, { D: [102, 276, 5], y: -3, name: 'The Shaft' });
 // The top of the spire. It lies on a part of the grid where nothing else is: nobody walks there, the lift in the Shaft carries them.
-room('control', SPIRE, { D: [146, 216, 11.6], y: 60, name: 'The Arena Control Room' });
-room('archway', SPIRE, { R: [156.6, 168, 214, 218], y: 60, name: 'The Arena Projection Room' });
-room('projection', SPIRE, { D: [178, 216, 11.4], y: 60, name: 'The Arena Projection Room' });
-room('crown', SPIRE, { D: [150, 264, 11.75], y: 90, open: true, name: 'The Crown' });
+room('control', SPIRE, { D: [146, 224, 11.6], y: 60, name: 'The Arena Control Room' });
+room('archway', SPIRE, { R: [144, 148, 205, 212.8], y: 60, mood: 'lens', name: 'The Arena Projection Room' });
+room('projection', SPIRE, { D: [146, 194, 11.4], y: 60, mood: 'lens', name: 'The Arena Projection Room' });
+// The Crown: a round floor in seven pieces, a pyre on each of them, and a disc in the middle that is the head of the lift. While the last
+// fight lasts they rise and sink (js/world/crown.js), and whatever is `gone` is not there to be stood on. part: from which radius outwards, from which angle to which.
+export const CROWN = { x: 150, z: 264, r: 11.75, y: 90, hub: 3, ring: 9.2 };
+export const wayOf = (i) => -0.75 * Math.PI + ((i - 3) * 2 * Math.PI) / 7;               // where the i-th pyre stands, from the left before the Eye round to the right (PYRES in game/progress.js)
+export const PYRE_AT = Array.from({ length: 7 }, (_, i) => [CROWN.x + Math.cos(wayOf(i)) * CROWN.ring, CROWN.z + Math.sin(wayOf(i)) * CROWN.ring]);
+for (let i = 0; i < 7; i++) room('crown' + (i + 1), SPIRE, { D: [CROWN.x, CROWN.z, CROWN.r], part: [CROWN.hub - 0.1, wayOf(i) - Math.PI / 7, wayOf(i) + Math.PI / 7], y: CROWN.y, mood: 'crown', open: true, name: 'The Crown' });
+room('crown', SPIRE, { D: [CROWN.x, CROWN.z, CROWN.hub], y: CROWN.y, mood: 'crown', open: true, name: 'The Crown' });
 
 export const byId = Object.fromEntries(FLOORS.map((f, i) => [f.id, (f.n = i + 1, f)]));
 
@@ -233,7 +239,7 @@ export const FIRES = [
   { id: 'court', name: 'The Cold Court', x: 21.4, z: -1.6 }, { id: 'jaw', name: 'The Jaw', x: 51, z: 53 }, { id: 'cooling', name: 'The Cooling Floor', x: 111.5, z: 82 },
   { id: 'husk', name: 'The Husk Hall', x: 110, z: 130.4 }, { id: 'nave', name: 'The Long Nave', x: 105.8, z: 157.2 }, { id: 'ante', name: 'The Threshold', x: 64.2, z: 159.6 },
   { id: 'stalls', name: 'The Stalls', x: 17, z: 79 }, { id: 'seep', name: 'The Seep', x: 145.2, z: 87.4 },
-  { id: 'weigh', name: 'The Weighing Hall', x: 26.4, z: 193 }, { id: 'pack', name: 'The Packing Floor', x: 71.2, z: 244.2 }, { id: 'control', name: 'The Arena Control Room', x: 143, z: 212.6 },
+  { id: 'weigh', name: 'The Weighing Hall', x: 26.4, z: 193 }, { id: 'pack', name: 'The Packing Floor', x: 71.2, z: 244.2 }, { id: 'control', name: 'The Arena Control Room', x: 149, z: 230.4 },
 ];
 // yaw: which way it opens (0: +z). What is in it is a matter for game/descent.js.
 export const CASKETS = [
@@ -268,7 +274,7 @@ export const GATES = [
   // whoever is behind these comes out when they are let out
   { id: 'pen1', x: 33.2, z: 72.6, axis: 'z', half: 2.9, pen: [33.2, 69.6] }, { id: 'pen2', x: 40.4, z: 72.6, axis: 'z', half: 2.9, pen: [40.4, 69.6] }, { id: 'den1', x: 22, z: 112, axis: 'z', half: 3.1, pen: [22, 109.6] }, { id: 'den2', x: 0.2, z: 134.6, axis: 'x', half: 3.1, pen: [-2.5, 134.6] },
   { id: 'victor2', x: 30, z: 176.4, axis: 'z', half: 3.2, by: 'victor' }, { id: 'high1', x: 79, z: 261, axis: 'z', half: 2.6, ring: 'high' }, { id: 'high2', x: 94.4, z: 276, axis: 'x', half: 2.2, by: 'high' },
-  { id: 'lens1', x: 158.4, z: 216, axis: 'x', half: 2.2, hand: true, iris: true },
+  { id: 'lens1', x: 146, z: 208.9, axis: 'z', half: 2.0, hand: true, lens: true },
   // and walls that stand for whoever is sober (game/haze.js)
   ...DREAMS.map((q) => ({ ...q, half: 2.3, dream: true })),
 ];
@@ -277,7 +283,8 @@ export const VENTS = [[44.1, 224.4], [23.4, 217.1], [37.3, 245.9], [64.6, 238.6]
 export const BELLS = [[64.0, 246.6], [59.0, 209.4]];
 export const LEVERS = [{ id: 'vault', x: 7.2, z: 28, yaw: HALF, name: 'the Dry Vault' }, { id: 'reliquary', x: 141.8, z: 105, yaw: -0.8, name: 'the Reliquary' },
   { id: 'bridge', x: 85, z: 106, yaw: -HALF, name: 'the short way', say: 'From the Cooling Floor straight over the lake: the short way is free' },
-  { id: 'stills', x: 164.2, z: 81, yaw: HALF, name: 'the Stills', say: 'From the camp in the Seep straight into the Stills, and down to the Cradle' }];
+  { id: 'stills', x: 164.2, z: 81, yaw: HALF, name: 'the Stills', say: 'From the camp in the Seep straight into the Stills, and down to the Cradle' },
+  { id: 'hatches', x: 144.2, z: 218.9, yaw: 0.785, name: 'the pit', title: 'All hatches are open', say: 'Far below the beasts are loose, and the guards of the Eye run down to them' }];
 for (const f of FIRES) SOLIDS.push([f.x, f.z, 1.2]);
 for (const c of CASKETS) SOLIDS.push([c.x, c.z, 0.85]);
 for (const l of LEVERS) SOLIDS.push([l.x, l.z, 0.4]);
@@ -285,6 +292,9 @@ SOLIDS.push([144.6, 151.6, 22, 23.1], [143.4, 144.5, 28.4, 31.8], [180.6, 30.5, 
 SOLIDS.push([155.3, 159.9, 13, 33.6], [173.1, 177.7, 13, 33.6]);          // the rock between the rooms behind the swamp: nothing flies through it
 // the Dust Works: scales, the Great Still, the well of the Worm Pits, beds, the table, crates; and the two stills of the Retort
 SOLIDS.push([23, 190.2, 1.25], [51, 217.5, 3.3], [75.5, 200, 2.25], [17, 24.6, 215.6, 217], [26.9, 33.1, 241.1, 242.9], [63.2, 69.3, 236.6, 237.9], [67.8, 271.6, 1.7], [72.2, 266.2, 1.7], ...BELLS.map(([x, z]) => [x, z, 0.35]));
+// the rooms at the top: the chart and the desk; the mirrors, the prism and the grindstone; and the pyres of the Crown
+export const MIRRORS = [[139.8, 199.8, 0.75], [152.0, 188.0, -0.8], [150.4, 201.6, 0.2]], PRISM = [150.5, 191.2];          // the way they look, on from the viewer
+SOLIDS.push([146, 224, 2.2], ...[-4, -3, -2, -1, 0, 1, 2].map((i) => { const a = -0.75 * Math.PI + i * 0.2; return [146 + Math.cos(a) * 7.6, 224 + Math.sin(a) * 7.6, 0.85]; }), ...MIRRORS.map(([x, z]) => [x, z, 0.95]), [...PRISM, 0.6], [136.8, 194.7, 1.5], ...PYRE_AT.map(([x, z]) => [x, z, 1.1]));
 SOLIDS.push([...CAPSTAN]); for (const c of CAGES) for (const s of [-1, 1]) SOLIDS.push([c.top[0] + s * 1.95, c.top[1], 0.24]);
 
 // Where the dust lies deep: [x, z, r]. Against the far walls, in the corners, and deepest where nobody goes. One wades through it, and breathes it
@@ -354,7 +364,7 @@ export function draw() {
   // the floors themselves; where two of them meet, the higher
   for (const F of FLOORS) {
     const B = F.R || [F.D[0] - F.D[2], F.D[0] + F.D[2], F.D[1] - F.D[2], F.D[1] + F.D[2]];
-    stamp(...B, (k, x, z) => { if (F.D ? Math.hypot(x - F.D[0], z - F.D[1]) > F.D[2] : x < B[0] || x > B[1] || z < B[2] || z > B[3]) return; if (ids[k] && heightOf(FLOORS[ids[k] - 1], x, z) > heightOf(F, x, z)) return; ids[k] = F.n; mask[k] = FLOOR; });
+    stamp(...B, (k, x, z) => { if (F.D ? Math.hypot(x - F.D[0], z - F.D[1]) > F.D[2] || (F.part && !within7(F, x, z)) : x < B[0] || x > B[1] || z < B[2] || z > B[3]) return; if (ids[k] && heightOf(FLOORS[ids[k] - 1], x, z) > heightOf(F, x, z)) return; ids[k] = F.n; mask[k] = FLOOR; });
   }
   for (const S of SOLIDS) { if (S.length === 3) stamp(S[0] - S[2], S[0] + S[2], S[1] - S[2], S[1] + S[2], (k, x, z) => { if (Math.hypot(x - S[0], z - S[1]) <= S[2]) mask[k] = WALL; }); else stamp(...S, (k, x, z) => { if (x >= S[0] && x <= S[1] && z >= S[2] && z <= S[3]) mask[k] = WALL; }); }
   for (const [a, b, c, d] of RAILS) stamp(a, b, c, d, (k, x, z) => { if (x >= a && x <= b && z >= c && z <= d) mask[k] = KERB; });
@@ -381,8 +391,9 @@ export function firm(x, z, r = 0.95) { const F = floorAt(x, z), y = F ? heightOf
 // the water between the causeways
 export const POOLS = [[11, 19.5, 19, 36], [23.5, 30, 19, 36]];
 
+const within7 = ({ D, part: [r, a, b] }, x, z) => { if (Math.hypot(x - D[0], z - D[1]) < r) return false; const t = Math.atan2(z - D[1], x - D[0]) - a, u = ((t % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return u <= b - a + 1e-6; };
 function heightOf(F, x, z) { return F.stair ? lerp(F.ya, F.yb, clamp01(F.axis === 'x' ? (x - F.R[0]) / (F.R[1] - F.R[0]) : (z - F.R[2]) / (F.R[3] - F.R[2]))) : F.y; }
-export function floorAt(x, z) { const k = cell(x, z); return k < 0 || !ids[k] ? null : FLOORS[ids[k] - 1]; }
+export function floorAt(x, z) { const k = cell(x, z); if (k < 0 || !ids[k]) return null; const F = FLOORS[ids[k] - 1]; return F.gone ? null : F; }
 export const NOTHING = -40;
 export function groundAt(x, z) { const F = floorAt(x, z); return F ? heightOf(F, x, z) : NOTHING; }
 export function maskAt(x, z) { const k = cell(x, z); return k < 0 ? WALL : mask[k]; }

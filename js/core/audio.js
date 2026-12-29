@@ -2,7 +2,7 @@
 // Call Audio.unlock() from a user gesture before anything can play, and whenever one comes: phones stop the sound at will.
 
 import { G } from '../state.js';
-import { rand } from './util.js';
+import { rand, clamp01 } from './util.js';
 
 let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
 let ambient = null;
@@ -91,6 +91,8 @@ const SOUNDS = {
   step: () => noise(0.04, 0.07, { f0: 650, type: 'lowpass' }),
   pickup: () => { tone('triangle', 520, 520, 0.07, 0.22); tone('triangle', 780, 780, 0.1, 0.22, { delay: 0.06 }); },
   coin: () => { tone('square', 1320, 1320, 0.05, 0.1); tone('square', 1760, 1760, 0.09, 0.1, { delay: 0.05 }); },
+  // a stone that is being held: struck gold, a step higher each time (k: how far it is won)
+  climb: (k = 0) => { const f = 293.66 * 2 ** ([0, 1, 5, 7, 8, 12, 13, 17, 19, 20, 24, 24][Math.floor(clamp01(k) * 11)] / 12); tone('triangle', f, f, 0.34, 0.2); tone('sine', f * 2.76, f * 2.76, 0.2, 0.07); },
   heal: () => { tone('sine', 440, 660, 0.25, 0.25); tone('sine', 660, 990, 0.3, 0.18, { delay: 0.1 }); },
   laser: () => { tone('sawtooth', 1700, 240, 0.13, 0.2); tone('square', 2400, 500, 0.07, 0.1); },
   bolt: () => { noise(0.1, 0.55, { f0: 1300, f1: 300, type: 'lowpass' }); tone('square', 210, 55, 0.16, 0.4); },

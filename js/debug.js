@@ -15,6 +15,7 @@ import { UI } from './ui/ui.js';
 import { spawnEnemy, TYPES } from './game/enemy.js';
 import { Pickups, grenades } from './game/items.js';
 import { AimLine } from './game/aim.js';
+import { Ways } from './game/ways.js';
 import { roundDef, planRun, ROUND_IDS } from './game/rounds.js';
 import { makeWeapon } from './items/weapons.js';
 import { TRACKS, trackCost } from './game/upgrades.js';
@@ -23,7 +24,7 @@ import { Profile } from './game/progress.js';
 export function initDebug(Game, q) {
   G.debug = { god: q.get('god') === '1', pre: null, frozen: false, log: [] };
   const api = {
-    G, Game, Input, UI, Terrain, Crowd, FX, gfx, cam, TYPES, ROUND_IDS, planRun, Profile, AimLine, grenades,
+    G, Game, Input, UI, Terrain, Crowd, FX, gfx, cam, TYPES, ROUND_IDS, planRun, Profile, AimLine, Ways, grenades,
     // advance the simulation by hand (no rendering): fast and deterministic for tests
     step(n = 1, dt = 1 / 60) {
       for (let i = 0; i < n; i++) { pollInput(dt); if (G.debug.pre) G.debug.pre(dt); Game.update(dt); endFrame(); }
@@ -145,14 +146,17 @@ export function initDebug(Game, q) {
     const me = p.mount || p;
     let goal = null, foe = null, fd = 1e9;
     for (const e of G.enemies) { if (!e.alive || e.untargetable) continue; const d = Math.hypot(e.x - me.x, e.z - me.z) - e.r; if (d < fd) { fd = d; foe = e; } }
-    const relic = G.pickups.find((k) => k.kind === 'relic');
+    // it goes by what a player is shown (the arrows on the ground) and by nothing else: a round nobody could find their way in would never end
+    const shown = Ways.nearest(me), relic = shown && shown.of, staying = /^Hold it/.test(G.round.objective);
+    if (shown && !relic) B.stone = shown; else if (!staying) B.stone = null;
     const loot = G.pickups.find((k) => (k.kind === 'weapon' && !p.weapon) || k.kind === 'vial' || k.kind === 'credit' || (k.kind === 'bag' && !p.bag));
     const w = p.weapon, gun = w && w.def.kind === 'gun';
     const reach = p.mount ? p.mount.r + 2 : gun ? 9 : (w ? w.def.range : 1.4);
     let mx = 0, mz = 0;
-    const stone = G.round.goal && G.round.goal(me);        // rounds won by standing somewhere say where
+    const stone = B.stone;                                  // and once on it, it stays until it is held
     const blade = !p.weapon && !p.mount && G.pickups.find((k) => k.kind === 'weapon' && Math.abs(k.y - me.y) < 2);
     if (relic) goal = relic;
+    else if (staying) goal = stone;
     else if (blade) goal = blade;
     else if (stone) goal = stone;
     else if (foe && fd < (gun ? 40 : 60)) goal = foe;

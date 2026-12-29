@@ -72,7 +72,7 @@ export const ROUNDS = [
 
   // ---- shifting ground ----
   { id: 'shifting', name: 'The Shifting Floor', sub: 'The ground itself betrays', fam: 'rise', kind: 'shifting', from: 2 },
-  { id: 'hold', name: 'Hold the Ground', sub: 'Stand on the marked stones until they are yours', fam: 'rise', kind: 'hold', from: 3 },
+  { id: 'hold', name: 'Hold the Ground', sub: 'Stand on each glowing stone until it rises', fam: 'rise', kind: 'hold', from: 3 },
 ];
 export const FINALS = [
   { id: 'worm', name: 'The Devourer', sub: 'It swims beneath the sand', fam: 'final', kind: 'worm', boss: true, floor: 'sand', mood: 'gore', dark: 0.8 },

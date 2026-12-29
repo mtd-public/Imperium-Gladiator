@@ -335,8 +335,13 @@ body[data-hall] #banner { top: auto; bottom: 7%; background: linear-gradient(rgb
 .wordmark { display: block; }
 .boast { margin: 1.8rem 0 0; font: 500 1.8rem/1.3 var(--text); color: var(--pale); text-shadow: 0 1px 0.2rem #000; }
 .title .menu { width: 30.4rem; max-width: 100%; margin-top: 2.2rem; gap: 1.2rem; }
-.title .menu:has(.update:not([hidden])) { gap: 1.2rem !important; }          /* two frames, and a ring about one of them */
 .title .btn { min-height: 5.4rem; font-size: 1.8rem; letter-spacing: 0.08em; }
+.title .btn.down { padding-inline: 0.8rem; }
+/* straight down into the Gyre: what there is to choose, and to lose */
+.below { width: min(100%, 58rem); }
+.below .btn.stay { grid-template-columns: 13.4rem minmax(0, 1fr); padding-block: 1.2rem; }
+.below .btn.small { justify-self: center; width: min(100%, 24rem); }
+@media (max-width: 460px) { .below .btn.stay { grid-template-columns: 1fr; gap: 0.4rem; text-align: center; } }
 .title-links { display: grid; justify-items: start; }
 .title .version { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.6rem; margin: 0.8rem 0 0; text-align: left; text-shadow: 0 1px 0.2rem #000; }
 .title .version .link { color: var(--pale); }
@@ -639,8 +644,10 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
 @media (max-aspect-ratio: 108/100) and (max-height: 700px) {        /* an upright phone under the bars of a browser */
   .title .version [data-offline] { display: none; }          /* Settings says it too */
   .title .version .link { min-height: 3.4rem !important; }
-  .title .menu { margin-top: 1rem; gap: 0.2rem; }
-  .title .btn { min-height: 4.8rem; }
+  .title .menu { grid-template-columns: 1fr 1fr; margin-top: 1rem; gap: 1rem; }
+  .title .menu > :is(.update, .title-links) { grid-column: 1 / -1; }
+  .title .btn { min-height: 4.8rem; padding: 0.4rem 0.6rem; font-size: 1.5rem; line-height: 1.15; letter-spacing: 0.05em; }
+  .title .btn.down small { display: none; }
   .title .btn.update { min-height: 0; padding-block: 0.4rem 0.6rem; font-size: 1.5rem; letter-spacing: 0.04em; }
   .title-links .link { min-height: 4.6rem; }
   .boast { margin-top: 0.6rem; }
@@ -679,8 +686,10 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   #banner-main { font-size: 4.6rem; }
   .title-col { width: 50vw; padding: calc(0.4rem + var(--sat)) 0 calc(0.4rem + var(--sab)) calc(2.6rem + var(--sal)); }
   .boast { margin-top: 0.6rem; font-size: 1.6rem; }
-  .title .menu { width: min(100%, 37rem); margin-top: 0.8rem; gap: 0.4rem; }
-  .title .btn { min-height: 4.6rem; font-size: 1.6rem; }
+  .title .menu { grid-template-columns: 1fr 1fr; width: min(100%, 37rem); margin-top: 0.8rem; gap: 0.8rem; }
+  .title .menu > :is(.update, .title-links) { grid-column: 1 / -1; }
+  .title .btn { min-height: 4.6rem; padding: 0.3rem 0.6rem; font-size: 1.4rem; line-height: 1.15; letter-spacing: 0.03em; }
+  .title .btn.down small { display: none; }
   .title-links { grid-auto-flow: column; justify-content: space-between; }
   .title-links .link { min-height: 4.6rem; font-size: 1.6rem; }
   .title-links .link::before { left: 50%; top: auto; bottom: 0.3rem; margin: 0 0 0 -0.4rem; }
@@ -742,6 +751,7 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   .onward .btn { min-height: 4.6rem; padding-inline: 0.6rem; font-size: 1.5rem; letter-spacing: 0.06em; }
 }
 @media (min-width: 781px) and (max-width: 1000px) and (min-aspect-ratio: 108/100) { .boons { gap: 0.9rem; } .boons .card { padding-inline: 0.6rem; } .boons .card b { font-size: 1.4rem; letter-spacing: 0.02em; } }
+@media (max-height: 460px) and (max-width: 760px) and (min-aspect-ratio: 108/100) { .title .btn.update[data-a="back"] small { display: none; } .title-links .link { padding: 0; font-size: clamp(1.15rem, 2.2vw, 1.4rem); } .title-links .tally { margin-left: 0.5rem; gap: 0.3rem; } }          /* one line each, or they run into one another */
 /* on a computer nothing leans against the edge of the window */
 @media (min-aspect-ratio: 108/100) and (min-height: 641px) and (min-width: 1100px) { .screen.armory { padding-inline: calc(clamp(1.6rem, 2.6vw, 5.6rem) + var(--sal)) calc(clamp(1.6rem, 2.6vw, 5.6rem) + var(--sar)); } }
 /* what must stay in reach while a long armory scrolls past */
@@ -769,17 +779,9 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
 @media (max-height: 360px) and (min-aspect-ratio: 108/100) {        /* a phone on its side under the bars of a browser: every line counts */
   .title .version [data-offline] { display: none; }          /* Settings says it too */
   .title .version .link { min-height: 4rem; }
-  .title .menu:has(.update:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto; }
-  .title .menu .btn.primary { order: -1; }
-  .title .btn.update { padding: 0 1.4rem; line-height: 1.1; }
-  .title .btn.update span { display: block; font: 500 1.3rem/1.1 var(--text); letter-spacing: 0; text-transform: none; color: var(--pale); }
-  .title .btn.update.focus span { color: inherit; }
-  .title .btn.update small { margin: 0; font: 800 1.4rem/1.2 var(--caps); letter-spacing: 0.06em; }
-  .title-links { grid-column: 1 / -1; }
-  .title .menu:has(.update[data-a="back"]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.8rem; }
-  .title .menu:has([data-a="back"]) .btn { padding: 0 0.8rem; font-size: 1.5rem; letter-spacing: 0.04em; white-space: normal; }
-  .title .btn.update[data-a="back"] span { font: 800 1.4rem/1.15 var(--caps); letter-spacing: 0.04em; color: inherit; }
-  .title .btn.update[data-a="back"] small { display: none; }
+  .title .btn.update { min-height: 4rem; padding: 0 0.8rem; font-size: 1.4rem; line-height: 1.1; }
+  .title-links .link { min-height: 4rem; }
+  .boast { margin-top: 0.3rem; line-height: 1.15; }
 }
 @media (max-width: 345px) { .rack.full .arms .arm { flex-basis: calc(33.33% - 0.7rem); } }          /* the narrowest phones: three abreast, or the long names are cut */
 @media (pointer: coarse) and (max-height: 460px) { .row, .row .arrow { min-height: 4.2rem; } }       /* so that the next line looks out from under the button: there is more */

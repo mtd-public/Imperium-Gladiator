@@ -18,6 +18,7 @@ import { GRENADES, bagLabel } from '../items/weapons.js';
 import { TRACKS, trackCost } from '../game/upgrades.js';
 import { Profile, ARMS, STORE, storeCost, RELICS } from '../game/progress.js';
 import { Keep } from '../game/keep.js';
+import { turnName } from '../game/gyreposts.js';
 import { WEAPONS, epicOf, modelOf } from '../items/weapons.js';
 import { weaponIcon, wareIcon } from './icons.js';
 import { SURGES } from '../game/drones.js';
@@ -252,7 +253,8 @@ export const UI = {
       <div class="menu">
         <button type="button" class="btn update" data-a="update" hidden><span>A new version is ready</span><small>Restart</small></button>
         <button type="button" class="btn primary" data-a="play">Enter the Pit</button>
-        ${Keep.d ? `<button type="button" class="btn update" data-a="back"><span>Return to ${Keep.d.at === 'gyre' ? 'the Gyre' : 'the Blind'}</span><small>Your champion is waiting</small></button>` : ''}
+        <button type="button" class="btn down" data-a="below">Start in the Gyre<small>A new gladiator, straight down</small></button>
+        ${Keep.d ? `<button type="button" class="btn update" data-a="back"><span>Return to ${Keep.d.at === 'gyre' ? 'the Gyre' : 'the Blind'}</span><small>Your ${Keep.d.fresh ? 'gladiator' : 'champion'} is waiting</small></button>` : ''}
         <div class="title-links">
           <button type="button" class="link" data-a="store">Store<small class="tally"><span class="laurel"></span>${Profile.d.laurels}</small></button>
           <button type="button" class="link" data-a="settings">Settings</button>
@@ -262,7 +264,7 @@ export const UI = {
       </div>
       <div class="version"><button type="button" class="link small" data-a="install" hidden><i class="plus"></i>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button><span>Version ${VERSION} · ${esc(BUILD_NAME)}</span><span data-offline></span><span data-hush>${hushed}</span></div>
     </div>`;
-    wire(n, { play: () => UI.actions.play(), back: () => UI.actions.comeBack(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
+    wire(n, { play: () => UI.actions.play(), below: () => UI.below(), back: () => UI.actions.comeBack(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
     UI.push('title', n, { focus: n.querySelector('[data-a="play"]') });
     UI.offline();
   },
@@ -324,8 +326,24 @@ export const UI = {
     UI.offline();
   },
 
+  // ---- straight down: a new gladiator, who begins in the Gyre ----
+  // Asked only if there is something to lose or to choose: somebody who waits down there, or a Gyre that has been begun
+  below() {
+    const w = Keep.d, g = Profile.d.gyre, begun = Profile.begun, count = (k, what) => (k ? `, ${k} ${what}${k > 1 ? 's' : ''}` : '');
+    if (!w && !begun) { UI.actions.below('anew'); return; }
+    const n = el('div', 'veil');
+    n.innerHTML = `<div class="panel below"><h2>A New Gladiator</h2>
+      ${w ? `<p>Your ${w.fresh ? 'last gladiator' : 'champion'} is still waiting in the ${w.at === 'gyre' ? 'Gyre' : 'Blind'}, and there is room below for one. Whoever goes down now takes their place, and what they carry is gone for good.</p>` : ''}
+      <div class="menu">
+        <button type="button" class="btn stay" data-a="anew"><b>Begin anew</b><span>The First Turn, as on the first day, and gentler on a newcomer.${begun ? ' Camps, shortcuts and guardians start over. Your relics and the rack stay.' : ''}</span></button>
+        ${begun ? `<button type="button" class="btn stay" data-a="on"><b>Go on</b><span>The ${turnName(g.turn)}, as it was left${count(g.lit.length, 'camp')}${count(g.slain.length, 'guardian')}${g.slain.length ? ' fallen' : ''}. ${g.turn ? 'It was never meant for a newcomer.' : 'Every shortcut stays open.'}</span></button>` : ''}
+        <button type="button" class="btn small" data-a="back">Back</button></div></div>`;
+    wire(n, { anew: () => UI.actions.below('anew'), on: () => UI.actions.below('on'), back: () => UI.pop('below') });
+    UI.push('below', n, { onBack: () => UI.pop('below') });
+  },
+
   // ---- the arms rack: which weapon a run begins with ----
-  arms() {
+  arms(gyre = false) {
     UI.closeAll();
     const n = el('div', 'side');
     n.innerHTML = `<div class="panel rack">
@@ -333,7 +351,7 @@ export const UI = {
       <p class="lede">${Profile.armsKnown} of ${ARMS.length} yours · claim the rest from fallen rivals</p>
       <div class="arms"></div>
       <div class="arm-note"></div>
-      <div class="menu inline"><button type="button" class="btn small" data-a="back">Back</button><button type="button" class="btn small primary" data-a="start">Enter the Pit</button></div></div>`;
+      <div class="menu inline"><button type="button" class="btn small" data-a="back">Back</button><button type="button" class="btn small primary" data-a="start">Enter the ${gyre ? 'Gyre' : 'Pit'}</button></div></div>`;
     const grid = n.querySelector('.arms'), note = n.querySelector('.arm-note'), go = n.querySelector('[data-a="start"]');
     const pips = (k) => `<i class="pips">${[0, 1, 2, 3, 4].map((q) => `<u class="${q < k ? 'on' : ''}"></u>`).join('')}</i>`;
     const five = (v) => clamp(Math.ceil(v * 5), 1, 5);
@@ -453,7 +471,7 @@ export const UI = {
     wire(n, {
       resume: () => UI.actions.resume(), recentre: () => UI.actions.recentre(), settings: () => UI.settings(),
       up: () => (UI.actions.beset() ? (Audio.play('deny'), UI.actions.resume(), UI.toast('Not now', 'They are upon you')) : UI.actions.toBlind()),
-      abandon: () => (under ? UI.confirm('Leave for now?', `Your champion waits ${G.deep ? 'at the last camp' : 'in the Blind'}, with everything they carry, until you return.`, 'Leave', () => UI.actions.leave(), 'Stay here')
+      abandon: () => (under ? UI.confirm('Leave for now?', `Your ${G.run.fresh ? 'gladiator' : 'champion'} waits ${G.deep ? 'at the last camp' : 'in the Blind'}, with everything they carry, until you return.`, 'Leave', () => UI.actions.leave(), 'Stay here')
         : G.state === 'rest' ? UI.confirm('End this run?', 'Your victory stands, and your laurels are yours to keep.', 'End it', () => UI.actions.abandon(), 'Stay here') : UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon(), 'Keep fighting')),
     });
     UI.push('pause', n, { onBack: () => UI.actions.resume() });
@@ -737,6 +755,7 @@ export const UI = {
       ['Claim weapons.', 'Fell a rival whose weapon you have never held and it stands in the light. Claim it, and later runs can begin with it.'],
       ['Win ten rounds', 'and you may leave as champion, stay for Run+, or rest: walk out under the arena, to those who won before you.'],
       ['The Gyre', 'lies under that hall. Ride the lift down, and back up, whenever you like: your champion waits, even if you close the game.'],
+      ['Start in the Gyre', 'from the title screen, and a new gladiator goes straight down, with nothing to their name. Up in the hall, the door to the pit is open to them as well.'],
       ['Camps', 'heal you, mend your weapon and sell upgrades, but everyone you have slain stands up again. Fall, and you wake at the last one; your unspent credits lie where you fell, until you fall again.'],
       ['The Pens', 'lie beside the way down: the Beast Master and all they have broken. The Gatebreaker is blind. Stand still and it loses you; run, and make sure there is a post behind you.'],
       ['The Blight', 'lies off the Foundry: a swamp of poison, crossed on caps. They are slick. A hard blow sends whoever takes it sliding, you or them, and foes who go over the edge are gone. The dark caps sink.'],

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.14.0 "The Short Way Down", 29 December 2026
+
+**Start in the Gyre**
+- The title screen has a second door. **Start in the Gyre** lets a new gladiator choose a weapon and ride straight down, without winning ten rounds first.
+- The First Turn goes easier on them, most of all in the Cistern, and has all but caught up at the Root. For whoever comes with bare fists a sword lies near the first stair.
+- If the Gyre has been walked before, you choose: **Begin anew**, with camps, shortcuts and guardians as on the first day, or **Go on**, with everything as it was left.
+  Relics and the rack stay either way.
+- They can ride up into the Blind like anybody else, and climb the stair into their first ten rounds with all they carry.
+- One gladiator can wait below at a time. The game now asks before anybody takes their place, also when a champion goes to rest.
+
+**Hold the Ground**
+- The three stones were hard to make out, above all in Retro 64. In that look a **golden meter** now grows on the stone you hold: gold teeth rise round its rim, one after the other, until
+  the ring is closed. In the other looks a band of gold fills round the rim. A pillar of light stands over every stone that is still to be held, and rising notes tell how far it is.
+- The notice and the line at the top say what to do: stand on a glowing stone, and stay there until it rises.
+- Only so many foes come now. Once the last of them has fallen, the stones that are left rise by themselves, so the round always ends.
+
+**In every round**
+- Gold arrows at the edge of the picture point to whatever a round wants you to reach, and magenta ones to the last foes out of sight.
+
 ## 1.13.1 "The Blight", 29 December 2026
 
 - The Devourer's Young bend in a curve when they rear up and leap; their bodies used to fold like a pipe. In the air their plates now face the sky.

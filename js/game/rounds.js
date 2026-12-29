@@ -2,12 +2,13 @@
 // and decides when the round is won. What each round *is* lives in roundlist.js; how it works is here.
 
 import { G } from '../state.js';
-import { ARENA_R as R, FAR_ANG, CAM, ACCENT, RUN_LENGTH } from '../config.js';
-import { THREE, gfx, MAT, hue, setDim } from '../core/gfx.js';
+import { ARENA_R as R, FAR_ANG, CAM, RUN_LENGTH } from '../config.js';
+import { setDim } from '../core/gfx.js';
 import { makeRng, TAU, rand, pick, chance, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
+import { holdStone, STONE_R, STONE_H } from '../world/holdstone.js';
 import { Crowd } from '../world/crowd.js';
 import { TYPES, spawnEnemy, crown, livingEnemies } from './enemy.js';
 import { armEpic } from './gladiators.js';
@@ -59,10 +60,11 @@ export function makeRound(def) {
   return rd;
 }
 
-// Called by the game once the intro is over and the round is live.
+// Called by the game once the intro is over and the round is live. Should one part of it fail, the others still begin: a
+// round that lacks what it is about could never be won.
 export function beginRound(rd) {
   if (rd.def.dark) setDim(rd.def.dark);
-  for (const f of rd.begins) f();
+  for (const f of rd.begins) { try { f(); } catch (e) { console.error(e); } }
 }
 
 // Called every frame of play.
@@ -237,8 +239,6 @@ function standardBlocks(o = {}) {
   return { c, mid, outer, all: [c, ...mid, ...outer] };
 }
 const playerBlock = () => Terrain.blockAt(G.player.x, G.player.z);
-const holdRing = (() => { const g = new THREE.RingGeometry(2.42, 2.7, 48); g.rotateX(-Math.PI / 2); return g; })();
-const holdFill = (() => { const g = new THREE.CircleGeometry(2.42, 40); g.rotateX(-Math.PI / 2); return g; })();
 
 // distance from the middle of a block to a point
 const dist = (b, c) => { const q = Terrain.centreOf(b); return Math.hypot(q.x - c.x, q.z - c.z); };
@@ -580,7 +580,7 @@ const SETUP = {
   crucible(rd) {
     const B = lavaField(rd), need = 4 + rd.tier;
     rd.par = need * 15;
-    let got = 0, relicBlock = null, foeT = 4;
+    let got = 0, relicBlock = null, foeT = 4, sent = 0;
     const nextRelic = () => {
       const pb = playerBlock();
       const c = B.all.filter((b) => b !== pb && b !== relicBlock && b.state === 'idle');
@@ -597,7 +597,7 @@ const SETUP = {
       foeT -= dt;
       if (foeT <= 0) {
         foeT = 9 - rd.tier;
-        if (livingEnemies() + rd.pending.length < 1 + rd.tier) rd.pending.push(rd.rng.pick(['gunner', 'spearman', 'spearman']));
+        if (sent < 6 + 2 * rd.tier && livingEnemies() + rd.pending.length < 1 + rd.tier) { sent++; rd.pending.push(rd.rng.pick(['gunner', 'spearman', 'spearman'])); }
       }
     });
   },
@@ -633,47 +633,43 @@ const SETUP = {
     });
   },
 
-  // ---- three stones to stand on until they rise; the foes never stop coming until all three are held ----
+  // ---- three stones to stand on until they rise. Those who want them back keep coming, but there is an end to them: once the
+  // last has fallen nobody is left to take the stones, and they rise by themselves ----
   hold(rd) {
     G.arena.setPyres(false);
-    const off = rd.rng.range(0, TAU), spots = [], need = 4.2 + rd.tier * 0.5;
+    const off = rd.rng.range(0, TAU), spots = [], need = 4.2 + rd.tier * 0.5, most = 8 + 2 * rd.tier;
     for (let k = 0; k < 3; k++) {
-      const [x, z] = pol(off + (k * TAU) / 3, 10.5), b = Terrain.addDisc(x, z, 2.7, { h: 0, depth: 1.6 });
-      const grp = new THREE.Group(), ring = new THREE.Mesh(holdRing, MAT.tele(0.75, hue(ACCENT.boon.core))), fill = new THREE.Mesh(holdFill, MAT.tele(0.5, hue(ACCENT.boon.core)));
-      for (const m of [ring, fill]) { m.userData.sharedGeo = true; m.renderOrder = 2; grp.add(m); }
-      fill.position.y = 0.02; fill.scale.setScalar(0.001); grp.position.set(x, 0.05, z); grp.visible = false;
-      gfx.scene.add(grp);
-      spots.push({ x, z, b, grp, ring, fill, k: 0, held: false });
+      const [x, z] = pol(off + (k * TAU) / 3, 10.5), s = holdStone(x, z);
+      s.b = Terrain.addDisc(x, z, STONE_R, { h: STONE_H, depth: 1.6, bare: true }); spots.push(s);
     }
     rd.zoom = 0.8; rd.start = [0, 0]; rd.par = 58;
-    rd.goal = (p) => spots.filter((s) => !s.held).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
-    let foeT = 1.2, held = 0, tick = 0;
+    let foeT = 1.2, sent = 0, held = 0, tick = 0, on = null, idle = 0, over = 0;
     const pool = ['swordsman', 'duelist', 'spearman', ...(rd.tier > 1 ? ['tiger', 'gunner', 'axeman'] : [])];
-    rd.begins.push(() => { dispense(rd); for (const s of spots) s.grp.visible = true; });
+    const tell = () => G.game.tell('Stand on a glowing stone', 'Stay there until it rises. There are three');
+    const win = (s) => {
+      s.held = true; s.k = 1; held++; Terrain.raise(s.b, 1.2, 1.5);
+      shout(held < 3 ? `${held} OF 3 HELD` : 'ALL HELD'); Audio.play('bell'); Audio.play('rumble'); FX.shake(0.5); Crowd.cheer(0.6); FX.ring(s.x, s.z, 0.5, 6, 0.5, { y: 0 });
+      if (held === 3) rd.finish();
+    };
+    rd.wants = () => (on ? [] : spots.filter((s) => !s.held));
+    rd.begins.push(() => { for (const s of spots) s.show(); tell(); }, () => dispense(rd));
     rd.parts.push((dt) => {
-      const p = G.player, me = p.mount || p;
-      let best = 0;
+      const p = G.player, me = p.mount || p; on = null;
       for (const s of spots) {
-        const on = !s.held && Math.hypot(me.x - s.x, me.z - s.z) < 2.7;
-        if (!s.held) s.k = clamp01(s.k + (on ? dt / need : -dt / 14));
-        if (on) { tick -= dt; if (tick <= 0) { tick = 0.45; Audio.play('ui'); } best = s.k; }
-        s.fill.scale.setScalar(Math.max(0.001, s.held ? 1 : s.k));
-        s.ring.material.opacity = s.held ? 1 : 0.5 + 0.3 * Math.sin(rd.t * 4);
-        s.ring.material.color.set(hue(s.held ? ACCENT.gold.core : ACCENT.boon.core)); s.fill.material.color.copy(s.ring.material.color);
-        s.grp.position.y = 0.05 + s.b.h;
-        if (s.k >= 1 && !s.held) {
-          s.held = true; held++;
-          Terrain.raise(s.b, 1.2, 1.5); s.fill.material.opacity = 0.85;
-          shout(held < 3 ? `${held} OF 3 HELD` : 'ALL HELD'); Audio.play('bell'); Audio.play('rumble'); FX.shake(0.5); Crowd.cheer(0.6); rd.perf.flair++;
-          FX.ring(s.x, s.z, 0.5, 6, 0.5, { y: 0 });
-          if (held === 3) rd.finish();
-        }
+        const here = !s.held && !rd.done && Math.hypot(me.x - s.x, me.z - s.z) < STONE_R;
+        if (here) { on = s; tick -= dt; if (tick <= 0) { tick = 0.38; Audio.play('climb', s.k); } }
+        if (!s.held) s.k = clamp01(s.k + (here ? dt / need : -dt / 14));
+        s.tick(dt, rd.t, here, s.b.h, s.k > 0 ? [me, ...G.enemies].filter((e) => Math.hypot(e.x - s.x, e.z - s.z) < STONE_R + 1.5) : []);
+        if (s.k >= 1 && !s.held) { win(s); rd.perf.flair++; on = null; }
       }
-      rd.objective = `Stones held  ${held} of 3` + (best > 0.02 && best < 1 ? `  ·  ${Math.round(best * 100)}%` : '');
+      // whoever has not found out yet what is wanted of them is told again
+      if (on || held) idle = 0; else if ((idle += dt) > 13) { idle = 0; tell(); }
+      rd.objective = (on ? `Hold it  ${Math.round(on.k * 100)}%` : 'Stand on the stones') + `  ·  ${held} of 3`;
       foeT -= dt;
-      if (foeT <= 0 && !rd.done) { foeT = 4.6 - rd.tier * 0.5; if (livingEnemies() + rd.pending.length < 2 + rd.tier) rd.pending.push({ t: rd.rng.pick(pool), hp: 0.85 }); }
+      if (foeT <= 0 && !rd.done && sent < most) { foeT = 4.6 - rd.tier * 0.5; if (livingEnemies() + rd.pending.length < 2 + rd.tier) { sent++; rd.pending.push({ t: rd.rng.pick(pool), hp: 0.85 }); } }
+      if (sent >= most && !rd.done && !livingEnemies() && !rd.pending.length) { if (over === 0) shout('NOBODY IS LEFT'); if ((over += dt) > 1.4) { over = 0.4; win(spots.find((s) => !s.held)); } } else over = 0;
     });
-    rd.ends.push(() => { for (const s of spots) { gfx.scene.remove(s.grp); s.ring.material.dispose(); s.fill.material.dispose(); } });
+    rd.ends.push(() => { for (const s of spots) s.close(); });
   },
 
   // ---- bosses ----

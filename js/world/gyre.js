@@ -46,7 +46,7 @@ function coursed(g, rng, rows, v, hues, lens, marks = 0, along = false) {
   }
   return spots;
 }
-function pavements(size) {
+function* pavements(size) {
   const { g8, hued, soft, growth, HUES, GOLD } = Pens, out = [];
   const blot = (g, rng, n, r0, r1, col, clear) => { for (let i = 0; i < n; i++) { const x = rng() * TILE, z = rng() * TILE, r = rng.range(r0, r1), c = col(i); wrap((dx, dz) => soft(g, x + dx, z + dz, r, c, clear(i))); } };
   { // the Cistern: wet stone, moss in the joints
@@ -55,6 +55,7 @@ function pavements(size) {
     for (const [x, z] of spots) if (rng.chance(0.2)) { const s = rng.int(1, 1e9), r = rng.range(0.2, 0.55); wrap((dx, dz) => growth(g, makeRng(s), x + dx, z + dz, r)); }
     out.push(done(cv));
   }
+  yield;
   { // the Rib Road: sand, blown over whatever is under it
     const rng = makeRng(47), [cv, g] = canvas(size, hued(0.5, '#a07a68', 1, 0.8));
     blot(g, rng, 34, 1.2, 4.2, (i) => (i % 3 ? hued(0.66, ['#d0a888', '#dcc09c'][i % 2], 0.26, 0.7) : hued(0.3, '#5a4a78', 0.3, 0.85)), (i) => (i % 3 ? hued(0.66, ['#d0a888', '#dcc09c'][i % 2], 0, 0.7) : hued(0.3, '#5a4a78', 0, 0.85)));
@@ -63,6 +64,7 @@ function pavements(size) {
     for (let i = 0; i < 110; i++) { const x = rng() * TILE, z = rng() * TILE, s = rng.range(0.03, 0.13), hex = ['#e8d8b0', '#cbb48c', '#8a6a5a', '#e8d8b0'][i % 4], a = rng() * 3; wrap((dx, dz) => { g.fillStyle = g8(0.12, 0.5); g.beginPath(); g.ellipse(x + dx + s * 0.8, z + dz + s * 0.4, s, s * 0.7, 0, 0, TAU); g.fill(); g.fillStyle = hued(i % 4 === 2 ? 0.36 : 0.76, hex, 1, 1); g.beginPath(); g.ellipse(x + dx, z + dz, s * 1.2, s * 0.6, a, 0, TAU); g.fill(); }); }
     out.push(done(cv));
   }
+  yield;
   { // the Foundry: slabs of burnt rock between iron straps, and slag
     const rng = makeRng(59), [cv, g] = canvas(size, hued(0.07, '#3a1a18', 1, 1.2));
     coursed(g, rng, 5, 0.33, [['#8a6a68', 0.8], ['#7a5a5e', 0.9], ['#9a7460', 0.9], ['#6a6a78', 0.7]], [2.2, 4.4], 0);
@@ -70,6 +72,7 @@ function pavements(size) {
     blot(g, rng, 22, 0.8, 2.6, () => g8(0.03, 0.42), () => g8(0.03, 0));
     out.push(done(cv));
   }
+  yield;
   { // the Warren: something grew over the floor, and dried: long folds, and hollow cells between them
     const rng = makeRng(67), [cv, g] = canvas(size, hued(0.3, '#6a5668', 1, 1)), k = TAU / TILE;
     blot(g, rng, 24, 1.2, 3.6, (i) => hued(i % 2 ? 0.42 : 0.17, i % 2 ? '#a08a78' : '#3c2650', 0.4), (i) => hued(i % 2 ? 0.42 : 0.17, i % 2 ? '#a08a78' : '#3c2650', 0));
@@ -77,6 +80,7 @@ function pavements(size) {
     for (let i = 0; i < 30; i++) { const x = rng() * TILE, z = rng() * TILE, r = rng.range(0.2, 0.55), a = rng() * 3; wrap((dx, dz) => { for (const [q, v, h] of [[1.25, 0.5, '#b09a84'], [1, 0.08, '#28143a'], [0.62, 0.16, '#5a2a78']]) { g.fillStyle = hued(v, h, 1, 1.2); g.beginPath(); g.ellipse(x + dx, z + dz, r * q, r * q * 0.66, a, 0, TAU); g.fill(); } }); }
     out.push(done(cv));
   }
+  yield;
   { // the Root: great dark slabs, a border of gold about each, no two filled alike
     const rng = makeRng(73), [cv, g] = canvas(size, hued(0.06, '#101a30', 1, 1.2));
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
@@ -90,6 +94,7 @@ function pavements(size) {
     blot(g, rng, 14, 1, 3, () => g8(0.02, 0.4), () => g8(0.02, 0));
     out.push(done(cv));
   }
+  yield;
   const line = (g, x, z, a, l, w, col, bend = 0) => wrap((dx, dz) => { const c = Math.cos(a) * l, s = Math.sin(a) * l; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x + dx - c, z + dz - s); g.quadraticCurveTo(x + dx - s * bend, z + dz + c * bend, x + dx + c, z + dz + s); g.stroke(); });
   // Straw: a wisp here, a trampled heap there.
   const straw = (g, rng, heaps, each) => { for (let h = 0; h < heaps; h++) { const X = rng() * TILE, Z = rng() * TILE, R = rng.range(0.5, 2.1), way = rng() * 3; for (let i = 0; i < each; i++) { const b = rng() * TAU, r = Math.sqrt(rng()) * R, v = rng.range(0.52, 0.9), a = way + rng.range(-0.9, 0.9), l = rng.range(0.13, 0.36), x = X + Math.cos(b) * r, z = Z + Math.sin(b) * r, q = rng.range(-0.3, 0.3); line(g, x + 0.03, z + 0.04, a, l, 0.06, hued(0.12, '#3a1c1c', 0.55), q); line(g, x, z, a, l, 0.042, hued(v, ['#e8c06a', '#f2d88c', '#c8984a'][i % 3], 1, 1.1), q); } } };
@@ -103,6 +108,7 @@ function pavements(size) {
     straw(g, rng, 15, 26); straw(g, rng, 60, 2);
     out.push(done(cv));
   }
+  yield;
   { // the Blight: flags of pale stone that swell and split, a crust that has spread over them in rings, and threads from one to the next
     const rng = makeRng(97), [cv, g] = canvas(size, hued(0.11, '#241434', 1, 1.1));
     coursed(g, rng, 6, 0.5, [['#b4b088', 0.62], ['#a49c84', 0.5], ['#988ca0', 0.55], ['#beb87c', 0.7], ['#8c7c98', 0.6]], [1.7, 3.3], 0);
@@ -116,6 +122,7 @@ function pavements(size) {
     for (let i = 0; i < 46; i++) { const x = rng() * TILE, z = rng() * TILE, r = rng.range(0.06, 0.2); wrap((dx, dz) => { g.fillStyle = hued(0.13, '#2c1640', 0.8); g.beginPath(); g.ellipse(x + dx + r * 0.3, z + dz + r * 0.34, r * 1.1, r, 0, 0, TAU); g.fill(); g.fillStyle = hued(0.62, '#c4bc7c', 1, 1); g.beginPath(); g.ellipse(x + dx, z + dz, r, r * 0.92, 0, 0, TAU); g.fill(); g.fillStyle = hued(0.94, '#fbf6cc', 1, 1); g.beginPath(); g.ellipse(x + dx - r * 0.32, z + dz - r * 0.2, r * 0.3, r * 0.2, 0.6, 0, TAU); g.fill(); }); }
     out.push(done(cv));
   }
+  yield;
   { // and where they are broken: deep sand, never level, that has been bled on
     const rng = makeRng(89), [cv, g] = canvas(size, hued(0.52, '#b89464', 1, 0.62));
     blot(g, rng, 30, 1.1, 3.8, (i) => hued(i % 3 ? 0.66 : 0.36, i % 3 ? '#d8b87c' : '#7c5a54', 0.36, 0.66), (i) => hued(i % 3 ? 0.66 : 0.36, i % 3 ? '#d8b87c' : '#7c5a54', 0, 0.66));
@@ -124,6 +131,7 @@ function pavements(size) {
     clawed(g, rng, 17, hued(0.3, '#74403a', 0.95), hued(0.8, '#f4d298', 0.9)); straw(g, rng, 26, 2);
     out.push(done(cv));
   }
+  yield;
   out.push(cradle(Math.round(size * 1.5)));
   return out;
 }
@@ -503,7 +511,9 @@ function lamps(B) {
 }
 
 // ================================================================== the whole of it
-let B = null, away = [];
+let B = null, away = [], work = null;
+// a stretch of the work; true once it is done
+const stretch = () => { const r = (work ||= build()).next(); if (r.done) { B = r.value; work = null; } return !!B; };
 const _v = new THREE.Vector3();
 export const Gyre = {
   get on() { return !!B && B.group.visible; },
@@ -511,7 +521,10 @@ export const Gyre = {
   get flames() { return B.flames; },
   get group() { return B.group; },
   get stuff() { return stuff; },
-  make() { if (!B) B = build(); return B; },
+  // all of it, now
+  make() { while (!B) stretch(); return B; },
+  // or a little at a time, for whoever still has something else to do: true once it stands
+  prepare() { return !!B || stretch(); },
   enter(keep) {
     this.make();
     away = gfx.scene.children.filter((o) => o.visible && o !== B.group && !o.isLight && !keep.has(o) && !o.userData.everywhere && o !== gfx.sun.target); for (const o of away) o.visible = false;
@@ -539,17 +552,18 @@ export const Gyre = {
   look(p, dt) { const c = gfx.camera; c.updateMatrixWorld(); sill.value = p.y + 1.3; _v.set(p.x, p.y + 0.9, p.z).applyMatrix4(c.matrixWorldInverse); hole.value.set(_v.x, _v.y, _v.z, damp(hole.value.w, 1.9, 6, dt)); },
 };
 
-function build() {
+function* build() {
   const B = { group: new THREE.Group(), flames: [], glows: [], t: 0 }, T = [performance.now()], tick = () => T.push(performance.now());
-  draw(); tick(); stuff = material();
-  grounds(B, pavements(gfx.quality === 'low' ? 512 : 1024)); tick();
-  layOut(B); tick(); stairs(B); columns(B); lamps(B); tick();
-  liquids(B); falls(B, landmarks(B, stuff)); pour(B); tick();
+  draw(); tick(); yield; stuff = material();
+  const floors = yield* pavements(gfx.quality === 'low' ? 512 : 1024); yield; grounds(B, floors); tick(); yield;
+  layOut(B); tick(); yield; stairs(B); yield; columns(B); lamps(B); tick(); yield;
+  liquids(B); yield; falls(B, landmarks(B, stuff)); pour(B); tick(); yield;
   B.fires = FIRES.map((f) => { const o = makeCamp(f.x, groundAt(f.x, f.z - 1.6), f.z, stuff); o.id = f.id; o.name = f.name; B.group.add(o.root); B.flames.push(o.flame); return o; });
   B.caskets = CASKETS.map((c) => { const o = makeCasket(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff); o.id = c.id; B.group.add(o.root); return o; });
   B.gates = GATES.map((c) => { const o = Object.assign(c.iris ? makeIris(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff, !!c.key) : makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); B.group.add(o.root); return o; });
   B.levers = LEVERS.map((c) => { const o = Object.assign(makeLever(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff), c); o.set(0); B.group.add(o.root); return o; });
   B.cages = CAGES.map((c) => { const low = makeCage(c.at[0], groundAt(...c.at), c.at[1], stuff, 30), high = makeCage(c.top[0], byId.wheel.y, c.top[1], stuff), shaft = makeShaft(c.top[0], byId.wheel.y, c.top[1], stuff); B.group.add(low.root, high.root, shaft.root); return { ...c, low, high, shaft }; });
+  yield;
   B.capstan = makeCapstan(CAPSTAN[0], byId.wheel.y, CAPSTAN[1], stuff, CAGES.map((c) => c.top)); B.group.add(B.capstan.root);
   B.lids = makeLids(stuff); B.lids.set(0); B.group.add(B.lids.root);
   B.caps = makeCaps(stuff); B.pods = makePods(stuff); B.group.add(B.caps.root, B.pods.root);

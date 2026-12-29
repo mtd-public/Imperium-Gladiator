@@ -100,6 +100,10 @@ export const Profile = {
   hang(id) { if (!epicOf(id) || this.d.rack.includes(id)) return false; this.d.rack.push(id); this.save(); return true; },
   relic(id) { return this.d.relics[id] || 0; },
   find(id) { if (this.relic(id) >= RELIC_MAX) return false; this.d.relics[id] = this.relic(id) + 1; this.save(); return true; },
+  // has anything been done down there, in this turn or in one before?
+  get begun() { const g = this.d.gyre; return g.turn > 0 || ['lit', 'open', 'taken', 'slain'].some((k) => g[k].length > 0); },
+  // the First Turn once more, as on the first day. What the Gyre has given stays given
+  unwind() { this.d.gyre = unwound(0, this.d.gyre.best); this.save(); },
   nextTurn() { const g = this.d.gyre; this.d.gyre = unwound(g.turn + 1, g.best); this.d.gyre.seen = true; this.save(); },
   seen() { if (this.d.fresh.length) { this.d.fresh = []; this.save(); } },
 

@@ -40,15 +40,17 @@ import { Epic } from './epic.js';
 import { Plate } from './execute.js';
 import { Profile, relicOf, RELIC_MAX } from './progress.js';
 import { Keep } from './keep.js';
-import { POSTS, GUARDIANS, TRAPS, HOLDS, VIALS, CLIPS, STUFF, might, turnName } from './gyreposts.js';
+import { POSTS, GUARDIANS, TRAPS, HOLDS, VIALS, CLIPS, STUFF, might as mightAt, turnName } from './gyreposts.js';
 
 const NEAR = 33, FAR = 43;             // how close somebody has to come for a post to be manned, and how far away it is given up
 const KEY = 'tannerskey';               // stands in the list of what has been taken, once it has been
 const LIFT = Map.byId.landing.D, UP = { x: -Math.SQRT1_2, z: -Math.SQRT1_2 };
+const SWORD = [13.1, 6.1];              // beside the bones in the Court
 const SHOOTS = new Set(['gunner', 'breacher', 'firebrand', 'spearman', 'rider', 'censer']), SHORES = ['shore1', 'shore2'].map((id) => Map.byId[id]);
 
 let game = null, p = null, B = null, S = null;            // S: this visit
 const gy = () => Profile.d.gyre;
+const might = (area, turn) => mightAt(area, turn, !!G.run.fresh);
 const has = (list, id) => gy()[list].includes(id);
 const note = (list, id) => { if (!has(list, id)) gy()[list].push(id); };
 const fireOf = (id) => B.fires.find((f) => f.id === id);
@@ -62,6 +64,7 @@ export const Descent = {
   get place() { return S ? S.where : ''; },
   // What will be needed, made while there is time for it
   make() { B = Gyre.make(); },
+  prepare: () => Gyre.prepare(),
 
   // how: 'lift' (down the chains from the Blind) or 'fire' (a champion taken up again where they rested)
   enter(controller, how = 'lift') {
@@ -121,6 +124,7 @@ export const Descent = {
     Gyre.pods.fill(!has('slain', 'young'));
     const lie = (kind, [x, z]) => { Pickups.spawn(kind, x, z, {}, { life: 1e9 }); };
     for (const at of VIALS) lie('vial', at); for (const at of CLIPS) lie('clip', at);
+    if (G.run.fresh && !p.weapon && !G.run.arm) Pickups.spawn('weapon', ...SWORD, { weapon: makeWeapon('sword') }, { life: 1e9 });        // for bare fists: it lies with whoever had it last
     const L = G.run.lost; if (L) Pickups.spawn('credit', L.x, L.z, { n: L.n, lost: true }, { life: 1e9 });
     this.dressGates(true);
   },
@@ -176,7 +180,7 @@ export const Descent = {
     Profile.award(D.laurels + 2 * turn); G.run.laurels += D.laurels + 2 * turn;
     S.say = { t: 1.6, fn: () => { UI.banner(tamed ? `${D.name} is yours` : `${D.name} has fallen`, H.id === 'victor' ? 'The Last Gate Opens' : 'The Way Is Open', `+${D.laurels + 2 * turn} laurels`, 3.4); Audio.play('bell'); } };
     if (D.arms) { const E = epicOf(D.arms[turn % 2]); this.give(E, e.x, e.z, { x: e.x, y: e.y + 1.4, z: e.z }); }
-    if (D.relic) { const own = Profile.relic(D.relic) < RELIC_MAX; if (own) Profile.find(D.relic); S.gift = { t: 4.6, id: D.relic, own }; }          // theirs from this moment, whatever happens next; shown when the banner has gone
+    if (D.relic) { const have = Profile.relic(D.relic), own = have < RELIC_MAX && have <= turn; if (own) Profile.find(D.relic); S.gift = { t: 4.6, id: D.relic, own }; }          // theirs from this moment, whatever happens next; shown when the banner has gone
     if (!tamed) for (const q of G.enemies) if (q.alive && !q.guard && !q.man && !q.gift) q.hurt(1e4, { src: 'hazard', noReward: true });       // her brood goes with her
     this.save();
   },
@@ -188,8 +192,9 @@ export const Descent = {
     if (!fresh) { Profile.award(5); G.run.laurels += 5; }
   },
   relic(id, own = false) {
-    const r = relicOf(id), full = !own && Profile.relic(id) >= RELIC_MAX;
-    if (full) { Profile.award(12); G.run.laurels += 12; UI.toast(r.name, 'You carry nine of them. This one is worth 12 laurels'); return; }
+    // every turn has one of it to give, and only once: whoever has begun anew carries this one already
+    const r = relicOf(id), have = Profile.relic(id), full = !own && have >= RELIC_MAX, again = !own && have > gy().turn;
+    if (full || again) { const n = full ? 12 : 5; Profile.award(n); G.run.laurels += n; UI.toast(r.name, full ? `You carry nine of them. This one is worth ${n} laurels` : `You carry this one already. It is worth ${n} laurels`); return; }
     if (!own) Profile.find(id);
     // one more of it than a moment ago: what nine of them do is not nine times one
     const probe = (n) => { const q = { mods: { ...p.mods } }; r.apply(q, n); return q.mods; }, n = Profile.relic(id), was = probe(n - 1), now = probe(n);
@@ -367,7 +372,7 @@ export const Descent = {
     A.moving = damp(A.moving, 0, 14, dt); A.look = 0; p.prompt = null; p.vy = 0; p.grounded = true;
     switch (S.phase) {
       case 'down': {                          // standing on the lift, out of the dark
-        const k = clamp01(Q.t / 3), y = Map.byId.landing.y; p.y = y + 13 * (1 - smooth(k)) + 0.0; B.lift.position.y = p.y - 0.13 * (1 - k); A.action = 'behold'; if (Q.t > 0.3 && !Q.said) { Q.said = true; UI.banner('Under the Blind', 'The Gyre', turnName(gy().turn), 3.4); }
+        const k = clamp01(Q.t / 3), y = Map.byId.landing.y; p.y = y + 13 * (1 - smooth(k)) + 0.0; B.lift.position.y = p.y - 0.13 * (1 - k); A.action = 'behold'; if (Q.t > 0.3 && !Q.said) { Q.said = true; UI.banner(G.run.fresh ? 'Under the Arena' : 'Under the Blind', 'The Gyre', turnName(gy().turn), 3.4); }
         if (k >= 1) { Audio.play('land'); FX.dust(0, 0, 10, y + 0.1, 5); FX.shake(0.3); B.lift.position.y = y; p.y = y; this.play(); if (S.first) S.say = { t: 1.6, fn: () => UI.toast('Look for places to camp', 'Whoever falls down here wakes at their last camp') }; } break;
       }
       case 'up': { const y = Map.byId.landing.y, k = smooth(clamp01(Q.t / 2.6)); p.x = damp(p.x, 0, 4, dt); p.z = damp(p.z, 0, 4, dt); p.y = y + 12 * k * k; B.lift.position.y = p.y - 0.13 * k; A.action = 'behold'; if (Q.t > 1.3 && !Q.dark) { Q.dark = true; UI.fade(true); } if (Q.t > 2.1) { this.toBlind('lift'); return; } break; }

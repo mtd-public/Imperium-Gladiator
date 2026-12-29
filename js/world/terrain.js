@@ -103,14 +103,14 @@ export const Terrain = {
   },
   clearAir() { if (this.gas) this.gas.dead = true; this.gas = null; },
 
-  // o: { h: starting height, target, depth, speed, spin, crumble, tag, plain }
+  // o: { h: starting height, target, depth, speed, spin, crumble, tag, plain, bare: its picture is somebody else's }
   addSector(r0, r1, a0, span, o = {}) { return this._add({ kind: 'sector', r0, r1, a0, span }, o); },
   addDisc(x, z, r, o = {}) { return this._add({ kind: 'disc', cx: x, cz: z, r, r0: 0, r1: r, a0: 0, span: TAU }, o); },
   _add(b, o) {
     Object.assign(b, {
       h: o.h ?? 0, target: o.target ?? o.h ?? 0, speed: o.speed ?? 2.2, depth: o.depth ?? 2.2,
       spin: o.spin ?? 0, rot: 0, crumble: !!o.crumble, state: 'idle', timer: 0, tag: o.tag || null,
-      active: true, shake: 0, moveA: o.moveA || null, moveB: o.moveB || null, moveT: Math.random() * TAU, moveSpeed: o.moveSpeed ?? 0.5,
+      active: true, bare: !!o.bare, shake: 0, moveA: o.moveA || null, moveB: o.moveB || null, moveT: Math.random() * TAU, moveSpeed: o.moveSpeed ?? 0.5,
       home: o.h ?? 0,
     });
     // a disc shows the piece of floor it is cut from; one that stands free over the void takes its top from plain paving,
@@ -132,7 +132,7 @@ export const Terrain = {
     const sx = b.shake ? rand(-1, 1) * b.shake : 0, sz = b.shake ? rand(-1, 1) * b.shake : 0;
     if (b.kind === 'disc') b.mesh.position.set(b.cx + sx, b.h + 0.012, b.cz + sz);
     else { b.mesh.position.set(sx, b.h + 0.012, sz); b.mesh.rotation.y = -b.rot; }
-    b.mesh.visible = b.active && (b.h > this.base + 0.02);
+    b.mesh.visible = b.active && !b.bare && (b.h > this.base + 0.02);
   },
 
   contains(b, x, z) {

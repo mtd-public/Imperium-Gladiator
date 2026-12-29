@@ -106,14 +106,14 @@ late nineties would have drawn it, in few large faces, with a view in real persp
 9. **Rest** opens a gate in the wall. Walk out through it and down under the arena, into the Blind, where those who won before
    you spend the time between matches. Talk to them, sit down with them, kneel at the Well to mend your wounds and your
    weapon, or let the smith open the Store. The door at the top of the stair leads back up to Run+; the Way Out ends the run.
-10. **Go deeper.** A lift in the Blind leads down into the Gyre (see below).
+10. **Go deeper.** A lift in the Blind leads down into the Gyre (see below). **Start in the Gyre** on the title screen takes a new gladiator there at once.
 
 Laurels outlive the run. Spend them in the **Store** on the title screen, on upgrades that are kept.
 
 ## The Gyre
 
-A dungeon under the hall of victors, open only to whoever has won ten rounds and rests there. It is one large place built by
-hand, the same at every visit, so it can be learned: five regions, one under the other, from the Cistern under the hall down to the Root,
+A dungeon under the hall of victors. Two ways lead into it: win ten rounds, rest, and take the lift; or choose **Start in the Gyre** on the
+title screen, and a new gladiator rides straight down. It is one large place built by hand, the same at every visit, so it can be learned: five regions, one under the other, from the Cistern under the hall down to the Root,
 and two beside the way that you can leave out or not, the **Pens** and the **Blight**.
 
 - **Eight camps.** Setup Camp wherever the game offers it. Resting at a camp heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
@@ -137,8 +137,11 @@ and two beside the way that you can leave out or not, the **Pens** and the **Bli
   the Blind for good, and any run can begin with it. Relics make every later run a little stronger, and add up.
 - **No end.** Past the last guardian a gate leads round to the first camp again. That is the next Turn: harder, with more foes, and with every
   casket filled anew.
-- **Come and go.** Ride up to the Blind and down again as often as you like. The champion is saved: close the game, and
-  **Return to the Gyre** waits on the title screen. Climbing back to the pit for Run+, or taking the Way Out, ends the stay.
+- **Come and go.** Ride up to the Blind and down again as often as you like. The gladiator is saved: close the game, and
+  **Return to the Gyre** waits on the title screen. Climbing back to the pit, or taking the Way Out, ends the stay.
+- **A new gladiator** has no upgrades yet, so the First Turn goes easier on them, most of all in the Cistern; a sword lies near the first stair for whoever comes
+  with bare fists. If the Gyre has been walked before, choose whether to **begin anew** or to **go on** with every camp and shortcut as it was left. Relics and the rack
+  stay either way. From the Blind, the stair leads up into their first ten rounds. One gladiator can wait below at a time; the game asks before anybody takes their place.
 
 Progress and settings are saved in the browser, on that device only.
 

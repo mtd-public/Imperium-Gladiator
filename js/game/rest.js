@@ -30,10 +30,11 @@ const times = (n, one, many) => (n === 1 ? one : many.replace('#', n));
 const SAY = {
   keeper: { name: 'Sehn, Keeper of the Well',
     first: () => ['Sit. Drink. The Eye sees all of the Imperium but this: what hangs right underneath it.', 'The Well closes wounds, and puts the edge back on whatever you carry. The stair can wait.'],
-    more: [() => 'There is a lift, beside the long table. It goes down. What is down there does not end, they say: it only comes round again.', () => 'Hear it fall? The Eye weeps, up there, and does not know it. Down here, we drink.', () => 'The hat is a habit. I went up without it once. Once was enough.',
-      (f) => (f.plus ? `${f.rounds} rounds, and you still come down that stair on your own feet.` : 'Ten rounds. Most of them never learn that there is a stair.'), () => 'You wonder what they are like, the rounds after ten? Look around for whoever is not here.'] },
+    more: [(f) => (f.fresh ? 'So the lift still runs both ways. What is down there does not end, they say: it only comes round again.' : 'There is a lift, beside the long table. It goes down. What is down there does not end, they say: it only comes round again.'), () => 'Hear it fall? The Eye weeps, up there, and does not know it. Down here, we drink.', () => 'The hat is a habit. I went up without it once. Once was enough.',
+      (f) => (f.fresh ? 'You came in through the floor. Everybody else in here had to win ten rounds first.' : f.plus ? `${f.rounds} rounds, and you still come down that stair on your own feet.` : 'Ten rounds. Most of them never learn that there is a stair.'),
+      (f) => `You wonder what ${f.fresh ? 'it is like, up there' : 'they are like, the rounds after ten'}? Look around for whoever is not here.`] },
   captain: { name: 'Captain Ilvane',
-    first: (f) => [`${f.boss === 'worm' ? 'The Devourer' : "The Imperator's Hand"}, was it? You will dream of it for a year. Then you will miss it.`],
+    first: (f) => [f.fresh ? 'You did not come down that stair. You came up from under it, and you are still on your feet. I would not have thought it could be done.' : `${f.boss === 'worm' ? 'The Devourer' : "The Imperator's Hand"}, was it? You will dream of it for a year. Then you will miss it.`],
     more: [(f) => (f.deflects ? `They tell me you sent ${times(f.deflects, 'a bolt', '# bolts')} back to whoever fired. Good. Let them pay for their own.` : 'Swing as the bolt reaches you, not before, and it goes back where it came from. Try it.'),
       () => 'An edge is like a crowd. Leave it alone for a day, and it has forgotten you.', () => 'Everybody down here looks at the door on top of the stair. I have stopped pretending that I do not.'] },
   duelist: { name: 'Vesh Threeknives',
@@ -56,7 +57,7 @@ const SAY = {
   hob: { name: 'Hob the Headsman',
     first: () => ['Sit, sit! There is meat. Do not ask what it was. Ask who killed it!'],
     more: [(f) => (f.execs > 2 ? `${f.execs} executions! They were singing about it in the stands. I sang, too!` : 'You are too kind to them. Get them on their knees first! The stands pay for knees.'),
-      (f) => (f.boss === 'worm' ? 'The Devourer! We ate the last one for a month. The month after that, we ate bread.' : 'So the Imperator has lost a Hand again. There is always another one.'), () => 'My axe was so heavy that I only had to let go of it in the right direction.'] },
+      (f) => (f.fresh ? 'No crown on you, and you found the table all the same. A good nose! Sit!' : f.boss === 'worm' ? 'The Devourer! We ate the last one for a month. The month after that, we ate bread.' : 'So the Imperator has lost a Hand again. There is always another one.'), () => 'My axe was so heavy that I only had to let go of it in the right direction.'] },
   quill: { name: 'Quill',
     first: () => ["...and there I was, on the spider's back, and the spider was on fire, and the rider was shouting at both of us."],
     more: [(f) => (f.mounts ? `You rode ${times(f.mounts, 'one', '#')} of them yourself? Then you know. You do not steer. You agree.` : 'Wound a big one until it staggers, then climb on. They forgive you. More or less.'), () => 'I tell that one with a shark as well, if you prefer it.', () => 'Nobody writes any of this down. So it gets better every year.'] },
@@ -234,7 +235,7 @@ export const Rest = {
     if (Math.abs(p.y) < 0.5) { const d = Math.hypot(p.x, p.z); offer(d - WELL.r, 1.7, 0, 0, { text: 'Rest at the Well', short: 'Rest', fn: () => this.kneel() }); }
     for (const q of SEATS) if (Math.abs(q.y - p.y) < 0.5) offer(Math.hypot(q.at[0] - p.x, q.at[1] - p.z) + 0.3, 1.9, q.at[0], q.at[1], { text: 'Sit down', short: 'Sit', fn: () => this.sit(q) });
     if (Math.abs(p.y - NAMES.y) < 0.5) offer(Math.hypot((p.x - NAMES.x) * 0.8, (p.z - NAMES.z) * 0.62) + 0.4, 2.4, NAMES.x, NAMES.z, { text: 'Read the names', short: 'Read', fn: () => UI.deeds(true) });
-    const up = { text: `Go up: ${runName(G.run.plus + 1)}`, short: 'Go up', fn: () => this.askUp() }, out = { text: 'Walk out into the desert', short: 'Leave', fn: () => this.askOut() };
+    const up = { text: G.run.fresh ? 'Go up, into the pit' : `Go up: ${runName(G.run.plus + 1)}`, short: 'Go up', fn: () => this.askUp() }, out = { text: 'Walk out into the desert', short: 'Leave', fn: () => this.askOut() };
     if (p.y > 7) offer(Math.abs(p.z) < 2.6 ? p.x - GATE.x + 0.4 : 99, 4.4, GATE.x, 0, up);
     if (p.y > 2 && p.y < 3) offer(Math.hypot(p.x - WAYOUT.x, (p.z - WAYOUT.z) * 0.8), 4.0, WAYOUT.x, WAYOUT.z, out);
     // whoever simply walks into a doorway is asked as well: once, until they have stepped back
@@ -274,19 +275,20 @@ export const Rest = {
     });
   },
   askUp() {
-    const more = runName(G.run.plus + 1);
-    UI.confirm(`Go back up for ${more}?`, 'Ten harder rounds. You keep your weapon, your upgrades, your boons and your credits, and every round pays double.', `Start ${more}`, () => { if (!S) return; S.phase = 'up'; S.t = 0; p.rolling = null; UI.fade(true); Audio.play('horn'); }, 'Stay here');
+    const more = runName(G.run.plus + 1), go = () => { if (!S) return; S.phase = 'up'; S.t = 0; p.rolling = null; UI.fade(true); Audio.play('horn'); };
+    if (G.run.fresh) { UI.confirm('Go up into the pit?', 'Ten rounds, from the first. You keep your weapon, your upgrades and your credits. But whoever falls up there stays down: there is no camp to wake at.', 'Enter the Pit', go, 'Stay here'); return; }
+    UI.confirm(`Go back up for ${more}?`, 'Ten harder rounds. You keep your weapon, your upgrades, your boons and your credits, and every round pays double.', `Start ${more}`, go, 'Stay here');
   },
   askOut() {
-    UI.confirm('Walk out into the desert?', 'Your victory stands, and your laurels are yours to keep. This run ends here.', 'Walk out', () => { if (!S) return; S.phase = 'out'; S.t = 0; p.rolling = null; UI.fade(true); }, 'Stay here');
+    UI.confirm('Walk out into the desert?', `${G.run.fresh ? 'You owe the pit nothing.' : 'Your victory stands.'} Your laurels are yours to keep. This run ends here.`, 'Walk out', () => { if (!S) return; S.phase = 'out'; S.t = 0; p.rolling = null; UI.fade(true); }, 'Stay here');
   },
 
   // ---- words ----
   greet(v) {
     const W = SAY[v.id], st = G.run.stats, bosses = G.run.rounds.slice(0, G.run.round).filter((r) => r.boss), last = bosses[bosses.length - 1];
-    const f = { plus: G.run.plus, rounds: G.run.round, kills: st.kills, execs: st.executions, mounts: st.mounts, deflects: st.deflects, boss: last && /worm|devour/i.test(last.boss + last.name + last.type) ? 'worm' : 'champion' };
+    const f = { fresh: !!G.run.fresh, plus: G.run.plus, rounds: G.run.round, kills: st.kills, execs: st.executions, mounts: st.mounts, deflects: st.deflects, boss: last && /worm|devour/i.test(last.boss + last.name + last.type) ? 'worm' : 'champion' };
     const n = S.heard[v.id] || 0; S.heard[v.id] = n + 1;
-    const lines = n === 0 ? W.first(f) : [W.more[(n - 1 + (G.run.rests - 1)) % W.more.length](f)];
+    const lines = n === 0 ? W.first(f) : [W.more[(n - 1 + Math.max(0, (G.run.rests || 0) - 1)) % W.more.length](f)];
     S.talk = { v, name: W.name, lines, i: 0, t: 0, store: !!W.store }; S.still = 0; UI.say(W.name, lines[0], 1 < lines.length); Audio.play('ui'); p.rolling = null;
   },
   talking(dt, press) {

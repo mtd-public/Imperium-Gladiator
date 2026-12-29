@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = 'be25a45713f2';
+const STAMP = '890eb96cb811';
 const FILES = [
   './css/fonts.css',
   './css/retro.css',
@@ -79,6 +79,7 @@ const FILES = [
   './js/game/upgrades.js',
   './js/game/victor.js',
   './js/game/warm.js',
+  './js/game/ways.js',
   './js/game/young.js',
   './js/items/models.js',
   './js/items/weapons.js',
@@ -98,6 +99,7 @@ const FILES = [
   './js/world/gyre.js',
   './js/world/gyremap.js',
   './js/world/gyrethings.js',
+  './js/world/holdstone.js',
   './js/world/jumbotron.js',
   './js/world/props.js',
   './js/world/scars.js',

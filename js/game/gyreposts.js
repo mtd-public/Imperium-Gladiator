@@ -127,6 +127,11 @@ export const STUFF = [
 ];
 
 // How strong they are: every place is harder than the one above it, and a new turn begins a little harder than the last one ended.
-export const might = (area, turn) => { const i = 8 + 2.2 * AREAS[area].rank + 9 * turn; return { i, hp: 1 + 0.06 * (i - 1), dmg: 1 + 0.045 * (i - 1) }; };
+// fresh: a gladiator who came straight down, without ten rounds behind them. The First Turn begins a little more gently for them
+// than the pit does (nobody down here waits for their turn), and has all but caught up at the Root; from the second on there is no difference.
+export const might = (area, turn, fresh = false) => {
+  const r = AREAS[area].rank, soft = fresh && !turn, i = soft ? 1 + 3.2 * r : 8 + 2.2 * r + 9 * turn, k = soft ? 0.85 + 0.15 * Math.min(1, r) : 1;
+  return { i, hp: k * (1 + 0.06 * (i - 1)), dmg: k * (1 + 0.045 * (i - 1)) };
+};
 const COUNT = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth'];
 export const turnName = (n) => (COUNT[n] ? `${COUNT[n]} Turn` : `Turn ${n + 1}`);

@@ -30,6 +30,7 @@ import { separate } from './combat.js';
 import { Epic } from './epic.js';
 import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups, Stuck } from './items.js';
 import { AimLine } from './aim.js';
+import { Ways } from './ways.js';
 import { Plate } from './execute.js';
 import { Hazards } from './hazards.js';
 import { TitleView } from '../world/titleview.js';
@@ -58,13 +59,13 @@ export const Game = {
     G.space = buildSpace();
     FX.init(); Plate.init();
     Crowd.init(G.arena);
-    Terrain.init(); Shade.init(); Scars.init(); Props.init(); AimLine.init();
+    Terrain.init(); Shade.init(); Scars.init(); Props.init(); AimLine.init(); Ways.init();
     G.player = new Player();
     G.player.root.visible = false;
     UI.init();
     UI.actions = {
-      play: () => this.toArms(),
-      start: () => this.startRun(),
+      play: () => this.toArms(), below: (how) => this.toArms(how),
+      start: () => (this.bound ? this.startBelow() : this.startRun()),
       arm: (id) => this.arm(id),
       pause: () => this.togglePause(),
       resume: () => this.setPaused(false),
@@ -109,17 +110,19 @@ export const Game = {
     UI.title();
   },
 
-  // before a run: the gladiator stands on the sand and is handed a weapon from those they have claimed
-  toArms() {
+  // before a run: the gladiator stands on the sand and is handed a weapon from those they have claimed. bound: where to.
+  // '' into the pit; 'anew' straight down into the Gyre, and into its First Turn; 'on' into the Gyre as it was left
+  bound: '', frame: 0,
+  toArms(bound = '') {
     Audio.unlock(); Audio.startAmbient();
-    this.outOfRun();
+    this.outOfRun(); this.bound = bound;
     this.setState('arms');
     const p = G.player;
     p.reset(); p.wearKit(Profile.level('armour'));
     p.place(0, 0); p.facing = TO_US;
     setDim(0.5);
     p.arm(...Profile.first); Flourish.begin(p);
-    UI.arms();
+    UI.arms(!!bound);
   },
   arm(id) {
     if (!Profile.choose(id)) return false;
@@ -129,7 +132,16 @@ export const Game = {
     return true;
   },
 
-  startRun(seed) {
+  startRun(seed) { this.newcomer(seed); this.beginRound(1); },
+  // Straight down: no ten rounds behind them, and nothing but what the store has sold and the hand holds. There is room for one
+  // under the arena, so whoever waited there makes way (UI.below has asked)
+  startBelow() {
+    const anew = this.bound === 'anew';
+    this.newcomer(); this.bound = ''; Keep.drop(); G.run.fresh = true;
+    if (anew) Profile.unwind(); else { Profile.d.gyre.fire = ''; Profile.save(); }           // the last camp was somebody else's
+    this.clearWorld(); this.descend();
+  },
+  newcomer(seed) {
     Audio.unlock(); Audio.startAmbient();
     UI.closeAll(); TitleView.leave(G.player);
     const s = seed ?? ((Math.random() * 2 ** 31) | 0);
@@ -145,7 +157,6 @@ export const Game = {
     p.arm(...Profile.first);
     resetHudCache();
     UI.showHud(true);
-    this.beginRound(1);
   },
   blankRun(s) {
     return {
@@ -163,7 +174,7 @@ export const Game = {
     Audio.unlock(); Audio.startAmbient(); UI.closeAll(); this.outOfRun(); UI.setWrath(false);
     const run = G.run = this.blankRun(c.seed), p = G.player;
     for (let k = 1; k <= c.plus; k++) { run.rounds.push(...planRun((run.seed + 7919 * k) >>> 0, k, run.rounds.slice(-RUN_LENGTH))); run.plus = k; run.pay = 2; }
-    run.round = run.rounds.length; p.reset(); Profile.apply(p, run); Keep.dress(run, p);
+    run.round = c.fresh ? 0 : run.rounds.length; p.reset(); Profile.apply(p, run); Keep.dress(run, p);
     resetHudCache(); UI.showHud(true); this.setState('rest'); cam.zoomFx = 1;
     if (c.at === 'gyre') Descent.enter(this, 'fire'); else Rest.arrive(this, 'well');
   },
@@ -175,7 +186,7 @@ export const Game = {
     if (G.round) endRound(G.round);
     const m = G.player.mount;                               // a ridden beast is in no list: it goes with its rider
     if (m) { G.player.mount = null; m.dispose(); }
-    Stuck.clear(); clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
+    Stuck.clear(); clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); Ways.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
     Terrain.clear(); Scars.clear(); Props.clear();
     if (Terrain.mode === 'void' || G.arena.floorTarget !== 0) Terrain.dropFloor(false);
     FX.reset(); Plate.clear(); G.player.exec = null;
@@ -258,8 +269,9 @@ export const Game = {
   },
 
   // The ten rounds are won, and the gladiator chooses to rest first: the pit is theirs until they have walked out of it.
-  rest() {
+  rest(sure) {
     if (!G.run || G.state !== 'victory') return;
+    const w = Keep.d; if (w && !sure) { UI.confirm('Somebody is waiting below', `Your ${w.fresh ? 'gladiator' : 'champion'} is still in the ${w.at === 'gyre' ? 'Gyre' : 'Blind'}, and there is room for one. Go down now, and what they carry is gone for good.`, 'Go down', () => this.rest(true), 'Not yet'); return; }
     UI.closeAll(); UI.showHud(true); setDim(1);
     this.setState('rest'); Rest.begin(this);
     Crowd.cheer(0.8); Audio.play('cheer');
@@ -268,7 +280,8 @@ export const Game = {
   climb() {
     const p = G.player, g = G.arena.gates[0];
     this.setState('rest'); Keep.drop(); G.run.aside = null; G.arena.setVariant('sand'); Terrain.syncTexture(); setDim(1);
-    p.place(g.x * 0.62, g.z * 0.62); p.facing = TO_US; cam.tx = p.x; cam.tz = p.z; cam.ty = 0; this.runPlus();
+    p.place(g.x * 0.62, g.z * 0.62); p.facing = TO_US; cam.tx = p.x; cam.tz = p.z; cam.ty = 0;
+    if (G.run.fresh) this.beginRound(1); else this.runPlus();            // whoever went down first of all has their first ten rounds before them
   },
 
   nextRound() {
@@ -285,7 +298,7 @@ export const Game = {
   finishRun(won) {
     const run = G.run, st = run.stats, best = loadBest();
     const mine = { round: won ? run.round + 1 : run.round, won: won || run.plus > 0, kills: st.kills };
-    if (won) { Profile.d.wins++; Profile.save(); }
+    if (won) { Profile.d.wins++; Profile.save(); run.fresh = false; }
     if (!best || mine.round > best.round || (mine.round === best.round && mine.kills > best.kills)) saveBest(mine);
     UI.hideBanner(); if (won) setDim(0.34);
     const rd = G.round;
@@ -380,7 +393,7 @@ export const Game = {
       return;
     }
     if (s === 'title') { this.titleT += realDt; }
-    else if (s === 'arms') { Flourish.tick(p, dt); Terrain.update(dt); }          // at the arms rack: what was just chosen is shown
+    else if (s === 'arms') { Flourish.tick(p, dt); Terrain.update(dt); if (this.bound && this.stateT > 0.7 && (this.frame = (this.frame + 1) % 4) === 0) Descent.prepare(); }          // at the arms rack: what was just chosen is shown (and the Gyre is made meanwhile, a little at a time)
     else if (dt > 0) {
       if (s === 'intro') { // the gladiator waits while the banner plays (and rides any ground that is rising)
         p.y = Terrain.heightAt(p.x, p.z);
@@ -424,7 +437,7 @@ export const Game = {
       Pickups.update(dt);
       Terrain.update(dt);
       Props.update(dt);
-      AimLine.update(dt);
+      AimLine.update(dt); Ways.update(dt);
     }
     FX.update(dt, realDt); Plate.update(realDt); Shade.update(); Scars.update(dt);
     G.arena.update(dt || (G.paused ? 0 : realDt), realDt);

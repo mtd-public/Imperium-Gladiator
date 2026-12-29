@@ -176,7 +176,7 @@ function strike(p, X) {
     Audio.play(p.weapon.def.sound);
   }
   if (beastly) { FX.ring(e.x, e.z, 0.6, e.r + 3.4, 0.4, { y: gy }); FX.dust(e.x, e.z, 18, gy + 0.1, 7); }
-  if (e.def.giant) FX.burst(e.x, chest, e.z, { n: 26, speed: 8, up: 11, size: 0.24, life: 0.9, grav: 16, ramp: RAMP.acid });      // the Devourer bleeds acid
+  if (e.def.giant) FX.burst(e.x, chest, e.z, { n: 26, speed: 8, up: 11, size: 0.24, life: 0.9, grav: 16, ramp: RAMP[e.def.sap || 'acid'] });      // the Devourer bleeds acid
 
   e.slain = beastly ? 'crushed' : S.fall;
   if (S.fall === 3 && !beastly) { e.vy = 5.5; e.grounded = false; e.kx = c * 9; e.kz = s * 9; } else e.kx = e.kz = 0;

@@ -26,6 +26,7 @@ import './master.js';
 import './blight.js';
 import './young.js';
 import './dustfolk.js';
+import './highest.js';
 import './bosses.js';
 import { separate } from './combat.js';
 import { Epic } from './epic.js';

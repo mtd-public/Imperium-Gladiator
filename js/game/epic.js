@@ -14,6 +14,7 @@ import { Terrain } from '../world/terrain.js';
 import { hitEnemiesInCircle, nearestEnemy, beyond } from './combat.js';
 import { FirePools } from './items.js';
 import { sicken, cloud } from './poison.js';
+import { foeSwing } from './strikes.js';
 
 const later = [], bolts = [];
 const after = (t, fn) => later.push({ t, fn });
@@ -90,6 +91,14 @@ function burstAt(x, y, z, r, dmg, but = null) {
   hitEnemiesInCircle(x, z, r, dmg, { kb: 8, falloff: true, stun: 0.25, src: 'blast', skip: but ? new Set([but, body(but)]) : null });
 }
 
+// Covered in dust, whoever it is, they are nobody's friend: up to three of those about them turn on them, one after another
+function strife(e, dmg) {
+  const b = body(e); puffs(e); if (!b.alive) return;
+  const by = G.enemies.filter((q) => q !== e && q.alive && !q.untargetable && !q.asleep && body(q) !== b && !(q.downT > 0) && Math.hypot(q.x - e.x, q.z - e.z) < 5.2 + q.r).slice(0, 3); if (!by.length) return; FX.text(e.x, e.y + (e.height || 2) + 0.5, e.z, 'STRIFE', 'word');
+  by.forEach((q, i) => after(0.24 + i * 0.16, () => { if (!q.alive || !b.alive) return; const a = Math.atan2(e.z - q.z, e.x - q.x); q.facing = a; foeSwing(q, 'slash', Math.hypot(e.x - q.x, e.z - q.z) + 0.6, 1.4, i % 2 ? 1 : -1); Audio.play('swing'); e.hurt(dmg * 0.55, { fromX: q.x, fromZ: q.z, kb: 4, stun: 0.25, src: 'claw' }); }));
+}
+const puffs = (e) => { for (let i = 0; i < 9; i++) FX.smoke(e.x + rand(-0.5, 0.5), mid(e) + rand(-0.6, 0.8), e.z + rand(-0.5, 0.5), rand(0.2, 0.34), rand(0.5, 0.9), { pal: 'worm', vx: rand(-1, 1), vz: rand(-1, 1), vy: rand(0.4, 1.6), grow: 1.9 }); };
+
 export const Epic = {
   // p: the gladiator. hits: whom the blow caught. b: { dmg, ang, big (a finisher, or a blow from above or below), down (one that comes down on
   // the ground), x, z, again (strikes the same blow at a share of its weight; none for a slide) }
@@ -104,6 +113,9 @@ export const Epic = {
       return;
     }
     if (!hits.length) return;
+    // every third time it was really two
+    if (mod === 'twice') { p.sightN = (p.sightN || 0) + 1; if (p.sightN % 3 === 0 && b.again) { const e = hits[0]; after(0.11, () => { b.again(1); if (e.alive) { FX.text(e.x, e.y + (e.height || 2) + 0.5, e.z, 'TWICE', 'dim'); FX.star(e.x, mid(e), e.z, 1.1, 'high', { dur: 0.12, points: 9 }); } }); } return; }
+    if (mod === 'strife') { if (b.big || b.down) for (const e of hits) strife(e, b.dmg); return; }
     if (mod === 'thunder') { if (b.big) Epic.thunder(hits[0].x, hits[0].z, hits[0], b.dmg * 0.7); return; }      // its thrust, and its fall from above
     if (mod === 'hurl') { for (const e of hits) { const q = body(e); if (!q.alive || q.boss || e !== q) continue; const k = Math.min(b.big ? 27 : 17, (b.big ? 46 : 30) / Math.max(1, q.mass * 0.55)), a = b.down && !b.stab ? Math.atan2(q.z - p.z, q.x - p.x) : b.ang; q.kx = Math.cos(a) * k; q.kz = Math.sin(a) * k; q.flung = { dmg: b.dmg * (b.big ? 0.6 : 0.45), but: null }; FX.gust(q.x, mid(q), q.z, Math.cos(a), 0, Math.sin(a), 1.1, 'vita', { dur: 0.24 }); } return; }
     if (mod === 'ember') for (const e of hits) ignite(e, b.big ? 12 : 8, 3);

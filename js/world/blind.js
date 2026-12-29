@@ -530,6 +530,7 @@ function armRack(B) {
     const key = list.join(); if (key === was) return; was = key; box.clear();
     for (const id of list) {
       const i = SLOTS.indexOf(id), E = epicOf(id); if (E && E.type === 'gauntlets') { const m = weaponModel(modelOf({ def: WEAPONS.gauntlets, epic: E })); m.rotation.set(-HALF, 0, PI); m.scale.setScalar(1.4); m.position.set(-0.85, 3.5, 0); box.add(m); }
+      if (E && (id === 'ladle' || id === 'sight')) { const m = weaponModel(modelOf({ def: WEAPONS[E.type], epic: E })), long = id === 'ladle'; m.rotation.set(-HALF + (long ? 0.1 : 0), 0, long ? -0.12 : 0); m.scale.setScalar(1.08); m.position.set(...(long ? [2.24, 0.36, 0.2] : [0.62, 3.42, 0.06])); box.add(m); }          // (no hook was left for these two: one leans at the side, one stands on the beam)
       if (i < 0 || !E) continue;
       const m = weaponModel(modelOf({ def: WEAPONS[E.type], epic: E })), pole = E.type === 'spear', low = i < 8;
       m.rotation.set(-HALF, 0, 0); m.scale.setScalar(pole ? 0.86 : low ? 1.12 : 1.05); m.position.set(hook(i % 8), low ? (pole ? 1.25 : 0.56) : 2.34, 0.26); box.add(m);

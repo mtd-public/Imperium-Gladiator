@@ -41,7 +41,9 @@ export const High = {
   get on() { return this.k > 0.004; },
   get open() { return this.deep; },                                 // are the walls that are not there gone?
 
-  reset(room = '') { this.k = 0; this.see = false; this.deep = false; this.room = room; this.turning = 0; this.lean(0); this.clear(); },
+  tide: null, wait: [],                                              // the dust that comes in from the walls of the Retort (highest.js); and what is still to come
+  later(t, fn) { this.wait.push({ t, fn }); },
+  reset(room = '') { this.tide = null; this.wait.length = 0; this.k = 0; this.see = false; this.deep = false; this.room = room; this.turning = 0; this.lean(0); this.clear(); },
   // all at once: a flask, a needle, a mouthful
   dose(n) {
     const p = G.player; if (!p || !p.alive || !Terrain.deep) return; this.breathe(n);
@@ -52,9 +54,10 @@ export const High = {
   // mood: that of the place they are in when their head is clear
   tick(dt, mood) {
     const p = G.player, at = p.mount || p; this.room = mood; this.fresh = (this.fresh || 0) - dt;
+    for (const q of [...this.wait]) if ((q.t -= dt) <= 0) { this.wait.splice(this.wait.indexOf(q), 1); q.fn(); }
     if (!p.alive) { this.lean(0); return; }
     const vent = p.grounded && VENTS.some(([x, z]) => Math.hypot(at.x - x, at.z - z) < VENT_R + 0.35);
-    this.airy = vent; const drift = !vent && at.grounded !== false && driftAt(at.x, at.z) > 0.25 && at.y < 1;
+    this.airy = vent; const T = this.tide, drift = !vent && at.grounded !== false && at.y < 1 && (driftAt(at.x, at.z) > 0.25 || (T && Math.hypot(at.x - T.x, at.z - T.z) > T.r));
     if (vent) this.k = Math.max(0, this.k - DOWN.vent * dt); else if (drift) this.breathe(UP.drift * dt); else if (this.fresh <= 0) this.k = Math.max(0, this.k - DOWN.air * dt);
     if (vent && this.k > 0.02 && Math.random() < dt * 16) FX.smoke(at.x + rand(-0.5, 0.5), at.y + rand(0.2, 1), at.z + rand(-0.5, 0.5), rand(0.14, 0.26), 0.6, { pal: 'high', vy: rand(2, 4), grow: 1.6 });
     if (drift && p.speedNow > 1 && Math.random() < dt * 9) FX.smoke(at.x + rand(-0.4, 0.4), at.y + 0.15, at.z + rand(-0.4, 0.4), rand(0.14, 0.26), rand(0.5, 0.9), { pal: 'worm', vy: rand(0.4, 1), grow: 2 });

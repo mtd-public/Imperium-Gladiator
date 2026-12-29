@@ -86,6 +86,7 @@ export const GUARDIANS = {
   matriarch: { type: 'spider', x: 138, z: 160.5, face: -90, size: 1.42, hp: 9.5, dmg: 1.5, speed: 1.16, name: 'The Matriarch', sub: 'All of these are hers', room: [138, 157, 11.8], laurels: 12, pay: 100, brood: [0.8, 0.6, 0.4, 0.2] },
   master: { type: 'master', x: 14, z: 130.4, face: -90, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The Beast Master', sub: 'Who has broken every beast but one', room: [14, 126, 11.8], laurels: 9, pay: 70, arms: ['ramshead', 'goad'], bare: true, call: 'warhorn' },
   young: { type: 'young', x: 168, z: 115, face: -90, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The Devourer\'s Young', sub: 'One blood, many mouths', room: [168, 115, 9.4], laurels: 11, pay: 90, arms: ['exhale', 'canker'], bare: true, wide: true, call: 'brood' },
+  high: { type: 'highest', x: 79, z: 281, face: -90, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The Most High', sub: 'First of the Dust Masters', room: [79, 276, 12.4], laurels: 14, pay: 120, arms: ['ladle', 'sight'], relic: 'still', bare: true, wide: true },
   victor: { type: 'victor', x: 22.4, z: 157, face: 0, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The First Victor', sub: 'Who won ten rounds, and went down', room: [30, 157, 14.6], laurels: 25, pay: 200, arms: ['thirst', 'nettle'], relic: 'crown', bare: true },
 };
 

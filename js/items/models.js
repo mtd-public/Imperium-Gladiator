@@ -3,7 +3,7 @@
 // g.dye is what the next pieces are made of (palette.js).
 
 import { THREE, Geo, MAT } from '../core/gfx.js';
-import { ACCENT, DUSTY } from '../config.js';
+import { ACCENT, DUSTY, HIGH } from '../config.js';
 
 const cache = new Map();
 // how each weapon is carried at rest (the rig picks its stance from this)
@@ -330,6 +330,15 @@ const EPIC = {
     g.sph(0.13, 8, 6, { p: [0, -0.2, 0.93], s: [0.7, 1.1, 1], c: A.fire.mid, ink: 0.6 }); g.sph(0.085, 7, 5, { p: [0.03, -0.18, 0.95], s: [0.8, 1.1, 1], c: A.fire.hot, ink: 0 });
     g.cyl(0.07, 0.06, 0.2, 7, { p: [0, 0, 0.93], r: X90, v: 0.4, dye: 'brass' }); g.cone(0.05, 0.24, 4, { p: [0, 0.16, 0.93], v: 0.8 });
     ribs(g, 4, 0.5, 0.74, () => 0.045, { dye: 'bone' }); g.sph(0.045, 6, 4, { p: [0, 0, -0.24], c: A.fire.core });
+  },
+  ladle(g) {            // what the Most High dealt it out with, cut down to the length of an arm
+    g.cyl(0.03, 0.036, 1.36, 7, { p: [0, 0, 0.42], r: X90, v: 0.5, dye: 'verdigris' }); ribs(g, 4, 0.44, 0.74, () => 0.044, { dye: 'brass' }); g.sweep([[0, 0, 1.04], [0, -0.06, 1.16], [0, -0.2, 1.14]], 0.032, { sides: 6, v: 0.7, dye: 'brass' });
+    g.at([0, -0.34, 1.02], [Math.PI, 0, 0], (g) => { g.sph(0.27, 14, 8, { p: [0, 0.02, 0], s: [0.8, 0.72, 1], v: [0.4, 0.72], dye: 'sienna' }); g.cyl(0.235, 0.235, 0.05, 14, { p: [0, -0.1, 0], s: [0.8, 1, 1], c: DUSTY.core }); g.torus(0.25, 0.028, 5, 18, { p: [0, -0.11, 0], r: X90, s: [0.8, 1, 1], v: 0.8, dye: 'brass' }); });
+    for (let i = 0; i < 3; i++) g.sph(0.024, 5, 4, { p: [0.05 - i * 0.05, -0.17 + i * 0.03, 0.84 + i * 0.06], c: DUSTY.hot, ink: 0 }); g.sph(0.055, 7, 5, { p: [0, 0, -0.27], v: 0.8, dye: 'brass' });
+  },
+  sight(g) {            // two needles of glass that will not lie quite one over the other, and an eye at the hilt
+    for (const s of [-1, 1]) { blade(g, 0.1, s > 0 ? 0.86 : 0.74, (t) => 0.046 * (1 - t) ** 0.7 + 0.003, { n: 9, bend: (t) => s * (0.045 + 0.02 * Math.sin(t * Math.PI)), thick: 0.5, v: s > 0 ? 1 : 0.7 }); g.sweep([[s * 0.045, 0.02, 0.14], [s * 0.066, 0.022, 0.4], [s * 0.05, 0.012, 0.64]], (t) => 0.012 * (1 - t * 0.6), { sides: 4, c: [HIGH.mid, HIGH.core], ink: 0 }); }
+    g.sph(0.075, 9, 7, { p: [0, 0, 0.06], s: [1.25, 0.8, 0.8], v: 0.9, dye: 'bone' }); g.sph(0.036, 7, 5, { p: [0, 0.045, 0.06], s: [1, 0.6, 1], c: HIGH.core, ink: 0 }); g.cyl(0.027, 0.026, 0.16, 6, { p: [0, 0, -0.05], r: X90, v: 0.2, dye: 'husk' }); g.sph(0.045, 7, 5, { p: [0, 0, -0.16], c: HIGH.mid, ink: 0.7 });
   },
   ramshead(g) {         // the brow of a Gatebreaker, small, on a haft: it opens what is shut
     g.cyl(0.036, 0.042, 1.3, 6, { p: [0, 0, 0.44], r: X90, v: 0.22, dye: 'husk' });

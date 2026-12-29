@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.10.0 "Throne March", 28 December 2026
+## 1.10.0 "Throne March", 29 December 2026
 
 **Music**
 - The game has a theme song. *Throne March* plays on the title screen and at the choice of weapons; in the armory it takes up again further on,
@@ -14,6 +14,12 @@
 - It comes with a view in real perspective, soft edges, short sight in coloured mist, spells and fire made of flat glowing pictures, and bars,
   menus and lettering to match. It switches at once, also in the middle of a fight, and works in black and white too.
 - Cel shading stays the picture the game starts with.
+
+**Poison**
+- The gas of the pit has a body now: thick billows that roll through one another, part before whoever wades in them and close again behind.
+  It is green, violet or red, as chance will have it, and the air of the round with it.
+- The Gyre has poison of its own: mouths in the floor that lie closed, swell and hiss, and then throw a cloud. The first is in the Dry Vault,
+  where nobody is in a hurry; there are more in the Threads, the Larder, the Long Nave and the Reliquary.
 
 **Spiked boots**
 - A new find: with them on, landing from a jump hurts and staggers whoever is beneath, and drags a burrowed shark out of the sand.

@@ -194,7 +194,7 @@ export const Terrain = {
     f.target = target;
   },
   dangerAt(x, z, y) {
-    const f = this.flood;
+    const f = this.flood, fume = Fumes.thickAt(x, y, z); if (fume) return 'gas';
     if (f.type === 'none' || f.level < 0.55) return null;
     if (f.type === 'gas') return y < GAS_TOP * f.level - 0.25 ? 'gas' : null;
     if (f.type === 'lava') return y < 0.3 && this.heightAt(x, z) < 0.3 ? 'lava' : null;
@@ -267,7 +267,7 @@ export const Terrain = {
           }
         }
       } else if (f.type === 'gas') {
-        if (!this.gas || this.gas.dead) this.gas = Fumes.add(0, 0, 0, { r: R, high: 1.26, even: true, hue: this.hue });
+        if (!this.gas || this.gas.dead) this.gas = Fumes.add(0, 0, 0, { r: R, high: 1.26, even: true, hue: this.hue });      // the flood itself is asked for below
         this.gas.k = clamp01(f.level * 1.04);
       }
       if (f.target === 0 && f.level < 0.01) { f.type = 'none'; f.level = 0; this.lava.visible = false; this.lavaGlow.visible = false; gfx.fire.lava.value.y = 0; this.clearAir(); }

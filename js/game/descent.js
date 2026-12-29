@@ -32,7 +32,7 @@ import { armEpic } from './gladiators.js';
 import { hatch } from './scarabs.js';
 import { separate } from './combat.js';
 import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups, Stuck } from './items.js';
-import { Hazards, spikes, flameBars, saw } from './hazards.js';
+import { Hazards, spikes, mouth, flameBars, saw } from './hazards.js';
 import { AimLine } from './aim.js';
 import { Epic } from './epic.js';
 import { Plate } from './execute.js';
@@ -113,7 +113,7 @@ export const Descent = {
       for (let k = 0; k < n; k++) { const a = (k / n) * 6.283 + q.id, r = n > 1 ? 1.05 : 0; S.men.push({ q, x: q.x + Math.cos(a) * r, z: q.z + Math.sin(a) * r, area: F ? F.area : 0, e: null, dead: false, t: Math.random() * 0.3, far: 0 }); }
     }
     for (const id in GUARDIANS) if (!has('slain', id)) S.guards[id] = { id, D: GUARDIANS[id], e: null, dead: false, brood: 0 };
-    for (const q of TRAPS) if ((q.turn || 0) <= turn) S.traps.push({ q, h: null, t: 0, i: 0 });
+    for (const q of TRAPS) if ((q.turn || 0) <= turn && turn < (q.till ?? 1e9)) S.traps.push({ q, h: null, t: 0, i: 0 });
     for (const [k, x, z, s] of STUFF) Props.add(k, x, z, s, (x * 7.3 + z * 3.1) % 6.283);
     const lie = (kind, [x, z]) => { Pickups.spawn(kind, x, z, {}, { life: 1e9 }); };
     for (const at of VIALS) lie('vial', at); for (const at of CLIPS) lie('clip', at);
@@ -447,7 +447,7 @@ export const Descent = {
       const q = T.q, d = Math.hypot(at.x - q.x, at.z - q.z);
       if (!T.h) {
         if (d > 27) continue; const quick = 1 + 0.08 * Math.min(6, gy().turn);
-        T.h = q.kind === 'bars' ? [flameBars(q.x, q.z, q.len, q.speed * quick, 2, { ang: 0.8 })] : q.kind === 'saw' ? [saw(q.x, q.z, q.to[0], q.to[1], q.speed * quick)] : q.at.map(([x, z]) => spikes(x, z, 1.5)); T.t = 0;
+        T.h = q.kind === 'bars' ? [flameBars(q.x, q.z, q.len, q.speed * quick, 2, { ang: 0.8 })] : q.kind === 'saw' ? [saw(q.x, q.z, q.to[0], q.to[1], q.speed * quick)] : q.kind === 'mouth' ? [mouth(q.x, q.z, q.r, { quick, first: 0.6 + ((q.x * 0.37 + q.z * 0.61) % 1) * 2.4, turn: q.x })] : q.at.map(([x, z]) => spikes(x, z, 1.5)); T.t = 0;
       } else if (d > 36) { for (const h of T.h) h.dead = true; T.h = null; }
       else if (q.kind === 'spikes' && (T.t -= dt) < 0) { T.t = q.beat / q.at.length; T.h[T.i++ % T.h.length].trigger(0.7, 0.55); }
     }

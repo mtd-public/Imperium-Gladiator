@@ -159,7 +159,7 @@ export const UI = {
     });
     if (spoken && spoken.n < spoken.text.length) { const n = Math.floor(spoken.n); spoken.n = Math.min(spoken.text.length, spoken.n + dt * 62); if (Math.floor(spoken.n) !== n) D.sayText.firstChild.textContent = spoken.text.slice(0, Math.floor(spoken.n)), D.sayText.lastChild.textContent = spoken.text.slice(Math.floor(spoken.n)); D.say.classList.toggle('said', spoken.n >= spoken.text.length); }
     // screen-edge moods
-    const mood = hall ? '' : p.exec ? (p.wrath ? 'wrath exec' : 'exec') : p.wrath ? 'wrath' : p.inGas ? 'gas' : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
+    const mood = hall ? '' : p.exec ? (p.wrath ? 'wrath exec' : 'exec') : p.wrath ? 'wrath' : p.inGas ? 'gas ' + p.inGas : p.alive && p.hp < p.maxHp * 0.28 ? 'low' : p.hurtT > 0.3 ? 'hurt' : '';
     set('mood', mood, (v) => { D.vfx.className = v; });
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) { D.toast.hidden = true; FX.makeWay(); } }
     // banner timing

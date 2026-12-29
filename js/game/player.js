@@ -12,6 +12,7 @@ import { playerLook } from './kit.js';
 import { weaponModel } from '../items/models.js';
 import { WEAPONS, GRENADES, makeWeapon, modelOf, bagLabel } from '../items/weapons.js';
 import { Terrain } from '../world/terrain.js';
+import { Fumes } from '../world/fumes.js';
 import { Crowd } from '../world/crowd.js';
 import { moveEntity, nearestEnemy, hitEnemiesInArc, hitEnemiesInCircle, hitOne, beyond } from './combat.js';
 import { spawnProjectile, returnShot, throwGrenade, Pickups, Stuck, flying, shotLook, tinted, muzzleFlash, traceShot, traceGrenade } from './items.js';
@@ -362,6 +363,7 @@ export class Player {
 
   hazards(dt) {
     if (Terrain.deep) {
+      this.choke(dt);
       if (this.grounded) { this.stoodAt = this.y; if (!this.rolling && firm(this.x, this.z)) { this.safeX = this.x; this.safeZ = this.z; } return; }
       const s = sunk(this.x, this.y, this.z, this.stoodAt); if (s) { Terrain.deep.splash(s, this.x, this.y, this.z, 1); this.fall(s); }
       return;
@@ -376,7 +378,11 @@ export class Player {
       FX.gout(this.x, Terrain.lava.position.y, this.z, 1);
       Audio.play('fire');
     }
-    this.inGas = d === 'gas';
+    this.choke(dt);
+  }
+  // what is in the air here: the colour of the poison, or false
+  choke(dt) {
+    const c = Fumes.thickAt(this.x, this.y, this.z); this.inGas = c ? c.hue : Terrain.dangerAt(this.x, this.z, this.y) === 'gas' && Terrain.hue;
     if (this.inGas) {
       this.gasT -= dt;
       if (this.gasT <= 0) { this.gasT = 0.5; this.hurt(6, { src: 'gas', pierce: true, quiet: true, noIFrames: true }); }

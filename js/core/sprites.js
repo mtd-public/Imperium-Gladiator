@@ -692,28 +692,6 @@ void main() {
   });
 }
 
-// ---------------------------------------------------------------- gas
-// A sheet of heavy vapour: three flat tones that part and close, each with a drawn edge.
-export function gasMaterial(scale, drift) {
-  return new THREE.ShaderMaterial({
-    uniforms: { ...U, uK: { value: 0 } }, transparent: true, depthWrite: false,
-    vertexShader: /* glsl */`varying vec2 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */`${HEAD}
-varying vec2 vW; uniform float uK;
-void main() {
-  vec2 u = vW * ${scale.toFixed(4)}, d = vec2(${drift[0].toFixed(4)}, ${drift[1].toFixed(4)}) * uTime;
-  vec2 w = texture2D(uNoise, u * 0.6 - d * 0.6).ra - 0.5;
-  float n = texture2D(uNoise, u + w * 0.16 + d).b * 0.62 + texture2D(uNoise, u * 1.9 + w * 0.22 - d * 1.3).r * 0.38;
-  n += (uK - 1.0) * 0.6;
-  float a = ramp(0.36, n) * 0.24 + ramp(0.48, n) * 0.18 + ramp(0.6, n) * 0.16;
-  float line = 1.0 - min(1.0, min(abs(n - 0.48), min(abs(n - 0.6), abs(n - 0.36))) / max(fwidth(n) * 1.1, 1e-4));
-  vec3 col = mix(uFog[0], uFog[1], smoothstep(0.36, 0.62, n)) * (1.0 - 0.6 * line) * uDim;
-  gl_FragColor = vec4(col, min(0.92, a + line * 0.22) * min(1.0, uK * 1.6));
-  #include <colorspace_fragment>
-}`,
-  });
-}
-
 // ---------------------------------------------------------------- setting up
 export function initSprites() {
   U.uNoise.value = gfx.noise.value = noiseTexture();

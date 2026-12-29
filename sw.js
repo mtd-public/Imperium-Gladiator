@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = '02bf70d3df49';
+const STAMP = 'fc407d867776';
 const FILES = [
   './css/fonts.css',
   './css/retro.css',
@@ -83,6 +83,7 @@ const FILES = [
   './js/world/blind.js',
   './js/world/crowd.js',
   './js/world/floortex.js',
+  './js/world/fumes.js',
   './js/world/gyre.js',
   './js/world/gyremap.js',
   './js/world/gyrethings.js',

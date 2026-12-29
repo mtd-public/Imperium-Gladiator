@@ -53,11 +53,14 @@ export const GUARDIANS = {
   victor: { type: 'victor', x: 22.4, z: 157, face: 0, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The First Victor', sub: 'Who won ten rounds, and went down', room: [30, 157, 14.6], laurels: 25, pay: 200, arms: ['thirst', 'nettle'], relic: 'crown' },
 };
 
-// ---- traps: each wakes when somebody comes near ----
+// ---- traps: each wakes when somebody comes near. turn: from which turn on it is there, till: until which ----
 export const TRAPS = [
   { kind: 'bars', x: 80, z: 86.5, len: 5.2, speed: 0.95 },
   { kind: 'saw', x: 62, z: 86.5, to: [71.6, 86.5], speed: 6.4 },
   { kind: 'spikes', x: 80, z: 98.4, at: [[80, 95.2], [80, 98.4], [80, 101.6]], beat: 2.5 },
+  // mouths that breathe poison: the first of them in a side room, where nobody is in a hurry. The Warren is full of them
+  { kind: 'mouth', x: 40.6, z: -1.1, r: 2.6 }, { kind: 'mouth', x: 126.4, z: 131, r: 2.4, till: 1 }, { kind: 'mouth', x: 138, z: 130.8, r: 3.1 }, { kind: 'mouth', x: 138, z: 118.4, r: 2.4 }, { kind: 'mouth', x: 134.9, z: 108.2, r: 2.5 },
+  { kind: 'mouth', x: 97.8, z: 157, r: 3.1 }, { kind: 'mouth', x: 100.6, z: 176.6, r: 2.7 },
   { kind: 'saw', x: 122, z: 131, to: [130.6, 131], speed: 5, turn: 1 }, { kind: 'bars', x: 26.5, z: 55, len: 4.6, speed: -0.8, turn: 2 },
 ];
 

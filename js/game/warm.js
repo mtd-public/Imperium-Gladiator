@@ -3,6 +3,7 @@
 
 import { THREE, gfx, MAT, render, disposeTree } from '../core/gfx.js';
 import { FX } from '../core/fx.js';
+import { Fumes } from '../world/fumes.js';
 import { TYPES, spawnEnemy, clearEnemies } from './enemy.js';
 import { WEAPONS, GRENADES } from '../items/weapons.js';
 import { weaponModel } from '../items/models.js';
@@ -22,6 +23,7 @@ export async function warmUp(report = () => {}) {
     stand.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), MAT.white));
     G.player.root.visible = true;
     FX.star(0, 1, 0, 1, 'fire'); FX.sparks(0, 1, 0); FX.ring(0, 0, 0.5, 2); FX.slash(0, 1, 0, 0, 1.5, 2); FX.teleCircle(2, 2, 1, 1); FX.flare(0, 1, 0); FX.splat(1, 0, 1, 1);
+    { const c = Fumes.add(0, 0, 3, { r: 2 }); c.k = 1; }
     FX.update(1 / 60, 1 / 60);
     // as it all looks whole, and when struck
     gfx.renderer.compile(gfx.scene, gfx.camera);

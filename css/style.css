@@ -45,8 +45,9 @@ button { font: inherit; color: inherit; }
 #vfx.low { opacity: 1; background: radial-gradient(ellipse at center, transparent 45%, rgba(58, 4, 22, 0.92) 100%); animation: pulse 0.9s ease-in-out infinite; }
 .mono #vfx.hurt { background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.82) 100%); }
 .mono #vfx.low { background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.9) 100%); }
-#vfx.gas { opacity: 1; background: radial-gradient(ellipse at center, rgba(150, 196, 160, 0.12) 20%, rgba(58, 98, 82, 0.55) 100%); }
-.mono #vfx.gas { background: radial-gradient(ellipse at center, rgba(210, 210, 210, 0.18) 20%, rgba(200, 200, 200, 0.5) 100%); }
+#vfx.gas { opacity: 1; background: radial-gradient(ellipse at center, rgba(143, 224, 52, 0.08) 20%, rgba(20, 84, 24, 0.66) 100%); }
+#vfx.gas.violet { background: radial-gradient(ellipse at center, rgba(184, 102, 242, 0.09) 20%, rgba(52, 14, 98, 0.7) 100%); }
+#vfx.gas.red { background: radial-gradient(ellipse at center, rgba(242, 82, 58, 0.09) 20%, rgba(98, 8, 24, 0.7) 100%); }
 /* Wrath: the world has turned (setLook in gfx.js); the edges of the screen sink into violet and smoulder */
 #vfx.wrath {
   opacity: 1;

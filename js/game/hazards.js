@@ -6,12 +6,13 @@
 
 import { THREE, gfx, Geo, MAT, glowSprite, disposeTree, inPicture } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ACCENT, RAMP } from '../config.js';
+import { ACCENT, RAMP, FUMES } from '../config.js';
 import { TAU, rand, clamp01, segDist, damp, perFrame } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Marks, RING } from '../core/sprites.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
+import { Fumes, HUES } from '../world/fumes.js';
 import { hurtPlayerCircle, hitEnemiesInCircle } from './combat.js';
 
 const geos = {};
@@ -75,6 +76,61 @@ export function spikes(x, z, r = 1.5) {
   };
   const up0 = h.update;
   h.update = (dt) => { up0(dt); if (h.retiring && h.state === 'idle') h.dead = true; };
+  return Hazards.add(h);
+}
+
+// ------------------------------------------------------------------ a mouth in the floor that breathes poison
+// It lies closed. Then it swells and hisses, and throws itself open: a cloud as wide as its ring stands there for a while,
+// and thins out again. Green, violet or red, as chance will have it, and one is as bad as the other.
+const FANGS = 6;
+export function mouth(x, z, r = 2.8, o = {}) {
+  const y = Terrain.heightAt(x, z), hue = o.hue || HUES[Math.floor(Math.random() * HUES.length)], A = FUMES[hue], pal = 'fume_' + hue, quick = o.quick || 1;
+  const grp = new THREE.Group(), lip = mesh('mouthLip', (g) => {
+    g.dye = 'umber';
+    g.torus(0.88, 0.16, 7, 26, { p: [0, 0.05, 0], r: [Math.PI / 2, 0, 0], v: 0.36, sm: true });
+    g.torus(0.66, 0.085, 6, 22, { p: [0, 0.14, 0], r: [Math.PI / 2, 0, 0], v: 0.5, dye: 'gum', sm: true });
+    for (let i = 0; i < 15; i++) { const t = (i / 15) * TAU, c = Math.cos(t), s = Math.sin(t); g.sweep([[1.07, 0], [1.02, 0.16], [0.88, 0.235], [0.74, 0.2], [0.64, 0.07]].map(([d, h]) => [c * d, h, s * d]), (k) => 0.05 - 0.018 * k, { sides: 5, v: [0.3, 0.72], dye: 'bone' }); }
+    for (let i = 0; i < 5; i++) {           // the pipes that feed it come up out of the ground
+      const t = i * 1.3 + 0.4, u = t + (i % 2 ? 0.34 : -0.3), p = (d, w, h) => [Math.cos(w) * d, h, Math.sin(w) * d];
+      g.sweep([p(0.86, t, 0.1), p(1.12, t, 0.15), p(1.4, (t + u) / 2, 0.12), p(1.72, u, 0.02), p(1.95, u, -0.12)], (k) => 0.1 - 0.02 * k, { sides: 6, v: (k, n) => (n % 2 ? 0.5 : 0.28), dye: 'rust' });
+    }
+    g.cyl(0.62, 0.62, 0.02, 20, { p: [0, 0.04, 0], v: 0.02 });
+  });
+  const throat = mesh('mouthThroat_' + hue, (g) => { g.cyl(0.5, 0.5, 0.02, 18, { p: [0, 0.06, 0], c: A.mid }); g.cyl(0.3, 0.3, 0.02, 14, { p: [0, 0.075, 0], c: A.core }); g.cyl(0.13, 0.13, 0.02, 10, { p: [0, 0.09, 0], c: A.hot }); });
+  const fangs = Array.from({ length: FANGS }, (_, i) => {
+    const t = (i / FANGS) * TAU, m = mesh('mouthFang', (g) => {       // it leans in over the throat, till its point meets the others'
+      g.sweep([[0.04, -0.04, 0], [0.03, 0.16, 0], [-0.09, 0.34, 0], [-0.3, 0.47, 0], [-0.52, 0.5, 0], [-0.68, 0.46, 0]], (k) => 0.27 * (1 - k) ** 0.75 + 0.012, { sides: 8, flat: [0.36, 1], up: [1, 0, 0], v: [0.34, 0.96], dye: 'bone' });
+      g.sweep([[0.13, 0.02, 0], [0.12, 0.2, 0], [-0.03, 0.42, 0], [-0.28, 0.56, 0]], (k) => 0.06 - 0.03 * k, { sides: 5, v: [0.2, 0.4], dye: 'rust' });
+    });
+    m.position.set(Math.cos(t) * 0.68, 0.1, Math.sin(t) * 0.68); m.rotation.order = 'YZX'; m.rotation.y = -t; m.castShadow = true; return m;
+  });
+  lip.receiveShadow = true; grp.add(lip, throat, ...fangs); grp.position.set(x, y, z); grp.rotation.y = o.turn ?? 0.3; const size = 0.55 + r * 0.17; grp.scale.setScalar(size); gfx.scene.add(grp);
+  const lamp = FX.light(x, y + 0.9, z, { color: A.core, r: r * 1.8, power: 0, flicker: 0.16 }), cloud = Fumes.add(x, y, z, { r, high: 1.36, hue });
+  const heard = (d) => { const p = G.player; return p && Math.hypot(p.x - x, p.z - z) < d; };
+  const h = {
+    kind: 'mouth', x, z, r, state: 'shut', t: o.first ?? 1.5, age: Math.random() * 9, open: 0, dead: false, tele: null, cloud,
+    update(dt) {
+      h.t -= dt; h.age += dt; let want = 0.05 + 0.05 * Math.sin(h.age * 1.7), glow = 0.3, speed = 3;
+      if (h.state === 'shut') { if (h.t <= 0) { h.state = 'swell'; h.t = 1.25; h.tele = FX.teleCircle(x, z, r * 0.84, 1.25, { y }); if (heard(15)) Audio.play('hiss'); } }
+      else if (h.state === 'swell') {
+        const k = 1 - h.t / 1.25; want = 0.3 + 0.28 * k + 0.07 * Math.sin(h.age * 47) * k; glow = 0.45 + 0.7 * k; speed = 12;
+        for (let n = perFrame(dt * (4 + 12 * k)); n > 0; n--) { const a = rand(0, TAU); FX.smoke(x + Math.cos(a) * 0.3 * size, y + 0.35, z + Math.sin(a) * 0.3 * size, rand(0.12, 0.2), rand(0.5, 0.8), { pal, vy: rand(1, 2), vx: Math.cos(a) * 0.7, vz: Math.sin(a) * 0.7, grow: 2 }); }
+        if (h.t <= 0) {
+          h.state = 'blow'; h.t = o.hold ?? 3.6; if (heard(18)) Audio.play('gas');
+          for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU + rand(-0.2, 0.2), v = rand(2.2, 4.4) * r / 2.8; FX.smoke(x + Math.cos(a) * 0.4, y + rand(0.4, 0.8), z + Math.sin(a) * 0.4, rand(0.3, 0.46), rand(0.6, 1), { pal, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(0.6, 2.6), drag: 2.6, grow: 2.3 }); }
+        }
+      } else if (h.state === 'blow') {
+        want = 2.02 + 0.07 * Math.sin(h.age * 9); glow = 1.5; speed = 16;
+        for (let n = perFrame(dt * 7); n > 0; n--) FX.smoke(x + rand(-0.2, 0.2), y + 0.4, z + rand(-0.2, 0.2), rand(0.2, 0.32), rand(0.6, 0.95), { pal, vy: rand(2.4, 3.8), vx: rand(-0.6, 0.6), vz: rand(-0.6, 0.6), drag: 1.8, grow: 2.6 });
+        if (h.t <= 0) { h.state = 'spent'; h.t = 1.7; }
+      } else { want = 1.1 * clamp01(h.t / 1.7) + 0.05; glow = 0.3 + 0.6 * clamp01(h.t / 1.7); speed = 2.4; if (h.t <= 0) { h.state = 'shut'; h.t = (o.wait ?? 2.6) / quick; if (h.off) h.dead = true; } }
+      cloud.k = damp(cloud.k, h.state === 'blow' ? 1 : 0, h.state === 'blow' ? 5 : 2.1, dt); if (cloud.k < 0.012 && h.state !== 'blow') cloud.k = 0;
+      h.open = damp(h.open, want, speed, dt); fangs.forEach((m, i) => { m.rotation.z = -h.open * (1 + 0.05 * Math.sin(i * 2.3 + h.age * 3)); });
+      const s = 1 + 0.025 * Math.sin(h.age * 1.7) + (h.state === 'swell' ? 0.12 * (1 - h.t / 1.25) : 0); lip.scale.set(s, 1 + (s - 1) * 3, s); throat.scale.setScalar(0.8 + glow * 0.18); lamp.power = glow * 0.75;
+    },
+    retire() { h.off = true; if (h.state === 'shut') h.dead = true; },
+    dispose() { if (h.tele) h.tele.cancel(); cloud.dead = true; cloud.k = 0; lamp.dead = true; disposeTree(grp); },
+  };
   return Hazards.add(h);
 }
 

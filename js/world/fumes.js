@@ -9,7 +9,7 @@ import { Pixels } from '../core/pixels.js';
 import { G } from '../state.js';
 import { Terrain } from './terrain.js';
 import { FUMES } from '../config.js';
-import { TAU, clamp01, damp } from '../core/util.js';
+import { TAU, clamp01, damp, smooth } from '../core/util.js';
 
 export const HUES = Object.keys(FUMES);
 const TILE = 128, COLS = 4, ROWS = 5, MAX = 20, SHEETS = 8, PARTS = 8;      // the map: a cloud has a tile of it, a flood sixteen
@@ -40,7 +40,7 @@ function bank() {
 }
 
 const parts = Array.from({ length: PARTS }, () => new THREE.Vector4());
-const V = { ...U, uBank: { value: null }, uMap: { value: null }, uPart: { value: parts }, uParts: { value: 0 }, uMark: { value: 0.78 } };
+const V = { ...U, uBank: { value: null }, uMap: { value: null }, uPart: { value: parts }, uParts: { value: 0 }, uMark: { value: 0.78 }, uWide: { value: 0.055 } };
 
 // ---- the map ----
 const LAY_VERT = /* glsl */`
@@ -141,11 +141,42 @@ void main() {
   gl_FragColor = vec4(col * mix(1.0, uDim, 0.45), uVeil > 0.5 ? 0.45 : uMark);
   #include <colorspace_fragment>
 }`;
+// A single cloud, drawn: a heap of round billows, each a ball in flat tones, with one line about the whole of it. The line is a
+// dark disc behind every ball, a little larger: it is seen where no other ball stands close behind.
+const BALLS = 34, LOOSE = 7;
+const BALL_VERT = /* glsl */`
+attribute vec4 aAt;               // the middle of a billow, and how big it is
+attribute vec4 aHow;              // its palette; how much lighter it is for lying near the heart of the cloud; a number of its own; 1: the disc behind it
+varying vec2 vP; flat varying vec4 vAt, vHow; flat varying vec3 vR, vU, vB; uniform float uWide;
+void main() {
+  vAt = aAt; vHow = aHow; vP = position.xy * (1.1 + aHow.w * uWide / max(aAt.w, 0.01));
+  vR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); vU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vB = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+  gl_Position = projectionMatrix * viewMatrix * vec4(aAt.xyz + (vR * vP.x + vU * vP.y) * aAt.w, 1.0);
+}`;
+const BALL = /* glsl */`${HEAD}
+varying vec2 vP; flat varying vec4 vAt, vHow; flat varying vec3 vR, vU, vB; uniform float uWide, uMark, uVeil; uniform mat4 projectionMatrix; uniform sampler2D uBank;
+void main() {
+  float sheer = 0.95, a = atan(vP.y, vP.x), d = length(vP), s = vHow.z * 6.2832, rim = 0.98 + 0.036 * sin(a * 3.0 + s + uTime * 0.8) + 0.018 * sin(a * 5.0 - s * 3.0 - uTime * 1.1); int pl = int(vHow.x + 0.5);
+  vec3 deep = uPal[pl * 4], mid = uPal[pl * 4 + 1], core = uPal[pl * 4 + 2], at, col;
+  if (vHow.w > 0.5) { if (d > rim + uWide / vAt.w) discard; at = vAt.xyz + (vR * vP.x + vU * vP.y - vB * 0.45) * vAt.w; col = deep * 0.9; }
+  else {
+    if (d > rim) discard;
+    vec2 q = vP / rim; float z = sqrt(max(0.0, 1.0 - dot(q, q))); vec3 n = vR * q.x + vU * q.y + vB * z; at = vAt.xyz + n * vAt.w * vec3(1.0, 0.94, 1.0);
+    float lump = texture2D(uBank, q * 0.13 + vHow.z * 3.7 + uTime * vec2(0.006, -0.01)).g - 0.6;
+    float crest = smoothstep(0.62, 0.95, length(q)) * smoothstep(0.1, 0.8, dot(normalize(q + 1e-4), vec2(-0.45, 0.89)));      // light along its upper edge
+    float tone = 0.42 + 0.22 * dot(n, vec3(-0.686, 0.609, -0.398)) + vHow.y + lump * 0.2 * z + 0.42 * crest + 0.14 * smoothstep(0.1, -0.7, n.y); sheer = mix(0.6, 0.96, smoothstep(0.25, 0.95, length(q)));
+    if (uGrain > 0.0) tone += (bayer(gl_FragCoord.xy) - 0.5) * uGrain;
+    col = mix(mix(mix(mix(mix(deep, mid, 0.55), mid, ramp(0.3, tone)), mix(mid, core, 0.4), ramp(0.46, tone)), core, ramp(0.64, tone)), uPal[pl * 4 + 3], ramp(0.88, tone));
+  }
+  vec4 c = projectionMatrix * viewMatrix * vec4(at, 1.0); gl_FragDepth = c.z / c.w * 0.5 + 0.5;
+  gl_FragColor = vec4(col * mix(1.0, uDim, 0.45), uVeil > 0.5 ? sheer : vHow.w < 0.5 && col.g + col.r > 0.72 ? 0.875 : uMark);      // what is light in it, glows
+  #include <colorspace_fragment>
+}`;
 
 const SQUARE = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], eye = new THREE.Camera(), rgb = new THREE.Color();
-function many(max) {                 // a square drawn many times over, with three times four numbers for each
+function many(max, names = ['aAt', 'aHow', 'aOwn']) {      // a square drawn many times over, with four numbers under each name for every one
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SQUARE), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 0;
-  const at = ['aAt', 'aHow', 'aOwn'].map((name) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; });
+  const at = names.map((name) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; });
   return { g, a: at.map((q) => q.array), send(n) { g.instanceCount = n; for (const q of at) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 4); q.needsUpdate = true; } } };
 }
 
@@ -164,6 +195,10 @@ export const Fumes = {
     const put = (m) => { m.visible = false; gfx.scene.add(everywhere(m)); return m; };
     this.smoke = [put(made(this.see.g, VERT, SMOKE, { uPart: { value: 1 / SHEETS } }, {}, 2.2))];
     this.drawn = [put(made(this.see.g, VERT, DRAWN, { uVeil: { value: 0 } }, solid, 2.2)), put(made(this.see.g, VERT, DRAWN, { uVeil: { value: 1 } }, {}, 2.21))];
+    this.heap = many(MAX * (BALLS + LOOSE) * 2, ['aAt', 'aHow']);
+    // its nearest surface first, with its mark, and then the colour of that alone: so the ground shows through it, and its own far side does not
+    const keep = { blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor };
+    this.balls = [put(made(this.heap.g, BALL_VERT, BALL, { uVeil: { value: 0 } }, { ...keep, depthWrite: true }, 2.18)), put(made(this.heap.g, BALL_VERT, BALL, { uVeil: { value: 1 } }, {}, 2.19))];
     this.scene = new THREE.Scene(); this.scene.add(made(this.lay.g, LAY_VERT, LAY, {}, { ...solid, depthTest: false }, 0));
     gfx.before.push(() => this.map());
   },
@@ -173,30 +208,51 @@ export const Fumes = {
     this.list.push(c); return c;
   },
   clear() { this.list.length = 0; wakes.clear(); this.show(0); },
-  show(n) { this.n = n; for (const m of this.smoke) m.visible = n > 0 && gfx.low; for (const m of this.drawn) m.visible = n > 0 && !gfx.low; },
+  show(n, balls = 0) { this.n = n; for (const m of this.smoke) m.visible = n > 0 && gfx.low; for (const m of this.drawn) m.visible = n > 0 && !gfx.low; for (const m of this.balls) m.visible = balls > 0; },
 
-  // The cloud that a body stands in with its feet at that height, if there is one thick enough to choke on.
-  thickAt(x, y, z) { for (const c of this.list) if (c.k > 0.5 && y > c.y - 1 && y < c.y + c.high * 0.55 * c.k && Math.hypot(x - c.x, z - c.z) < c.r * 0.82) return c; return null; },
+  // The cloud (not a flood: see terrain.js) that a body stands in with its feet at that height, if it is thick enough to choke on.
+  thickAt(x, y, z) { for (const c of this.list) if (!c.even && c.k > 0.5 && y > c.y - 1 && y < c.y + c.high * 0.55 * c.k && Math.hypot(x - c.x, z - c.z) < c.r * 0.82) return c; return null; },
 
   update(dt) {
     const L = this.list; for (let i = L.length - 1; i >= 0; i--) if (L[i].dead) L.splice(i, 1);
     let seen = L.filter((c) => c.k > 0.012); if (!seen.length) return this.show(0);
     this.part(dt, seen);
     if (dt > 0 && gfx.low) for (const c of seen) this.wisps(dt, c);
+    const balls = gfx.low ? 0 : this.roll(dt, seen), lie = gfx.low ? 1 : 0.36;      // drawn, a single cloud is a heap of billows over a low mist
     let free = seen.some((c) => c.even) ? COLS * 4 : 0;               // a flood has the first four rows
     seen = seen.filter((c) => { if (c.even) { c.tile = [0, 0, 4]; return true; } if (free >= COLS * ROWS) return false; c.tile = [free % COLS, Math.floor(free / COLS), 1]; free++; return true; });
     seen.sort((a, b) => a.x + a.z - b.x - b.z);                       // the far ones first
     const [A, H, O] = this.see.a, [a, h, o] = this.lay.a, sheets = gfx.low ? [SHEETS, 7, 6, 5][gfx.strain || 0] : 1; let n = 0, m = 0;      // the drawn cloud is one skin, the smoke is so many sheets
     for (const c of seen) {
       const [tx, ty, ts] = c.tile, w = ts / COLS, t = ts / ROWS, q = m++ * 4;
-      a[q] = c.x; a[q + 1] = c.z; a[q + 2] = c.r; a[q + 3] = c.even ? 1 : 0; h[q] = c.high; h[q + 1] = c.k; h[q + 2] = c.u; h[q + 3] = c.v;
+      a[q] = c.x; a[q + 1] = c.z; a[q + 2] = c.r; a[q + 3] = c.even ? 1 : 0; h[q] = c.even ? c.high : c.high * lie; h[q + 1] = c.k; h[q + 2] = c.u; h[q + 3] = c.v;
       o[q] = (tx / COLS + w / 2) * 2 - 1; o[q + 1] = (ty / ROWS + t / 2) * 2 - 1; o[q + 2] = w; o[q + 3] = t;
       for (let i = 0; i < sheets && i / sheets < c.k * 1.06 + 0.01; i++) {
-        const p = n++ * 4; A[p] = c.x; A[p + 1] = c.y; A[p + 2] = c.z; A[p + 3] = c.r; H[p] = (i + 1) / sheets; H[p + 1] = c.high; H[p + 2] = c.k; H[p + 3] = PAL['fume_' + c.hue]; O[p] = tx / COLS; O[p + 1] = ty / ROWS; O[p + 2] = w; O[p + 3] = t;
+        const p = n++ * 4; A[p] = c.x; A[p + 1] = c.y; A[p + 2] = c.z; A[p + 3] = c.r; H[p] = (i + 1) / sheets; H[p + 1] = c.even ? c.high : c.high * lie; H[p + 2] = c.k; H[p + 3] = PAL['fume_' + c.hue]; O[p] = tx / COLS; O[p + 1] = ty / ROWS; O[p + 2] = w; O[p + 3] = t;
       }
     }
     this.smoke[0].material.uniforms.uPart.value = 1 / sheets; V.uMark.value = Pixels.on ? 0.875 : 0.78;
-    this.see.send(n); this.lay.send(m); this.show(n);
+    this.see.send(n); this.lay.send(m); this.show(n, balls);
+  },
+  // The billows of the single clouds: they shoot up out of the middle, roll over, run out along the ground and sink away at the edge. A few small ones come loose.
+  roll(dt, seen) {
+    const [A, H] = this.heap.a; let n = 0;
+    const ball = (c, x, y, z, s, heat, own) => { for (let line = 0; line < 2; line++) { const p = n++ * 4; A[p] = x; A[p + 1] = y; A[p + 2] = z; A[p + 3] = s; H[p] = PAL['fume_' + c.hue]; H[p + 1] = heat; H[p + 2] = own; H[p + 3] = line; } };
+    for (const c of seen) {
+      if (c.even) continue; c.t = (c.t || c.u * 9) + dt; const high = c.high * 1.25;
+      for (let i = 0; i < BALLS; i++) {
+        const own = (i * 0.754877 + c.u) % 1, t = (i / BALLS + c.t * 0.09) % 1, a = i * 2.399963 + c.v * TAU + t * 0.5, d = c.r * (0.03 + 0.92 * smooth((t - 0.06) / 0.94) ** 0.62);
+        const there = clamp01(c.k * 1.55 - 0.55 * (0.6 * t + 0.4 * own)), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d;
+        let s = c.r * (0.14 + 0.12 * own) * (1.12 - 0.44 * t) * (0.35 + 0.65 * Math.min(1, t * 6)) * clamp01((1 - t) * 4) ** 0.7 * there ** 0.6;
+        for (let q = 0; q < V.uParts.value; q++) { const w = parts[q], k = 1 - Math.hypot(x - w.x, z - w.y) / (w.z + s * 0.6); if (k > 0) s *= 1 - Math.min(0.75, k * w.w * 2.1); }
+        if (s > 0.05) ball(c, x, c.y + high * 0.95 * Math.min(1, t * 5.5) ** 0.7 * (1 - 0.95 * smooth((t - 0.12) / 0.7)) * (0.4 + 0.6 * there) + 0.05 * Math.sin(c.t * 1.3 + own * TAU), z, s, 0.34 * (0.62 - t), own);
+      }
+      for (let i = 0; i < LOOSE; i++) {
+        const own = (i * 0.6180339 + c.v) % 1, f = c.t * (0.3 + 0.12 * own) + own, t = f % 1, a = Math.floor(f) * 2.4 + i * 1.7 + c.u * TAU, d = c.r * (0.15 + 0.55 * ((own * 7.3 + Math.floor(f) * 0.37) % 1)), s = c.r * 0.085 * (1.25 - t) * Math.min(1, t * 7) * c.k;
+        if (s > 0.04) ball(c, c.x + Math.cos(a) * d + t * 0.35, c.y + high * 0.75 + t * c.r * 0.42, c.z + Math.sin(a) * d - t * 0.1, s, 0.17 * (1 - t), own);
+      }
+    }
+    this.heap.send(n); return n;
   },
   // Before every picture, so that it is there again when a phone has thrown everything away.
   map() {
@@ -221,7 +277,7 @@ export const Fumes = {
     for (const [e, w] of wakes) {
       const on = near.includes(e); w.k = damp(w.k, on ? 1 : 0, on ? 6 : 1.6, dt);
       if (on) { w.x = damp(w.x, e.x, 5, dt); w.z = damp(w.z, e.z, 5, dt); } else if (w.k < 0.03) { wakes.delete(e); continue; }
-      if (n < PARTS) parts[n++].set(w.x, w.z, w.r, ((e.h || 1.8) < 1.2 ? 0.62 : 0.4) * w.k);
+      if (n < PARTS) parts[n++].set(w.x, w.z, w.r, ((e.height || 1.8) < 1.2 ? 0.62 : 0.4) * w.k);
     }
     V.uParts.value = n;
   },

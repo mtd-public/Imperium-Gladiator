@@ -387,7 +387,7 @@ export const under = (x, z, y) => { const m = mireAt(x, z); return m !== null &&
 // A cap is slick: a blow carries whoever stands on it much further than it would on stone.
 export const slick = (x, z) => { const F = floorAt(x, z); return !!F && !!F.cap; };
 // Level floor all about: a place to be put back to.
-export function firm(x, z, r = 0.95) { const F = floorAt(x, z), y = F ? heightOf(F, x, z) : NOTHING; if (y === NOTHING || F.sinks) return false; for (let i = 0; i < 8; i++) if (Math.abs(groundAt(x + Math.cos(i * 0.7854) * r, z + Math.sin(i * 0.7854) * r) - y) > 0.8) return false; return clear(x, z) > 0.5; }
+export function firm(x, z, r = 0.95) { const F = floorAt(x, z), y = F ? heightOf(F, x, z) : NOTHING; if (y === NOTHING || F.sinks || F.loose) return false; for (let i = 0; i < 8; i++) if (Math.abs(groundAt(x + Math.cos(i * 0.7854) * r, z + Math.sin(i * 0.7854) * r) - y) > 0.8) return false; return clear(x, z) > 0.5; }
 // the water between the causeways
 export const POOLS = [[11, 19.5, 19, 36], [23.5, 30, 19, 36]];
 

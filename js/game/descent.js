@@ -215,7 +215,7 @@ export const Descent = {
   },
   won() {
     const n = 40 + 5 * gy().turn; S.ring = null; note('slain', 'crown'); Profile.award(n); G.run.laurels += n; Profile.d.crowned = (Profile.d.crowned || 0) + 1; this.save();
-    S.say = { t: 2.4, fn: () => { p.recover(); this.scene('ending', { laurels: n }); Audio.below = 0; } };
+    S.say = { t: 2.4, fn: () => { p.recover(); this.scene('ending', { laurels: n }); UI.showHud(false); Audio.below = 0; } };
   },
   // out of the lift, at its other end
   alight(Q) {

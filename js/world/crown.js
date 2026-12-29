@@ -127,8 +127,8 @@ export function makeCrown(B, stuff) {
     ray(n, a, b, w0 = 0.5, w1 = 2.4, k = 1, pool = true) { rays[n].set(a, b, w0 * 1.6, w1, 0.95 * k, 0.62 * k); cores[n].set(a, b, w0 * 0.6, w1 * 0.38, 0.8 * k, 0.5 * k); pools[n].position.set(b[0] + 0.2, b[1] + 0.3, b[2] + 0.2); pools[n].scale.setScalar(w1 * 1.9); pools[n].material.opacity = pool ? 0.7 * k : 0; },
     dark(n) { for (const i of n === undefined ? [0, 1, 2, 3] : [n]) { rays[i].hide(); cores[i].hide(); pools[i].material.opacity = 0; } },
     // the pieces go where they are sent. In the fight's own time: whoever stands on one goes with it
-    move(dt) { for (const q of [...pyres, hub]) { const v = q.fall ? 17 : 1.7; q.y += Math.max(-v * dt, Math.min(v * dt, q.wantY - q.y)); q.F.y = CROWN.y + q.y; } hub.F.gone = hub.y < -3; for (const q of pyres) q.F.gone = q.y < -6; },
-    still() { this.whole = true; for (const q of [...pyres, hub]) { q.y = q.wantY = 0; q.fall = false; q.F.y = CROWN.y; q.F.gone = false; } this.dark(); Object.assign(eye, { want: 1, open: 1, px: 0, py: -0.5, state: 'look', rate: 3 }); },
+    move(dt) { for (const q of [...pyres, hub]) { const v = q.fall ? 17 : 1.7; q.y += Math.max(-v * dt, Math.min(v * dt, q.wantY - q.y)); q.F.y = CROWN.y + q.y; } hub.F.gone = hub.y < -3; for (const q of pyres) q.F.gone = q.y < -6; for (const q of [...pyres, hub]) q.F.loose = q.fall || q.y < -0.6 || q.shake > 0; },
+    still() { this.whole = true; for (const q of [...pyres, hub]) { q.y = q.wantY = 0; q.fall = false; q.F.y = CROWN.y; q.F.gone = q.F.loose = false; } this.dark(); Object.assign(eye, { want: 1, open: 1, px: 0, py: -0.5, state: 'look', rate: 3 }); },
     update(dt) {
       t += dt; under.visible = this.whole; eye.show(dt); let moved = false;
       for (const q of pyres) {

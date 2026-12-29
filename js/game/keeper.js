@@ -18,6 +18,7 @@ import { GAZE } from '../world/gyrethings.js';
 import { makeKeeper, ghostly, KEY_HUE } from '../actors/keeper.js';
 import { UI } from '../ui/ui.js';
 import { TYPES, Enemy, stalk } from './enemy.js';
+import { rear } from './dustfolk.js';
 import { animHumanoid } from './gladiators.js';
 import { hurtPlayerArc, hurtPlayerCircle, inRect } from './combat.js';
 import { FirePools } from './items.js';
@@ -51,7 +52,7 @@ const CALLS = {
 };
 // The guardian of the i-th pyre, for as long as they stand
 function call(e, i) {
-  const D = CALLS[PYRES[i]], q = Finale.place.pyres[i], a = wayOf(i), x = CROWN.x + Math.cos(a) * 6.3, z = CROWN.z + Math.sin(a) * 6.3, body = new Enemy(TYPES[D.type], x, z, { size: D.size, silent: true, y: Y }), veil = ghostly(body.root, KEY_HUE[i]); body.root.visible = false; body.grounded = true; body.flying = false; body.asleep = false;
+  const D = CALLS[PYRES[i]], q = Finale.place.pyres[i], a = wayOf(i), x = CROWN.x + Math.cos(a) * 6.3, z = CROWN.z + Math.sin(a) * 6.3, body = new Enemy(TYPES[D.type], x, z, { size: D.size, silent: true, y: Y }), veil = ghostly([body.root, body.bodyGroup].filter(Boolean), KEY_HUE[i]); body.root.visible = false; body.grounded = true; body.flying = false; body.asleep = false;
   const g = { i, e: body, x, z, up: 0, ang: 0, t: 0, next: 0.9, act: null, n: 0, dead: false, k: 0, gone: false,
     update(dt) {
       g.t += dt; g.k = damp(g.k, g.gone ? 0 : 1, g.gone ? 7 : 3, dt); veil.opacity = 0.44 * g.k * (0.86 + 0.14 * Math.sin(g.t * 9)); body.root.visible = g.k > 0.03; if (g.gone && g.k < 0.04) { g.dead = true; return; }
@@ -60,7 +61,7 @@ function call(e, i) {
         if (g.act) { const A = g.act; A.t += dt; body.atk = A; const k = A.t / D.w; if (k < 1) { if (D.during) D.during(g, k); } else if (!A.struck) { A.struck = true; if (D.during) D.during(g, 1); D.strike(g, e.dmgMul * 0.9); } else if (A.t > D.w + 0.6) { g.act = null; body.atk = null; g.next = 2.5; } }
         else { const t = near(); body.facing += clamp(angDiff(body.facing, Math.atan2(t.z - g.z, t.x - g.x)), -4 * dt, 4 * dt); if ((g.next -= dt) < 0 && G.player.alive) { g.act = { anim: D.anim, t: 0, windup: D.w, recover: 0.6, struck: false, variant: 1 }; body.atk = g.act; Audio.play('growl'); D.start(g); } }
       }
-      body.x = g.x; body.z = g.z; body.y = Y + g.up; body.t += dt; body.speedNow = body.vx = body.vz = 0; if (D.type === 'likeness') { body.B.set(body.atk && !g.act.struck ? 1.8 : 0.8, body.t * 1.6); body.B.root.position.y = -1.5 + 0.16 * Math.sin(body.t * 1.5); } else body.def.animate(body, dt); body.sync(dt);
+      body.x = g.x; body.z = g.z; body.y = Y + g.up; body.t += dt; body.speedNow = body.vx = body.vz = 0; if (D.type === 'likeness') { body.B.set(body.atk && !g.act.struck ? 1.8 : 0.8, body.t * 1.6); body.B.root.position.y = -1.5 + 0.16 * Math.sin(body.t * 1.5); } else if (D.type === 'straggler') { const A = body.atk, u = A ? (A.struck ? 1 : smooth(clamp01(A.t / D.w))) : 0; rear(body, g.x, Y, g.z, body.facing, D.size, A && !A.struck ? -0.6 * u : u, A && A.struck ? 1 : 0.15 + 0.5 * u, dt); body.bodyGroup.visible = body.root.visible; } else body.def.animate(body, dt); body.sync(dt);
       if (chance(dt * 12)) FX.spawn(g.x + rand(-0.8, 0.8), Y + rand(0.2, 2.4), g.z + rand(-0.8, 0.8), 0, rand(0.6, 2), 0, rand(0.4, 0.8), rand(0.05, 0.1), 1, -1, Y, KEY_HUE[i], KEY_HUE[i]);
     },
     go(broken) { if (g.gone) return; g.gone = true; body.atk = null; FX.star(g.x, Y + 1.4, g.z, broken ? 3.4 : 1.6, broken ? 'fire' : 'white', { dur: 0.2, points: 13 }); Audio.play(broken ? 'break' : 'whoosh'); },
@@ -119,13 +120,13 @@ function round(e) {          // all but two go out, and it looks again
   const C = Finale.place, keep = new Set(); while (keep.size < 2) keep.add(Math.floor(Math.random() * N)); C.pyres.forEach((q) => { if (!keep.has(q.i)) Finale.douse(q.i); }); e.stage = 'look'; e.stageT = 0; e.windT = 9; e.sinkT = 5; e.stareT = 6; e.untargetable = true; e.flying = true; Audio.play('bossRoar'); FX.shake(0.8);
 }
 function shutIt(e) {
-  const C = Finale.place; e.stage = 'fall'; e.stageT = 0; C.dark(); if (e.tele) { e.tele.cancel(); e.tele = null; } for (const q of C.pyres) { q.wantY = 0; q.fall = false; q.shake = 0; } C.hub.fall = false; C.hub.wantY = 0; C.hub.y = Math.max(C.hub.y, -4);
+  const C = Finale.place; e.stage = 'fall'; e.stageT = 0; C.dark(); if (e.tele) { e.tele.cancel(); e.tele = null; } for (const q of C.pyres) { q.wantY = 0; q.fall = false; q.shake = 0; } C.hub.fall = false; C.hub.wantY = 0; C.hub.y = Math.max(C.hub.y, -1.6);
   UI.toast('Nowhere left to look', 'Now they are only a person'); FX.text(e.x, e.y + e.height + 1, e.z, 'THE EYE SHUTS', 'word gold'); FX.flash(0.3, '#fff0c0'); FX.shake(1); Audio.play('gate'); Audio.play('bell'); G.slowmo = Math.max(G.slowmo, 0.5);
 }
 // the piece under somebody: it shakes, and then it is gone for a while
 function sinkOne(e, i) {
   const C = Finale.place, q = C.pyres[i]; if (q.shake > 0 || q.y < -1) return; q.shake = 1.5; Audio.play('crumble'); FX.text(CROWN.x + Math.cos(wayOf(i)) * 7, Y + 2.6, CROWN.z + Math.sin(wayOf(i)) * 7, 'IT GIVES', 'dim');
-  Finale.later(1.5, () => { if (e.stage !== 'look') { q.shake = 0; return; } q.fall = true; q.wantY = -15; Audio.play('rumble'); FX.shake(0.7); const j = (i + (chance(0.5) ? 1 : N - 1)) % N, p = G.player; if (sector(p.safeX, p.safeZ) === i) { p.safeX = CROWN.x + Math.cos(wayOf(j)) * 6; p.safeZ = CROWN.z + Math.sin(wayOf(j)) * 6; } });
+  Finale.later(1.5, () => { if (e.stage !== 'look') { q.shake = 0; return; } q.fall = true; q.wantY = -15; Audio.play('rumble'); FX.shake(0.7); });
   Finale.later(4.6, () => { q.shake = 0; q.fall = false; q.wantY = 0; if (q.y < -4) q.y = -4; });
 }
 TYPES.throne = {
@@ -138,6 +139,7 @@ TYPES.throne = {
   ai(e, dt) {
     if (!Finale.on || Finale.part !== 3) return; const C = Finale.place, p = near(), t = (e.stageT += dt); e.face(e.stage === 'open' ? e.facing : Math.atan2(p.z - e.z, p.x - e.x), 1.6, dt);
     const [hx, hz] = [CROWN.x, CROWN.z]; e.x = damp(e.x, hx, 5, dt); e.z = damp(e.z, hz, 5, dt);
+    if (!C.whole && e.stage === 'look') for (const q of C.pyres) if (!(q.shake > 0) && !q.fall) q.wantY = 0.24 * Math.sin(e.t * 0.7 + q.i * 2.1);          // adrift
     for (const q of C.pyres) if (q.shake > 0) { q.wantY = q.fall ? q.wantY : 0.07 * Math.sin(e.t * 60 + q.i); if (chance(dt * 24)) { const a = wayOf(q.i) + rand(-0.4, 0.4), r = rand(4, 11); FX.dust(hx + Math.cos(a) * r, hz + Math.sin(a) * r, 2, Y + q.y + 0.05, 3); } }
     if (e.stage === 'rise') {
       e.y = damp(e.y, Y + HIGH, 3, dt); if (t > 0.9 && !e.cut) { e.cut = true; C.whole = false; FX.shake(1.3); rumble(0.6, 0.7, 260); Audio.play('explode'); Audio.play('crumble'); for (let i = 0; i < N; i++) { const a = wayOf(i) + Math.PI / N; for (let r = 3; r < 11.6; r += 0.9) { FX.dust(hx + Math.cos(a) * r, hz + Math.sin(a) * r, 2, Y + 0.05, 3); spark(hx + Math.cos(a) * r, Y + 0.1, hz + Math.sin(a) * r, 1, 4); } } }
@@ -164,7 +166,7 @@ TYPES.throne = {
     }
     // open: down on the disc in the middle, blind
     if (e.stage === 'open') e.pose = 'stun'; if (e.stage === 'open' && t > WINDOW) { e.stage = 'tear'; e.stageT = 0; e.pose = null; e.untargetable = true; e.flying = true; Audio.play('crumble'); FX.text(hx, Y + 2, hz, 'OFF THE MIDDLE', 'dim'); FX.teleCircle(hx, hz, 3, 1.5, { y: Y }); return; }
-    if (e.stage === 'tear') { e.pose = null; e.untargetable = true; e.y = damp(e.y, Y + HIGH, 3, dt); C.hub.wantY = 0.05 * Math.sin(e.t * 60); if (t > 1.5) { C.hub.fall = true; C.hub.wantY = -20; const P = G.player; if (Math.hypot(P.safeX - hx, P.safeZ - hz) < 4) { const a = Math.atan2(P.z - hz, P.x - hx), i = sector(hx + Math.cos(a), hz + Math.sin(a)); P.safeX = hx + Math.cos(wayOf(i)) * 6; P.safeZ = hz + Math.sin(wayOf(i)) * 6; } e.turnSide = -(e.turnSide || 1); round(e); } }
+    if (e.stage === 'tear') { e.pose = null; e.untargetable = true; e.y = damp(e.y, Y + HIGH, 3, dt); C.hub.wantY = 0.05 * Math.sin(e.t * 60); if (t > 1.5) { C.hub.fall = true; C.hub.wantY = -20; e.turnSide = -(e.turnSide || 1); round(e); } }
   },
   animate(e, dt) {
     const W = e.wings; if (W) { const want = !e.alive || e.downT > 0 ? 0 : e.stage === 'look' || e.stage === 'rise' || e.stage === 'tear' ? 1 : 0.12; e.wide = damp(e.wide, want, want > e.wide ? 2 : 8, dt); W.open(e.wide); W.light(e.wide * (0.85 + 0.15 * Math.sin(e.t * 3))); const low = e.stage === 'open' || e.downT > 0 || !e.alive; e.back = damp(e.back ?? BACK[1], low ? 3.2 : BACK[1], 3, dt); W.at(e.x + BACK[0], e.y + e.back, e.z + BACK[2]); W.root.rotation.z = 0.08 * Math.sin(e.t * 0.8) + (low ? 0.4 : 0); }

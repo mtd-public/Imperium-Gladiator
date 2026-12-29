@@ -219,6 +219,13 @@ function drawWorm(e, w, dt) {
   let x = w.x, y = w.y, z = w.z, i = T.length - 1, left = YSP * K, k = 0, px = x, py = y, pz = z;
   while (k < YN) { if (i >= 0) { const s = T[i], a = s[0] - x, b = s[1] - y, c = s[2] - z, l = Math.hypot(a, b, c); if (l < left) { left -= l; [x, y, z] = s; i--; continue; } const u = left / l; x += a * u; y += b * u; z += c * u; } left = YSP * K; const b = w.J['seg' + k++]; b.position.set(x / K, y / K, z / K); if (Math.hypot(px - x, py - y, pz - z) > 1e-4) orient(b, px - x, py - y, pz - z); const v = 1 + 0.06 * Math.sin(e.t * 7 - k * 0.9); b.scale.set(v, v, 1); px = x; py = y; pz = z; }
 }
+// One of them reared up on the spot, for whoever only wants the picture of it (keeper.js): at (x, y, z), looking along `ang`, `big` times its size.
+// u: how far it leans towards what it is about to do, gape: how far it opens
+const REAR = (u) => new THREE.CatmullRomCurve3([[-2.9, LIE, 0.9], [-2.3, LIE, 0.1], [-1.5, LIE, -0.45], [-0.8, LIE, -0.1], [-0.42, 0.55, 0], [-0.3 - 0.15 * u, 1.25, 0], [0.1 + 0.25 * u, 1.62 - 0.1 * u, 0], [0.6 + 0.8 * u, 1.42 - 0.35 * u, 0]].map((q) => new V3(...q)));
+export function rear(e, x, y, z, ang, big, u, gape, dt) {
+  const w = e.w, c = Math.cos(ang), s = Math.sin(ang), L = REAR(u), n = Math.ceil(L.getLength() / TP); w.mode = 'rise'; w.gy = 0; w.want = gape; w.yaw = ang; w.look = [c, -0.15, s]; w.T.length = 0;
+  for (let i = 0; i <= n; i++) { const q = L.getPointAt(i / n); w.T.push([q.x * c - q.z * s, q.y, q.x * s + q.z * c]); } [w.x, w.y, w.z] = w.T[n]; e.bodyGroup.position.set(x, y, z); e.bodyGroup.scale.setScalar(K * big); drawWorm(e, w, dt);
+}
 TYPES.straggler = {
   id: 'straggler', name: 'Straggler', r: 0.46, mass: 1.6, height: 0.7, hp: 40, speed: 5, credits: 6, small: true, unmoved: true, kbMul: 0, weight: 0.5, cry: 'whelp', bleeds: 'worm', trail: null, loot: () => (chance(0.06) ? { vial: true } : {}),
   build(e) {

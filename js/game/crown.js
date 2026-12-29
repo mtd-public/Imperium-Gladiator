@@ -10,11 +10,11 @@
 import { gfx } from '../core/gfx.js';
 import { G } from '../state.js';
 import { CAM, ACCENT } from '../config.js';
-import { clamp01, lerp, rand } from '../core/util.js';
+import { angDiff, clamp01, lerp, rand } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { rumble } from '../core/input.js';
-import { CROWN } from '../world/gyremap.js';
+import { CROWN, floorAt, wayOf } from '../world/gyremap.js';
 import { Gyre } from '../world/gyre.js';
 import { EYE_AT, BOWL } from '../world/crown.js';
 import { inWay } from '../world/rays.js';
@@ -74,12 +74,17 @@ export const Finale = {
   tick(dt) {
     if (!S || !C) return; S.t += dt; C.move(dt); if (S.ended) return;
     for (let i = S.wait.length - 1; i >= 0; i--) { const q = S.wait[i]; if (!q) continue; if ((q.t -= dt) <= 0) { S.wait.splice(i, 1); q.fn(); if (!S) return; } }
-    if (S.t > 1) this.tend(dt);
+    if (S.t > 1) this.tend(dt); if (S.part === 3) this.footing(G.player);
     for (const q of S.ghosts) q.update(dt); for (let i = S.ghosts.length - 1; i >= 0; i--) if (S.ghosts[i].dead) { S.ghosts[i].dispose(); S.ghosts.splice(i, 1); }
+  },
+  // where a fall puts them back has to be there still
+  footing(p) {
+    const F = floorAt(p.safeX, p.safeZ); if (F && !F.loose) return; const a = Math.atan2(p.safeZ - CROWN.z, p.safeX - CROWN.x); let best = null, bd = 99;
+    for (const q of C.pyres) { if (q.F.loose) continue; const d = Math.abs(angDiff(a, wayOf(q.i))); if (d < bd) { bd = d; best = q; } } if (best) { p.safeX = CROWN.x + Math.cos(wayOf(best.i)) * 6; p.safeZ = CROWN.z + Math.sin(wayOf(best.i)) * 6; }
   },
   // where the picture is taken from: all of the floor, and the Eye over it
   shot(p) {
-    const a = gfx.w / gfx.h, base = Math.max(CAM.viewH, CAM.minViewW / a), part = S ? S.part : 1, high = Math.max(part === 2 ? 21 : 25, (part === 2 ? 17 : 20) / a), k = part === 2 ? 0.6 : 0.42;
-    return { x: lerp(CROWN.x, p.x, k) - (part === 2 ? 1.6 : 2.6), z: lerp(CROWN.z, p.z, k) - (part === 2 ? 1.6 : 2.6), y: CROWN.y + (part === 2 ? 2.2 : 3.2), zoom: base / high };
+    const a = gfx.w / gfx.h, base = Math.max(CAM.viewH, CAM.minViewW / a), part = S ? S.part : 1, high = Math.max(part === 2 ? 22 : 27, (part === 2 ? 17 : 20) / a), k = part === 2 ? 0.6 : 0.42;
+    return { x: lerp(CROWN.x, p.x, k) - (part === 2 ? 1.6 : 2.6), z: lerp(CROWN.z, p.z, k) - (part === 2 ? 1.6 : 2.6), y: CROWN.y + (part === 2 ? 3 : part === 3 ? 4.6 : 6), zoom: base / high };
   },
 };

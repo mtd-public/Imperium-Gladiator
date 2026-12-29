@@ -46,8 +46,8 @@ export function makeKeeper(scale) {
 
 // The outline of somebody, in the light of the fire they were called up from
 const veils = new Map();
-export function ghostly(root, color) {
+export function ghostly(roots, color) {
   if (!veils.has(color)) veils.set(color, overlay(new THREE.MeshBasicMaterial({ color, opacity: 0.4 }), true));
   const own = veils.get(color).clone(); own.onBeforeCompile = veils.get(color).onBeforeCompile; own.color.setHex(color);
-  root.traverse((o) => { if (!o.isMesh) return; o.material = own; o.castShadow = o.receiveShadow = false; o.renderOrder = 3; o.userData.mat = own; }); return own;
+  for (const root of roots) root.traverse((o) => { if (!o.isMesh) return; o.material = own; o.castShadow = o.receiveShadow = false; o.renderOrder = 3; o.userData.mat = own; }); return own;
 }

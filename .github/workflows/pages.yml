@@ -31,6 +31,11 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages-${{ github.run_attempt }}      # a second try must not stumble over the package of the first
           path: _site
+      - name: Give GitHub a moment to find it
+        run: sleep 8
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

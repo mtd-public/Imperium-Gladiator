@@ -4,7 +4,7 @@
 
 import * as THREE from '../../vendor/three.module.min.js';
 import { CAM, PIGMENTS } from '../config.js';
-import { DYES, MOODS, INK, TONES, OWN } from '../palette.js';
+import { DYES, LOW_DYES, LOW_BOLD, MOODS, INK, TONES, OWN } from '../palette.js';
 import { clamp, clamp01, damp, smooth } from './util.js';
 import { Pixels } from './pixels.js';
 import { Low, Twins } from './low.js';
@@ -81,21 +81,25 @@ const fromLab = (L, a, b, out, i) => {
 };
 const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const rampAt = (stops, y) => { let i = 1; while (i < stops.length - 1 && stops[i][0] < y) i++; const a = stops[i - 1], b = stops[i]; return mix3(a[1], b[1], clamp01((y - a[0]) / (b[0] - a[0]))); };
-const _c = new THREE.Color(), RAMPS = DYE_NAMES.map((n) => Object.entries(DYES[n]).map(([k, hex]) => [+k / 100, toLab(hex)]).sort((a, b) => a[0] - b[0]));
+const _c = new THREE.Color(), rampOf = (stops) => Object.entries(stops).map(([k, hex]) => [+k / 100, toLab(hex)]).sort((a, b) => a[0] - b[0]);
+const RAMPS = DYE_NAMES.map((n) => rampOf(DYES[n]));
+let _low = null;                                                 // and those of the 64-bit picture, mixed when it is first chosen
+const lowRamps = () => _low || (_low = DYE_NAMES.map((n, d) => { const k = LOW_BOLD.behind.includes(n) ? LOW_BOLD.calm : LOW_BOLD.bold; return LOW_DYES[n] ? rampOf(LOW_DYES[n]) : RAMPS[d].map(([y, c]) => [y, [c[0], c[1] * k, c[2] * k]]); }));
 const _moods = new Map();
 function moodRamps(name) {
-  let R = _moods.get(name);
+  const key = gfx.low ? 'low ' + name : name; let R = _moods.get(key);
   if (R) return R;
+  const RAMPS_ = gfx.low ? lowRamps() : RAMPS;
   const M = MOODS[name], shade = toLab(M.shade), light = toLab(M.light);
   R = new Float32Array(RAMP_W * DYE_N * 4);
   for (let d = 0; d < DYE_N; d++) for (let i = 0, own = OWN.includes(DYE_NAMES[d]) ? 0.4 : d === WINE || d === BANE ? 0 : 1; i < RAMP_W; i++) {
-    const y = i / (RAMP_W - 1), c = rampAt(RAMPS[d], y);
+    const y = i / (RAMP_W - 1), c = rampAt(RAMPS_[d], y);
     const t = mix3(shade, light, smooth(clamp01((y - 0.12) / 0.6)));
     const k = Math.min(1, own * M.k * (0.55 + 0.9 * Math.abs(y - 0.42)));      // a mood shows most at both ends; the middle keeps the colour of the thing itself
     fromLab(c[0], c[1] + (t[1] - c[1]) * k, c[2] + (t[2] - c[2]) * k, R, (d * RAMP_W + i) * 4);
     R[(d * RAMP_W + i) * 4 + 3] = 255;
   }
-  _moods.set(name, R);
+  _moods.set(key, R);
   return R;
 }
 const mood = { name: 'plain', from: null, to: null, t: 1, dur: 1, now: null, sky: new THREE.Color(), sky0: new THREE.Color(), sky1: new THREE.Color(), haze: new THREE.Color(), haze0: new THREE.Color(), haze1: new THREE.Color(), far: new THREE.Color(), far0: new THREE.Color(), far1: new THREE.Color(), land: new THREE.Color(), land0: new THREE.Color(), land1: new THREE.Color(), rim: new THREE.Color(1, 1, 1), rim0: new THREE.Color(1, 1, 1), rim1: new THREE.Color(1, 1, 1) };
@@ -229,11 +233,12 @@ export function applyPigment(name) {
 }
 
 // Draw something as it looks by itself: in no mood, outside Wrath, away from the fires of the pit, in unbroken tones.
-let plainDyes = null;
+const plainDyes = {};
 export function apart(draw) {
   const steps = Pixels.steps.value, was = [gfx.dyes.value, steps.toArray(), gfx.turn.value.w, gfx.ink.value, gfx.fire.n.value, hazeAt.z];
-  if (!plainDyes) { plainDyes = new THREE.DataTexture(new Uint8Array(moodRamps('plain')), RAMP_W, DYE_N, THREE.RGBAFormat); plainDyes.magFilter = plainDyes.minFilter = THREE.LinearFilter; plainDyes.needsUpdate = true; }
-  gfx.dyes.value = plainDyes; steps.set(0, 0, 0, 0); gfx.turn.value.w = 0; gfx.ink.value = 0; gfx.fire.n.value = 0; hazeAt.z = 0;
+  const own = gfx.low ? 'low' : 'full';
+  if (!plainDyes[own]) { const t = plainDyes[own] = new THREE.DataTexture(new Uint8Array(moodRamps('plain')), RAMP_W, DYE_N, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; }
+  gfx.dyes.value = plainDyes[own]; steps.set(0, 0, 0, 0); gfx.turn.value.w = 0; gfx.ink.value = 0; gfx.fire.n.value = 0; hazeAt.z = 0;
   try { return draw(); } finally { gfx.dyes.value = was[0]; steps.fromArray(was[1]); gfx.turn.value.w = was[2]; gfx.ink.value = was[3]; gfx.fire.n.value = was[4]; hazeAt.z = was[5]; }
 }
 
@@ -304,6 +309,7 @@ function setLow(on) {
     if (P) { const p = P.get(m), g = given.get(m) || [null, null]; g[was] = p.uniforms; given.set(m, g); if (g[is]) p.uniforms = g[is]; }
     m.needsUpdate = true;
   }
+  if (mood.now) setMood(mood.name);                               // each of the two has its own ramps
   for (const fn of gfx.onLow) fn(on);
 }
 // Which tile each dye wears on the ground, and how many of them go to a metre (in hundredths).

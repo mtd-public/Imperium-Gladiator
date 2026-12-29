@@ -678,7 +678,7 @@ const SETUP = {
 
   // ---- bosses ----
   worm(rd) {
-    rd.zoom = 0.7; rd.tokens = 3; rd.par = 120;
+    rd.zoom = 0.7; rd.wide = true; rd.tokens = 3; rd.par = 120;
     G.arena.setPyres(false);
     rd.begins.push(() => {
       dispense(rd, 2);

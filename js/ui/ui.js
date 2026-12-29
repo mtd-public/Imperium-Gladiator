@@ -219,7 +219,7 @@ export const UI = {
     const [s] = stack.splice(i, 1);
     s.node.remove();
   },
-  closeAll() { while (stack.length) stack.pop().node.remove(); },
+  closeAll() { while (stack.length) stack.pop().node.remove(); document.body.classList.remove('arranging'); },
 
   // gamepad / keyboard navigation, called once per frame
   navigate() {

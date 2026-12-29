@@ -68,8 +68,8 @@ tablet, **Settings, On-screen buttons** moves, resizes and renames the buttons o
 The game is cel shaded: ink outlines, flat bands of light and strong colour, with fire, shots and glowing eyes the
 brightest things in it. **Settings, Colour** shows it in black and white instead, where only those keep their colour.
 **Settings, Picture** also offers pixel art, in small pixels or big ones, and **Retro 64**: the whole game as a console of the
-late nineties would have drawn it, in few large faces, with a view in real perspective. **Settings, Brightness** makes everything
-lighter or darker. **Settings, Theme** picks the music of the title screen and the menus: Throne March, Skull Fields or none. On a slow device the picture is drawn a little coarser until the fight runs smoothly.
+late nineties would have drawn it, in few large faces, with a view in real perspective. It also asks the least of a slow device.
+**Settings, Brightness** makes everything lighter or darker. **Settings, Theme** picks the music of the title screen and the menus: Throne March, Skull Fields or none. On a slow device the picture is drawn a little coarser until the fight runs smoothly.
 
 - **Aim a throw:** hold attack with a spear, a dagger or an empty gun, and let go to throw. Spears and daggers stick in
   whoever they hit: walk over them, or over the body, to have them back.
@@ -120,6 +120,7 @@ hand, the same at every visit, so it can be learned: five regions, from the Cist
 - **Shortcuts** open from the far side. Beyond every region, past its guardian, stands a chain lift: loose it, and it runs between there and
   the Wheelhouse beside the first camp. A bridge cuts the way through the Foundry short. Nobody slain stands up again for a ride.
 - **Every region is harder** than the one above it, and deep down more foes strike at once.
+- **Mouths in the floor** throw poison. They swell and hiss first: step off, or let a foe walk into it.
 - **Death** does not end the run. You wake at your last camp. The credits you had not spent lie where you fell, and
   are gone if you fall again before you reach them.
 - **Eleven caskets and four guardians** hold epic weapons, relics, credits and supplies. An epic brought up from the Gyre hangs on the rack in
@@ -153,6 +154,7 @@ screen.
 | `js/game/gladiators.js`, `beasts.js`, `scarabs.js`, `bosses.js` | Enemies: looks, numbers, behaviour |
 | `js/game/drones.js` | The drones, what they bring, and when they come |
 | `js/game/strikes.js`, `js/core/strokes.js` | What each weapon paints in the air and leaves on the ground |
+| `js/game/flourish.js` | How the gladiator shows a weapon at the choice before a run |
 | `js/game/upgrades.js`, `progress.js` | Armory, boons, store |
 | `js/world/` | The arena, the crowd, the big screens, the ground, the desert and its sky |
 | `js/world/blind.js`, `js/actors/victors.js`, `js/game/rest.js` | The hall under the arena, the victors in it, and what they do and say |
@@ -160,6 +162,7 @@ screen.
 | `js/world/gyre.js`, `gyrethings.js`, `js/game/descent.js`, `js/actors/victor.js` | How it looks, how it plays, and its last guardian |
 | `js/game/keep.js` | The champion who waits under the arena, saved in the browser |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |
+| `js/core/low.js`, `texels.js`, `retro.js`, `puffs.js`, `css/retro.css` | The Retro 64 picture: its shapes, textures, light, spells and menus |
 | `css/style.css` | Menus and the display over the arena |
 | `mac/main.js`, `tools/mac.mjs` | The window of the Mac app, and how the app is put together |
 

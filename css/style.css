@@ -602,8 +602,8 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   @media (max-width: 350px) { #round-label { font-size: 3rem; } #round-label:has(em) { font-size: 2.2rem; } #round-label small { margin-left: 0.4em; letter-spacing: 0.05em; } }
   #toast { position: fixed; left: 0; right: 0; top: calc(26.2rem + var(--sat)); margin: 0 auto; text-align: center; }
   body[data-device="touch"] #hud-bl { top: calc(13.4rem + var(--sat)); }
-  body[data-device="touch"] #boss { left: calc(1.4rem + var(--sal)); right: calc(1.4rem + var(--sar)); width: auto; bottom: auto; top: calc(13rem + var(--sat)); transform: none; text-align: left; }
-  body[data-device="touch"] #boss-name { font-size: 2.2rem; }
+  #boss, body[data-device="touch"] #boss { left: calc(1.4rem + var(--sal)); right: calc(1.4rem + var(--sar)); width: auto; bottom: auto; top: calc(13rem + var(--sat)); transform: none; text-align: left; }
+  #boss-name { font-size: 2.2rem; }
   body[data-device="touch"] #hud:has(#boss:not([hidden])) #hud-bl { top: calc(18.6rem + var(--sat)); }
   body[data-device="touch"] #prompt { bottom: max(22%, calc(19.4rem + var(--sab))); }
   #banner { top: 21%; }
@@ -705,9 +705,9 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   .install .steps { margin: 0.8rem 0; gap: 0.6rem; font-size: 1.6rem; }
   .rack { padding: 0.8rem 1.4rem 1rem; width: min(62vw, 58rem); }
   .rack .lede { margin: 0; font-size: 1.5rem; }
-  .arms { gap: 0.9rem; margin-top: 0.8rem; flex-wrap: nowrap; }
-  .arm { flex: 1 1 0; min-width: 0; padding: 0.2rem 0.2rem 0.6rem; }
-  .arm b { font-size: 1.2rem; line-height: 1.1; letter-spacing: 0; white-space: normal; text-align: center; }
+  .arms { gap: clamp(0.4rem, 5vw - 2.8rem, 0.9rem); margin: 0.8rem -0.6rem 0; flex-wrap: nowrap; }
+  .arm { flex: 1 1 0; min-width: 0; padding: 0.2rem 0.2rem 0.6rem; container-type: inline-size; }
+  .arm b { font-size: 1.2rem; font-size: min(1.2rem, 22cqi); line-height: 1.1; letter-spacing: 0; white-space: normal; text-align: center; }
   .arms .arm { align-content: start; }
   .arm em { font-size: 1.1rem; padding: 0 0.3rem; top: 0.2rem; right: 0.2rem; }
   .arm-note { min-height: 7.2rem; margin-top: 1rem; gap: 0.3rem; }

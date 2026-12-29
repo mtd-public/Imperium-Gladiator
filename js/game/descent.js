@@ -69,7 +69,7 @@ export const Descent = {
     Terrain.hall = Map.groundAt; Terrain.deep = this; Lights.below = true; Crowd.calm(); Crowd.away = true;
     Gyre.enter(new Set([p.root, p.aura])); gfx.lampK = 0.4; gfx.dim = 0; setDim(0.66);
     Audio.below = 2; document.body.dataset.deep = '1';
-    G.round = this.stub(); G.deep = { name: 'The Gyre', get turn() { return turnName(gy().turn); } };
+    G.round = this.stub(); G.deep = { name: 'The Gyre', get turn() { return turnName(gy().turn); }, get busy() { return S.phase !== 'play'; } };
     this.dressGates(true); p.root.visible = true; p.setHeld();
     game.setState('play'); UI.showHud(true);
     const f = how === 'fire' && g.fire ? fireOf(g.fire) : null;

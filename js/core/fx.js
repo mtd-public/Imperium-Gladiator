@@ -63,15 +63,18 @@ function floatWords(dt) {
     f.el.style.opacity = String(clamp01(f.t / (f.dur * 0.4)));
   }
 }
-// How far down the HUD reaches over that spot, along the top of the screen. It is measured once a second at most, and whenever it changes.
+// How far down the HUD reaches over that spot, along the top of the screen, and how large the letters are: they grow with the
+// screen, and in the 64-bit picture they stand in a thick outline. Measured once a second at most, and whenever it changes.
 const plaques = [];
-let measured = -1e9;
-function roofOver(x, half) {
+let measured = -1e9, unit = 1;
+function gauge() {
   const now = performance.now();
-  if (Math.abs(now - measured) > 1000) {
-    measured = now; plaques.length = 0;
-    for (const id of ['hud-tl', 'hud-tc', 'hud-tr', 'hud-bl', 'boss']) { const b = document.getElementById(id).getBoundingClientRect(); if (b.width && b.bottom < gfx.h * 0.45) plaques.push(b); }
-  }
+  if (Math.abs(now - measured) <= 1000) return;
+  measured = now; plaques.length = 0; unit = (parseFloat(getComputedStyle(document.documentElement).fontSize) / 10 || 1) * (gfx.low ? 1.16 : 1);
+  for (const id of ['hud-tl', 'hud-tc', 'hud-tr', 'hud-bl', 'boss']) { const b = document.getElementById(id).getBoundingClientRect(); if (b.width && b.bottom < gfx.h * 0.45) plaques.push(b); }
+}
+function roofOver(x, half) {
+  gauge();
   let y = 0;
   for (const b of plaques) if (x + half > b.left && x - half < b.right) y = Math.max(y, b.bottom);
   return y;
@@ -387,8 +390,9 @@ export const FX = {
     f.x = x + rand(-0.25, 0.25); f.y = y; f.z = z + rand(-0.25, 0.25);
     f.t = f.dur = cls.includes('big') ? 1.2 : 0.75;
     f.word = word; f.who = null;
-    const [cw, h] = word ? [20, 33] : /crit|big/.test(cls) ? [17, 28] : cls.includes('hurt') ? [13, 22] : cls.includes('credit') ? [12, 18] : cls.includes('dim') ? [10, 16] : [11, 19];
-    f.w = str.length * cw; f.h = h;
+    gauge();
+    const [cw, ch] = word ? [21.5, 33] : /crit|big/.test(cls) ? [17, 28] : cls.includes('hurt') ? [13, 22] : cls.includes('credit') ? [13.7, 18] : cls.includes('dim') ? [10, 16] : [11, 19], h = ch * unit;
+    f.w = str.length * cw * unit; f.h = h;
     const at = worldToScreen(f.x, f.y, f.z);
     f.sx = whole(at.x, f.w * 0.65);
     const stack = (y, up) => {
@@ -412,7 +416,7 @@ export const FX = {
     if (f && f.who === who && f.t > f.dur - 0.3) {
       f.sum += n; f.t = f.dur;
       f.el.textContent = String(Math.round(f.sum));
-      if (cls.includes('crit') || f.sum >= 100) { f.el.className = 'floater crit'; f.w = 51; f.h = 28; }
+      if (cls.includes('crit') || f.sum >= 100) { f.el.className = 'floater crit'; f.w = 51 * unit; f.h = 28 * unit; }
       return;
     }
     const g = who.tallied = FX.text(x, y, z, String(Math.round(n)), cls);

@@ -36,6 +36,7 @@ export const DYES = {
   // ---- flesh and dress. The first three belong to the gladiator, and to nobody else in the world ----
   tan:     { 0: 0x0c060b, 12: 0x281b25, 24: 0x4f3a45, 36: 0x815a59, 48: 0xaf7b6a, 60: 0xcc9d83, 74: 0xedc098, 88: 0xfae2c0, 100: 0xfff7de },
   hero:    { 0: 0x02090f, 12: 0x031c24, 24: 0x05353c, 36: 0x06545a, 48: 0x0a7674, 60: 0x149790, 74: 0x28b6a8, 88: 0x4accba, 100: 0x86e0cc },                 // darker than its greys, so that his white cloth reads as turquoise
+  wrap:    { 0: 0x07080c, 12: 0x1a1e2b, 24: 0x333d52, 36: 0x595b68, 48: 0x7d7a79, 60: 0x989995, 74: 0xc8bc9f, 88: 0xeae0c2, 100: 0xfef7de },                  // what is wound round the gladiator's feet
   hair:    { 0: 0x08070c, 12: 0x1b1e29, 24: 0x363d4e, 36: 0x5c5963, 48: 0x837774, 60: 0xa09691, 74: 0xd0b99c, 88: 0xeedfc2, 100: 0xfff7de },
   skin:    { 0: 0x0c080e, 12: 0x241c29, 24: 0x453d4d, 36: 0x6e5c68, 48: 0x937c7e, 60: 0xb09d98, 74: 0xd6bda8, 88: 0xefdfc8, 100: 0xfef6e0 },
   pallor:  { 0: 0x07080d, 12: 0x191e2d, 24: 0x313e56, 36: 0x545b75, 48: 0x78798d, 60: 0x9698a8, 74: 0xc6bbb2, 88: 0xe9e0ce, 100: 0xfef7e1 },
@@ -82,9 +83,18 @@ export const DYES = {
   smoke:   { 0: 0x07080d, 12: 0x191e2d, 36: 0x535c76, 50: 0x7a7d96, 74: 0xc5bac3, 100: 0xfff0e4 },
 };
 
+// The 64-bit picture has no line round anything: there a figure stands out by its own colour, as they did on the consoles of
+// that age. These are its own mixtures. What is not named keeps its ramp, only bolder: by `bold` whoever fights and whatever
+// they wear, by `calm` the ground and the walls behind them.
+export const LOW_DYES = {
+  tan:     { 0: 0x0f0507, 12: 0x2e1517, 24: 0x5c2d28, 36: 0x914b37, 48: 0xbe6b48, 60: 0xdb8a5c, 74: 0xeda877, 88: 0xf9c99a, 100: 0xffe8c4 },                 // bronze, and redder than any sand
+  wrap:    { 0: 0x0c0608, 12: 0x24120f, 24: 0x452318, 36: 0x6b3a20, 48: 0x8f542b, 60: 0xb0713a, 74: 0xcf9450, 88: 0xe8ba78, 100: 0xfbe2b0 },                  // laced hide
+};
+export const LOW_BOLD = { bold: 1.24, calm: 1.08, behind: ['ink', 'slate', 'stone', 'sand', 'wall', 'stand', 'spire', 'basalt', 'wood', 'window', 'planet', 'smoke', 'wine', 'bane'] };
+
 // Dyes that belong to the gladiator. A mood touches them only lightly, so that the same person walks through every
 // round. (In Wrath the gladiator, and the Eye that watches, are the only things in the picture that do not turn.)
-export const OWN = ['tan', 'hero', 'hair'];
+export const OWN = ['tan', 'hero', 'hair'];          // what is wound round their feet is not among them
 
 // A mood leans every ramp the same way, the shadows towards one colour and the lights towards another. k: how far
 // (0..1). What lies behind everything is a desert seen from the air: sky (overhead), far (along the horizon) and land.

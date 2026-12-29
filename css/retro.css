@@ -103,7 +103,7 @@
   background: var(--plate); color: var(--on-key); text-shadow: 0 0.1rem 0 rgba(255, 250, 225, 0.7); outline: none;
   box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.34rem #fff4c6, 0 0 0 0.52rem var(--ring), 0 0 2rem 0.5rem rgba(255, 190, 70, 0.55), inset 0 -0.3rem 0 rgba(110, 58, 10, 0.4), inset 0 0.2rem 0 rgba(255, 255, 245, 0.8);
 }
-.retro.mono :is(.btn, .card, .arm, #gate-keys button).focus, .retro.mono .btn:focus-visible { box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.34rem #fff, 0 0 0 0.52rem var(--ring), 0 0 2rem 0.5rem rgba(255, 255, 255, 0.4), inset 0 -0.3rem 0 rgba(40, 40, 44, 0.4), inset 0 0.2rem 0 #fff; }
+.retro.mono :is(.btn, .card, .arm, #gate-keys button).focus, .retro.mono .btn:focus-visible, .retro.mono #gate-go { box-shadow: 0 0 0 0.12rem var(--ring), 0 0 0 0.34rem #fff, 0 0 0 0.52rem var(--ring), 0 0 2rem 0.5rem rgba(255, 255, 255, 0.4), inset 0 -0.3rem 0 rgba(40, 40, 44, 0.4), inset 0 0.2rem 0 #fff; }
 .retro .btn:active { transform: translateY(0.3rem); }
 .retro .btn[disabled] { color: #8d8f94; }
 .retro kbd { background: var(--plate); border-radius: 0.4rem; box-shadow: 0 0 0 0.12rem var(--ring), inset 0 -0.24rem 0 rgba(110, 58, 10, 0.5), inset 0 0.14rem 0 rgba(255, 255, 245, 0.85); text-shadow: none; }
@@ -138,6 +138,7 @@
 .retro #banner::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0.84; background: linear-gradient(var(--g0), var(--g1) 45%, var(--g2)) 0 0.2rem / 100% 0.5rem no-repeat, linear-gradient(var(--g0), var(--g1) 45%, var(--g2)) 0 calc(100% - 0.2rem) / 100% 0.5rem no-repeat, linear-gradient(rgba(14, 22, 38, 0.5), rgba(6, 9, 18, 0.72)), var(--stone) center / 25.6rem, #10161f; box-shadow: 0 0 0 0.2rem #000, 0 1.4rem 3rem rgba(0, 0, 0, 0.6); animation: lintel 0.34s cubic-bezier(0.2, 0.9, 0.3, 1); }          /* what comes behind it can still be made out */
 .retro #banner #banner-main { animation: slam 0.5s cubic-bezier(0.3, 0, 0.3, 1) both; }
 .retro body[data-hall] #banner::before { opacity: 1; background: linear-gradient(rgba(6, 9, 18, 0), rgba(6, 9, 18, 0.66) 40%, rgba(6, 9, 18, 0.66) 70%, rgba(6, 9, 18, 0)); box-shadow: none; }
+.retro body[data-deep] #banner::before { opacity: 1; background: radial-gradient(56% 50% at 50% 50%, rgba(6, 9, 18, 0.6), rgba(6, 9, 18, 0)); box-shadow: none; }          /* below, whoever is named here is already on their way: nothing may stand before them */
 .retro #banner-sup { color: #ffe2a0; text-shadow: 0 0.1rem 0 var(--cast), 0 0.2rem 0 #000; }
 .retro.mono #banner-sup { color: #fff; }
 @keyframes lintel { from { opacity: 0; transform: scaleY(0.05); } }

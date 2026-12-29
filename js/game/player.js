@@ -8,6 +8,7 @@ import { clamp, clamp01, damp, angDamp, angDiff, rand, TAU } from '../core/util.
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { makeHumanoid } from '../actors/humanoid.js';
+import { silhouette, veiled, veilNear } from '../actors/rig.js';
 import { playerLook } from './kit.js';
 import { weaponModel } from '../items/models.js';
 import { WEAPONS, GRENADES, makeWeapon, modelOf, bagLabel } from '../items/weapons.js';
@@ -61,7 +62,7 @@ export class Player {
   constructor() {
     this.kit = 0;
     this.rig = makeHumanoid(playerLook(0));
-    this.root = this.rig.root;
+    this.root = this.rig.root; this.veil = silhouette(this.rig.mesh);
     gfx.scene.add(this.root);
     // the light of Wrath, on the ground at their feet: a card held up behind them would be cut off by the floor
     this.aura = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 7.5).rotateX(-Math.PI / 2), MAT.glow(0, 0xffffff, false)); this.aura.renderOrder = 1.05;
@@ -120,7 +121,7 @@ export class Player {
     Object.assign(rig.anim, old.anim, { snap: true });
     rig.root.visible = old.root.visible;
     gfx.scene.remove(old.root); disposeTree(old.root);
-    this.rig = rig; this.root = rig.root; this.height = rig.height;
+    this.rig = rig; this.root = rig.root; this.height = rig.height; this.veil = silhouette(rig.mesh);
     gfx.scene.add(this.root);
     this.setHeld(); this.dressExo(); this.rig.setBoots(this.boots); this.ownLight(); this.sync(0);
   }
@@ -1160,6 +1161,8 @@ export class Player {
     this.rig.update(dt, this.speedNow); this.rig.brush();
     const gy = Terrain.heightAt(this.x, this.z);
     this.aura.position.set(this.x, (gy > this.y - 6 ? gy : this.y) + 0.07, this.z);
+    // what stands before them must not hide them while they fight
+    this.veil.visible = this.alive && (G.state === 'play' || G.state === 'clear') && !G.hall && !(G.deep && G.deep.busy) && this.y > gy - 0.6; veilNear.value = this.mount ? 3 : 1.7; veiled.color.set(this.wrath ? hue(ACCENT.gold.mid) : hue(ACCENT.las.mid));          // not the beast they sit on
     // the light of Wrath on the ground: goes out with it, whatever ended it
     this.aura.material.opacity = damp(this.aura.material.opacity, this.ultT > 0 ? 0.46 + Math.sin(G.time * 12) * 0.08 : 0, 8, dt); this.aura.material.color.set(hue(ACCENT.gold.mid));
     this.shownHp = damp(this.shownHp, this.hp, 10, dt || 0.016);

@@ -58,6 +58,13 @@ export const LOOKS = {
 };
 
 // ================================================================== the model
+// The sole of a foot, seen from above with the toes at +Y: narrow at the heel, wide at the ball, the big toe towards the other foot.
+const soleOf = (lm, s, k) => {
+  const q = new THREE.Shape(), w = lm * k, mid = 0.072;
+  [[-0.028, -0.07], [0.028, -0.07], [0.044, -0.03], [0.043, 0.04], [0.055, 0.115], [0.044, 0.178], [0.014, 0.214], [-0.022, 0.214], [-0.05, 0.176], [-0.053, 0.115], [-0.041, 0.04], [-0.044, -0.03]]
+    .forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x * w * -s, mid + (z - mid) * (k < 1 ? 0.9 : 1)));
+  return q;
+};
 const models = new Map();
 function model(L) {
   const key = JSON.stringify(L);
@@ -271,6 +278,8 @@ function buildModel(L) {
       [an[0], 0.21, -0.012, 0.045 * lm],
       [an[0], 0.1, -0.012, 0.04 * lm],
     ], { n: 21, sides: 10, v: [LV, LV * 0.86], dye: W.lg, capB: true, bones: hinge(Th, Sh, kn[1], 0.05) });
+    if (L.skirt === 'loin') g.loft([[s * hw * 0.93, 0.985, -0.006, 0.09 * lm], [s * hw, 0.905, -0.004, 0.107 * lm, 1.0, 1.06], [s * hw, 0.84, -0.002, 0.107 * lm, 0.99, 1.06], [s * hw, 0.8, 0.0, 0.106 * lm, 0.98, 1.05]],      // hide trunks under the loincloth
+      { n: 6, sides: 10, v: [LE * 1.55, LE * 1.2], dye: W.le, capB: true, bone: Th });
     if (L.legs === 'wraps') for (let k = 0; k < 4; k++) g.torus(0.064 * lm - k * 0.004, 0.009, 4, 9, { p: [kn[0], 0.4 - k * 0.07, -0.006], r: [PI / 2 + 0.25, 0, 0], v: CL * 0.8, dye: W.cl, bone: Sh, ink: 0 });
     // the foot: a boot along +Z, toes turned a little out
     const bootV = L.boot ?? (L.legs === 'bare' ? LE * 1.25 : LE * 1.5);
@@ -278,7 +287,8 @@ function buildModel(L) {
       g.at([0, 0.012, 0], [0, s * 0.16, 0], () => {
         g.loft([[0, -0.032, -0.062, 0.042, 1, 0.92], [0, -0.03, -0.01, 0.052, 1, 0.95], [0, -0.04, 0.08, 0.05, 0.86, 1.08], [0, -0.05, 0.16, 0.04, 0.72, 1.1], [0, -0.056, 0.212, 0.024, 0.7, 1.0]],
           { n: 9, sides: 8, v: bootV, dye: W.bt, capA: true, capB: true });
-        g.box(0.105 * lm, 0.024, 0.285, { p: [0, -0.073, 0.072], v: DK, dye: W.dk, sm: false });                                     // sole
+        g.extrude(soleOf(lm, s, 1), 0.024, { p: [0, -0.061, 0], r: [PI / 2, 0, 0], v: DK, dye: W.dk, sm: false });                      // sole
+        g.extrude(soleOf(lm, s, 0.8), 0.008, { p: [0, -0.083, 0], r: [PI / 2, 0, 0], v: bootV * 0.72, dye: W.bt, sm: false, ink: 0 });  // and what it is made of, seen when they are down
         g.cyl(0.05 * lm, 0.047 * lm, 0.07, 8, { p: [0, 0.03, 0], v: bootV , dye: W.bt});                                                // cuff
         if (L.legs === 'bare') for (let k = 0; k < 2; k++) g.torus(0.047, 0.008, 4, 8, { p: [0, -0.035, 0.03 + k * 0.07], r: [0.15, 0, 0], s: [1, 0.86, 1], v: DK, dye: W.dk, ink: 0 });   // sandal straps
       }, 1.24);
@@ -297,6 +307,7 @@ function buildModel(L) {
 
   // ---- belt and what hangs from it ----
   const [bz, bw_, bd] = trunkAt(1.005);
+  if (L.skirt === 'loin') g.loft([[0, 0.83, 0, 1, 0.096, 0.09], [0, 0.89, -0.008, 1, 0.154 * lm, 0.119], [0, 0.965, bz - 0.004, 1, bw_ + 0.012, bd + 0.012]], { n: 5, sides: 12, sq: SQ, v: LE * 1.4, dye: W.le, capA: true, bone: I.pelvis });
   g.loft([[0, 0.965, bz - 0.004, 1, bw_ + 0.02, bd + 0.02], [0, 1.005, bz, 1, bw_ + 0.024, bd + 0.022], [0, 1.045, bz + 0.004, 1, bw_ + 0.016 + gut * 0.02, bd + 0.018 + gut * 0.03]],
     { n: 4, sides: 12, sq: SQ, v: L.skirt === 'sash' ? CL * 2.2 : LE, dye: W.le, capA: true, capB: true, bone: I.pelvis });
   if (L.skirt !== 'sash' && L.skirt !== 'loin') {
@@ -1024,9 +1035,9 @@ function computePose(a, P, M) {
       P.tumX = -(PI / 2) * k * (a.variant < 0 ? -1 : 1); P.tumY = -(M.hip - 0.17) * k; P.hy = 0; P.pelY = 0; P.pelZ = 0; P.lean = -0.05 * k; P.twist = 0.2 * k;
       P.rSx = P.lSx = -0.4; P.rSz = -1.1 * k; P.lSz = 1.1 * k; P.rEl = P.lEl = 0.3; P.lSy = 0; P.rSy = 0;
       P.rHip = -0.2; P.rKnee = 0.5 * k; P.headX = -0.3;
-      if (a.variant < 0) { P.lHip = 0.25; P.lKnee = 0.2; P.rSx = 0; } else { P.lHip = -0.12; P.lKnee = 0.3; }          // on the face, or on the back: nothing sinks into the floor P.headY = 0.5 * k;
+      if (a.variant < 0) { P.lHip = 0.25; P.lKnee = 0.2; P.rSx = 0; } else { P.lHip = -0.12; P.lKnee = 0.3; }          // on the face, or on the back: nothing sinks into the floor
       P.rHipZ = -0.2 * k; P.lHipZ = 0.26 * k;
-      P.flat = 1 - k; P.rAnk = P.lAnk = 0.5 * k;
+      P.flat = 1 - k; P.rAnk = P.lAnk = (a.variant < 0 ? 1.2 : 0.5) * k;                                                // (on the face the feet lie stretched, not on their toes)
       point(P, lerp(-0.75, -1.5, k));            // what they held falls flat beside them
       break;
     }

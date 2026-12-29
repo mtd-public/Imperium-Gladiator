@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = '74893306ba36';
+const STAMP = '200f60e15283';
 const FILES = [
   './css/fonts.css',
   './css/retro.css',
@@ -53,6 +53,7 @@ const FILES = [
   './js/game/enemy.js',
   './js/game/epic.js',
   './js/game/execute.js',
+  './js/game/flourish.js',
   './js/game/game.js',
   './js/game/gladiators.js',
   './js/game/gyreposts.js',

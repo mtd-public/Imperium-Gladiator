@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.11.0 "Cast in Bronze", 29 December 2026
+
+**Retro 64**
+- The picture has colours of its own now, bolder than those of the cel shading: the gladiator is bronze, with laced hide round the feet,
+  and foes, stone and cloth stand further apart from one another.
+- The Devourer is watched from further back, so that all of it is in the picture when it rears up.
+- The name of a guardian no longer hides the first blows of the fight.
+- In black and white the button of the gate is grey as well.
+
+**In every picture**
+- Choose a weapon, and the gladiator shows it to you: once through its blows, or a few shots, and then raised to the stands.
+- When something large stands before the gladiator, the Devourer above all, they can still be seen as a blue figure that shines through it.
+  In Wrath the figure is golden.
+- Hide trunks under the loincloth; and whoever falls on their face lies with their feet stretched out.
+- Words that come up together no longer run into one another on large screens, and none of them is cut off at the edge.
+- On small phones the names of the weapons fit their cards; and with a gamepad or keys on an upright screen, a boss's name and life
+  stand under your own bars instead of being squeezed into a corner.
+- A password typed and confirmed while the game is still loading is no longer lost.
+
 ## 1.10.1 "Throne March", 29 December 2026
 
 - With the Retro 64 picture in a computer's window, Settings, the Store, How to Fight and the list of gamepad buttons were hidden behind their

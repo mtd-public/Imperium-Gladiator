@@ -6,7 +6,7 @@ const BARE = {
   skin: 0.8, armor: 0.97, trim: 0.5, leather: 0.17, cloth: 0.96, dark: 0.07, hair: 0.12,
   helm: 'hair', chest: 'bare', bracers: 'none', pauldron: 'none', skirt: 'loin', greaves: 'none', legs: 'bare', boot: 0.72, bulk: 1.24, sash: true,
   // sunburnt skin, ivory plate, and a turquoise nobody else in the pit wears: the colour of the gladiator's own bolts
-  dye: { sk: 'tan', ar: 'bone', tr: 'brass', cl: 'hero', pl: 'hero', ca: 'hero', bt: 'rag' },
+  dye: { sk: 'tan', ar: 'bone', tr: 'brass', cl: 'hero', pl: 'hero', ca: 'hero', bt: 'wrap' },
 };
 export const KIT = [
   { name: 'Bare skin', wear: {} },

@@ -188,7 +188,7 @@ function step(dx, dy) {
 }
 
 // The browser's own form submission is not relied on: a page that embeds the game can forbid it.
-form.addEventListener('submit', (e) => { e.preventDefault(); attempt(); });
+form.onsubmit = null; form.addEventListener('submit', (e) => { e.preventDefault(); attempt(); });
 document.getElementById('gate-go').addEventListener('click', (e) => { e.preventDefault(); attempt(); });
 input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); attempt(); } });
 input.addEventListener('input', () => { msg.textContent = ''; glance(Math.min(0.7, input.value.length * 0.1 - 0.5), 1, 1300); });
@@ -200,4 +200,5 @@ paint();
 if (!still) gazing = setInterval(gaze, 90);
 
 if (remembered()) open();
+else if (form.dataset.early && input.value) attempt();          // Enter was pressed before this file had arrived
 else if (!('ontouchstart' in window)) input.focus();

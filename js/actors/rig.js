@@ -44,6 +44,24 @@ export function skinMesh(geo, rig, mat = MAT.toon, reach = 5) {
   return mesh;
 }
 
+// Whoever is hidden by something big (the Devourer reared up, a slab of floor, a brood mother) shows through it as a flat
+// figure in one colour, a mesh of dots. What counts as hiding is only what stands `veilNear` metres or more in front of them.
+export const veilNear = { value: 1.7 };          // (more than one of their own limbs can be before another)
+export const veiled = new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false, depthFunc: THREE.GreaterDepth });
+veiled.onBeforeCompile = (s) => {
+  s.uniforms.uNear = veilNear;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uNear;').replace('#include <project_vertex>', `#include <project_vertex>
+  vec4 near = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + uNear, 1.0); gl_Position.z = near.z / near.w * gl_Position.w;`);
+  s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+  if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) > 0.5) discard; gl_FragColor.a = 0.78;`);          // 0.78: neither inked nor lit, see core/pixels.js
+};
+export function silhouette(mesh) {
+  const m = new THREE.SkinnedMesh(mesh.geometry, veiled);
+  m.userData.sharedGeo = true; m.boundingSphere = mesh.boundingSphere; m.renderOrder = 0.5; m.visible = false;
+  m.bind(mesh.skeleton, mesh.bindMatrix); mesh.parent.add(m);
+  return m;
+}
+
 // In the 64-bit picture everybody is drawn broader still: fists like hammers, boots like anvils, and arms to go with them.
 const BRAWN = { hand: [1.44, 1.3, 1.44], fore: [1.32, 1, 1.32], arm: [1.22, 1.03, 1.22], foot: [1.3, 1.14, 1.26], shin: [1.24, 1, 1.24], thigh: [1.12, 1, 1.12], head: [1.1, 1.1, 1.1], chest: [1.07, 1, 1.1] };
 export function brawn(g, table, k = 1) {

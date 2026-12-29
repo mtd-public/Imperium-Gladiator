@@ -242,7 +242,7 @@ function kerb(g, rng, v, k = 1) {
 }
 
 // The same pens and stones for a floor of another shape (blind.js).
-export const Pens = { g8, hued, soft, claw, stone, cut, CUTS, HUES, growth, pave, finish, DUNE, GOLD };
+export const Pens = { g8, hued, soft, claw, stone, block, cut, CUTS, HUES, growth, pave, finish, DUNE, GOLD };
 
 // ------------------------------------------------------------------ stone
 export function makeFloorTexture(size = 2048, seed = 7) {

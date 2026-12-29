@@ -27,7 +27,7 @@ const STYLE = {
   spear: { pose: 'xImpale', reach: 1.55, fall: 1 },
   gun: { pose: 'xChop', reach: 1.1, fall: 2 },             // brought down like a club: nobody is shot on their knees here
 };
-const styleOf = (p) => { const w = p.weapon; return !w ? 'fists' : w.def.kind === 'gun' ? 'gun' : w.type; };
+const styleOf = (p) => { const w = p.weapon; return !w || w.def.fist ? 'fists' : w.def.kind === 'gun' ? 'gun' : w.type; };
 
 const DUR = 0.95, HIT = 0.42, STEP_IN = 0.15;              // a rival: seconds for the move, until the blow, and to step in
 const LEAP = 0.5, DRIVE = 0.42, STAND = 0.55;              // a beast: in the air, bearing down, standing over it
@@ -139,7 +139,7 @@ function beast(p, X, dt, A) {
   if (t < DRIVE) { A.action = 'xDrive'; A.u = hit ? 0.2 : Math.max(0.2, t / DRIVE); } else {
     // on their feet, over the thing they killed, for everyone to see
     p.facing = angDamp(p.facing, FAR_ANG + Math.PI - 0.5, 7, dt);
-    A.action = p.weapon ? 'raise' : 'cheer'; A.u = 0.12 + ((t - DRIVE) / STAND) * 0.72;
+    A.action = p.weapon && !p.weapon.def.fist ? 'raise' : 'cheer'; A.u = 0.12 + ((t - DRIVE) / STAND) * 0.72;
   }
   if (t >= DRIVE + STAND) {
     // down again on the side they came from

@@ -504,6 +504,7 @@ body[data-hall] #banner { top: auto; bottom: 7%; background: linear-gradient(rgb
 .rack.full .arm b { font-size: 1.15rem; font-size: min(1.15rem, 12.8cqi); white-space: normal; line-height: 1.1; text-align: center; letter-spacing: 0; }
 .rack.full .arm-note { min-height: 7.6rem; }
 .rack.full .arm-note { margin-top: 1rem; }
+@media (min-aspect-ratio: 108/100) and (min-height: 461px) { .rack.full { width: min(62vw, 74rem); } .rack.full .arm { flex-basis: calc(12.5% - 0.72rem); } }          /* three rows of eight */
 
 /* at a camp of the Gyre */
 .hearth { width: min(44vw, 58rem); padding: 1.6rem 2rem 1.8rem; }

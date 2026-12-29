@@ -13,13 +13,13 @@ const breathe = () => new Promise((go) => setTimeout(go));        // lets the pa
 
 // report(k): how far along, 0..1
 export async function warmUp(report = () => {}) {
-  const ids = [...Object.keys(TYPES).filter((id) => id !== 'wormSeg'), 'drone:carrier'], steps = ids.length + 2, stand = new THREE.Group();
+  const ids = [...Object.keys(TYPES).filter((id) => !id.endsWith('Seg')), 'drone:carrier'], steps = ids.length + 2, stand = new THREE.Group();
   let done = 0;
   const step = async () => { report(++done / steps); await breathe(); };
   gfx.scene.add(stand);
   try {
     for (const id of ids) { const [type, kind] = id.split(':'); spawnEnemy(type, (done % 5) * 3 - 6, Math.floor(done / 5) * 3 - 3, { silent: true, y: 0, kind }); await step(); }
-    for (const id of [...Object.keys(WEAPONS), ...Object.keys(GRENADES), 'fury', 'haste', 'aegis', 'boots', 'exo']) { const m = weaponModel(id); if (m) stand.add(m); }
+    for (const id of ['gauntlets:venom', 'gauntlet:venomR', 'gauntlet:venomL', ...Object.keys(WEAPONS), ...Object.keys(GRENADES), 'fury', 'haste', 'aegis', 'boots', 'exo']) { const m = weaponModel(id); if (m) stand.add(m); }
     stand.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), MAT.white));
     G.player.root.visible = true;
     FX.star(0, 1, 0, 1, 'fire'); FX.sparks(0, 1, 0); FX.ring(0, 0, 0.5, 2); FX.slash(0, 1, 0, 0, 1.5, 2); FX.teleCircle(2, 2, 1, 1); FX.flare(0, 1, 0); FX.splat(1, 0, 1, 1);

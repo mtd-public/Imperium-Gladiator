@@ -31,6 +31,9 @@ export const DYES = {
   eyeball: { 0: 0x040714, 12: 0x0a1534, 24: 0x122a62, 36: 0x1b428c, 48: 0x285cb0, 60: 0x3d78cc, 74: 0x6a9ee2, 88: 0xa6cbf4, 100: 0xe6f6ff },
   iris:    { 0: 0x050a16, 12: 0x0f2340, 24: 0x1b4270, 36: 0x2b63a0, 48: 0x4084c4, 60: 0x5ea2dc, 74: 0x88c2ee, 88: 0xb8defa, 100: 0xe4f6ff },
   gaze:    { 0: 0x040a1e, 25: 0x0e3470, 55: 0x2f7fc8, 80: 0x7cc4f0, 100: 0xdcf6ff },                                                // the iris of the Eye: a cold blue-violet, bluer than the light in the Widow
+  blain:   { 0: 0x080611, 12: 0x1f1830, 24: 0x3d3252, 36: 0x61556c, 48: 0x868079, 60: 0xaaa888, 74: 0xcfcb99, 88: 0xebe7bb, 100: 0xfdf9e0 },      // the ground of the Blight: aubergine in the shade, pale sulphur in the light
+  cap:     { 0: 0x0b0812, 12: 0x2a1c2e, 24: 0x574033, 36: 0x867034, 48: 0xb3a344, 60: 0xd2c862, 74: 0xe9e294, 88: 0xf7f3c6, 100: 0xfffde8 },      // and of what grows there
+  fume:    { 0: 0x040a05, 24: 0x0b3414, 52: 0x2f9422, 78: 0x8fe034, 100: 0xeaffa0 },                                                              // the poison itself. gfx.js mixes this one anew for every colour the poison may have
   planet:  { 0: 0x07111c, 12: 0x15303f, 24: 0x2c5560, 36: 0x4f7c80, 48: 0x82a294, 60: 0xb9bf9c, 74: 0xe6cfa0, 88: 0xf8e4b8, 100: 0xfff8de },
 
   // ---- flesh and dress. The first three belong to the gladiator, and to nobody else in the world ----
@@ -91,7 +94,7 @@ export const LOW_DYES = {
   tan:     { 0: 0x0f0507, 12: 0x2e1517, 24: 0x5c2d28, 36: 0x914b37, 48: 0xbe6b48, 60: 0xdb8a5c, 74: 0xeda877, 88: 0xf9c99a, 100: 0xffe8c4 },                 // bronze, and redder than any sand
   wrap:    { 0: 0x0c0608, 12: 0x24120f, 24: 0x452318, 36: 0x6b3a20, 48: 0x8f542b, 60: 0xb0713a, 74: 0xcf9450, 88: 0xe8ba78, 100: 0xfbe2b0 },                  // laced hide
 };
-export const LOW_BOLD = { bold: 1.24, calm: 1.08, behind: ['ink', 'slate', 'stone', 'sand', 'wall', 'stand', 'spire', 'basalt', 'wood', 'window', 'planet', 'smoke', 'wine', 'bane'] };
+export const LOW_BOLD = { bold: 1.24, calm: 1.08, behind: ['ink', 'slate', 'stone', 'sand', 'wall', 'stand', 'spire', 'basalt', 'wood', 'window', 'planet', 'smoke', 'wine', 'bane', 'blain', 'fume'] };
 
 // Dyes that belong to the gladiator. A mood touches them only lightly, so that the same person walks through every
 // round. (In Wrath the gladiator, and the Eye that watches, are the only things in the picture that do not turn.)
@@ -120,6 +123,7 @@ export const MOODS = {
   foundry: { shade: 0x3a1434, light: 0xffc890, k: 0.44, sky: 0x080304, far: 0xff8a4a, land: 0x5a2a28, haze: 0x5a1c1a, rim: 0xffc48a },
   warren:  { shade: 0x2c1460, light: 0xf0d2c0, k: 0.44, sky: 0x050209, far: 0xb080e0, land: 0x46305a, haze: 0x341a58, rim: 0xe2c8ff },
   pens:    { shade: 0x0a3a44, light: 0xffdc98, k: 0.42, sky: 0x030607, far: 0xd89a50, land: 0x5e4430, haze: 0x2a3a34, rim: 0xffe9b0 },                 // straw and hide, by the light of torches
+  blight:  { shade: 0x2c0e4c, light: 0xf2eea6, k: 0.42, sky: 0x040207, far: 0xb8b464, land: 0x483a56, haze: 0x2a2242, rim: 0xf8f4bc },                 // a sick yellow light, and violet where it does not reach
   root:    { shade: 0x0c1c58, light: 0xffe0a8, k: 0.46, sky: 0x020309, far: 0x6fa8e0, land: 0x2a3c66, haze: 0x122058, rim: 0xffe9b8 },
   wrath:  { sky: 0x120222, far: 0x7c2440, land: 0x2c0a26, haze: 0x3a0e2c, rim: 0xffd27a },                                                            // only the air: the rest is printed in `wine` and `bane`
 };

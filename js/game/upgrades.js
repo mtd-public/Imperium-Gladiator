@@ -37,7 +37,7 @@ export const BOONS = [
   { id: 'tinker', name: 'Tinker', desc: 'One blow in three costs your weapon nothing.', apply(p) { p.mods.durSave = 1 - (1 - p.mods.durSave) * 0.66; } },
   { id: 'demo', name: 'Demolitionist', desc: 'Every bag holds 2 more grenades. Blasts reach 25% wider.', apply(p) { p.mods.grenadeBonus += 2; p.mods.blast *= 1.25; } },
   { id: 'favourite', name: 'Crowd Favourite', desc: 'Earn 25% more credits. The stands throw gifts more often.', apply(p) { p.mods.credits *= 1.25; } },
-  { id: 'hands', name: 'Heavy Hands', desc: 'Bare fists strike twice as hard and send foes reeling.', apply(p) { p.mods.fist *= 2; } },
+  { id: 'hands', name: 'Heavy Hands', desc: 'Fists, bare or gauntleted, strike twice as hard and send foes reeling.', apply(p) { p.mods.fist *= 2; } },
   { id: 'wind', name: 'Second Wind', desc: 'Once each round, rise from a killing blow.', once: true, apply(p) { p.mods.secondWind = 1; } },
   { id: 'beast', name: 'Beastmaster', desc: 'Wounded beasts stay dazed longer; your mounts are far tougher.', apply(p) { p.mods.beast *= 1.5; } },
   { id: 'wrathful', name: 'Wrathful', desc: 'Wrath builds 35% faster and burns 3 seconds longer.', apply(p) { p.mods.ultGain *= 1.35; p.mods.ultTime += 3; } },

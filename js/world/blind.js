@@ -524,11 +524,13 @@ function corners(g, B, rng) {
 const SLOTS = ['emberglass', 'twiceborn', 'faultline', 'furnace', 'ramshead', 'homeward', 'thunderhead', 'goad', 'thirst', 'nettle', 'canker', 'swarm', 'prism', 'verdict', 'stillness', 'exhale'];
 function hook(k) { return -1.4875 + k * 0.425; }
 function armRack(B) {
+  // (sixteen hooks, and one pair that wants none: it stands on the beam on its own cuffs)
   const box = new THREE.Group(); box.position.set(-14.2, 2.4, -24.3); B.group.add(box); let was = '';
   return (list) => {
     const key = list.join(); if (key === was) return; was = key; box.clear();
     for (const id of list) {
-      const i = SLOTS.indexOf(id), E = epicOf(id); if (i < 0 || !E) continue;
+      const i = SLOTS.indexOf(id), E = epicOf(id); if (E && E.type === 'gauntlets') { const m = weaponModel(modelOf({ def: WEAPONS.gauntlets, epic: E })); m.rotation.set(-HALF, 0, PI); m.scale.setScalar(1.4); m.position.set(-0.85, 3.5, 0); box.add(m); }
+      if (i < 0 || !E) continue;
       const m = weaponModel(modelOf({ def: WEAPONS[E.type], epic: E })), pole = E.type === 'spear', low = i < 8;
       m.rotation.set(-HALF, 0, 0); m.scale.setScalar(pole ? 0.86 : low ? 1.12 : 1.05); m.position.set(hook(i % 8), low ? (pole ? 1.25 : 0.56) : 2.34, 0.26); box.add(m);
     }

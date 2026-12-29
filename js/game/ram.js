@@ -163,7 +163,7 @@ TYPES.ram = {
     if (e.cd > 0 || !e.canAttack()) return;
     if (P.d < 4.6 && off > 1.15 && !P.lost) stamp(e);
     else if (P.d < 4.2 && off < 0.6) gore(e);
-    else if (P.d > 4 && P.d < 18 && off < 0.45) charge(e, P.ang);
+    else if (P.d > 4 && P.d < 18 && !P.cut && off < 0.45) charge(e, P.ang);
   },
   // the shield, and the soft parts
   hurtMul(e, o) {

@@ -10,7 +10,7 @@
 // through a round that never ends (makeStub).
 
 import { G } from '../state.js';
-import { CAM, ACCENT } from '../config.js';
+import { CAM, ACCENT, FUMES } from '../config.js';
 import { gfx, cam, setMood, setDim, updateLights, updateCamera, clampPan, screenToWorldDir } from '../core/gfx.js';
 import { Input, resetGameplayInput, rumble } from '../core/input.js';
 import { angDamp, angDiff, clamp, clamp01, damp, rand, smooth } from '../core/util.js';
@@ -24,14 +24,16 @@ import { Shade } from '../world/shade.js';
 import { Props } from '../world/props.js';
 import * as Map from '../world/gyremap.js';
 import { Gyre } from '../world/gyre.js';
+import { HUES } from '../world/fumes.js';
 import { LIFT_R } from '../world/gyrethings.js';
 import { UI } from '../ui/ui.js';
 import { GRENADES, makeWeapon, epicOf } from '../items/weapons.js';
 import { spawnEnemy, updateEnemies, clearEnemies, crown } from './enemy.js';
 import { armEpic } from './gladiators.js';
 import { hatch } from './scarabs.js';
+import { drips } from './blight.js';
 import { separate } from './combat.js';
-import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups, Stuck } from './items.js';
+import { updateProjectiles, clearProjectiles, updateGrenades, clearGrenades, FirePools, Pickups, Stuck, dropLoot } from './items.js';
 import { Hazards, spikes, mouth, flameBars, saw } from './hazards.js';
 import { AimLine } from './aim.js';
 import { Epic } from './epic.js';
@@ -41,8 +43,9 @@ import { Keep } from './keep.js';
 import { POSTS, GUARDIANS, TRAPS, HOLDS, VIALS, CLIPS, STUFF, might, turnName } from './gyreposts.js';
 
 const NEAR = 33, FAR = 43;             // how close somebody has to come for a post to be manned, and how far away it is given up
+const KEY = 'tannerskey';               // stands in the list of what has been taken, once it has been
 const LIFT = Map.byId.landing.D, UP = { x: -Math.SQRT1_2, z: -Math.SQRT1_2 };
-const SHOOTS = new Set(['gunner', 'breacher', 'firebrand', 'spearman', 'rider']);
+const SHOOTS = new Set(['gunner', 'breacher', 'firebrand', 'spearman', 'rider', 'censer']), SHORES = ['shore1', 'shore2'].map((id) => Map.byId[id]);
 
 let game = null, p = null, B = null, S = null;            // S: this visit
 const gy = () => Profile.d.gyre;
@@ -64,7 +67,7 @@ export const Descent = {
   enter(controller, how = 'lift') {
     game = controller; p = G.player; this.make(); Map.draw();
     const g = gy(), first = !g.seen;
-    S = { phase: 'play', t: 0, men: [], guards: {}, traps: [], area: -1, where: '', floor: null, hush: 0.3, ring: null, bank: G.run.credits, lead: 0, y: 0, light: 0, wake: 0, scene: null, first, soft: 0 };
+    S = { phase: 'play', t: 0, men: [], guards: {}, traps: [], area: -1, where: '', floor: null, hush: 0.3, ring: null, bank: G.run.credits, lead: 0, y: 0, light: 0, wake: 0, scene: null, first, soft: 0, stand: null, hue: 'green' };
     g.seen = true; if (g.fire && !has('lit', g.fire)) g.fire = '';
     Terrain.hall = Map.groundAt; Terrain.deep = this; Lights.below = true; Crowd.calm(); Crowd.away = true;
     Gyre.enter(new Set([p.root, p.aura])); gfx.lampK = 0.4; gfx.dim = 0; setDim(0.66);
@@ -101,20 +104,21 @@ export const Descent = {
   // ================================================================ who and what is there
   wipe() {
     Stuck.clear(); clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear(); Props.clear(); FX.reset(); Plate.clear();
-    p.exec = null; G.hitstop = G.slowmo = 0; S.men = []; S.guards = {}; S.traps = []; S.ring = null; if (G.round) G.round.boss = null;
+    Gyre.caps.still(); Gyre.moat.set(0, 12.4); p.exec = null; G.hitstop = G.slowmo = 0; S.men = []; S.guards = {}; S.traps = []; S.ring = null; if (G.round) G.round.boss = null;
   },
   // everybody at their posts again
   lay() {
     this.wipe();
-    const g = gy(), turn = g.turn;
+    const g = gy(), turn = g.turn; S.hue = HUES[Math.floor(Math.random() * HUES.length)]; Terrain.hue = S.hue; Gyre.hue(S.hue);            // the Blight's poison has one colour, until the next rest
     for (const q of POSTS) {
       if (q.turn > turn) continue;
       const F = Map.floorAt(q.x, q.z), n = q.n || 1;
-      for (let k = 0; k < n; k++) { const a = (k / n) * 6.283 + q.id, r = n > 1 ? 1.05 : 0; S.men.push({ q, x: q.x + Math.cos(a) * r, z: q.z + Math.sin(a) * r, area: F ? F.area : 0, e: null, dead: false, t: Math.random() * 0.3, far: 0 }); }
+      for (let k = 0; k < n; k++) { const a = (k / n) * 6.283 + q.id, r = n > 1 ? Math.min(1.05, F && F.D ? F.D[2] - 0.75 : 1.05) : 0; S.men.push({ q, x: q.x + Math.cos(a) * r, z: q.z + Math.sin(a) * r, area: F ? F.area : 0, e: null, dead: false, t: Math.random() * 0.3, far: 0 }); }
     }
     for (const id in GUARDIANS) if (!has('slain', id)) S.guards[id] = { id, D: GUARDIANS[id], e: null, dead: false, brood: 0 };
     for (const q of TRAPS) if ((q.turn || 0) <= turn && turn < (q.till ?? 1e9)) S.traps.push({ q, h: null, t: 0, i: 0 });
     for (const [k, x, z, s] of STUFF) Props.add(k, x, z, s, (x * 7.3 + z * 3.1) % 6.283);
+    Gyre.pods.fill(!has('slain', 'young'));
     const lie = (kind, [x, z]) => { Pickups.spawn(kind, x, z, {}, { life: 1e9 }); };
     for (const at of VIALS) lie('vial', at); for (const at of CLIPS) lie('clip', at);
     const L = G.run.lost; if (L) Pickups.spawn('credit', L.x, L.z, { n: L.n, lost: true }, { life: 1e9 });
@@ -123,7 +127,7 @@ export const Descent = {
   man(M) {
     const q = M.q, m = might(M.area, gy().turn), o = { silent: true, hpMul: m.hp * (q.hp || 1), dmgMul: m.dmg * (q.dmg || 1), speedMul: 1 + 0.015 * Map.AREAS[M.area].rank + 0.03 * Math.min(6, gy().turn), size: q.elite ? 1.16 : 1, saddled: !!q.gift };
     const e = M.e = spawnEnemy(q.type, M.x, M.z, o); e.man = M; e.post = { face: q.face }; e.facing = q.face; e.asleep = !q.gift; if (q.type === 'shark') e.within = Map.floorAt(M.x, M.z); if (q.gift) Object.assign(e, { gift: true, untargetable: true, wasDazed: true, mountable: true, dazeT: 1e9 }); e.sync(0);
-    if (q.elite) { crown(e); e.bounty = 24; armEpic(e); e.title = q.title; }
+    if (q.elite) { crown(e); e.bounty = 24; armEpic(e); e.title = q.title; } if (q.key) e.key = true;
   },
   stand(H) {
     const D = H.D, a = Map.floorAt(D.x, D.z).area, m = might(a, gy().turn);
@@ -147,11 +151,12 @@ export const Descent = {
     if (e.asleep && !e.guard) this.wake(e);
     if (e.guard) {
       const H = S.guards[e.guard]; if (H && e.asleep) this.begin(H);
-      const b = H && H.D.brood; if (b && H.brood < b.length && e.hp < e.maxHp * b[H.brood]) { H.brood++; const m = might(Map.ROOT, gy().turn); hatch(e.x, e.z, 3 + Math.min(2, gy().turn), { hpMul: m.hp, dmgMul: m.dmg }); FX.text(e.x, e.y + e.height + 1.2, e.z, 'HER BROOD', 'word'); }
+      const b = H && H.D.brood; if (b && H.brood < b.length && e.hp < e.maxHp * b[H.brood]) { H.brood++; const m = might(Map.floorAt(H.D.x, H.D.z).area, gy().turn); hatch(e.x, e.z, 3 + Math.min(2, gy().turn), { hpMul: m.hp, dmgMul: m.dmg }); FX.text(e.x, e.y + e.height + 1.2, e.z, 'HER BROOD', 'word'); }
     }
   },
-  slain(e) {
+  slain(e, o) {
     if (e.man) { e.man.dead = true; if (G.round.bar === e) G.round.bar = null; }
+    if (e.key && !has('taken', KEY) && !(o && o.fell)) { const [x, z] = Map.groundAt(e.x, e.z) > e.y - 1 ? [e.x, e.z] : [p.safeX, p.safeZ]; Pickups.spawn('key', x, z, {}, { from: { x: e.x, y: e.y + 1.4, z: e.z }, life: 1e9 }); }          // (whoever goes down in the mire: see yields)
     if (e.guard) this.beaten(e);
   },
 
@@ -179,7 +184,7 @@ export const Descent = {
   give(E, x, z, from) {
     const fresh = Profile.hang(E.id); G.run.epics.push(E.id);
     Pickups.spawn('weapon', x, z, { weapon: makeWeapon(E.type, 1, E), prize: true }, { from });
-    UI.toast(E.name, fresh ? `${E.desc}. It hangs on the rack in the Blind from now on` : E.desc, E); Audio.play('epic');
+    UI.toast(E.name, fresh ? `${E.desc}. ${E.type === 'gauntlets' ? 'They hang' : 'It hangs'} on the rack in the Blind from now on` : E.desc, E); Audio.play('epic');
     if (!fresh) { Profile.award(5); G.run.laurels += 5; }
   },
   relic(id, own = false) {
@@ -188,7 +193,7 @@ export const Descent = {
     if (!own) Profile.find(id);
     // one more of it than a moment ago: what nine of them do is not nine times one
     const probe = (n) => { const q = { mods: { ...p.mods } }; r.apply(q, n); return q.mods; }, n = Profile.relic(id), was = probe(n - 1), now = probe(n);
-    for (const k in p.mods) if (now[k] !== was[k]) p.mods[k] = k === 'speed' || k === 'blast' || k === 'ultGain' || k === 'beast' || k === 'armor' || k === 'tire' ? p.mods[k] * (now[k] / was[k]) : p.mods[k] + now[k] - was[k];
+    for (const k in p.mods) if (now[k] !== was[k]) p.mods[k] = k === 'speed' || k === 'blast' || k === 'ultGain' || k === 'beast' || k === 'armor' || k === 'tire' || k === 'breath' || k === 'firm' ? p.mods[k] * (now[k] / was[k]) : p.mods[k] + now[k] - was[k];
     p.recalc(); p.raiseT = 1.3; FX.text(p.x, p.y + 3.2, p.z, r.name.toUpperCase(), 'word gold'); FX.star(p.x, p.y + 1.6, p.z, 2, 'gold', { dur: 0.16, points: 11 }); FX.ring(p.x, p.z, 0.3, 4, 0.6, { y: p.y, color: ACCENT.gold.core });
     UI.toast(r.name, `${r.unit}, in every run from now on${n > 1 ? `. So far ${r.now(n)}` : ''}`); Audio.play('epic'); this.save();
   },
@@ -197,7 +202,7 @@ export const Descent = {
   dressGates(now) {
     Map.shutGates.clear();
     for (const q of B.gates) {
-      const open = q.lever ? has('open', q.id) : q.ring ? true : has('slain', q.by);
+      const open = q.lever || q.hand || q.key ? has('open', q.id) : q.ring ? true : has('slain', q.by);
       q.want = open ? 1 : 0; if (now) q.set(q.want); if (!open) Map.shutGates.add(q);
     }
     for (const l of B.levers) { l.want = has('open', l.id) ? 1 : 0; if (now) l.set(l.want); }
@@ -207,10 +212,10 @@ export const Descent = {
     B.lids.want = has('slain', 'victor') ? 1 : 0; if (now) B.lids.set(B.lids.want); B.fire.place();
   },
   shut(q) { q.want = 0; q.from = 0; Map.shutGates.add(q); Audio.play('gate'); },
-  sink(q) { q.want = 1; if (Math.hypot(q.x - p.x, q.z - p.z) < 40) Audio.play('gate'); },
+  sink(q) { q.want = 1; if (Math.hypot(q.x - p.x, q.z - p.z) < 40) Audio.play(q.iris ? 'iris' : 'gate'); },
   moving(dt) {
     const go = (q, rate) => { if (q.k === q.want) return false; const k = q.k < q.want ? Math.min(q.want, q.k + dt * rate) : Math.max(q.want, q.k - dt * rate); q.set(k); return true; };
-    for (const q of B.gates) { if (go(q, q.want ? 0.7 : 2.4)) { if (Math.random() < dt * 12) FX.dust(q.x + (q.axis === 'x' ? 0 : rand(-1, 1) * q.half), q.z + (q.axis === 'x' ? rand(-1, 1) * q.half : 0), 2, Map.groundAt(q.x, q.z) + 0.1); } if (q.want === 1 && q.k > 0.55) Map.shutGates.delete(q); }
+    for (const q of B.gates) { if (go(q, q.want ? 0.7 : 2.4)) { if (!q.iris && Math.random() < dt * 12) FX.dust(q.x + (q.axis === 'x' ? 0 : rand(-1, 1) * q.half), q.z + (q.axis === 'x' ? rand(-1, 1) * q.half : 0), 2, Map.groundAt(q.x, q.z) + 0.1); } if (q.want === 1 && q.k > 0.55) Map.shutGates.delete(q); }
     // while a guardian is fought, a den falls shut again behind whatever came out of it: it is no place to hide in
     if (S.ring) for (const q of B.gates) if (q.pen && q.want === 1 && q.k >= 1 && (q.stay -= dt) < 0) {
       const about = (o) => Math.hypot(o.x - q.pen[0], o.z - q.pen[1]) < 4.4 || Math.hypot(o.x - q.x, o.z - q.z) < 2.2 + o.r;
@@ -225,12 +230,46 @@ export const Descent = {
   lead(e, to) {
     if (G.time < (e.leadT || 0)) return e.leadW;
     e.leadT = G.time + 0.16 + Math.random() * 0.1;
-    const r = Math.min(0.9, e.r * 0.8);
+    const r = Math.min(0.9, e.r * 0.8), A = !e.tamed && S.stand && Map.floorAt(e.x, e.z);
+    if (A && A.in === 'swamp') { if (Math.hypot(to.x - e.x, to.z - e.z) < 2.6) return (e.leadW = null); if (A !== S.stand) { const w = this.across(e, to, A); if (w !== undefined) return (e.leadW = w); } }
     if (e.tamed || Map.open(e.x, e.z, to.x, to.z, r) || (SHOOTS.has(e.type) && Map.sees(e.x, e.z, to.x, to.z))) return (e.leadW = null);
     const w = Map.wayFrom(e.x, e.z), d = Math.hypot(to.x - e.x, to.z - e.z), least = Map.sees(e.x, e.z, to.x, to.z) ? 6 : 19;
-    return (e.leadW = { ang: w ? w.ang : Math.atan2(to.z - e.z, to.x - e.x), d: Math.max(least, d, w ? w.d : 0) });
+    return (e.leadW = { ang: w ? w.ang : Math.atan2(to.z - e.z, to.x - e.x), d: Math.max(least, d, w ? w.d : 0), cut: !w });
+  },
+  // From cap to cap there is no way to walk, but one to leap (Enemy.dare). null: they are near enough to strike over the gap; undefined: the usual way
+  across(e, to, A) {
+    const far = Math.hypot(to.x - e.x, to.z - e.z); let C = S.stand; if (C.in !== 'swamp') C = SHORES.reduce((a, b) => (Math.hypot(a.R[0] - to.x, a.R[2] - to.z) < Math.hypot(b.R[0] - to.x, b.R[2] - to.z) ? a : b)); if (C === A) return undefined;
+    if (SHOOTS.has(e.type) && far < 15) return null;
+    const F = Map.hop(A, C), [x, z] = F ? Map.foothold(F, e.x, e.z) : [to.x, to.z];
+    if (F && A.R) { const [u, v] = Map.foothold(A, x, z, e.r + 0.55); if (Math.hypot(u - e.x, v - e.z) > 0.6) return { ang: Math.atan2(v - e.z, u - e.x), d: Math.max(far, 6), cut: true, leap: null }; }          // along a shore first, to where it is nearest
+    return { ang: Math.atan2(z - e.z, x - e.x), d: A.sinks ? Math.max(far, 9) : far, cut: true, leap: e.rig || e.def.leaps ? F : null };          // (nobody dawdles on a dark one)
+  },
+  // Is there still room for one more on that floor? Whoever is on their way there counts.
+  roomOn(F, e) {
+    if (Map.floorAt(p.x, p.z) !== F && F.holds === 1 && S.stand === F) return false;
+    let n = Map.floorAt(p.x, p.z) === F ? 1 : 0; for (const q of G.enemies) if (q !== e && q.alive && !q.asleep && ((q.atk && q.atk.over === F) || Map.floorAt(q.x, q.z) === F)) n++; return n < (F.holds || 6);
+  },
+  // somebody has come down on (x, z): a cap gives under them
+  lands(x, z, mass) { const c = Gyre.caps.of(x, z); if (c) Gyre.caps.land(c, mass); },
+  // does whoever stands there stand in it? (the ring round the Cradle, when it has run in over the floor)
+  wades(x, z, y) { return Gyre.moat.wet(x, z, y); },
+  // something small goes under
+  swallows(q) { const Y = Map.mireAt(q.x, q.z); if (Y === null || q.y > Y - 0.1) return false; this.splash('mire', q.x, Y, q.z, 0); return true; },
+  // Whoever goes down in the mire leaves nothing on the ground. What they carried is thrown up again, to where the gladiator last had firm ground
+  // under their feet, and so is the blade that stuck in them.
+  yields(e) {
+    const from = { x: e.x, y: (Map.mireAt(e.x, e.z) ?? e.y) + 0.2, z: e.z }, at = [p.safeX, p.safeZ];
+    for (const s of [...Stuck.list]) if (s.e === e || s.e.proxy === e) { Stuck.take(s); dropLoot(...at, { weapon: s.weapon, from }); }
+    if (e.def.loot && !e.gift && !e.guard) dropLoot(...at, { ...e.def.loot(e), from });
+    if (e.key && !has('taken', KEY)) { const [x, z] = at; Pickups.spawn('key', x, z, {}, { from, life: 1e9 }); }
   },
   splash(what, x, y, z, r) {
+    if (what === 'mire') {
+      const Y = Map.mireAt(x, z) ?? y, A = FUMES[S.hue], k = 0.8 + r * 0.5; Audio.play('mire');
+      FX.burst(x, Y + 0.1, z, { n: Math.round(16 * k), speed: 3.6 * k, up: 7.5, size: 0.17, life: 0.75, grav: 17, floorY: Y, ramp: { from: A.hot, to: A.deep } }); for (let i = 0; i < 3; i++) FX.ring(x, z, 0.25 + i * 0.3, (1.5 + i * 0.8) * k, 0.5 + i * 0.22, { y: Y + 0.05, color: i ? A.mid : A.core });
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + rand(0, 0.6); FX.smoke(x + Math.cos(a) * 0.3, Y + 0.15, z + Math.sin(a) * 0.3, rand(0.28, 0.44) * k, rand(0.5, 0.85), { pal: 'fume_' + S.hue, vx: Math.cos(a) * 1.8, vz: Math.sin(a) * 1.8, vy: rand(1.4, 3.2), rise: -3, grow: 1.7 }); }
+      return;
+    }
     if (what === 'lava') { FX.gout(x, Map.LAVA_Y, z, 1 + r * 0.3); Audio.play('fire'); } else if (what === 'water') { FX.burst(x, Map.POOL_Y, z, { n: 16, speed: 4.5, up: 7, size: 0.13, life: 0.6, grav: 18, ramp: { from: ACCENT.boon.hot, to: ACCENT.boon.deep } }); FX.ring(x, z, 0.3, 2.4, 0.5, { y: Map.POOL_Y + 0.05 }); Audio.play('splash'); }
     else Audio.play('whoosh');
   },
@@ -251,7 +290,12 @@ export const Descent = {
       if (on) put(c.top[0], c.top[1], Map.CAGE_R - 0.1, { text: `Ride down to ${c.name}`, short: 'Go down', fn: () => this.ride(c, false) });
       else put(c.top[0], c.top[1], 2.5, { text: `To ${c.name}: held fast below`, short: 'Shut', fn: () => { Audio.play('deny'); UI.toast('The chain is held fast', `Reach ${c.name}, and loose it from there`); } });
     }
-    for (const g of B.gates) if (g.far && !has('open', g.id) && q.x > g.x) put(g.x, g.z, 2.5, { text: 'It opens from the other side', short: 'Shut', fn: () => { Audio.play('deny'); } });
+    for (const g of B.gates) {
+      if (has('open', g.id)) continue;
+      if (g.far && (q.x - g.x) * g.far > 0) put(g.x, g.z, 2.5, { text: 'It opens from the other side', short: 'Shut', fn: () => { Audio.play('deny'); } });
+      else if (g.hand) put(g.x, g.z, 2.6, { text: 'Open the door', short: 'Open', fn: () => this.unshut(g) });
+      else if (g.key) put(g.x, g.z, 2.6, has('taken', KEY) ? { text: 'Turn the key', short: 'Unlock', fn: () => this.unshut(g) } : { text: `Locked: ${g.key} has the key`, short: 'Shut', fn: () => { Audio.play('deny'); UI.toast('Locked', `${g.key} carries the key, somewhere out on the caps`); } });
+    }
     if (Math.abs(q.y - Map.byId.landing.y) < 0.4) put(0, 0, LIFT_R - 0.3, { text: 'Ride up to the Blind', short: 'Go up', fn: () => this.goUp() });
     if (B.lids.want === 1) put(B.lids.x, B.lids.z, 3.6, { text: `Go through: ${turnName(gy().turn + 1)}`, short: 'Go on', fn: () => this.askOn() });
     return best;
@@ -260,6 +304,10 @@ export const Descent = {
   // ================================================================ what the gladiator does there
   scene(name, o = {}) { S.phase = name; S.scene = { t: 0, ...o }; p.atk = null; p.queued = false; p.rolling = null; p.bagAim = 0; p.speedNow = 0; p.moveX = p.moveZ = 0; p.prompt = null; resetGameplayInput(); },
   play() { if (S.bare) { S.bare = false; p.setHeld(); } S.phase = 'play'; S.scene = null; p.rig.anim.look = 0; p.rig.anim.snap = false; document.body.classList.remove('mending'); resetGameplayInput(); },
+  // a door in the skin of the Blight
+  unshut(g) { this.scene('unshut', { g }); note('open', g.id); this.save(); },
+  // the key to one of them, picked up (Player.autoCollect)
+  keyed() { note('taken', KEY); FX.star(p.x, p.y + 1.6, p.z, 1.6, 'gold', { dur: 0.16, points: 9 }); UI.toast("The Tanner's key", 'It turns in the last door behind the Mound'); Audio.play('epic'); this.save(); },
   pull(l) {
     this.scene('pull', { l }); l.want = 1; note('open', l.id); Audio.play('clang'); rumble(0.3, 0.5, 120);
     for (const q of B.gates) if (q.lever && q.id === l.id) this.sink(q);
@@ -293,7 +341,7 @@ export const Descent = {
     const [x, z] = beside(f); this.scene('rest', { f, x, z, menu: false, laid: false }); document.body.classList.add('mending'); UI.hideBanner(); this.lower();
   },
   // the weapon is laid aside, for as long as they sit
-  lower() { p.recover(); p.rig.setHeld(null); p.rig.anim.armed = false; p.rig.anim.shield = false; p.rig.anim.twoHand = false; p.rig.paint = null; S.bare = true; },
+  lower() { p.recover(); p.rig.setHeld(null); if (p.weapon && p.weapon.def.pair) p.glove(); p.rig.anim.armed = false; p.rig.anim.shield = false; p.rig.anim.twoHand = false; p.rig.paint = null; S.bare = true; },
   // A camp gives back the weapon they came with last, if it broke, or was thrown away empty: nobody is left with bare fists down there
   rearm() {
     p.recover(); const a = G.run.arm; if (p.weapon || !a) return; const w = p.weapon = makeWeapon(a.type, 1, a.epic); p.tune(w); if (!S.bare) p.setHeld();
@@ -326,6 +374,7 @@ export const Descent = {
       case 'away': A.action = 'bow'; if (Q.t > 0.75) { this.toBlind('lift'); return; } break;
       case 'on': A.action = 'idle'; if (Q.t > 0.9) { this.nextTurn(); return; } break;
       case 'pull': to(Q.l.x + Math.sin(Q.l.yaw ?? 0) * 0.95, Q.l.z + Math.cos(Q.l.yaw ?? 0) * 0.95, Q.l.x, Q.l.z); A.action = 'throw'; A.u = clamp01(Q.t / 0.7); if (Q.t > 0.8) this.play(); break;
+      case 'unshut': { const g = Q.g; to(g.x, g.z + 1.5, g.x, g.z); A.action = 'throw'; A.u = clamp01(Q.t / 0.7); if (Q.t > 0.45 && !Q.did) { Q.did = true; Audio.play(g.key ? 'clang' : 'squelch'); this.sink(g); rumble(0.2, 0.4, 120); } if (Q.t > 0.85) this.play(); break; }
       case 'loose': {
         const c = Q.c; to(c.at[0], c.at[1], c.at[0] + 1, c.at[1] + 1); A.action = 'throw'; A.u = clamp01(Q.t / 0.8);
         if (Q.t > 0.55 && !Q.did) {
@@ -411,6 +460,8 @@ export const Descent = {
       G.round.t += dt; G.run.stats.time += dt;
       if (S.say && (S.say.t -= dt) < 0) { const f = S.say.fn; S.say = null; f(); }
       if (S.gift && S.phase === 'play' && p.alive && (S.gift.t -= dt) < 0) { const q = S.gift; S.gift = null; this.relic(q.id, q.own); }
+      if (p.grounded && !p.mount) { const F = Map.floorAt(p.x, p.z); if (F && !F.sinks) S.stand = F; if (F && F.cap && !S.told) { S.told = true; if (!has('slain', 'young')) UI.toast('The caps are slick', 'Whoever is struck on one slides. The dark ones sink'); } }          // the floor they stand on, or stood on last
+      Gyre.caps.update(dt, [p.mount || p, ...G.enemies]);
       if (S.phase === 'dead') this.dying(dt); else if (S.phase === 'play') p.update(dt); else { this.acting(dt); if (!S) return; }
       this.moving(dt); this.where(false); this.people(dt); this.trapping(dt);
       updateEnemies(dt); separate();
@@ -458,7 +509,7 @@ export const Descent = {
       const q = T.q, d = Math.hypot(at.x - q.x, at.z - q.z); if (q.kind === 'pen') continue;
       if (!T.h) {
         if (d > 27) continue; const quick = 1 + 0.08 * Math.min(6, gy().turn);
-        T.h = q.kind === 'bars' ? [flameBars(q.x, q.z, q.len, q.speed * quick, 2, { ang: 0.8 })] : q.kind === 'saw' ? [saw(q.x, q.z, q.to[0], q.to[1], q.speed * quick)] : q.kind === 'mouth' ? [mouth(q.x, q.z, q.r, { quick, first: 0.6 + ((q.x * 0.37 + q.z * 0.61) % 1) * 2.4, turn: q.x })] : q.at.map(([x, z]) => spikes(x, z, 1.5)); T.t = 0;
+        T.h = q.kind === 'bars' ? [flameBars(q.x, q.z, q.len, q.speed * quick, 2, { ang: 0.8 })] : q.kind === 'saw' ? [saw(q.x, q.z, q.to[0], q.to[1], q.speed * quick)] : q.kind === 'drip' ? [drips(q.at, q.beat, quick)] : q.kind === 'mouth' ? [mouth(q.x, q.z, q.r, { quick, hue: Map.floorAt(q.x, q.z)?.area === Map.BLIGHT ? S.hue : undefined, first: 0.6 + ((q.x * 0.37 + q.z * 0.61) % 1) * 2.4, turn: q.x })] : q.at.map(([x, z]) => spikes(x, z, 1.5)); T.t = 0;
       } else if (d > 36) { for (const h of T.h) h.dead = true; T.h = null; }
       else if (q.kind === 'spikes' && (T.t -= dt) < 0) { T.t = q.beat / q.at.length; T.h[T.i++ % T.h.length].trigger(0.7, 0.55); }
     }
@@ -477,6 +528,7 @@ export const Descent = {
     else if (Q && S.phase === 'open') { zoom = 1.25; out = 0.4; }
     else if (guard && guard.alive) {              // both of them, as far as that goes
       const dx = guard.x - f.x, dz = guard.z - f.z, l = Math.hypot(dx, dz) || 1, k = Math.min(0.34, 5 / l); x += dx * k; z += dz * k; out = 0.6; zoom = clamp(0.92 - l * 0.016, 0.56, guard.rig ? 0.84 : 0.72);
+      const D = S.guards[S.ring].D; if (D.wide) { x = f.x + (D.room[0] - f.x) * 0.46; z = f.z + (D.room[1] - f.z) * 0.46; zoom = 0.7; }          // there are many of them, and they come from every side
     } else if (p.wrath) zoom *= 1.06;
     x += UP.x * out; z += UP.z * out;
     const d = Math.max(realDt, 1e-4), rate = cut ? 1e6 : S.phase === 'down' ? 30 : 6.5;

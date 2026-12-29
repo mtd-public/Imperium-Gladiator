@@ -138,7 +138,7 @@ export const Rest = {
   sheathe() {
     const w = p.weapon; p.rig.setHeld(null); p.rig.anim.armed = false; p.rig.anim.ease = true; p.rig.anim.shield = false; p.rig.anim.twoHand = false; p.rig.paint = null;
     if (S.slung) S.slung.parent.remove(S.slung); S.slung = null;
-    if (!w) return;
+    if (!w) return; if (w.def.pair) { p.glove(); return; }          // gloves are not taken off for company
     const m = weaponModel(modelOf(w)), long = m.userData.carry === 'pole', big = m.userData.carry === 'heavy', q = 0.62;
     const up = long || big; m.rotation.set(up ? -Math.PI / 2 : Math.PI / 2, up ? q : -q, 0.3); const s =          // a pole or an axe with its head up; a blade or a gun point down, the grip at the shoulder
       long ? 0.86 : big ? 0.95 : 1.05; m.scale.setScalar(s); const lo = long ? 0.62 : big ? 0.42 : 0.3;
@@ -308,7 +308,7 @@ export const Rest = {
     if (K.t > 0.9 && !K.done) {
       K.done = true; Audio.play('well'); p.heal(p.maxHp); p.stamina = p.maxStamina; if (w) { if (w.maxDur) w.dur = w.maxDur; if (w.maxAmmo) w.ammo = w.maxAmmo; }
       for (let i = 0; i < 22; i++) { const q = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 2.9; FX.spawn(Math.cos(q) * r, 0.7, Math.sin(q) * r, 0, 1.2 + Math.random() * 2, 0, 0.9 + Math.random() * 0.8, 0.07, 0.4, 0, 0.4, 0x8effe0, 0x18a088); }
-      FX.ring(0, 0, 0.4, 3.2, 0.9, { y: 0.64 }); UI.toast('Rested', w ? `Your wounds have closed, and ${w.epic ? w.name : 'the ' + w.name} is as good as new` : 'Your wounds have closed');
+      FX.ring(0, 0, 0.4, 3.2, 0.9, { y: 0.64 }); UI.toast('Rested', w ? `Your wounds have closed, and ${w.epic ? w.name : 'the ' + w.name} ${w.def.pair ? 'are' : 'is'} as good as new` : 'Your wounds have closed');
     }
     if (up && K.t > 1.1) { S.kneel = null; document.body.classList.remove('mending'); }
   },

@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = '90fe75ca99cd';
+const STAMP = '3525eb1a551b';
 const FILES = [
   './css/fonts.css',
   './css/retro.css',
@@ -15,6 +15,7 @@ const FILES = [
   './icons/icon.svg',
   './icons/maskable-512.png',
   './index.html',
+  './js/actors/blister.js',
   './js/actors/boots.js',
   './js/actors/drone.js',
   './js/actors/exo.js',
@@ -25,6 +26,7 @@ const FILES = [
   './js/actors/tiger.js',
   './js/actors/victors.js',
   './js/actors/widow.js',
+  './js/actors/youngworm.js',
   './js/boot.js',
   './js/config.js',
   './js/core/audio.js',
@@ -47,6 +49,7 @@ const FILES = [
   './js/core/util.js',
   './js/game/aim.js',
   './js/game/beasts.js',
+  './js/game/blight.js',
   './js/game/bosses.js',
   './js/game/combat.js',
   './js/game/descent.js',
@@ -65,6 +68,7 @@ const FILES = [
   './js/game/lash.js',
   './js/game/master.js',
   './js/game/player.js',
+  './js/game/poison.js',
   './js/game/progress.js',
   './js/game/ram.js',
   './js/game/rest.js',
@@ -75,6 +79,7 @@ const FILES = [
   './js/game/upgrades.js',
   './js/game/victor.js',
   './js/game/warm.js',
+  './js/game/young.js',
   './js/items/models.js',
   './js/items/weapons.js',
   './js/main.js',
@@ -86,6 +91,7 @@ const FILES = [
   './js/ui/wordmark.js',
   './js/world/arena.js',
   './js/world/blind.js',
+  './js/world/caps.js',
   './js/world/crowd.js',
   './js/world/floortex.js',
   './js/world/fumes.js',

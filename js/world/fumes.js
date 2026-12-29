@@ -211,7 +211,8 @@ export const Fumes = {
   show(n, balls = 0) { this.n = n; for (const m of this.smoke) m.visible = n > 0 && gfx.low; for (const m of this.drawn) m.visible = n > 0 && !gfx.low; for (const m of this.balls) m.visible = balls > 0; },
 
   // The cloud (not a flood: see terrain.js) that a body stands in with its feet at that height, if it is thick enough to choke on.
-  thickAt(x, y, z) { for (const c of this.list) if (!c.even && c.k > 0.5 && y > c.y - 1 && y < c.y + c.high * 0.55 * c.k && Math.hypot(x - c.x, z - c.z) < c.r * 0.82) return c; return null; },
+  // mine: the gladiator's own (game/poison.js) does them no harm.
+  thickAt(x, y, z) { for (const c of this.list) if (!c.even && !c.mine && c.k > 0.5 && y > c.y - 1 && y < c.y + c.high * 0.55 * c.k && Math.hypot(x - c.x, z - c.z) < c.r * 0.82) return c; return null; },
 
   update(dt) {
     const L = this.list; for (let i = L.length - 1; i >= 0; i--) if (L[i].dead) L.splice(i, 1);

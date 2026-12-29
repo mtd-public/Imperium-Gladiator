@@ -13,6 +13,7 @@ import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
 import { hitEnemiesInCircle, nearestEnemy, beyond } from './combat.js';
 import { FirePools } from './items.js';
+import { sicken, cloud } from './poison.js';
 
 const later = [], bolts = [];
 const after = (t, fn) => later.push({ t, fn });
@@ -97,10 +98,16 @@ export const Epic = {
     if (mod === 'quake') { if (b.down) fault({ x0: b.x, z0: b.z }, b.ang, b.dmg * 0.42); return; }
     if (mod === 'furnace') { if (b.down) { FirePools.add(b.x, b.z, 2.1, 3, 'player', 'fire', 9); FX.firewash(b.x, Terrain.heightAt(b.x, b.z), b.z, 2.1); Audio.play('fire'); } else for (const e of hits) ignite(e, 7, 1.6); return; }
     if (mod === 'echo') { if (b.again) after(0.17, () => b.again(0.5)); return; }
+    if (mod === 'venom') {                                     // out of the vials on the back of the hands: the last blow of a chain breaks one open, and so does a blow from above
+      for (const e of hits) sicken(e, b.big ? 9 : 6, 4);
+      if (b.down) { const t = hits[0], x = t ? t.x : b.x + Math.cos(b.ang) * 0.9, z = t ? t.z : b.z + Math.sin(b.ang) * 0.9; cloud(x, z, { mine: true, r: 2.1, dur: 2.6, dps: 9, y: Terrain.heightAt(x, z) > -3 ? undefined : p.y }); }
+      return;
+    }
     if (!hits.length) return;
     if (mod === 'thunder') { if (b.big) Epic.thunder(hits[0].x, hits[0].z, hits[0], b.dmg * 0.7); return; }      // its thrust, and its fall from above
     if (mod === 'hurl') { for (const e of hits) { const q = body(e); if (!q.alive || q.boss || e !== q) continue; const k = Math.min(b.big ? 27 : 17, (b.big ? 46 : 30) / Math.max(1, q.mass * 0.55)), a = b.down && !b.stab ? Math.atan2(q.z - p.z, q.x - p.x) : b.ang; q.kx = Math.cos(a) * k; q.kz = Math.sin(a) * k; q.flung = { dmg: b.dmg * (b.big ? 0.6 : 0.45), but: null }; FX.gust(q.x, mid(q), q.z, Math.cos(a), 0, Math.sin(a), 1.1, 'vita', { dur: 0.24 }); } return; }
     if (mod === 'ember') for (const e of hits) ignite(e, b.big ? 12 : 8, 3);
+    else if (mod === 'fester') for (const e of hits) sicken(e, b.big ? 6 : 3, 4.5, { adds: true, most: 18, leaps: true });          // each cut goes deeper into the last
     else if (mod === 'storm') { if (b.big || !(p.stormT > 0)) { p.stormT = 0.3; leap(hits[0], b.dmg * (b.big ? 0.6 : 0.5), b.big ? 4 : 2); } }
     else if (mod === 'leech' && p.hp < p.maxHp) {
       const n = Math.min(b.big ? 5 : 2, 1 + b.dmg * 0.05);
@@ -120,7 +127,8 @@ export const Epic = {
   shot(q, e) {
     const mod = q.epic.mod;
     if (mod === 'thunder') Epic.thunder(e ? e.x : q.x, e ? e.z : q.z, e, q.dmg * 0.55);
-    else if (mod === 'leech' || mod === 'storm') { if (e) Epic.struck(G.player, q.epic, [e], { dmg: q.dmg, big: true }); }
+    else if (mod === 'leech' || mod === 'storm' || mod === 'fester') { if (e) Epic.struck(G.player, q.epic, [e], { dmg: q.dmg, big: true }); }
+    else if (mod === 'breath') { if (Terrain.heightAt(q.x, q.z) > -3) cloud(q.x, q.z, { mine: true, r: 2.3, dur: 4.2, dps: 11 }); if (e) sicken(e, 11, 3); }
     else if (mod === 'burst') burstAt(q.x, q.y, q.z, 2.4, q.dmg * 0.6, e);
     else if (mod === 'stasis' && e) numb(e);
     else if (mod === 'split' && e && !q.shard) return [-0.6, 0.6];          // items.js looses the two halves

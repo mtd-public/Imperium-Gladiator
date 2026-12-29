@@ -21,7 +21,7 @@ export const Keep = {
           seed: r.seed | 0, plus: num(r.plus, 999), credits: num(r.credits), earned: num(r.earned), rests: num(r.rests), hp: num(r.hp), ult: num(r.ult, 100), laurels: num(r.laurels), oath: !!r.oath, exo: num(r.exo), boots: num(r.boots, 99), at: r.at === 'gyre' ? 'gyre' : 'blind',
           levels: Object.fromEntries(TRACKS.map((t) => [t.id, num(r.levels && r.levels[t.id], t.max)])), boons: (Array.isArray(r.boons) ? r.boons : []).filter((id) => BOONS.some((b) => b.id === id)).slice(0, 2000),
           epics: (Array.isArray(r.epics) ? r.epics : []).filter(epicOf), stats: Object.fromEntries(['kills', 'executions', 'dealt', 'taken', 'time', 'mounts', 'deflects'].map((k) => [k, num(r.stats && r.stats[k])])),
-          weapon: w && { type: w.type, epic: epicOf(w.epic) ? w.epic : null, dur: num(w.dur), ammo: num(w.ammo) }, bag: r.bag && GRENADES[r.bag.type] && num(r.bag.count, 99) ? { type: r.bag.type, count: num(r.bag.count, 99) } : null,
+          weapon: w && (!WEAPONS[w.type].pair || epicOf(w.epic)) && { type: w.type, epic: epicOf(w.epic) && epicOf(w.epic).type === w.type ? w.epic : null, dur: num(w.dur), ammo: num(w.ammo) }, bag: r.bag && GRENADES[r.bag.type] && num(r.bag.count, 99) ? { type: r.bag.type, count: num(r.bag.count, 99) } : null,
           arm: r.arm && WEAPONS[r.arm.type] && r.arm.type !== 'fists' ? { type: r.arm.type, epic: epicOf(r.arm.epic) && epicOf(r.arm.epic).type === r.arm.type ? r.arm.epic : null } : null,
           lost: r.lost && Number.isFinite(r.lost.x) && Number.isFinite(r.lost.z) && num(r.lost.n) ? { x: r.lost.x, z: r.lost.z, n: num(r.lost.n) } : null,
         };

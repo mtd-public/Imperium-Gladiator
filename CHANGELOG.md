@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.13.0 "The Blight", 29 December 2026
+
+**The Gyre: a new region, the Blight**
+- A stair goes down from the Cooling Floor of the Foundry to the stills in which the Imperium brews its poison, and to the swamp they drain into.
+  It is green, purple or red, as the poison is everywhere. A camp, six caskets and a chain lift to the Wheelhouse belong to it.
+- The way across the swamp is over **caps**: some just wide enough for one, some with room for two, for three or for four. They are slick. A hard blow sends whoever
+  takes it sliding, you or them, and whoever goes over the edge is in the poison. No foe comes out of it again. You do, the worse for it.
+  The pale caps are firm; the dark ones sink under you.
+- Three rooms lie behind the north wall, each behind a door of its own: the **Dispensary**, full of vials; the **Drip**, full of traps, with a relic at its end;
+  and the **Tannery**, which is locked. The Tanner has the key, and stands with it on the Mound in the middle of the swamp.
+- **Censer Bearers** sling burning resin that leaves a cloud where it lands, and sweep whoever comes near off their feet. **Blisters** come close, swell and burst: strike
+  them first, best while they are among their own.
+- The guardian is a pack: the **Devourer's Young**. Small sand worms with one life and one health bar between them, in a great round room with a ring of poison about the floor.
+  They circle in it, leap out at you or clean across, and lie there a moment, soft as they are, before they crawl back and burrow in. Each can be killed by itself, which costs the whole pack
+  dear, but as long as something stirs in the pods on the wall another hatches. The eldest has a comb. Twice the ring rises and floods the floor, as far as the circle of teeth.
+- Beating them opens a second way down, into the Warren.
+
+**Weapons and relics**
+- **Poison Gauntlets**, epic, worn on both hands. They strike with all the moves of the fists, only harder. Every blow poisons, the last of a chain lets out a cloud that harms only your
+  foes, and no poison gas harms whoever wears them. They lie in the Tannery.
+- **Milk Tooth**, an epic dagger: each cut goes deeper into the last, and what it leaves spreads from the dead. **Last Breath**, an epic bolt gun: where its bolts strike hangs a cloud that harms
+  only your foes.
+- Two relics: the **Glass Lung**, with which poison, fire and lava harm you less, and the **Caul**, with which blows throw you back less far and stamina returns sooner.
+
+**In every picture**
+- Much less is drawn for each picture in the Gyre, as nothing out of sight is drawn any more. It looks the same, and is easier on phones and tablets.
+
+**Smaller things**
+- In the Pens, a shark's rush ends at the edge of its sand.
+
 ## 1.12.0 "The Beast Master", 29 December 2026
 
 **The Gyre: a new region, the Pens**

@@ -194,7 +194,7 @@ export const Terrain = {
     f.target = target;
   },
   dangerAt(x, z, y) {
-    const f = this.flood, fume = Fumes.thickAt(x, y, z); if (fume) return 'gas';
+    const f = this.flood, fume = Fumes.thickAt(x, y, z) || (this.deep && this.deep.wades(x, z, y)); if (fume) return 'gas';
     if (f.type === 'none' || f.level < 0.55) return null;
     if (f.type === 'gas') return y < GAS_TOP * f.level - 0.25 ? 'gas' : null;
     if (f.type === 'lava') return y < 0.3 && this.heightAt(x, z) < 0.3 ? 'lava' : null;

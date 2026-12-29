@@ -292,7 +292,7 @@ TYPES.tiger = {
     stalk(e, dt, { range: ready ? 2.6 : 6.5, speedMul: ready ? 0.95 : 0.6, turn: 7, weave: 0.25 });
     if (e.cd > 0 || !e.canAttack()) return;
     if (P.d < 3.4 && facingPlayer(e, P, 0.7)) tigerSwipe(e);
-    else if (P.d > 4 && P.d < 12.5 && facingPlayer(e, P, 0.35)) tigerPounce(e, P);
+    else if (P.d > 4 && P.d < 12.5 && !P.cut && facingPlayer(e, P, 0.35)) tigerPounce(e, P);
   },
   onHurt(e) { if (e.stunT > 0 && e.leap) { e.leap = null; if (e.atk) e.endAttack(1.2); } },
   onDaze(e) { e.leap = null; },
@@ -458,6 +458,7 @@ function inSand(e, x, z) {
   for (let k = 0; k < 3; k++) { const over = beyond(x, z, r); if (over <= 0) break; x += edge.x * over; z += edge.z * over; }
   return [x, z];
 }
+const ashore = (e) => { if (!e.within) return false; const [x, z] = inSand(e, e.x, e.z); return Math.hypot(x - e.x, z - e.z) > 0.9; };          // a rush that ends with its nose on the steps
 const onSand = (e, q) => !e.within || Terrain.deep.standsOn(e.within, q);
 function wake(e, dt, n) {
   e.wakeT -= dt;
@@ -521,7 +522,7 @@ function sharkRush(e) {
       const r = en.rush;
       if (!r) return;
       r.t += dt;
-      const blocked = en.advance(19, dt);
+      const blocked = en.advance(19, dt) || ashore(en);
       wake(en, dt, 4);
       const c = Math.cos(en.facing), s = Math.sin(en.facing);
       // the fin can be jumped

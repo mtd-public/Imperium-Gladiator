@@ -114,6 +114,13 @@ const SOUNDS = {
   hiss: () => noise(0.4, 0.26, { f0: 5200, f1: 2800, q: 1.4 }),
   skitter: () => { for (let i = 0; i < 4; i++) noise(0.025, 0.12, { f0: 3000 + i * 300, q: 5, delay: i * 0.035 }); },
   splash: () => noise(0.36, 0.34, { f0: 950, f1: 280, q: 0.6 }),
+  mire: () => { noise(0.5, 0.5, { f0: 520, f1: 130, q: 0.8 }); tone('sine', 150, 46, 0.34, 0.4); for (let i = 0; i < 4; i++) tone('sine', 190 + i * 60, 330 + i * 70, 0.09, 0.14, { delay: 0.3 + i * 0.11 }); },
+  puff: () => { noise(0.42, 0.34, { f0: 900, f1: 210, q: 0.7, attack: 0.02 }); tone('sine', 96, 52, 0.22, 0.24); for (let i = 0; i < 3; i++) noise(0.05, 0.14, { f0: 700 + i * 260, q: 3, delay: 0.12 + i * 0.07 }); },      // a cloud of poison bursts out
+  whelp: (k = 1) => { tone('sawtooth', 480 * k, 900 * k, 0.12, 0.15, { attack: 0.02 }); tone('sawtooth', 900 * k, 330 * k, 0.26, 0.2, { delay: 0.11 }); tone('square', 452 * k, 168 * k, 0.3, 0.09, { delay: 0.12 }); noise(0.34, 0.2, { f0: 2400 * k, f1: 700 * k, q: 2.4, delay: 0.05 }); },      // a young worm, before it strikes
+  brood: () => { [0.62, 1, 1.18, 0.88, 1.34].forEach((k, i) => { const d = 0.05 + i * 0.13; tone('sawtooth', 420 * k, 820 * k, 0.3, 0.12, { delay: d, attack: 0.05 }); tone('sawtooth', 820 * k, 270 * k, 0.6, 0.15, { delay: d + 0.28 }); }); tone('sawtooth', 74, 42, 1.3, 0.4); noise(1.2, 0.3, { f0: 1500, f1: 380, q: 1.6 }); },      // all of them together
+  tide: () => { noise(2.6, 0.5, { f0: 120, f1: 520, type: 'lowpass', attack: 0.5 }); tone('sine', 52, 78, 2.4, 0.36, { attack: 0.4 }); for (let i = 0; i < 12; i++) tone('sine', 150 + (i * 53) % 190, 330 + (i * 71) % 240, 0.1, 0.13, { delay: 0.3 + i * 0.17 }); },      // the ring rises
+  squelch: () => { noise(0.2, 0.4, { f0: 420, f1: 1100, q: 1.6 }); tone('sine', 120, 240, 0.16, 0.24, { delay: 0.04 }); },
+  iris: () => { noise(0.5, 0.3, { f0: 300, f1: 1300, q: 1.2, attack: 0.05 }); for (let i = 0; i < 6; i++) noise(0.03, 0.2, { f0: 1500 + i * 240, q: 4, delay: i * 0.055 }); tone('sawtooth', 70, 118, 0.45, 0.14); },
   death: () => { tone('sawtooth', 210, 46, 0.5, 0.32); noise(0.3, 0.3, { f0: 560, type: 'lowpass' }); },
   ui: () => tone('triangle', 620, 620, 0.045, 0.14),
   uiOk: () => { tone('triangle', 520, 520, 0.06, 0.18); tone('triangle', 780, 780, 0.11, 0.18, { delay: 0.055 }); },

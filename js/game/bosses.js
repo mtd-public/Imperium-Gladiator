@@ -188,7 +188,7 @@ function trailAt(e, D, out) {
 const _p0 = new THREE.Vector3(), _p1 = new THREE.Vector3(), _dir = new THREE.Vector3(), _rt = new THREE.Vector3(), _up = new THREE.Vector3();
 const _lie = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _YW = new THREE.Vector3(0, 1, 0);
 // orient a mesh so +Z runs along dir, keeping `up` continuous (no flips when it points straight up)
-function orient(mesh, dir, up) {
+export function orient(mesh, dir, up) {
   up.addScaledVector(dir, -up.dot(dir));
   if (up.lengthSq() < 1e-4) up.set(1, 0, 0).addScaledVector(dir, -dir.x);
   up.normalize();

@@ -3,7 +3,7 @@
 // primitives with per-vertex grey values.
 
 import * as THREE from '../../vendor/three.module.min.js';
-import { CAM, PIGMENTS } from '../config.js';
+import { CAM, PIGMENTS, FUMES } from '../config.js';
 import { DYES, LOW_DYES, LOW_BOLD, MOODS, INK, TONES, OWN } from '../palette.js';
 import { clamp, clamp01, damp, smooth } from './util.js';
 import { Pixels } from './pixels.js';
@@ -68,7 +68,7 @@ const RAMP_W = 64, DYE_NAMES = Object.keys(DYES), DYE_N = DYE_NAMES.length, DYE_
 gfx.colour = Pixels.colour;                                      // 1 in colour, 0 in black and white
 gfx.dyes = { value: null };
 export function dyeId(name) { const i = typeof name === 'number' ? name : DYE_ID.get(name); if (i === undefined) throw new Error('no such dye: ' + name); return i; }
-const WINE = dyeId('wine'), BANE = dyeId('bane');
+const WINE = dyeId('wine'), BANE = dyeId('bane'), FUME = dyeId('fume');
 
 const toLab = (hex) => {                                         // OKLab: even steps for the eye, so that a mixture is never muddy
   const c = tint(hex), l = Math.cbrt(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b), m = Math.cbrt(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b), s = Math.cbrt(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
@@ -92,7 +92,7 @@ function moodRamps(name) {
   const RAMPS_ = gfx.low ? lowRamps() : RAMPS;
   const M = MOODS[name], shade = toLab(M.shade), light = toLab(M.light);
   R = new Float32Array(RAMP_W * DYE_N * 4);
-  for (let d = 0; d < DYE_N; d++) for (let i = 0, own = OWN.includes(DYE_NAMES[d]) ? 0.4 : d === WINE || d === BANE ? 0 : 1; i < RAMP_W; i++) {
+  for (let d = 0; d < DYE_N; d++) for (let i = 0, own = OWN.includes(DYE_NAMES[d]) ? 0.4 : d === WINE || d === BANE || d === FUME ? 0 : 1; i < RAMP_W; i++) {
     const y = i / (RAMP_W - 1), c = rampAt(RAMPS_[d], y);
     const t = mix3(shade, light, smooth(clamp01((y - 0.12) / 0.6)));
     const k = Math.min(1, own * M.k * (0.55 + 0.9 * Math.abs(y - 0.42)));      // a mood shows most at both ends; the middle keeps the colour of the thing itself
@@ -128,6 +128,17 @@ function stepMood(dt) {
   if (gfx.colour.value && gfx.scene) gfx.scene.background = mood.sky;
   for (const fn of gfx.onMood) fn();
 }
+// The poison of the Blight is green, violet or red, and what is full of it wears the dye `fume`: this mixes it anew. No mood leans it,
+// and it is the one dye that is seen in black and white, too.
+let fume = 'green';
+export function setFume(hue) {
+  if (hue === fume || !FUMES[hue]) return; fume = hue; const A = FUMES[hue], dark = new THREE.Color(A.deep).multiplyScalar(0.25).getHex();
+  RAMPS[FUME] = rampOf({ 0: dark, 24: A.deep, 52: A.mid, 78: A.core, 100: A.hot }); if (_low) _low[FUME] = RAMPS[FUME];
+  const row = new Float32Array(RAMP_W * 4); for (let i = 0; i < RAMP_W; i++) { const c = rampAt(RAMPS[FUME], i / (RAMP_W - 1)); fromLab(c[0], c[1], c[2], row, i * 4); row[i * 4 + 3] = 255; }
+  for (const R of new Set([..._moods.values(), mood.now, mood.from, mood.to])) if (R) R.set(row, FUME * RAMP_W * 4);
+  if (gfx.dyes.value && gfx.dyes.value.image.data.length === _size()) { gfx.dyes.value.image.data.set(row, FUME * RAMP_W * 4); gfx.dyes.value.needsUpdate = true; }
+}
+const _size = () => RAMP_W * DYE_N * 4;
 // The colour of a dye (its name or id) at a grey 0..1, as it is now: linear, or null in black and white.
 export function dyeAt(name, y, out = new THREE.Color()) {
   if (!gfx.colour.value || !mood.now) return null;
@@ -146,7 +157,7 @@ export function dyed(shader, dye) {
 uniform sampler2D uDyes; uniform float uColour; uniform vec2 uGrid; uniform vec4 uSteps, uTurn; ${own ? 'varying float vDye; uniform float uKeep;' : 'uniform float uDye;'}
 float bayer4(vec2 p) { vec2 a = floor(mod(p, 4.0)), b = floor(a * 0.5); a = mod(a, 2.0); return (4.0 * (2.0 * a.x + 3.0 * a.y - 4.0 * a.x * a.y) + (2.0 * b.x + 3.0 * b.y - 4.0 * b.x * b.y) + 0.5) / 16.0; }`)
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-  if (uColour > 0.5${own ? ' && vColor.r + vColor.g + vColor.b >= 0.0' : ''}) {
+  if (${own ? `(uColour > 0.5 || abs(vDye - ${FUME}.0) < 0.5) && vColor.r + vColor.g + vColor.b >= 0.0` : `uColour > 0.5 || abs(uDye - ${FUME}.0) < 0.5`}) {
     float y = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)); vec3 thrown = gl_FragColor.rgb - y;          // thrown: what a fire or a shot has thrown on it
     y = clamp(y, 0.0, 1.0);
     vec2 st = ${own ? 'vMark.x > 0.5 ? uSteps.xy : uSteps.zw' : 'uSteps.zw'};                                    // in the pixel picture: so many tones, and a dither between them
@@ -897,7 +908,7 @@ export class Geo {
       g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     }
-    g.computeBoundingSphere();
+    g.computeBoundingSphere(); g.userData.bare = n;             // without the ink
     return Twins.add(g, n + hn, T.n);
   }
 
@@ -960,7 +971,7 @@ export function archFrameShape(w, h, t, k = 1) {
 
 // ---------- init / resize / camera ----------
 export function initGfx(canvas, quality = 'high', picture = 'smooth') {
-  gfx.quality = quality; useGfx(gfx, { ramp: RAMP_W, dyes: DYE_N, fires: FIRES, reach: gfx.reach, wine: WINE, bane: BANE, texels: { value: texels() }, layers: { value: dyeTiles() } }); setStyle(picture);
+  gfx.quality = quality; useGfx(gfx, { ramp: RAMP_W, dyes: DYE_N, fires: FIRES, reach: gfx.reach, wine: WINE, bane: BANE, fume: FUME, texels: { value: texels() }, layers: { value: dyeTiles() } }); setStyle(picture);
   // The canvas itself smooths nothing: both pictures are finished elsewhere and only laid on it (pixels.js).
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;

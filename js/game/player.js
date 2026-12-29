@@ -25,10 +25,10 @@ import { victimNear, beginExecution, tickExecution } from './execute.js';
 import { Profile, CLAIM_LAURELS } from './progress.js';
 import { HANDS, paintOf, swing, mark, kickUp } from './strikes.js';
 import { Scars, PRINT, TROUGH } from '../world/scars.js';
-import { sunk, firm } from '../world/gyremap.js';
+import { sunk, firm, under, slick } from '../world/gyremap.js';
 
 // what burns: being hurt by one of these flashes the screen warm instead of white
-const BURNS = new Set(['lava', 'fire', 'blast', 'bombard']);
+const BURNS = new Set(['lava', 'fire', 'blast', 'bombard']), SEARS = new Set(['gas', 'fire', 'lava']), _v = new THREE.Vector3();          // SEARS: what the Glass Lung keeps out
 
 export const BASE_MODS = {
   // armory tracks
@@ -38,6 +38,8 @@ export const BASE_MODS = {
   ultGain: 1, fist: 1, secondWind: 0, beast: 1, tire: 1, whip: 0, ultTime: 0, thorns: 0, reach: 1, high: 1, low: 1, lowCost: 1, fin: 1,
   // the store
   oath: 0,
+  // relics
+  breath: 1, firm: 1,
 };
 const ULT_TIME = 9;
 // A gun with an empty clip is a thing to throw.
@@ -126,6 +128,14 @@ export class Player {
     this.setHeld(); this.dressExo(); this.rig.setBoots(this.boots); this.ownLight(); this.sync(0);
   }
 
+  // an epic weapon sheds a little of its light. down: by how much the hand is lower than usual
+  gleam(dt, down = 0) {
+    const E = this.weapon.epic; if (!this.weapon.def.pair) { const h = this.handPos(); shimmer(E, h.x, h.y - down, h.z, dt); return; }
+    for (const h of [this.rig.hand, this.rig.handL]) { h.getWorldPosition(_v); shimmer(E, _v.x, _v.y - 0.1, _v.z, dt * 0.7); }
+  }
+  // no poison harms whoever wears the Poison Gauntlets
+  get immune() { const E = this.weapon && this.weapon.epic; return !!E && E.mod === 'venom'; }
+
   // begin with this weapon in hand ('fists' for none)
   arm(type, epic = null) {
     this.weapon = type && type !== 'fists' ? makeWeapon(type, 1, epic) : null;
@@ -133,17 +143,20 @@ export class Player {
     this.setHeld();
   }
 
-  get hand() { return this.weapon ? Object.keys(WEAPONS).find((k) => WEAPONS[k] === this.weapon.def) : 'fists'; }
+  get hand() { const w = this.weapon; return !w || w.def.fist ? 'fists' : Object.keys(WEAPONS).find((k) => WEAPONS[k] === w.def); }
   // what the blow under way was begun with: the weapon can change, or break, before it lands
   get striking() { const h = (this.atk && this.atk.hand) || this.hand; return HANDS[h] ? h : 'fists'; }
   setHeld() {
-    const w = this.weapon;
-    this.rig.setHeld(w && w.def.model ? weaponModel(modelOf(w)) : null, 1.12);
+    const w = this.weapon, pair = !!(w && w.def.pair);
+    if (pair) this.glove(); else this.rig.setHeld(w && w.def.model ? weaponModel(modelOf(w)) : null, 1.12);
     this.ownLight();
-    this.rig.anim.armed = !!w;
+    this.rig.anim.armed = !!w && !pair;
     this.rig.anim.twoHand = !!(w && (w.def.heavy || w.def.pole)); this.rig.anim.heavy = !!(w && w.def.proj === 'bolt');
     this.rig.paint = paintOf(this.hand, w ? w.def.range || 2.4 : 1.5, w && w.epic);
   }
+
+  // what is worn on both hands
+  glove() { const one = (S) => weaponModel('gauntlet:venom' + S); this.rig.setHeld(one('R'), 1.3, one('L')); this.ownLight(); }
 
   ownLight() { this.root.traverse((m) => { if (m.material === MAT.toon) m.material = MAT.own; }); }       // Wrath turns the world, not them
   dressExo() { this.rig.setExo(this.exo ? (this.exo.plate > this.exo.max * 0.6 ? 3 : this.exo.plate > EXO.keep * this.exo.max ? 2 : 1) : 0); this.ownLight(); }
@@ -294,9 +307,13 @@ export class Player {
       vx = mv.x * speed * k; vz = mv.z * speed * k;
       if (ml > 0.12 && !a && !readied) this.facing = angDamp(this.facing, Math.atan2(mv.z, mv.x), 20, dt);
       else if (a && !a.hit && a.target && a.target.alive && a.def.kind === 'melee') this.facing = angDamp(this.facing, Math.atan2(a.target.z - this.z, a.target.x - this.x), 9, dt);      // a swing follows whoever it was meant for
-      if (a && a.lunge > 0) { vx += Math.cos(this.facing) * a.lunge; vz += Math.sin(this.facing) * a.lunge; a.lunge = Math.max(0, a.lunge - dt * 22); }
+      const ice = Terrain.deep && this.grounded && slick(this.x, this.z) ? Math.min(1, Math.hypot(this.kx, this.kz) / 10) * 0.8 : 0;            // sliding: their feet find little to push against
+      vx *= 1 - ice; vz *= 1 - ice;
+      // a lunge ends where the floor does: nobody throws themselves off with a blow of their own
+      if (a && a.lunge > 0) { const c = Math.cos(this.facing), s = Math.sin(this.facing), far = 0.35 + a.lunge * dt; if (!(Terrain.deep && this.grounded && Terrain.heightAt(this.x + c * far, this.z + s * far) < this.y - 1.8)) { vx += c * a.lunge; vz += s * a.lunge; } a.lunge = Math.max(0, a.lunge - dt * 22); }
     }
-    this.kx = damp(this.kx, 0, 9, dt); this.kz = damp(this.kz, 0, 9, dt);
+    const grip = Terrain.deep && this.grounded && slick(this.x, this.z) ? 5 : 9;
+    this.kx = damp(this.kx, 0, grip, dt); this.kz = damp(this.kz, 0, grip, dt);
     const px = this.x, pz = this.z;
     moveEntity(this, (vx + this.kx) * dt, (vz + this.kz) * dt);
     this.moveX = (this.x - px) / Math.max(dt, 1e-4); this.moveZ = (this.z - pz) / Math.max(dt, 1e-4);     // where they are heading: throwers lead their aim by it
@@ -328,7 +345,7 @@ export class Player {
       if (this.speedNow > 5.5) kickUp(this.x - Math.cos(h) * 0.3, this.z - Math.sin(h) * 0.3, this.y, h + Math.PI, 1, 2, 0.11);
     } }
     this.sync(dt);
-    if (this.weapon && this.weapon.epic && dt > 0) { const h = this.handPos(); shimmer(this.weapon.epic, h.x, h.y - (R && R.slide ? 0.8 : 0), h.z, dt); }
+    if (this.weapon && this.weapon.epic && dt > 0) this.gleam(dt, R && R.slide ? 0.8 : 0);
     this.showAim(mv, ml);
   }
 
@@ -361,6 +378,7 @@ export class Player {
         this.y = gy; this.grounded = true;
         if (this.vy < -5) { Audio.play('land'); FX.dust(this.x, this.z, 5, gy + 0.1); this.rig.squash = -0.24; const h = this.facing; for (const q of [-1, 1]) Scars.add(PRINT, this.x - Math.sin(h) * 0.2 * q, this.z + Math.cos(h) * 0.2 * q, h + 0.2 * q, 0.26, 0.13, 1); }
         const fell = -this.vy;
+        if (Terrain.deep && fell > 2) Terrain.deep.lands(this.x, this.z, fell > 9 ? 3 : 2);
         this.vy = 0; this.floatLeft = 0.6; this.floatT = 0;
         if (this.plunge) this.landDive();
         if (this.boots && fell > 5) this.stomp(fell);
@@ -377,6 +395,7 @@ export class Player {
   hazards(dt) {
     if (Terrain.deep) {
       this.choke(dt);
+      if (this.grounded && under(this.x, this.z, this.y)) { Terrain.deep.splash('mire', this.x, this.y, this.z, 1); this.fall('mire'); return; }          // it went down with them on it
       if (this.grounded) { this.stoodAt = this.y; if (!this.rolling && firm(this.x, this.z)) { this.safeX = this.x; this.safeZ = this.z; } return; }
       const s = sunk(this.x, this.y, this.z, this.stoodAt); if (s) { Terrain.deep.splash(s, this.x, this.y, this.z, 1); this.fall(s); }
       return;
@@ -395,6 +414,7 @@ export class Player {
   }
   // what is in the air here: the colour of the poison, or false
   choke(dt) {
+    if (this.immune) { this.inGas = false; return; }                    // the Poison Gauntlets
     const c = Fumes.thickAt(this.x, this.y, this.z); this.inGas = c ? c.hue : Terrain.dangerAt(this.x, this.z, this.y) === 'gas' && Terrain.hue;
     if (this.inGas) {
       this.gasT -= dt;
@@ -586,7 +606,7 @@ export class Player {
   // One blow of the hand lands. M: the weapon, with whatever this blow changes laid over it.
   // o: { way, skip (whom a slide has struck already), k (a share of the weight), x, z, ang (struck from elsewhere: an echo), ghost }
   blow(M, o = {}) {
-    const way = o.way, bare = M.name === WEAPONS.fists.name, w = this.weapon, E = w && w.epic, f = o.ang ?? this.facing, c = Math.cos(f), s = Math.sin(f), x = o.x ?? this.x, z = o.z ?? this.z, y = this.y;
+    const way = o.way, bare = !!M.fist, w = this.weapon, E = w && w.epic, f = o.ang ?? this.facing, c = Math.cos(f), s = Math.sin(f), x = o.x ?? this.x, z = o.z ?? this.z, y = this.y;
     const reach = this.mods.reach, big = !!(M.fin || way), base = this.worth(M, way) * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1) * (o.k ?? 1);
     const T = this.striking, cut = o.ghost ? null : { type: T, dir: this.atk ? this.atk.variant : 1, up: M.upright || M.anim === 'xUpper', way, fin: M.fin, stab: M.anim === 'stab' || M.anim === 'xThrust', pal: E ? E.pal : T === 'fists' ? null : HANDS[T] && HANDS[T].pal };
     const H = { cut, kb: M.kb * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip, mod: E ? E.mod : null };
@@ -691,7 +711,7 @@ export class Player {
     if (k < 0.08 || k > 0.86) return;
     if (k >= ro.swept) {              // the stroke itself: one low cut, or a turning one
       ro.swept += M.spin ? 0.2 : 0.55;
-      if (M.name === WEAPONS.fists.name) { FX.dust(this.x + ro.dx * 0.8, this.z + ro.dz * 0.8, 6, this.y + 0.1, 3); FX.gust(this.x + ro.dx * 0.9, this.y + 0.4, this.z + ro.dz * 0.9, ro.dx, 0, ro.dz, 0.6, 'gust', { vx: ro.dx * 9, vz: ro.dz * 9 }); }
+      if (M.fist) { FX.dust(this.x + ro.dx * 0.8, this.z + ro.dz * 0.8, 6, this.y + 0.1, 3); FX.gust(this.x + ro.dx * 0.9, this.y + 0.4, this.z + ro.dz * 0.9, ro.dx, 0, ro.dz, 0.6, 'gust', { vx: ro.dx * 9, vz: ro.dz * 9 }); }
     }
     a.hit = true;
     const f = this.facing; this.facing = Math.atan2(ro.dz, ro.dx);
@@ -940,6 +960,7 @@ export class Player {
         w.ammo = w.maxAmmo; FX.text(this.x, this.y + 2.2, this.z, 'RELOADED', 'dim'); Audio.play('pickup'); return true;
       }
       case 'surge': this.surged(p.data.id); return true;
+      case 'key': Terrain.deep && Terrain.deep.keyed(); return true;
       case 'exo': return this.wearExo();
       case 'bag':
         if (this.bag && this.bag.type !== p.data.type) return false;
@@ -1101,8 +1122,8 @@ export class Player {
       }
       return false;
     }
-    if (this.exo && o.src === 'gas') return false;           // sealed
-    dmg *= this.mods.armor * (this.wrath ? 0.5 : 1);
+    if ((this.exo || this.immune) && o.src === 'gas') return false;           // sealed
+    dmg *= this.mods.armor * (this.wrath ? 0.5 : 1) * (SEARS.has(o.src) ? this.mods.breath : 1);
     if (TRAPS.has(o.src) && G.round) dmg *= G.round.trapMul;      // traps bite harder in the later rounds
     dmg = Math.max(1, Math.round(dmg));
     if (this.shell > 0) {             // Aegis takes it instead
@@ -1123,8 +1144,8 @@ export class Player {
     if (!o.noIFrames) this.iT = PLAYER.hurtIFrames;
     this.hurtT = o.quiet ? this.hurtT : 0.6;
     if (o.kb && o.fromX !== undefined && !this.wrath) {
-      const dx = this.x - o.fromX, dz = this.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
-      this.kx += (dx / l) * o.kb; this.kz += (dz / l) * o.kb;
+      const dx = this.x - o.fromX, dz = this.z - o.fromZ, l = Math.hypot(dx, dz) || 1, k = (o.kb * this.mods.firm) / l;
+      this.kx += dx * k; this.kz += dz * k;
     }
     if (!o.quiet) {
       FX.blood(this.x, this.y + 1.1, this.z, this.x - (o.fromX ?? this.x), this.z - (o.fromZ ?? this.z), 10);
@@ -1160,7 +1181,7 @@ export class Player {
   // called by enemies when one of our hits lands
   onDealt(dmg, e, killed, o = {}) {
     if (G.run) { G.run.stats.dealt += dmg; if (killed) G.run.stats.kills++; }
-    if (o.src !== 'fire' && o.src !== 'thorns') this.addUlt(dmg * 0.1 + (killed ? 6 : 0));
+    if (o.src !== 'fire' && o.src !== 'thorns' && o.src !== 'venom') this.addUlt(dmg * 0.1 + (killed ? 6 : 0));
     if (killed && this.mods.lifesteal) { this.heal(this.mods.lifesteal); }
   }
 

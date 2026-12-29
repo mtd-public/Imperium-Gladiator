@@ -69,7 +69,7 @@ function goo(x, z, r, dur) {
 
 // a pack comes up out of the floor around (x, z)
 export function hatch(x, z, n, o = {}) {
-  const gy = Terrain.heightAt(x, z);
+  const gy = Terrain.heightAt(x, z); if (Terrain.deep && gy < -30) return [];          // she has gone down in the mire, and they with her
   FX.gore(x, gy + 0.3, z, 0.9); FX.dust(x, z, 8, gy + 0.1, 5); Audio.play('pop'); Audio.play('skitter');
   if (gy > -3) goo(x, z, 1.5, 4);
   const out = [], a0 = rand(0, TAU);
@@ -78,7 +78,7 @@ export function hatch(x, z, n, o = {}) {
     let px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
     if (Terrain.heightAt(px, pz) < gy - 0.5) { px = x; pz = z; }
     const e = spawnEnemy('scarab', px, pz, { ...o, silent: true, size: (o.size || 1) * rand(0.9, 1.14) });
-    e.y = gy + 0.05; e.grounded = false; e.vy = rand(5, 7.5); e.kx = Math.cos(a) * 4.5; e.kz = Math.sin(a) * 4.5; e.facing = a; e.cd = rand(0.7, 1.9); e.slot = a;
+    e.y = gy + 0.05; e.grounded = false; e.vy = rand(5, 7.5); if (!Terrain.deep || Terrain.heightAt(x + Math.cos(a) * 1.7, z + Math.sin(a) * 1.7) > gy - 1.8) { e.kx = Math.cos(a) * 4.5; e.kz = Math.sin(a) * 4.5; } e.facing = a; e.cd = rand(0.7, 1.9); e.slot = a;
     out.push(e);
   }
   return out;
@@ -93,7 +93,7 @@ TYPES.scarab = {
     chirpT -= dt; if (chirpT <= 0 && P.d < 9 && chance(0.1)) { chirpT = 0.5; Audio.play('skitter'); }
     // each keeps a place of its own on a ring round the gladiator, and the ring turns
     e.slot += dt * 0.55 * e.strafe;
-    const near = e.cd <= 0.25, R = near ? 1.2 : e.hold, tx = P.p.x + Math.cos(e.slot) * R, tz = P.p.z + Math.sin(e.slot) * R, dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
+    const near = e.cd <= 0.25, on = !Terrain.deep || Terrain.heightAt(P.p.x + Math.cos(e.slot) * e.hold, P.p.z + Math.sin(e.slot) * e.hold) > P.p.y - 3, R = near || !on ? 1.2 : e.hold, tx = P.p.x + Math.cos(e.slot) * R, tz = P.p.z + Math.sin(e.slot) * R, dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
     const go = P.d > 5 ? P.ang + 0.5 * Math.sin(e.weave) : Math.atan2(dz, dx) + 0.35 * Math.sin(e.weave);
     if (d > 0.35 || P.d > 5) { e.face(P.d < 3.2 ? P.ang : go, 11, dt); e.advance(e.speed * clamp(d / 1.4, 0.35, 1) * (P.d > 8 ? 1.15 : 1), dt, go); } else e.face(P.ang, 11, dt);
     if (e.cd <= 0 && P.d < 3.4 && Math.abs(P.p.y - e.y) < 1.7 && e.grounded && Math.abs(angDiff(e.facing, P.ang)) < 0.5 && e.canAttack()) leap(e, P);
@@ -130,7 +130,7 @@ TYPES.scarabMother = {
     const P = e.toPlayer(); e.cd -= dt;
     e.face(P.ang, 3.2, dt);
     if (P.d > 3.2) e.advance(e.speed, dt);
-    if (e.cd <= 0 && P.d < 11 && P.d > 2 && Math.abs(angDiff(e.facing, P.ang)) < 0.3 && e.canAttack()) charge(e);
+    if (e.cd <= 0 && P.d < 11 && P.d > 2 && !P.cut && Math.abs(angDiff(e.facing, P.ang)) < 0.3 && e.canAttack()) charge(e);
     else if (e.cd <= 0 && P.d <= 2.6 && e.canAttack()) slam(e);
   },
   onHurt(e) {

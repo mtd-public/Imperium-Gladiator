@@ -40,9 +40,10 @@ export function mark(at, dx, dz, dmg, c, heavy) {
   if (!c) { FX.star(x, y, z, size, 'white', { dur: big ? 0.13 : 0.09 }); return; }
   const tx = -uz * c.dir, tz = ux * c.dir, tall = Math.min(1.5, Math.max(0.8, at.height / 2));      // the way the edge crossed them
   if (c.type === 'fists') {
-    if (c.up) { FX.gust(x, y - 0.2, z, 0, 1, 0, 0.7, 'gust', { vy: 5, dur: 0.24 }); FX.gust(x, y + 0.4, z, 0, 1, 0, 0.5, 'gust', { vy: 8, dur: 0.22, delay: 0.03 }); }
-    else FX.gust(x + ux * 0.1, y, z + uz * 0.1, ux, 0, uz, big ? 1 : 0.55, 'gust', { vx: ux * 5, vz: uz * 5, dur: 0.2 });
-    FX.spray(x, y, z, big ? 1.5 : 0.95, 'white', { n: big ? 15 : 11, dur: big ? 0.18 : 0.13 }); FX.star(x, y, z, size * (big ? 1.2 : 0.95), 'white', { dur: 0.1, points: 7 });
+    const air = c.pal || 'gust';
+    if (c.up) { FX.gust(x, y - 0.2, z, 0, 1, 0, 0.7, air, { vy: 5, dur: 0.24 }); FX.gust(x, y + 0.4, z, 0, 1, 0, 0.5, air, { vy: 8, dur: 0.22, delay: 0.03 }); }
+    else FX.gust(x + ux * 0.1, y, z + uz * 0.1, ux, 0, uz, big ? 1 : 0.55, air, { vx: ux * 5, vz: uz * 5, dur: 0.2 });
+    FX.spray(x, y, z, big ? 1.5 : 0.95, pal, { n: big ? 15 : 11, dur: big ? 0.18 : 0.13 }); FX.star(x, y, z, size * (big ? 1.2 : 0.95), 'white', { dur: 0.1, points: 7 });
   } else if (c.type === 'dagger') {
     if (c.up || c.way === 'above') FX.cut(x, y, z, 0, -1, 0, 1.8 * tall, pal, { wide: 0.08, dur: 0.2 });
     else if (c.stab) FX.cut(x + ux * 0.5, y, z + uz * 0.5, ux, 0.05, uz, big ? 2.2 : 1.2, pal, { wide: big ? 0.09 : 0.075, dur: big ? 0.22 : 0.12 });
@@ -78,9 +79,9 @@ export function swing(type, M, b) {
     return;
   }
   if (type === 'fists') {
-    const h = y + 1.35, X = x + c * 0.95, Z = z + s * 0.95;
-    if (M.fin) { FX.gust(X, y + 0.9, Z, 0, 1, 0, 0.75, 'gust', { vy: 7, dur: 0.26 }); FX.dust(x, z, 5, y + 0.1, 2.5); }
-    else { FX.cut(X + c * 0.15, h, Z + s * 0.15, c, 0, s, 1.15, 'gust', { wide: 0.16, dur: 0.12, grow: 1.5 }); FX.gust(X + c * 0.35, h, Z + s * 0.35, c, 0, s, 0.34, 'gust', { vx: c * 4, vz: s * 4, dur: 0.16 }); }
+    const h = y + 1.35, X = x + c * 0.95, Z = z + s * 0.95, air = pal === 'ire' ? 'gust' : pal;          // (gauntlets strike in their own colour)
+    if (M.fin) { FX.gust(X, y + 0.9, Z, 0, 1, 0, 0.75, air, { vy: 7, dur: 0.26 }); FX.dust(x, z, 5, y + 0.1, 2.5); }
+    else { FX.cut(X + c * 0.15, h, Z + s * 0.15, c, 0, s, 1.15, air, { wide: 0.16, dur: 0.12, grow: 1.5 }); FX.gust(X + c * 0.35, h, Z + s * 0.35, c, 0, s, 0.34, air, { vx: c * 4, vz: s * 4, dur: 0.16 }); }
     return;
   }
   if (M.anim === 'stab' || M.anim === 'xThrust') {

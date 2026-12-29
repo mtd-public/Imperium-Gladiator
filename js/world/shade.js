@@ -45,8 +45,9 @@ export const Shade = {
     for (const e of G.enemies) under(e);
     for (const e of G.dying) under(e);           // and one that died under its rider is in the list of the dying
     if (gfx.low) {
-      for (const o of Props.list) put(o.x, 0, o.z, 0, o.r * (o.alive ? 1.5 : 1.2), o.r * (o.alive ? 1.5 : 1.2));
-      for (const o of G.pickups) if (o.grp.visible) put(o.x, o.grp.position.y, o.z, 0, 0.5, 0.5);
+      const near = (o) => Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 60;
+      for (const o of G.pickups) if (o.grp.visible && near(o)) put(o.x, o.grp.position.y, o.z, 0, 0.5, 0.5);
+      for (const o of Props.list) if (near(o)) put(o.x, o.y, o.z, 0, o.r * (o.alive ? 1.5 : 1.2), o.r * (o.alive ? 1.5 : 1.2));
       if (!Terrain.hall) for (const o of G.arena.pyres) if (G.arena.pyresOn) put(o.x, 0, o.z, 0, 1.75, 1.75);
     }
     if (people) for (const v of people) if (v.root.visible) put(v.x, v.y, v.z, v.facing, 0.74, 0.74);

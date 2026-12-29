@@ -6,7 +6,7 @@
 // frame in the bind pose is the model frame moved to the bone's origin. That keeps
 // modelling simple (see Geo.on) and makes the inverse bind matrices plain translations.
 
-import { THREE, MAT, Geo } from '../core/gfx.js';
+import { THREE, MAT, Geo, Twins } from '../core/gfx.js';
 
 const IDENTITY = new THREE.Matrix4();
 
@@ -35,9 +35,10 @@ export function bonePos(table) { const pos = {}; for (const r of table) pos[r[0]
 // instance of the creature; each instance owns its bones (and their texture).
 // `reach`: every pose stays within this of a point a little above the root, so it need not be drawn while that is out of
 // sight. 0: its bones roam the world on their own (the Devourer), always draw it.
+const bare = (r, o, c, s, geo) => { const n = geo.userData.bare, R = geo.drawRange; if (n && !Twins.low && R.start < n) R.count = Math.min(R.count, n - R.start); }, inked = (r, o, c, s, geo) => { if (geo.userData.twins) Twins.range(geo); };
 export function skinMesh(geo, rig, mat = MAT.toon, reach = 5) {
   const mesh = new THREE.SkinnedMesh(geo, mat);
-  mesh.castShadow = true; mesh.userData.sharedGeo = true;
+  mesh.castShadow = true; mesh.userData.sharedGeo = true; mesh.onBeforeShadow = bare; mesh.onAfterShadow = inked;             // (the line round a figure would only throw the same shadow once more)
   mesh.frustumCulled = reach > 0;
   if (reach) mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), reach);
   mesh.bind(new THREE.Skeleton(rig.bones, rig.inverses), IDENTITY);

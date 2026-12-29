@@ -35,8 +35,8 @@ export function keepIn(e) {
 // Returns true when something stopped it. climb=true lets it mount ledges.
 export function moveEntity(e, dx, dz, climb = false) {
   let nx = e.x + dx, nz = e.z + dz, blocked = false;
-  if (Terrain.blocks.length && !climb && (dx || dz)) {
-    const probe = e.r * 0.6, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, lim = e.y + STEP_UP;
+  if ((Terrain.blocks.length || Terrain.deep) && !climb && (dx || dz)) {
+    const probe = e.r * 0.6, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, lim = e.y + (Terrain.deep ? 0.9 : STEP_UP);
     if (Terrain.heightAt(nx + ux * probe, nz + uz * probe) > lim) {
       const okX = Terrain.heightAt(e.x + dx + Math.sign(dx) * probe, e.z) <= lim;
       const okZ = Terrain.heightAt(e.x, e.z + dz + Math.sign(dz) * probe) <= lim;
@@ -65,6 +65,11 @@ export function moveEntity(e, dx, dz, climb = false) {
 
 const _at = { x: 0, z: 0 };
 
+// Being jostled moves nobody over an edge down in the Gyre: that takes a blow, or a leap.
+function shift(e, dx, dz) {
+  if (Terrain.deep && e.grounded && Terrain.heightAt(e.x + dx, e.z + dz) < e.y - 1.8) return;
+  e.x += dx; e.z += dz;
+}
 // Soft separation so bodies don't stack.
 export function separate() {
   const es = G.enemies, p = G.player;
@@ -78,8 +83,8 @@ export function separate() {
       if (d < min && d > 0.001) {
         const push = d < near ? (near - d) * 0.5 : Math.min((min - d) * 0.5, 0.026), ux = dx / d, uz = dz / d;       // a berth is kept by drifting apart
         const wa = b.mass / (a.mass + b.mass), wb = 1 - wa;
-        a.x -= ux * push * wa * 2; a.z -= uz * push * wa * 2;
-        b.x += ux * push * wb * 2; b.z += uz * push * wb * 2;
+        shift(a, -ux * push * wa * 2, -uz * push * wa * 2);
+        shift(b, ux * push * wb * 2, uz * push * wb * 2);
         keepIn(a); keepIn(b);
       }
     }
@@ -88,8 +93,8 @@ export function separate() {
       if (d < min && d > 0.001) {
         const push = min - d, ux = dx / d, uz = dz / d;
         const wp = a.mass >= 6 ? 1 : 0.35;
-        p.x += ux * push * wp; p.z += uz * push * wp;
-        a.x -= ux * push * (1 - wp); a.z -= uz * push * (1 - wp);
+        shift(p, ux * push * wp, uz * push * wp);
+        shift(a, -ux * push * (1 - wp), -uz * push * (1 - wp));
         keepIn(a); keepIn(p);
       }
     }

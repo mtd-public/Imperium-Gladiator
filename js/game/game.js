@@ -23,6 +23,8 @@ import './beasts.js';
 import './scarabs.js';
 import './ram.js';
 import './master.js';
+import './blight.js';
+import './young.js';
 import './bosses.js';
 import { separate } from './combat.js';
 import { Epic } from './epic.js';

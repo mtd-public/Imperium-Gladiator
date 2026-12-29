@@ -120,7 +120,7 @@ TYPES.swordsman = {
   ai(e, dt) {
     e.cd -= dt;
     const P = stalk(e, dt, { range: 2.0, weave: 0.3 });
-    e.blocking = P.d < 6;
+    e.blocking = P.d < 6 || !!P.cut;
     if (e.cd <= 0 && P.d < 2.9 && facingPlayer(e, P) && e.canAttack()) {
       meleeAttack(e, { anim: 'slash', windup: 0.5, recover: 0.5, range: 2.1, arc: 2.0, dmg: 12, kb: 6, lunge: 3, cd: 1.5 });
     }
@@ -173,10 +173,10 @@ TYPES.duelist = {
     e.evadeCd = (e.evadeCd || 0) - dt;
     if (P.p.atk && P.p.atk.t < 0.08 && P.d < 3.6 && e.evadeCd <= 0 && chance(0.5)) {
       e.evadeCd = 1.6;
-      const a = P.ang + (Math.PI / 2) * e.strafe;
-      e.kx += Math.cos(a) * 15; e.kz += Math.sin(a) * 15;
-      FX.dust(e.x, e.z, 4, e.y + 0.1);
+      const a = P.ang + (Math.PI / 2) * e.strafe, over = Terrain.deep && Terrain.heightAt(e.x + Math.cos(a) * 1.6, e.z + Math.sin(a) * 1.6) < e.y - 1.8;          // to the other side, if there is an edge on this one
+      e.slip = 15; e.slipA = over ? a + Math.PI : a; FX.dust(e.x, e.z, 4, e.y + 0.1);
     }
+    if (e.slip > 0.5) { e.advance(e.slip, dt, e.slipA); e.slip = damp(e.slip, 0, 7, dt); }
     if (e.mode === 'circle') {
       e.face(P.ang, 10, dt);
       const want = 5.2;
@@ -231,12 +231,18 @@ TYPES.brawler = {
       else { e.combo = chance(0.4) ? 2 : 1; meleeAttack(e, { anim: 'punch', windup: 0.36, recover: 0.14, range: 1.5, arc: 1.4, dmg: 8, kb: 2, lunge: 4, cd: 0.05 }); }
     } else {
       e.combo = 0;
-      if (P.d > 4 && P.d < 9 && facingPlayer(e, P, 0.3)) { if (chance(0.5)) brawlerCharge(e, P); else e.cd = 0.8; }
+      if (P.d > 4 && P.d < 9 && !P.cut && facingPlayer(e, P, 0.3)) { if (chance(0.5)) brawlerCharge(e, P); else e.cd = 0.8; }
     }
   },
   animate: animHumanoid,
   loot: () => (chance(0.12 * G.player.mods.loot) ? { vial: true } : {}),
 };
+
+// Out of their reach; and where the ground ends behind them, along its edge
+function back(e, P, dt) {
+  e.advance(e.speed, dt, P.ang + Math.PI);
+  if (e.hitWall && Terrain.deep) { e.advance(e.speed * 0.7, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
+}
 
 // ---------------------------------------------------------------- spearman (and dismounted riders)
 function spearAI(e, dt) {
@@ -248,7 +254,7 @@ function spearAI(e, dt) {
     return;
   }
   const near = 6, far = 11;
-  if (P.d < near && !nearWall(e)) e.advance(e.speed, dt, P.ang + Math.PI);
+  if (P.d < near && !nearWall(e)) back(e, P, dt);
   else if (P.d > far || !e.seen) e.advance(e.speed, dt, P.ang);
   else { e.advance(e.speed * 0.5, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
   if (e.cd <= 0 && e.seen && P.d > 3.5 && P.d < 16 && facingPlayer(e, P, 0.3) && e.canAttack()) {
@@ -277,7 +283,7 @@ TYPES.gunner = {
     const P = e.toPlayer();
     e.face(P.ang, 8, dt);
     e.pose = P.d < 16 ? 'aim' : null;
-    if (P.d < 6.5 && !nearWall(e)) e.advance(e.speed, dt, P.ang + Math.PI);
+    if (P.d < 6.5 && !nearWall(e)) back(e, P, dt);
     else if (P.d > 13 || !e.seen) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.45, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
     if (e.cd <= 0 && e.seen && P.d < 17 && facingPlayer(e, P, 0.25) && e.canAttack()) {
@@ -319,12 +325,13 @@ TYPES.firebrand = {
     e.cd -= dt;
     const P = e.toPlayer();
     e.face(P.ang, 9, dt);
-    if (P.d < 6.5 && !nearWall(e)) e.advance(e.speed, dt, P.ang + Math.PI);
+    if (P.d < 6.5 && !nearWall(e)) back(e, P, dt);
     else if (P.d > 11.5 || !e.seen) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.5, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
     if (e.cd > 0 || !e.seen || P.d < 3 || P.d > 14 || !e.canAttack()) return;
     // the pot lands where the gladiator is heading
-    const p = P.p, lead = 0.55, r = 2.5, tx = p.x + (p.moveX || 0) * lead + rand(-0.5, 0.5), tz = p.z + (p.moveZ || 0) * lead + rand(-0.5, 0.5);
+    const p = P.p, lead = 0.55, r = 2.5; let tx = p.x + (p.moveX || 0) * lead + rand(-0.5, 0.5), tz = p.z + (p.moveZ || 0) * lead + rand(-0.5, 0.5);
+    if (Terrain.deep && Terrain.heightAt(tx, tz) < p.y - 3) { tx = p.x; tz = p.z; if (Terrain.heightAt(tx, tz) < p.y - 3) return; }          // there is nothing there for it to break on
     const tele = FX.teleCircle(tx, tz, r, 1.35, { y: Math.max(-2, Terrain.heightAt(tx, tz)) });
     e.startAttack({
       anim: 'throw', windup: 0.75, recover: 0.55, tele: { cancel() { if (!e.alive) tele.cancel(); } }, cd: 3.4, track: 6,

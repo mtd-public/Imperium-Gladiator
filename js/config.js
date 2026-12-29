@@ -1,9 +1,9 @@
 // Imperium Gladiator — global configuration and tuning.
 // Bump VERSION on every release; it is shown on the title screen and in Settings.
 
-export const VERSION = '1.12.0';
+export const VERSION = '1.13.0';
 export const BUILD_DATE = '2026-12-29';
-export const BUILD_NAME = 'The Beast Master';
+export const BUILD_NAME = 'The Blight';
 
 // SHA-256 of the boot password (lower-cased, trimmed). Change with:
 //   node tools/set-password.mjs "new password"
@@ -61,6 +61,7 @@ export const ACCENT = {
   foe:  { hot: 0xffc6ea, core: 0xff2fb4, mid: 0xe0148f, deep: 0x8f0a5c },                   // every hostile shot
   acid: { hot: 0xf0ff8a, core: 0xb4f01c, mid: 0x86c80a, deep: 0x4f8a00 },                   // the Devourer's spit
   brood: { hot: 0xf3dfff, core: 0xb67dff, mid: 0x7d3df2, deep: 0x3b1596 },                  // the light in the Widow
+  bane: { hot: 0xdcfff4, core: 0x3cf0c0, mid: 0x0fa890, deep: 0x064a48 },                   // the gladiator's own poison: nobody else's has this colour
   eye:  { hot: 0xfff3b0, core: 0xffc400, mid: 0xff9a00, deep: 0xd06000 },                   // the Void Tiger's eyes
   // these four only in colour: in black and white they are white (hue() in gfx.js)
   boon: { hot: 0xe6fff6, core: 0x9ceadb, mid: 0x4fb8ac, deep: 0x1c6a6c },                   // what helps: relics, stones to hold, where a weapon lies
@@ -84,11 +85,13 @@ export const RAMP = {
   bolt:  { pal: 'bolt', from: [ACCENT.bolt.hot, ACCENT.bolt.core], to: ACCENT.bolt.deep },
   foe:   { pal: 'foe', from: [ACCENT.foe.hot, ACCENT.foe.core], to: ACCENT.foe.deep },
   acid:  { pal: 'acid', shape: 'drop', from: [ACCENT.acid.hot, ACCENT.acid.core], to: ACCENT.acid.deep },
+  bane:  { pal: 'bane', shape: 'drop', from: [ACCENT.bane.hot, ACCENT.bane.core], to: ACCENT.bane.deep },
   gold:  { pal: 'gold', from: [ACCENT.gold.hot, ACCENT.gold.core], to: ACCENT.gold.deep },
   brood: { pal: 'brood', from: [ACCENT.brood.hot, ACCENT.brood.core], to: ACCENT.brood.deep },
   boon:  { pal: 'boon', from: [ACCENT.boon.hot, ACCENT.boon.core], to: ACCENT.boon.deep },
   steel: { pal: 'steel', from: [ACCENT.steel.hot, ACCENT.steel.core], to: ACCENT.steel.deep },
   vita:  { pal: 'vita', from: [ACCENT.vita.hot, ACCENT.vita.core], to: ACCENT.vita.deep },
+  ...Object.fromEntries(Object.entries(FUMES).map(([k, A]) => ['fume_' + k, { pal: 'fume_' + k, shape: 'drop', from: [A.hot, A.core], to: A.deep }])),
 };
 
 // The picture without its colours (palette.js), under a light with a faint tint. Full colour is the usual look.

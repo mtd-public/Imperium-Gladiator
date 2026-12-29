@@ -125,6 +125,7 @@
 .retro.mono :is(.arm.locked, .ware.poor).focus { background: linear-gradient(#c9c9cd, #8f8f95); }
 .retro .ware.poor.focus .w-name { background: none; }
 .retro :is(.boons, .wares, .arms, .hearth .ways) { gap: 1.2rem; }
+.retro .rack.full .arms { gap: 0.8rem; }
 .retro .store .wares { gap: 1.3rem 1.6rem; }
 
 /* what is owned, and what is chosen: cut stones */

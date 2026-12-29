@@ -10,7 +10,6 @@ import { Crowd } from '../world/crowd.js';
 import { Props } from '../world/props.js';
 import { paintOf, swing } from './strikes.js';
 import { muzzleFlash, shotLook, tinted } from './items.js';
-import { shimmer } from './epic.js';
 
 const RAISE = 1.1, AGAIN = 7, _v = new THREE.Vector3();
 // a point of what is held, by its own measure (z: along it, metres from the hand). In the pit nobody sees where in the hand a blow begins; here they stand close.
@@ -42,7 +41,7 @@ export const Flourish = {
       if (a) this.show(p, a, A);
     }
     p.sync(dt); Props.update(dt);          // (what the blows throw up falls again)
-    if (w && w.epic && dt > 0) { const h = p.handPos(); shimmer(w.epic, h.x, h.y, h.z, dt); }
+    if (w && w.epic && dt > 0) p.gleam(dt);
   },
   start(p, a) {
     a.done = false;
@@ -66,6 +65,6 @@ export const Flourish = {
       muzzleFlash(o.x, o.y, o.z, p.facing, look, 4);
       FX.cut(o.x + c * 2.2, o.y, o.z + s * 2.2, c, 0, s, 2.7, look.id, { wide: 0.13, dur: 0.13, grow: 1.5 });          // the shot itself is gone before it is seen
       p.rig.squash = def.proj === 'bolt' ? -0.08 : 0; if (this.loud) Audio.play(def.sound);
-    } else { A.action = p.weapon ? 'raise' : 'cheer'; A.u = u; }          // (one bare fist in the air would say something else)
+    } else { A.action = p.weapon && !p.weapon.def.fist ? 'raise' : 'cheer'; A.u = u; }          // (one bare fist in the air would say something else)
   },
 };

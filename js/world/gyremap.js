@@ -19,14 +19,17 @@ export const AREAS = [
   { id: 'warren', name: 'The Warren', mood: 'warren', rank: 3 },
   { id: 'root', name: 'The Root', mood: 'root', rank: 4 },
   { id: 'pens', name: 'The Pens', mood: 'pens', rank: 1.5 },
+  { id: 'blight', name: 'The Blight', mood: 'blight', rank: 2.5 },
 ];
-export const CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4, PENS = 5;
+export const CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4, PENS = 5, BLIGHT = 6;
 const HALF = Math.PI / 2;
 
 // ================================================================== the floors
 // R: [x0, x1, z0, z1]. D: [x, z, r]. y: how high. open: the sides from which one can fall ('x' and 'z' are the near sides, 'X'
 // and 'Z' the far ones; true: all of a disc); every other side is a wall, or a kerb at the near sides.
 // A stair: R, axis, and y at its low and its high coordinate.
+// cap: the head of something that grows in the mire (js/world/caps.js gives it its shape). in: the basin it stands in. sinks: it
+// gives way under whoever stands on it for long. shut: walled on every side, whatever its neighbours leave open.
 export const FLOORS = [];
 const room = (id, area, o) => { FLOORS.push({ id, area, open: '', ...o }); };
 const stair = (id, area, axis, R, ya, yb) => { FLOORS.push({ id, area, axis, R, ya, yb, stair: true, open: '' }); };
@@ -117,7 +120,50 @@ room('drove1', PENS, { R: [36, 54, 122, 125.8], y: 28, open: 'zZ', name: "The Dr
 room('drove2', PENS, { R: [50.2, 54, 100.4, 122], y: 28, open: 'xX', name: "The Drovers' Bridge" });
 stair('s19', PENS, 'z', [50.2, 54, 90.9, 100.4], 25, 28);
 
+// And beside the other side of the Foundry: where the Devourer's young are raised, on the poison that is their milk. Whoever is done
+// with them comes out in the Larder, and has gone round the whole of the Foundry.
+stair('s20', BLIGHT, 'x', [134, 140, 82, 87], 28, 25);
+room('seep1', BLIGHT, { R: [140, 160, 76, 83], y: 25, name: 'The Seep' });
+room('seep2', BLIGHT, { R: [140, 148.5, 83, 92], y: 25, name: 'The Seep' });
+room('seep3', BLIGHT, { R: [153.5, 160, 83, 92], y: 25, name: 'The Seep' });
+// Caps have room for one, for two, for three or for four: that is how far apart people stand who mean to push each other off.
+const [ONE, TWO, THREE, FOUR] = [1.1, 1.7, 2.45, 3.25];
+const cap = (id, x, z, r, y, o = {}) => room(id, BLIGHT, { D: [x, z, r], open: true, cap: true, y, holds: r < 1.4 ? 1 : r < 2.1 ? 2 : r < 3 ? 3 : 4, name: 'The Swamp', in: 'swamp', ...o }), soft = { sinks: true };
+cap('gut', 151, 87.8, 1.35, 25, { name: 'The Seep', in: 'gutter' });
+stair('s21', BLIGHT, 'z', [143, 148, 69.5, 76], 28, 25);
+room('shore1', BLIGHT, { R: [141, 149, 64.6, 69.5], y: 28, open: 'xZ', name: 'The Swamp', in: 'swamp' });
+// the way over: up to the Mound, that nobody sees the use of any more, round it, and back on the other side to a shore that was in plain sight all along
+cap('three1', 151.2, 61.1, THREE, 28); cap('four1', 157.6, 57.2, FOUR, 28.25); cap('one2', 162.9, 53.9, ONE, 28.3); cap('four2', 167.7, 54.2, FOUR, 28.45); cap('two2', 171.9, 49, 2, 28.7);
+room('mound', BLIGHT, { D: [179, 45.4, 4.7], y: 28.8, open: true, name: 'The Mound', in: 'swamp' });
+cap('two5', 185.2, 50.5, TWO, 28.5); cap('four3', 183.2, 57, FOUR, 28.25); cap('two6', 180.6, 62.9, TWO, 28); cap('one5', 177.6, 65.1, ONE, 27.9, soft);
+room('shore2', BLIGHT, { R: [165.4, 175, 64.8, 69.5], y: 28, open: 'xXZ', name: 'The Swamp', in: 'swamp' });
+// and ways off the way, along the walls and into the corners. Some of these do not hold for long
+cap('two3', 153.2, 52.6, TWO, 28, soft); cap('one3', 149.7, 50.8, ONE, 27.9, soft); cap('three2', 145.2, 48.9, 2.75, 28.3); cap('one4', 147.6, 58.2, ONE, 27.9, soft); cap('two4', 145.4, 54.3, TWO, 28.05);
+cap('one6', 149.2, 44.4, ONE, 28.4, soft); cap('four4', 153.8, 41.3, FOUR, 28.6); cap('two7', 148, 38.6, TWO, 28.8); cap('one7', 159.6, 40, ONE, 28.5, soft); cap('three3', 164.5, 39.7, THREE, 28.65); cap('one8', 168.9, 40.4, ONE, 28.6, soft); cap('two8', 172.8, 41.4, TWO, 28.7);
+cap('one9', 185, 42, ONE, 28.6, soft); cap('two9', 186.2, 38.2, TWO, 28.85);
+// Three doors in the wall behind it, each with a step before it that can be jumped onto, and a room behind it
+const step = (id, x) => room(id, BLIGHT, { R: [x - 1.8, x + 1.8, 33, 35.4], y: 29, name: 'The Swamp', in: 'swamp' });
+step('step1', 148); room('phials', BLIGHT, { R: [143.4, 154.6, 22, 33], y: 29, name: 'The Dispensary' });
+step('step2', 164.5); room('drip', BLIGHT, { R: [160.6, 172.4, 13, 33], y: 29, name: 'The Drip' });
+step('step3', 186.2); room('tannery', BLIGHT, { R: [178.4, 188.8, 22, 33], y: 29, name: 'The Tannery' });
+stair('s22', BLIGHT, 'z', [167.6, 172.6, 69.5, 76], 28, 25);
+room('stills', BLIGHT, { R: [163, 175, 76, 92], y: 25, name: 'The Stills' });
+room('siphon', BLIGHT, { R: [160, 163, 82, 86], y: 25, name: 'The Stills' });
+stair('s23', BLIGHT, 'z', [165.5, 170.5, 92, 97.6], 25, 22);
+// a round floor, and all about it a ring of poison. Three ways lead over that: in, out, and to what they were raised for
+room('cradle', BLIGHT, { D: [168, 115, 11], y: 22, open: true, name: 'The Cradle', in: 'moat' });
+room('cradle1', BLIGHT, { R: [166.2, 169.8, 97.6, 104.8], y: 22, name: 'The Cradle' });
+room('cradle2', BLIGHT, { R: [149.8, 161, 106.2, 109.8], y: 22, name: 'The Cradle' });
+room('cradle3', BLIGHT, { R: [150.5, 161, 120.2, 123.8], y: 22, name: 'The Cradle' });
+room('caul', BLIGHT, { R: [144.9, 150.5, 117.4, 126.6], y: 22, name: 'The Cradle', shut: true });
+stair('s24', BLIGHT, 'x', [143.8, 149.8, 106.2, 109.8], 19, 22);
+
 export const byId = Object.fromEntries(FLOORS.map((f, i) => [f.id, (f.n = i + 1, f)]));
+
+// Basins full of mire, with walls about them; what stands in it, stands `in` it. y: where the mire stands. rim: how high the kerb about it is.
+// The third is a ring, for there is a floor in the middle of it; and at times it comes up over that (game/young.js).
+export const BASINS = [{ id: 'swamp', area: BLIGHT, R: [141, 189, 34, 69.5], y: 26.5, rim: 27.1 }, { id: 'gutter', area: BLIGHT, R: [148.5, 153.5, 83, 92], y: 24.1, rim: 25 }, { id: 'moat', area: BLIGHT, D: [168, 115, 16.4], y: 21.3, rim: 22.3 }];
+const within = (q, x, z) => (q.D ? Math.hypot(x - q.D[0], z - q.D[1]) < q.D[2] : x > q.R[0] && x < q.R[1] && z > q.R[2] && z < q.R[3]);
 
 // What stands on them and is as hard as a wall: [x, z, r] or [x0, x1, z0, z1].
 export const SOLIDS = [
@@ -133,10 +179,14 @@ export const SOLIDS = [
   ...[90, 98, 106, 114].flatMap((x) => [[x, 152.6, 0.9], [x, 161.4, 0.9]]), [61, 151.6, 0.9], [61, 162.4, 0.9], [70, 151.2, 0.9], [70, 162.8, 0.9],
   // posts of the Pens, that beasts are tied to until they have worn themselves out
   [22.6, 84.2, 0.8], [30.4, 84.2, 0.8], [8.2, 120.2, 0.95], [19.8, 120.2, 0.95], [8.2, 131.8, 0.95], Object.assign([19.8, 131.8, 0.95], { low: true }),
+  // flasks of the Blight. What is in them was drowned in there
+  [156.4, 79.2, 0.85], [142.2, 90.2, 0.8], [165.6, 79, 0.85], [172.4, 84, 0.95], [165.8, 88.8, 0.85], [177.6, 43.4, 0.95], [144.8, 26.6, 0.8], [153, 23.6, 0.8], [162.2, 18.2, 0.85], [170.8, 18.2, 0.85], [180, 24, 0.85], [187.2, 24, 0.85],
 ];
 
 // Low walls in the middle of a floor: nobody gets over them, but shots do. [x0, x1, z0, z1]
 export const RAILS = [[17, 35, 98.6, 99.8]];
+// Where the hoses in the Drip leak, in the order in which they do. They run along x, three of them.
+export const DRIPS = [[162.8, 30.2], [168.2, 27.2], [166.4, 24.2], [170, 30.2], [164.6, 27.2], [170, 24.2], [166.4, 30.2], [171.2, 27.2], [162.8, 24.2]];
 export const PILLARS = SOLIDS.length;                                  // those are drawn as columns; what follows has a shape of its own
 
 // ================================================================== what is to be found there
@@ -144,7 +194,7 @@ export const PILLARS = SOLIDS.length;                                  // those 
 export const FIRES = [
   { id: 'court', name: 'The Cold Court', x: 21.4, z: -1.6 }, { id: 'jaw', name: 'The Jaw', x: 51, z: 53 }, { id: 'cooling', name: 'The Cooling Floor', x: 111.5, z: 82 },
   { id: 'husk', name: 'The Husk Hall', x: 110, z: 130.4 }, { id: 'nave', name: 'The Long Nave', x: 105.8, z: 157.2 }, { id: 'ante', name: 'The Threshold', x: 64.2, z: 159.6 },
-  { id: 'stalls', name: 'The Stalls', x: 17, z: 79 },
+  { id: 'stalls', name: 'The Stalls', x: 17, z: 79 }, { id: 'seep', name: 'The Seep', x: 145.2, z: 87.4 },
 ];
 // yaw: which way it opens (0: +z). What is in it is a matter for game/descent.js.
 export const CASKETS = [
@@ -152,13 +202,14 @@ export const CASKETS = [
   { id: 'tomb', x: 120, z: 36, yaw: 0 }, { id: 'mould', x: 54.6, z: 87.4, yaw: 0.8 }, { id: 'cinder', x: 60.4, z: 131, yaw: HALF }, { id: 'larder', x: 138, z: 104.6, yaw: 0 },
   { id: 'clutch', x: 154.6, z: 157, yaw: HALF }, { id: 'reliquary', x: 95.4, z: 173.4, yaw: 0 }, { id: 'altar', x: 105.6, z: 173.4, yaw: 0 },
   { id: 'tack', x: -4.6, z: 78, yaw: HALF }, { id: 'run', x: 12.4, z: 94.8, yaw: 0.8 }, { id: 'trophy', x: -9.4, z: 124.7, yaw: HALF },
+  { id: 'caps', x: 144.4, z: 48.1, yaw: 0.8 }, { id: 'phials', x: 153.2, z: 29.4, yaw: -HALF }, { id: 'drip', x: 166.5, z: 14.8, yaw: 0 }, { id: 'gloves', x: 183.6, z: 24.4, yaw: 0 }, { id: 'still', x: 164.6, z: 90.6, yaw: HALF }, { id: 'caul', x: 146.6, z: 122, yaw: HALF },
 ];
 // The chain lifts, one from the beginning of every place but the first. at: where each of them stands down there; top: its
 // shaft in the Wheelhouse. Somebody has to loose the chain down there; from then on it runs both ways, until the turn ends.
 export const CAGES = [
   { id: 'jaw', name: 'the Jaw', at: [45.4, 62], top: [-10, 12.6] }, { id: 'cooling', name: 'the Cooling Floor', at: [115, 89.4], top: [-15.8, 21.4] },
   { id: 'husk', name: 'the Husk Hall', at: [108.6, 138], top: [-4.2, 21.4] }, { id: 'nave', name: 'the Long Nave', at: [110, 162.4], top: [0.4, 21.4] },
-  { id: 'stalls', name: 'the Stalls', at: [13, 83.2], top: [-15.8, 12.6] },
+  { id: 'stalls', name: 'the Stalls', at: [13, 83.2], top: [-15.8, 12.6] }, { id: 'seep', name: 'the Seep', at: [153.4, 78.6], top: [-10, 21.4] },
 ];
 export const CAGE_R = 1.55, CAPSTAN = [-7.2, 17, 0.95];
 // Gates of blades. half: half their width. lever: opened by one. by: opened by the death of a guardian. ring: they rise about
@@ -168,20 +219,26 @@ export const GATES = [
   { id: 'tomb', x: 120, z: 41.6, axis: 'z', half: 4.2, by: 'night' }, { id: 'night1', x: 104.6, z: 56, axis: 'x', half: 3.2, ring: 'night' }, { id: 'night2', x: 120, z: 71.4, axis: 'z', half: 3.2, by: 'night' },
   { id: 'cinder', x: 66, z: 131, axis: 'x', half: 4.2, by: 'founder' }, { id: 'founder1', x: 80, z: 119.8, axis: 'z', half: 2.7, ring: 'founder' }, { id: 'founder2', x: 95.2, z: 131, axis: 'x', half: 3.2, by: 'founder' },
   { id: 'clutch', x: 151.3, z: 157, axis: 'x', half: 4.2, by: 'matriarch' }, { id: 'matriarch1', x: 138, z: 142.8, axis: 'z', half: 2.7, ring: 'matriarch' }, { id: 'matriarch2', x: 123.8, z: 157, axis: 'x', half: 3.2, by: 'matriarch' },
-  { id: 'victor1', x: 49.4, z: 157, axis: 'x', half: 3.2, ring: 'victor' }, { id: 'bridge', x: 87.5, z: 108.8, axis: 'x', half: 1.7, lever: true, far: true },
+  { id: 'victor1', x: 49.4, z: 157, axis: 'x', half: 3.2, ring: 'victor' }, { id: 'bridge', x: 87.5, z: 108.8, axis: 'x', half: 1.7, lever: true, far: 1 },
   { id: 'master1', x: 14, z: 110.4, axis: 'z', half: 3.2, ring: 'master' }, { id: 'master2', x: 34.2, z: 123.9, axis: 'x', half: 2.1, by: 'master' }, { id: 'master3', x: 52.1, z: 93.7, axis: 'z', half: 2.1, by: 'master' }, { id: 'trophy', x: -0.6, z: 124.7, axis: 'x', half: 5.4, by: 'master' },
+  { id: 'stills', x: 161.6, z: 84, axis: 'x', half: 2.1, lever: true, far: -1 }, { id: 'young1', x: 168, z: 98.2, axis: 'z', half: 1.9, ring: 'young' }, { id: 'young2', x: 152.6, z: 108, axis: 'x', half: 1.9, by: 'young' }, { id: 'caul', x: 152.6, z: 122, axis: 'x', half: 1.9, by: 'young' },
+  // doors that are not raised and sunk, but open like an eye. hand: whoever stands before it opens it. key: who carries the key to it (gyreposts.js)
+  { id: 'phials', x: 148, z: 33.25, axis: 'z', half: 1.75, iris: true, hand: true }, { id: 'drip', x: 164.5, z: 33.25, axis: 'z', half: 1.75, iris: true, hand: true }, { id: 'tannery', x: 186.2, z: 33.25, axis: 'z', half: 1.75, iris: true, key: 'The Tanner' },
   // whoever is behind these comes out when they are let out
   { id: 'pen1', x: 33.2, z: 72.6, axis: 'z', half: 2.9, pen: [33.2, 69.6] }, { id: 'pen2', x: 40.4, z: 72.6, axis: 'z', half: 2.9, pen: [40.4, 69.6] }, { id: 'den1', x: 22, z: 112, axis: 'z', half: 3.1, pen: [22, 109.6] }, { id: 'den2', x: 0.2, z: 134.6, axis: 'x', half: 3.1, pen: [-2.5, 134.6] },
 ];
 export const LEVERS = [{ id: 'vault', x: 7.2, z: 28, yaw: HALF, name: 'the Dry Vault' }, { id: 'reliquary', x: 141.8, z: 105, yaw: -0.8, name: 'the Reliquary' },
-  { id: 'bridge', x: 85, z: 106, yaw: -HALF, name: 'the short way', say: 'From the Cooling Floor straight over the lake: the short way is free' }];
+  { id: 'bridge', x: 85, z: 106, yaw: -HALF, name: 'the short way', say: 'From the Cooling Floor straight over the lake: the short way is free' },
+  { id: 'stills', x: 164.2, z: 81, yaw: HALF, name: 'the Stills', say: 'From the camp in the Seep straight into the Stills, and down to the Cradle' }];
 for (const f of FIRES) SOLIDS.push([f.x, f.z, 1.2]);
 for (const c of CASKETS) SOLIDS.push([c.x, c.z, 0.85]);
 for (const l of LEVERS) SOLIDS.push([l.x, l.z, 0.4]);
+SOLIDS.push([144.6, 151.6, 22, 23.1], [143.4, 144.5, 28.4, 31.8], [180.6, 30.5, 1.2], [183.0, 28.6, 1.05], [165.1, 78.2, 1.45], [166.4, 77.4, 0.6]);          // racks in the Dispensary, vats in the Tannery; and the still
+SOLIDS.push([155.3, 159.9, 13, 33.6], [173.1, 177.7, 13, 33.6]);          // the rock between the rooms behind the swamp: nothing flies through it
 SOLIDS.push([...CAPSTAN]); for (const c of CAGES) for (const s of [-1, 1]) SOLIDS.push([c.top[0] + s * 1.95, c.top[1], 0.24]);
 
 // ================================================================== the grid
-const C = 0.25, X0 = -22, Z0 = -26, W = 800, H = 880;               // 200 by 220 metres
+const C = 0.25, X0 = -22, Z0 = -26, W = 888, H = 880;               // 222 by 220 metres
 export const WALL = 0, FLOOR = 1, VOID = 2, KERB = 3;
 let ids = null, mask = null, sd = null;
 const cell = (x, z) => { const i = Math.floor((x - X0) / C), j = Math.floor((z - Z0) / C); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
@@ -212,20 +269,22 @@ export function draw() {
   ids = new Uint8Array(W * H); mask = new Uint8Array(W * H);
   const NEAR = 7, FALL = 7;
   // the near sides: a kerb, over which shots fly
-  for (const F of FLOORS) {
+  for (const F of [...FLOORS, ...BASINS]) {
     if (F.R) { const [a, b, c, d] = F.R; stamp(b, b + NEAR, c, d + NEAR, (k) => { mask[k] = KERB; }); stamp(a, b + NEAR, d, d + NEAR, (k) => { mask[k] = KERB; }); }
     else { const [x, z, r] = F.D; stamp(x - r, x + r + NEAR, z - r, z + r + NEAR, (k, px, pz) => { if (px - x + pz - z > 0 && Math.hypot(px - x, pz - z) < r + NEAR) mask[k] = KERB; }); }
   }
   // the open sides: nothing
   for (const F of FLOORS) {
-    if (!F.open) continue;
+    if (!F.open || F.in) continue;
     const put = (k) => { mask[k] = VOID; };
     if (F.D) { const [x, z, r] = F.D; stamp(x - r - FALL, x + r + FALL, z - r - FALL, z + r + FALL, (k, px, pz) => { if (Math.hypot(px - x, pz - z) < r + FALL) mask[k] = VOID; }); continue; }
     const [a, b, c, d] = F.R;
     if (F.open.includes('x')) stamp(b, b + FALL, c, d, put); if (F.open.includes('X')) stamp(a - FALL, a, c, d, put);
     if (F.open.includes('z')) stamp(a, b, d, d + FALL, put); if (F.open.includes('Z')) stamp(a, b, c - FALL, c, put);
   }
-  for (const [a, b, c, d] of POOLS) stamp(a, b, c, d, (k) => { mask[k] = VOID; });
+  for (const F of FLOORS) if (F.shut) { const [a, b, c, d] = F.R; stamp(a - 1, b, c - 1, d + 1, (k, x, z) => { mask[k] = z > d ? KERB : WALL; }); }
+  for (const R of [...POOLS, ...BASINS.filter((q) => q.R).map((q) => q.R)]) stamp(...R, (k) => { mask[k] = VOID; });
+  for (const q of BASINS) if (q.D) { const [x, z, r] = q.D; stamp(x - r, x + r, z - r, z + r, (k, px, pz) => { if (within(q, px, pz)) mask[k] = VOID; }); }
   // the floors themselves; where two of them meet, the higher
   for (const F of FLOORS) {
     const B = F.R || [F.D[0] - F.D[2], F.D[0] + F.D[2], F.D[1] - F.D[2], F.D[1] + F.D[2]];
@@ -238,14 +297,21 @@ export function draw() {
 }
 // What lies under the open sides: a lake of fire under the foundry, water between the causeways, and elsewhere nothing.
 export const LAVA_Y = 21.5, POOL_Y = 39.35, LAKE = [40, 106, 62, 119.4];
-// What has become of somebody at height y who last stood at height `from`: 'lava', 'water', 'fell', or null.
+// What has become of somebody at height y who last stood at height `from`: 'lava', 'water', 'mire', 'fell', or null.
 export function sunk(x, y, z, from) {
   if (y < from - 1 && y < LAVA_Y + 0.25 && from > LAVA_Y && x > LAKE[0] && x < LAKE[1] && z > LAKE[2] && z < LAKE[3]) return 'lava';
   if (y < POOL_Y - 0.5 && from > POOL_Y) for (const [a, b, c, d] of POOLS) if (x > a && x < b && z > c && z < d) return 'water';
+  for (const q of BASINS) if (y < q.y - 0.35 && from > q.y - 0.6 && within(q, x, z)) return 'mire';
   return y < from - 8 ? 'fell' : null;
 }
+// where the mire stands there, if it does
+export function mireAt(x, z) { for (const q of BASINS) if (within(q, x, z)) return q.y; return null; }
+// Whether the mire has closed over the feet of somebody who still stands, on a cap that went down with them.
+export const under = (x, z, y) => { const m = mireAt(x, z); return m !== null && y < m - 0.3; };
+// A cap is slick: a blow carries whoever stands on it much further than it would on stone.
+export const slick = (x, z) => { const F = floorAt(x, z); return !!F && !!F.cap; };
 // Level floor all about: a place to be put back to.
-export function firm(x, z, r = 0.95) { const y = groundAt(x, z); if (y === NOTHING) return false; for (let i = 0; i < 8; i++) if (Math.abs(groundAt(x + Math.cos(i * 0.7854) * r, z + Math.sin(i * 0.7854) * r) - y) > 0.8) return false; return clear(x, z) > 0.5; }
+export function firm(x, z, r = 0.95) { const F = floorAt(x, z), y = F ? heightOf(F, x, z) : NOTHING; if (y === NOTHING || F.sinks) return false; for (let i = 0; i < 8; i++) if (Math.abs(groundAt(x + Math.cos(i * 0.7854) * r, z + Math.sin(i * 0.7854) * r) - y) > 0.8) return false; return clear(x, z) > 0.5; }
 // the water between the causeways
 export const POOLS = [[11, 19.5, 19, 36], [23.5, 30, 19, 36]];
 
@@ -324,4 +390,26 @@ export function wayFrom(x, z) {
   _w.d = way.dist[k] * S;
   let t = k; for (let n = 0; n < 3 && way.next[t] >= 0; n++) t = way.next[t];              // a few steps ahead: a smoother way
   const tx = (way.x + (t % N) + 0.5) * S, tz = (way.z + ((t / N) | 0) + 0.5) * S; _w.ang = Math.atan2(tz - z, tx - x); return _w;
+}
+
+// ================================================================== from cap to cap
+// Whoever fights on the caps leaps from one to the next (Enemy.dare), if they are near enough to each other. Over a dark one they go only
+// where there is no other way. holds: how many have room on one.
+const LEAP = 2.3, off = (x, z, [a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - b), Math.max(c - z, 0, z - d));
+const gap = (A, B) => (A.D && B.D ? Math.hypot(A.D[0] - B.D[0], A.D[1] - B.D[1]) - A.D[2] - B.D[2] : A.D ? off(A.D[0], A.D[1], B.R) - A.D[2] : B.D ? gap(B, A) : 99);
+let links = null;
+// The next floor on the way from one floor of the swamp to another, or null.
+export function hop(from, to) {
+  if (!links) { const all = FLOORS.filter((F) => F.in === 'swamp'); links = new Map(all.map((A) => [A, all.filter((B) => B !== A && gap(A, B) < LEAP)])); }
+  if (from === to || !links.has(from)) return null;
+  for (const dark of [false, true]) {
+    const by = new Map([[from, null]]), line = [from];
+    for (const F of line) for (const Q of links.get(F)) if (!by.has(Q) && (dark || !Q.sinks)) { by.set(Q, F); line.push(Q); if (Q === to) { let q = Q; while (by.get(q) !== from) q = by.get(q); return q; } }
+  }
+  return null;
+}
+// The spot on a floor that is nearest to (x, z), and not too close to its edge.
+export function foothold(F, x, z, r = 0.9) {
+  if (F.R) return [clamp(x, F.R[0] + r, F.R[1] - r), clamp(z, F.R[2] + r, F.R[3] - r)];
+  const dx = x - F.D[0], dz = z - F.D[1], l = Math.hypot(dx, dz), k = Math.min(1, Math.max(0, F.D[2] - r) / (l || 1)); return [F.D[0] + dx * k, F.D[1] + dz * k];
 }

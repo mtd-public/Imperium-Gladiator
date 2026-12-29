@@ -6,12 +6,23 @@ import { ACCENT } from '../config.js';
 import { clamp01, lerp, makeRng, smooth, TAU } from '../core/util.js';
 import { lensShape } from './arena.js';
 import { ramSkull } from '../actors/ram.js';
-import { byId, groundAt, AREAS, RAILS } from './gyremap.js';
+import { byId, groundAt, AREAS, RAILS, BASINS, DRIPS } from './gyremap.js';
 
 const PI = Math.PI, HALF = PI / 2;
 export const GAZE = { hot: 0xdcf6ff, core: 0x7cc4f0, mid: 0x2f7fc8, deep: 0x174a98 };           // the light in the Eye: colder and bluer than anything else down there
 const cached = {}, once = (key, fn) => (cached[key] ??= fn());
 const chain = (g, x, y0, y1, z, r = 0.13, v = 0.34) => { const n = Math.ceil((y1 - y0) / (r * 2.3)); for (let i = 0; i < n; i++) g.torus(r, r * 0.34, 4, 8, { p: [x, y0 + (i + 0.5) * r * 2.3, z], r: [0, i % 2 ? HALF : 0, 0], s: [0.72, 1.32, 1], v: v * Math.max(0.08, 1 - (i / n) ** 1.5), dye: 'iron' }); };
+
+// What is spread over a whole region is kept in pieces, each about as big as a picture, so that only those in it are drawn. It is modelled
+// like any other thing (Geo), and whatever is added goes to the piece it stands in.
+export class Sheaf {
+  constructor(o, size = 18) { this.o = o; this.size = size; this.bags = new Map(); }
+  to(x, z) { const k = Math.floor(x / this.size) + '|' + Math.floor(z / this.size); let g = this.bags.get(k); if (!g) this.bags.set(k, (g = new Geo(this.o))); return g; }
+  hang(group, stuff) { for (const g of this.bags.values()) { const m = g.mesh(stuff); group.add(m); } }
+}
+for (const k of ['box', 'cyl', 'tube', 'cone', 'sph', 'ico', 'octa', 'torus', 'extrude']) Sheaf.prototype[k] = function (...a) { const p = a.find((o) => o && o.p).p; return this.to(p[0], p[2])[k](...a); };
+for (const k of ['at', 'seg', 'beam']) Sheaf.prototype[k] = function (...a) { return this.to(a[0][0], a[0][2])[k](...a); };
+for (const k of ['sweep', 'loft']) Sheaf.prototype[k] = function (...a) { const p = a[0][a[0].length >> 1]; return this.to(p[0], p[2])[k](...a); };
 
 // ---------------------------------------------------------------- the fires
 // A ring of iron leaves, closed over the embers like a seed. Whoever kneels before it opens it, and it burns until the turn ends.
@@ -71,6 +82,44 @@ export function makeGate(x, y, z, axis, half, stuff) {
   for (const h of [0.6, 1.9]) g.box(half * 2 + 0.2, 0.2, 0.24, { p: [0, h, 0], v: [0.34, 0.56], dye: 'brass' });
   const m = g.mesh(stuff); m.position.set(x, y, z); m.rotation.y = axis === 'x' ? HALF : 0;
   return { x, z, axis, half, root: m, k: 0, set(k) { this.k = k; m.position.y = y - 3.8 * smooth(k); m.visible = k < 0.999; } };
+}
+// A door in the skin of the Blight: twelve claws of bone round a ring, shut to a point, that draw back into the ring as they turn.
+const CLAWS_N = 12;
+export function makeIris(x, y, z, axis, half, stuff, locked = false) {
+  const R = half + 0.12, H = 1.62, rig = new THREE.Group(), root = new THREE.Group(), parts = [];
+  const ringGeo = once('irisring|' + half + locked, () => {
+    const g = new Geo({ dye: 'gum', tex: 'flesh' });
+    g.torus(R + 0.12, 0.27, 9, 34, { v: [0.24, 0.62], sm: true }); g.torus(R - 0.06, 0.12, 7, 34, { p: [0, 0, 0.17], v: 0.42, dye: 'ichor', sm: true });
+    for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU, c = Math.cos(a), s = Math.sin(a); g.sweep([[(R - 0.12) * c, (R - 0.12) * s, 0.3], [(R + 0.12) * c, (R + 0.12) * s, 0.36], [(R + 0.42) * c, (R + 0.42) * s, 0.2], [(R + 0.6) * c, (R + 0.6) * s, -0.06]], (t) => 0.1 * Math.sin(PI * (0.16 + t * 0.78)) + 0.02, { sides: 6, v: [0.34, 0.86], dye: 'bone' }); }
+    if (locked) for (const a of [0.55, PI - 0.55]) g.sweep([[Math.cos(a) * (R + 0.4), Math.sin(a) * (R + 0.4), 0.3], [Math.cos(a) * (R + 0.7), Math.sin(a) * (R + 0.7) + 0.2, 0.46], [Math.cos(a) * (R + 0.62), Math.sin(a) * (R + 0.62) + 0.72, 0.3]], (t) => 0.13 * (1 - t) + 0.02, { sides: 7, v: [0.3, 0.8], dye: 'brass' });
+    return g.build();
+  });
+  const clawGeo = once('irisclaw|' + half, () => {
+    const g = new Geo({ dye: 'bone' }), w = (R * PI) / CLAWS_N;            // it lies over its neighbour, and its point reaches the middle
+    g.sweep([[0.14, 0, 0], [-0.2, -0.02, 0.02], [-R * 0.42, 0.16, 0.07], [-R * 0.74, 0.17, 0.09], [-R * 1.0, 0.0, 0.1]], (t) => (w * 1.34) * (1 - t) ** 0.72 + 0.014, { sides: 8, flat: [1, 0.24], up: [0, 1, 0], v: [0.3, 0.9] });
+    g.sweep([[0.1, -0.02, 0.07], [-R * 0.42, 0.13, 0.17], [-R * 0.86, 0.09, 0.15]], (t) => 0.036 * (1 - t) + 0.008, { sides: 5, v: 0.24, dye: 'rust' });
+    return g.build();
+  });
+  const ring = new THREE.Mesh(ringGeo, stuff); ring.castShadow = ring.receiveShadow = true; ring.userData.sharedGeo = true; rig.add(ring);
+  for (let i = 0; i < CLAWS_N; i++) {
+    const a = (i / CLAWS_N) * TAU + 0.1, seat = new THREE.Group(), m = new THREE.Mesh(clawGeo, stuff); m.castShadow = true; m.userData.sharedGeo = true;
+    seat.position.set(Math.cos(a) * R, Math.sin(a) * R, i % 2 ? 0.03 : -0.05); seat.rotation.z = a; seat.add(m); rig.add(seat); parts.push(m);
+  }
+  let lock = null;
+  if (locked) {                            // over the middle, a plate with a slot in the shape of the key
+    const g = new Geo({ dye: 'brass' }); g.cyl(0.46, 0.4, 0.16, 16, { r: [HALF, 0, 0], v: [0.3, 0.72] }); g.torus(0.42, 0.06, 6, 22, { p: [0, 0, 0.08], v: 0.8 }); g.box(0.1, 0.44, 0.06, { p: [0, 0, 0.1], v: 0.02, dye: 'iron', ink: 0 }); for (const h of [-0.1, 0.1]) g.box(0.22, 0.06, 0.06, { p: [0.09, h, 0.1], v: 0.02, dye: 'iron', ink: 0 });
+    for (let i = 0; i < 4; i++) { const a = i * HALF + 0.78; g.sweep([[Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.02], [Math.cos(a) * 0.95, Math.sin(a) * 0.95, 0.1], [Math.cos(a) * (R - 0.1), Math.sin(a) * (R - 0.1), 0.06]], (t) => 0.075 + 0.03 * Math.sin(t * PI), { sides: 6, v: [0.26, 0.6], dye: 'iron' }); }
+    lock = new THREE.Mesh(g.build(), stuff); lock.castShadow = true; lock.position.z = 0.3; rig.add(lock);
+  }
+  rig.position.y = H; root.add(rig); root.position.set(x, y, z); root.rotation.y = axis === 'x' ? HALF : 0;
+  return {
+    x, z, axis, half, root, k: 0,
+    set(k) {
+      this.k = k; const turn = clamp01((k - (lock ? 0.3 : 0)) / (lock ? 0.7 : 1)), e = smooth(turn);
+      parts.forEach((m, i) => { m.rotation.z = -1.05 * e - 0.05 * Math.sin(i * 2.1) * Math.sin(e * PI); const s = 1 - 0.78 * e; m.scale.set(s, 1 - 0.45 * e, 1); m.position.x = 0.16 * e; });
+      if (lock) { const q = smooth(clamp01(k / 0.4)); lock.rotation.z = -HALF * q; lock.position.z = 0.3 + 0.12 * Math.sin(q * PI); const s = 1 - smooth(clamp01((k - 0.3) / 0.35)); lock.scale.setScalar(Math.max(0.001, s)); lock.visible = s > 0.01; }
+    },
+  };
 }
 export function makeLever(x, y, z, yaw, stuff) {
   const base = once('leverbase', () => { const g = new Geo({ dye: 'iron' }); g.cyl(0.42, 0.5, 0.2, 14, { p: [0, 0.1, 0], v: [0.14, 0.4], dye: 'spire' }); g.box(0.42, 0.7, 0.3, { p: [0, 0.5, 0], v: [0.24, 0.5] }); g.torus(0.3, 0.06, 6, 20, { p: [0, 0.86, 0], r: [0, HALF, 0], v: 0.6, dye: 'brass' }); return g.build(); });
@@ -151,8 +200,8 @@ export function makeHoist(stuff) {
 
 // ================================================================ the great things
 export function landmarks(B, stuff) {
-  const parts = AREAS.map(() => new Geo({ dye: 'wall' })), water = [];
-  const [cis, rib, fou, war, roo, pen] = parts, rng = makeRng(61);
+  const parts = AREAS.map((A) => (A.id === 'pens' || A.id === 'blight' ? new Sheaf({ dye: 'wall' }) : new Geo({ dye: 'wall' }))), water = [];
+  const [cis, rib, fou, war, roo, pen, bli] = parts, rng = makeRng(61);
 
   { // the Cistern: the wheel of the sluice, and two pipes that have run into the pools for as long as anyone knows
     const y = groundAt(26, 56), X = 17.1, Z = 56, H = y + 4.1;
@@ -222,8 +271,8 @@ export function landmarks(B, stuff) {
     for (const [r, t] of [[2.4, 0.12], [2.8, 0.05], [7.2, 0.08], [12.4, 0.12], [12.9, 0.05]]) roo.torus(r, t, 4, 96, { p: [c[0], c[1] + 0.01, c[2]], r: [HALF, 0, 0], s: [1, 1, 0.35], v: 0.56, dye: 'brass', ink: 0 });
     for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU, l = i % 2 ? 1.6 : 4.0; roo.box(l, 0.05, 0.12, { p: [c[0] + Math.cos(a) * (12.3 - l / 2), c[1] + 0.01, c[2] + Math.sin(a) * (12.3 - l / 2)], r: [0, -a, 0], v: 0.5, dye: 'brass', ink: 0 }); }
   }
-  pens(pen);
-  for (const g of parts) { const m = g.mesh(stuff); B.group.add(m); }
+  pens(pen); blight(bli);
+  for (const g of parts) if (g instanceof Sheaf) g.hang(B.group, stuff); else B.group.add(g.mesh(stuff));
   return water;
 }
 
@@ -270,6 +319,138 @@ function pens(pen) {
     board(-11.5, 122.1, HALF, (g) => { for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 0.2, s * 0.2, 0.3], [c * 0.9, s * 0.9, 0.75], [c * 1.5, s * 1.5, 0.35], [c * 2.0, s * 2.0, 0.02]], (t) => 0.12 * (1 - t) + 0.02, { sides: 6, v: 0.34, dye: 'ichor', capB: true }); } g.sph(0.42, 12, 9, { p: [0, 0, 0.3], s: [1, 1.2, 0.8], v: 0.3, dye: 'ichor' }); for (const s of [-1, 1]) g.extrude(lensShape(0.5, 0.1), 0.04, { p: [s * 0.15, 0.05, 0.62], r: [0, s * 0.3, HALF - s * 0.3], v: 0.05, dye: 'spire', ink: 0 }, 'pnW'); });
     board(-11.5, 127.4, HALF, (g) => { for (const s of [-1, 1]) g.cone(0.05, 0.5, 6, { p: [s * 0.3, 0.2, 0.3], r: [HALF - 0.3, 0, 0], v: 0.66, dye: 'iron' }); });
   }
+}
+
+// ---------------------------------------------------------------- the Blight
+export const POURS = [[158.2, 36.9, 31.2, 0], [175.4, 36.6, 30.4, 0], [143.8, 43.4, 30.9, Math.PI / 2]];           // where the mire comes from: x, z, how high the lip is, and which way it looks
+export const DROWNED = [[161.4, 47.4, 1.15, 0.5, 0.36], [174.2, 58.6, 1.0, 2.4, 0.42], [151.6, 47.2, 0.8, 1.2, 0.5], [186.2, 66.3, 0.95, 4.0, 0.34], [166.4, 45.6, 0.7, 3.4, 0.6]];     // flasks that have gone under: x, z, r, which way they lean, and how far
+function blight(g) {
+  const rng = makeRng(101), hose = (pts, r, o = {}) => { const L = pts.length - 1, n = o.n ?? 30, at = (t) => { const f = Math.min(0.99999, t) * L, i = Math.floor(f), u = f - i, P = (k) => pts[Math.max(0, Math.min(L, k))], [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)]; return [0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u * u * u)); }; g.sweep(Array.from({ length: n + 1 }, (_, i) => at(i / n)), (t, i) => r * (i % 2 ? 1 : 0.8) * (o.k ? o.k(t) : 1), { sides: o.sides ?? 9, v: (t, i) => (i % 2 ? 0.54 : 0.22) * (o.v ? o.v(t) : 1), dye: o.dye ?? 'ichor', capB: o.capB }); };
+  // throats in the far walls of the swamp. They have been sick for as long as anyone knows
+  for (const [x, z, y, yaw] of POURS) {
+    const u = Math.sin(yaw), w = Math.cos(yaw), P = (dx, dy, dz) => [x + dx * w + dz * u, y + dy, z - dx * u + dz * w];       // dz: out of the wall
+    hose([P(0.3, 1.0, -3.4), P(0.2, 1.9, -2.0), P(0, 1.5, -0.9), P(0, 0.5, -0.1), P(0, -0.05, 0)], 0.98, { n: 18, sides: 16, k: (t) => 1.25 - 0.35 * Math.sin(t * PI * 0.8) + 0.2 * t * t, v: (t) => 0.5 + 0.6 * t });
+    g.torus(1.08, 0.2, 7, 26, { p: [x, y - 0.05, z], r: [HALF, 0, 0], v: 0.56, dye: 'gum' }); g.cyl(0.98, 0.98, 0.05, 20, { p: [x, y - 0.02, z], v: 0.7, dye: 'fume', ink: 0 });
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, c = Math.cos(a), s = Math.sin(a); g.sweep([[x + c * 1.12, y + 0.16, z + s * 1.12], [x + c * 1.2, y - 0.26, z + s * 1.2], [x + c * 1.0, y - 0.62, z + s * 1.0]], (t) => 0.13 * (1 - t) + 0.015, { sides: 6, v: (t) => 0.5 + 0.3 * t, dye: 'bone' }); }
+    for (const [dx, dy] of [[-1.7, 1.2], [1.8, 0.7]]) hose([P(dx * 1.1, dy + 0.7, -3.4), P(dx * 1.1, dy + 0.9, -2.3), P(dx * 0.9, dy - 0.1, -1.5), P(dx * 0.4, 1.2, -1.1)], 0.26, { n: 24, v: (t) => 0.3 + 0.8 * t });
+  }
+  // flasks that went under, with whatever was in them; and between them reeds, or what stands where reeds would
+  const M0 = BASINS[0].y;
+  for (const [x, z, r, a, lean] of DROWNED) g.at([x, M0 - 0.9, z], [Math.cos(a) * lean, 0, Math.sin(a) * lean], (q) => {
+    q.sweep([[0, -0.6, 0], [0, 0.4, 0], [0, 1.2, 0], [0, 1.9, 0], [0, 2.3, 0], [0, 2.55, 0]], (t, i) => r * [0.98, 1, 0.98, 0.8, 0.44, 0.34][i], { sides: 20, v: (t) => 0.34 + 0.34 * t, dye: 'fume', sm: true });
+    q.cyl(r * 0.44, r * 0.5, 0.3, 14, { p: [0, 2.62, 0], v: [0.3, 0.56], dye: 'brass' }); q.torus(r * 1.0, 0.07, 6, 26, { p: [0, 1.15, 0], r: [HALF, 0, 0], v: 0.6, dye: 'brass' });
+    for (let i = 0; i < 3; i++) { const b = (i / 3) * TAU + 0.5, c = Math.cos(b), s = Math.sin(b); q.sweep([[c * r * 1.05, 0, s * r * 1.05], [c * r * 1.1, 1.1, s * r * 1.1], [c * r * 0.88, 1.95, s * r * 0.88], [c * r * 0.44, 2.5, s * r * 0.44]], 0.08, { sides: 6, v: 0.5, dye: 'bone' }); }
+  });
+  const reeds = (x, z, n, w) => { for (let i = 0; i < n; i++) { const a = rng() * TAU, d = Math.sqrt(rng()) * w, h = rng.range(0.9, 2.3), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d * 0.7, b = rng.range(-0.3, 0.3), e = rng.range(-0.3, 0.3); g.sweep([[X, M0 - 0.2, Z], [X + b * 0.3, M0 + h * 0.5, Z + e * 0.3], [X + b, M0 + h, Z + e]], (t) => 0.055 * (1 - 0.6 * t), { sides: 4, v: (t) => 0.24 + 0.2 * t, dye: 'ichor' }); g.sph(0.1, 7, 5, { p: [X + b, M0 + h + 0.12, Z + e], s: [0.8, 2.3, 0.8], v: [0.44, 0.84], dye: rng() < 0.3 ? 'gum' : 'cap' }); } };
+  for (const [x, z, n, w] of [[162.6, 36.4, 7, 1.3], [142.6, 58.8, 6, 1.0], [156.4, 47.4, 6, 1.0], [163, 45.9, 5, 0.8], [181.6, 36.2, 7, 1.3], [155.4, 67.6, 6, 1.2], [172.4, 60.6, 6, 0.9], [187.3, 61.4, 6, 0.9], [150.2, 35.8, 7, 1.4], [142.8, 36.6, 5, 0.9], [168.6, 47.6, 5, 0.8]]) reeds(x, z, n, w);
+  // what has only just come up: no bigger than a hand, or a head
+  const button = (x, y, z, r, h) => { g.sweep([[x, y - 0.3, z], [x + r * 0.1, y + h * 0.6, z], [x, y + h, z]], r * 0.36, { sides: 5, v: 0.44, dye: 'gum' }); g.sph(r, r < 0.2 ? 8 : 10, r < 0.2 ? 5 : 6, { p: [x, y + h, z], s: [1, 0.44, 1], v: [0.3, 0.7], dye: 'cap' }); };
+  const M = M0; for (const [x, z, n, w] of [[142.3, 63.6, 7, 1.2], [142, 52, 7, 1.1], [154.6, 35.2, 9, 1.5], [168.6, 35.2, 8, 1.4], [142, 40.2, 7, 1.2], [153.8, 68.9, 6, 1.1], [163, 68.8, 7, 1.0], [149.6, 63.6, 4, 0.5], [164.6, 65.2, 4, 0.5], [184.6, 34.9, 7, 1.2], [180.6, 51.4, 5, 0.7], [174.4, 47.2, 3, 0.4], [178.6, 68.6, 6, 1.0], [188, 45.6, 6, 0.9], [160.2, 48.6, 4, 0.6]]) for (let i = 0; i < n; i++) { const a = rng() * TAU, d = Math.sqrt(rng()) * w; button(x + Math.cos(a) * d, M, z + Math.sin(a) * d * 0.6, rng.range(0.12, 0.4), rng.range(0.12, 0.55)); }
+  const S = byId.seep1.y; for (const [x, z, n, w] of [[140.6, 76.7, 5, 0.6], [159.3, 82.4, 5, 0.6], [147.9, 84.2, 5, 0.4], [154.2, 90.9, 5, 0.5], [163.8, 76.6, 6, 0.6], [174.3, 88, 4, 0.5]]) for (let i = 0; i < n; i++) { const a = rng() * TAU, d = Math.sqrt(rng()) * w; button(x + Math.cos(a) * d, S, z + Math.sin(a) * d, rng.range(0.08, 0.26), rng.range(0.05, 0.3)); }
+  // the still: what comes in from the Seep is boiled in it, and what is left goes down to the Cradle
+  g.at([165.1, S, 78.2], [0, 0.78, 0], (q) => {
+    q.cyl(1.25, 1.4, 0.4, 20, { p: [0, 0.2, 0], v: [0.14, 0.42], dye: 'blain' }); q.torus(1.2, 0.08, 6, 30, { p: [0, 0.42, 0], r: [HALF, 0, 0], v: 0.6, dye: 'brass' });
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.2; q.ico(0.17 + 0.05 * (i % 3), 0, { p: [Math.cos(a) * 0.8, 0.5, Math.sin(a) * 0.8], r: [i, i * 2, 0], v: i % 2 ? 0.96 : 0.6, dye: 'fume', ink: 0.4 }); }          // what it is heated with
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.78, c = Math.cos(a), s = Math.sin(a); q.sweep([[c * 1.28, 0.3, s * 1.28], [c * 1.34, 0.95, s * 1.34], [c * 1.12, 1.55, s * 1.12], [c * 1.16, 2.0, s * 1.16]], (t) => 0.12 * (1 - 0.5 * t), { sides: 7, v: 0.62, dye: 'bone', capB: true }); }
+    // the belly of it, bound with hoops, and an eye of glass to see how far it has come
+    q.sweep([[0, 0.72, 0], [0, 0.98, 0], [0, 1.45, 0], [0, 1.95, 0], [0, 2.3, 0], [0, 2.55, 0], [0, 2.8, 0]], (t, i) => [0.62, 0.94, 1.12, 1.0, 0.66, 0.38, 0.3][i], { sides: 26, v: (t) => 0.32 + 0.3 * t, dye: 'verdigris', capA: true, sm: true });
+    for (const [y, r] of [[0.98, 0.98], [1.98, 1.0], [2.52, 0.43]]) q.torus(r, 0.075, 6, 30, { p: [0, y, 0], r: [HALF, 0, 0], v: 0.62, dye: 'brass' });
+    q.torus(0.5, 0.09, 7, 26, { p: [0, 1.46, 1.02], v: 0.64, dye: 'brass' }); q.cyl(0.47, 0.47, 0.05, 22, { p: [0, 1.46, 1.02], r: [HALF, 0, 0], v: 0.5, dye: 'fume' }); q.extrude(lensShape(0.86, 0.36), 0.05, { p: [0, 1.36, 1.04], v: 0.86, dye: 'fume', ink: 0 }, 'stL'); for (const [x, y, r] of [[-0.18, 1.68, 0.06], [0.16, 1.6, 0.045], [0.02, 1.78, 0.035]]) q.sph(r, 7, 5, { p: [x, y, 1.07], v: 0.98, dye: 'fume', ink: 0 });
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; q.sph(0.045, 6, 4, { p: [Math.cos(a) * 0.5, 1.46 + Math.sin(a) * 0.5, 1.12], v: 0.4, dye: 'iron', ink: 0 }); }
+    // the neck of a swan, a worm of copper, and the jar under it
+    const neck = [[0, 2.7, 0], [0, 3.35, 0], [0.24, 3.86, 0.1], [0.82, 3.98, 0.24], [1.34, 3.62, 0.34], [1.5, 3.0, 0.38]]; q.sweep(neck, (t) => 0.27 - 0.12 * t, { sides: 11, v: (t) => 0.56 - 0.08 * t, dye: 'verdigris' });
+    q.sweep(Array.from({ length: 65 }, (_, i) => { const t = i / 64, a = 0.4 + t * TAU * 4, r = 0.4 * Math.min(1, t * 6); return [1.5 + Math.cos(a) * r, 3.0 - t * 1.85, 0.38 + Math.sin(a) * r]; }), 0.075, { sides: 7, v: 0.66, dye: 'rust' }); for (const s of [-1, 1]) q.cyl(0.035, 0.035, 2.0, 5, { p: [1.5 + s * 0.42, 2.1, 0.38], v: 0.44, dye: 'iron' });
+    q.cyl(0.42, 0.5, 0.86, 16, { p: [1.5, 0.45, 0.38], v: [0.4, 0.76], dye: 'fume' }); q.torus(0.44, 0.06, 6, 20, { p: [1.5, 0.9, 0.38], r: [HALF, 0, 0], v: 0.6, dye: 'brass' }); q.cyl(0.58, 0.62, 0.1, 16, { p: [1.5, 0.05, 0.38], v: 0.4, dye: 'blain' });
+    // a wheel to shut it with, which nobody has turned in years, and a gauge that has stuck at the far end
+    q.torus(0.3, 0.05, 6, 20, { p: [-0.86, 1.9, 0.78], r: [0, -0.8, 0], v: 0.6, dye: 'crimson' }); for (let i = 0; i < 4; i++) { const a = (i / 4) * PI; q.box(0.56, 0.05, 0.04, { p: [-0.86, 1.9, 0.78], r: [0, -0.8, a], v: 0.5, dye: 'crimson', ink: 0 }); } q.cyl(0.05, 0.05, 0.4, 6, { p: [-0.74, 1.9, 0.66], r: [HALF, 0, 0.8], v: 0.5, dye: 'iron' });
+    q.cyl(0.2, 0.2, 0.08, 14, { p: [0.62, 2.18, 0.72], r: [HALF, 0, -0.7], v: 0.9, dye: 'chalk' }); q.torus(0.2, 0.035, 5, 16, { p: [0.62, 2.18, 0.74], r: [0, 0.7, 0], v: 0.6, dye: 'brass' });
+  });
+  // hoses over the floor, from the gutter to the flasks and on
+  hose([[153.6, S - 0.4, 85.2], [154.3, S + 0.2, 84.6], [155.4, S + 0.14, 82.6], [156.1, S + 0.16, 80.6], [156.3, S + 0.2, 79.6]], 0.2, { n: 34 }); hose([[148.4, S - 0.4, 89.6], [147.6, S + 0.2, 89.9], [145.4, S + 0.14, 91.2], [143.6, S + 0.14, 90.9], [142.6, S + 0.2, 90.4]], 0.2, { n: 34 });
+  hose([[160.0, S + 0.16, 80.6], [161.2, S + 2.6, 77.2], [163.4, S + 3.2, 76.5], [165.4, S + 3.9, 77.8], [165.6, S + 3.8, 78.8]], 0.18, { n: 44 });
+  sideRooms(g, hose);
+}
+// The brood of the Cradle: bags of skin on the tall side of its wall, over the poison, and one of the young asleep in each. Swollen, split, and
+// empty after that (young.js). deg: where they hang.
+const HANG = [167, 180, 217, 227, 238, 249, 259, -78, -66];
+export function makePods(stuff) {
+  const [cx, cz, R] = BASINS[2].D, n = HANG.length, full = once('pod', () => {
+    const g = new Geo({ dye: 'gum' });                                      // +z: towards the middle; the origin where it leaves the wall
+    g.sweep([[0, 1.5, -1.0], [0, 1.62, -0.45], [0, 1.45, -0.1], [0, 1.12, 0]], (t) => 0.2 - 0.06 * t, { sides: 8, v: 0.4, dye: 'ichor' }); g.torus(0.24, 0.07, 6, 16, { p: [0, 1.02, 0], r: [HALF, 0, 0], v: 0.56, dye: 'bone' });
+    g.sweep([[0, 1.06, 0], [0, 0.82, 0], [0, 0.4, 0.02], [0, -0.12, 0.04], [0, -0.6, 0.03], [0, -0.86, 0], [0, -1.0, 0]], (t, i) => [0.2, 0.46, 0.7, 0.8, 0.62, 0.3, 0.06][i], { sides: 20, v: (t) => 0.62 - 0.12 * t, dye: 'gum', sm: true, capB: true });
+    // through the front of it one sees what lights it, and the dark thing that lies curled up in there
+    g.extrude(lensShape(1.5, 0.52), 0.1, { p: [0, -0.02, 0.72], r: [0, 0, HALF], v: 0.84, dye: 'fume', ink: 0 }, 'podW');
+    const c = (t) => { const a = 1.0 + t * 5.2, q = 0.32 - 0.13 * t; return [Math.cos(a) * q * 0.86, -0.02 + Math.sin(a) * q * 1.5, 0.84]; }; g.sweep(Array.from({ length: 19 }, (_, i) => c(i / 18)), (t, i) => (0.055 + 0.085 * (1 - t)) * (i % 2 ? 1 : 0.84), { sides: 7, v: (t, i) => (i % 2 ? 0.34 : 0.14), dye: 'abyss', capA: true, capB: true });
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + 0.45, s = Math.sin(a), k = Math.cos(a); if (k > 0.8) continue; g.sweep([[s * 0.22, 0.98, k * 0.22], [s * 0.72, 0.42, k * 0.72], [s * 0.82, -0.12, k * 0.84], [s * 0.6, -0.62, k * 0.62], [s * 0.1, -0.96, k * 0.1]], (t) => 0.045 * (1.2 - 0.7 * t), { sides: 5, v: 0.3, dye: 'ichor' }); }
+    for (const [x, l] of [[0, 0.5], [0.12, 0.26], [-0.1, 0.32]]) g.sweep([[x, -0.92, 0.02], [x, -0.92 - l * 0.7, 0.02], [x, -0.92 - l, 0.02]], (t) => 0.026 + 0.045 * t * t, { sides: 6, v: 0.84, dye: 'fume', capB: true, ink: 0 });
+    return g.build();
+  }), spent = once('podless', () => {
+    const g = new Geo({ dye: 'gum' });
+    g.sweep([[0, 1.5, -1.0], [0, 1.62, -0.45], [0, 1.45, -0.1], [0, 1.12, 0]], (t) => 0.2 - 0.06 * t, { sides: 8, v: 0.34, dye: 'ichor' }); g.torus(0.24, 0.07, 6, 16, { p: [0, 1.02, 0], r: [HALF, 0, 0], v: 0.5, dye: 'bone' });
+    g.sweep([[0, 1.04, 0], [0, 0.7, -0.06], [0, 0.2, -0.2], [0, -0.3, -0.28]], (t) => 0.2 + 0.22 * t, { sides: 12, flat: [1, 0.4], v: (t) => 0.3 - 0.2 * t, dye: 'ichor', capB: true });
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.3, s = Math.sin(a), k = Math.cos(a), l = 0.7 + 0.3 * ((i * 0.6) % 1); g.sweep([[s * 0.2, 0.98, k * 0.2], [s * 0.5, 0.6, k * 0.44], [s * 0.56, 0.6 - l * 0.7, k * 0.46], [s * 0.4, 0.6 - l * 1.3, k * 0.5]], (t) => 0.22 * (1 - t) ** 0.7 + 0.012, { sides: 6, flat: [1, 0.24], up: [k, 0, -s], v: (t) => 0.5 - 0.14 * t, dye: 'gum', capB: true }); }
+    return g.build();
+  });
+  const root = new THREE.Group(), A = new THREE.InstancedMesh(full, stuff, n), E = new THREE.InstancedMesh(spent, stuff, n), M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3();
+  const list = HANG.map((d, i) => { const a = (d * PI) / 180, r = R - 1.15; return { i, a, x: cx + Math.cos(a) * r, y: 23.7 + 0.5 * ((i * 0.37) % 1), z: cz + Math.sin(a) * r, size: 0.92 + 0.22 * ((i * 0.61) % 1), swell: 0, spent: false }; });
+  const place = (q) => { Q.setFromAxisAngle(Y, HALF - q.a + PI); const k = q.size * (1 + q.swell * 0.3); V.set(q.x, q.y, q.z); A.setMatrixAt(q.i, M.compose(V, Q, S.set(q.spent ? 0 : k * (1 + 0.1 * q.swell), q.spent ? 0 : k * (1 - 0.06 * q.swell), q.spent ? 0 : k))); E.setMatrixAt(q.i, M.compose(V, Q, S.setScalar(q.spent ? q.size : 0))); A.instanceMatrix.needsUpdate = E.instanceMatrix.needsUpdate = true; };
+  for (const q of list) place(q); for (const m of [A, E]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; root.add(m); }
+  return { root, list, place, fill(on) { for (const q of list) { q.spent = !on; q.swell = 0; place(q); } } };
+}
+// Behind the three doors in the far wall of the swamp.
+export const LEAK_Y = 6.9;
+function sideRooms(g, hose) {
+  const rng = makeRng(77), Y = byId.phials.y, V = ACCENT.vita;
+  // the Dispensary: racks of bone, and on them phials. Most hold what has stood too long. A few of them would still do somebody good
+  const rack = (x, z, yaw, w) => g.at([x, Y, z], [0, yaw, 0], (q) => {
+    const n = Math.round(w / 1.7);
+    for (let i = 0; i <= n; i++) { const u = (i / n - 0.5) * w; q.sweep([[u, -0.1, 0.34], [u, 1.1, 0.42], [u, 2.2, 0.3], [u, 3.15, 0.02]], (t) => 0.11 * (1.15 - 0.4 * t), { sides: 7, v: [0.4, 0.72], dye: 'bone', capB: true }); }
+    q.box(w, 3.0, 0.1, { p: [0, 1.5, -0.3], v: [0.12, 0.3], dye: 'husk' });
+    for (const y of [0.62, 1.44, 2.26]) {
+      q.box(w + 0.1, 0.09, 0.62, { p: [0, y, 0.02], v: [0.3, 0.56], dye: 'blain' }); q.box(w + 0.12, 0.05, 0.05, { p: [0, y + 0.03, 0.34], v: 0.66, dye: 'brass', ink: 0.4 });
+      for (let u = -w / 2 + 0.22; u < w / 2 - 0.15; ) {
+        const k = rng(), h = 0.26 + rng() * 0.3, r = 0.075 + rng() * 0.05, z0 = rng.range(-0.06, 0.14), good = k > 0.8, y0 = y + 0.045;
+        if (k > 0.1) {
+          if (k < 0.5) { q.cyl(r * 0.8, r, h, 8, { p: [u, y0 + h / 2, z0], v: [0.4, 0.78], dye: 'fume' }); q.cyl(r * 0.45, r * 0.5, 0.09, 6, { p: [u, y0 + h + 0.03, z0], v: 0.5, dye: 'brass', ink: 0.5 }); }
+          else { q.sph(r * 1.35, 9, 7, { p: [u, y0 + r * 1.2, z0], ...(good ? { c: [V.mid, V.core] } : { v: [0.36, 0.7], dye: k < 0.65 ? 'gum' : 'fume' }) }); q.cyl(r * 0.36, r * 0.5, 0.17, 6, { p: [u, y0 + r * 2.6 + 0.02, z0], v: 0.62, dye: 'brass', ink: 0.5 }); if (good) q.sph(r * 0.5, 6, 4, { p: [u - r * 0.5, y0 + r * 1.7, z0 + r * 0.9], c: V.hot, ink: 0 }); }
+        }
+        u += r * 2 + rng.range(0.1, 0.24);
+      }
+    }
+  });
+  rack(146.6, 22.55, 0, 3.8); rack(150.5, 22.55, 0, 1.9); rack(143.95, 30.1, HALF, 3.2);          // (between the ribs of the wall)
+  // the Drip: hoses that reach out of the wall over the whole room, blind at the end, and sweat; and what has come down from them through the years
+  for (const z of [30.2, 27.2, 24.2]) {
+    const at = DRIPS.filter((q) => q[1] === z).map((q) => q[0]).sort((a, b) => a - b), end = at[at.length - 1] + 0.9, top = Y + LEAK_Y + 0.35;
+    hose([[160.2, top + 0.7, z], [161.4, top + 0.5, z], ...at.map((x, i) => [x, top + (i % 2 ? 0.02 : -0.04), z + (i % 2 ? 0.12 : -0.12)]), [end, top + 0.05, z]], 0.3, { n: 46, sides: 10, k: (t) => 1.25 - 0.45 * t, v: (t) => 0.55 + 0.6 * t });
+    g.sph(0.24, 10, 8, { p: [end + 0.02, top + 0.05, z], s: [1.1, 1, 1], v: 0.6, dye: 'gum' }); g.torus(0.3, 0.06, 6, 16, { p: [end - 0.2, top + 0.05, z], r: [0, HALF, 0], v: 0.66, dye: 'brass' }); g.torus(0.5, 0.12, 7, 18, { p: [160.9, top + 0.6, z], r: [0, HALF, 0], v: 0.5, dye: 'bone' });
+    for (const x of at) {
+      g.sweep([[x, top - 0.18, z], [x, top - 0.34, z], [x, top - 0.52, z]], (t) => 0.2 * (1 - 0.55 * t), { sides: 8, v: 0.5, dye: 'gum', capB: true }); g.torus(0.13, 0.04, 5, 12, { p: [x, top - 0.5, z], r: [HALF, 0, 0], v: 0.7, dye: 'brass', ink: 0.5 });
+      const r = rng.range(0.55, 0.85); g.cyl(r, r, 0.014, 18, { p: [x, Y + 0.012, z], s: [1, 1, 0.82], r: [0, rng() * PI, 0], v: 0.34, dye: 'fume', ink: 0 }); g.cyl(r * 0.6, r * 0.6, 0.014, 14, { p: [x + 0.06, Y + 0.018, z - 0.04], s: [1, 1, 0.8], v: 0.6, dye: 'fume', ink: 0 });
+    }
+  }
+  // the Tannery. Two vats, and what is pulled through them; and stretched on frames of bone, to dry, the skins of young worms
+  for (const [x, z, r] of [[180.6, 30.5, 1.05], [183.0, 28.6, 0.92]]) g.at([x, Y, z], [0, x, 0], (q) => {
+    q.cyl(r, r * 0.86, 0.8, 18, { p: [0, 0.4, 0], v: [0.16, 0.44], dye: 'husk' }); for (const y of [0.16, 0.6]) q.torus(r * (0.9 + y * 0.12), 0.05, 6, 24, { p: [0, y, 0], r: [HALF, 0, 0], v: 0.6, dye: 'brass' });
+    q.torus(r, 0.1, 7, 24, { p: [0, 0.82, 0], r: [HALF, 0, 0], v: 0.56, dye: 'bone' }); q.cyl(r * 0.95, r * 0.95, 0.03, 20, { p: [0, 0.815, 0], v: 0.62, dye: 'fume', ink: 0 }); q.cyl(r * 0.5, r * 0.5, 0.03, 16, { p: [r * 0.16, 0.83, -r * 0.1], v: 0.86, dye: 'fume', ink: 0 });
+    q.sweep([[r * 0.98, 0.3, 0.1], [r * 1.0, 0.86, 0.1], [r * 0.72, 1.0, 0.05], [r * 0.34, 0.76, 0]], (t) => 0.2 * (1 - t * 0.4), { sides: 6, flat: [0.24, 1], v: 0.62, dye: 'gum' });                                    // one hangs over the rim, half done
+    q.sweep([[-r * 0.3, 0.7, r * 0.2], [-r * 0.62, 1.5, r * 0.35], [-r * 0.8, 2.1, r * 0.45]], 0.055, { sides: 6, v: 0.5, dye: 'bone', capB: true });                                                               // the pole they are stirred with
+  });
+  // w, h: half its width, and how high. bloom: the mouth is still on it, its four petals pinned back
+  const skin = (x, z, yaw, w, h, bloom) => g.at([x, Y, z], [0, yaw, 0], (q) => {
+    for (const s of [-1, 1]) q.sweep([[s * (w + 0.36), -0.1, 0.16], [s * (w + 0.44), h * 0.5, 0.1], [s * (w + 0.3), h + 0.5, -0.06]], (t) => 0.12 * (1.1 - 0.35 * t), { sides: 7, v: [0.42, 0.7], dye: 'bone', capB: true });
+    for (const [y, b] of [[0.34, 0.03], [h + 0.22, -0.02]]) q.sweep([[-w - 0.62, y - 0.04, 0.1 + b], [0, y + 0.05, 0.15 + b], [w + 0.62, y - 0.04, 0.1 + b]], 0.075, { sides: 6, v: 0.54, dye: 'bone', capA: true, capB: true });
+    const S = new THREE.Shape(), P = [], N = 6; for (let i = 0; i < N; i++) P.push([-w * (0.86 + 0.14 * Math.sin((i / (N - 1)) * PI)), 0.62 + (i / (N - 1)) * (h - 0.7)]); for (let i = 1; i < 4; i++) P.push([-w * 0.86 + (i / 4) * w * 1.72, h + 0.02]); for (let i = N - 1; i >= 0; i--) P.push([w * (0.86 + 0.14 * Math.sin((i / (N - 1)) * PI)), 0.62 + (i / (N - 1)) * (h - 0.7)]); for (let i = 3; i > 0; i--) P.push([-w * 0.86 + (i / 4) * w * 1.72, 0.52]);
+    const mid = h * 0.52; P.forEach(([a, b], i) => { const [c, d] = P[(i + 1) % P.length]; if (!i) S.moveTo(a, b); const m = [(a + c) / 2, (b + d) / 2]; S.quadraticCurveTo(m[0] * 0.84, mid + (m[1] - mid) * 0.9, c, d); });          // between every two cords it is drawn in
+    q.extrude(S, 0.05, { p: [0, 0, 0.1], v: [0.4, 0.66], dye: 'gum' });
+    P.forEach(([a, b]) => { const side = Math.abs(a) > w * 0.8, to = side ? [Math.sign(a) * (w + 0.4), b + 0.04] : [a * 1.02, b > mid ? h + 0.2 : 0.36]; q.seg([a, b, 0.15], [to[0], to[1], 0.16], 0.022, 0.022, 4, { v: 0.24, dye: 'leather', ink: 0 }); q.sph(0.035, 5, 4, { p: [a, b, 0.16], v: 0.2, dye: 'leather', ink: 0 }); });
+    for (let i = 0; i < 7; i++) { const y = 0.86 + (i / 6) * (h - 1.15), l = w * (0.62 + 0.14 * Math.sin((i / 6) * PI)); if (bloom && Math.abs(y - mid) < 0.5) continue; q.sweep([[-l, y, 0.16], [0, y - 0.07, 0.17], [l, y, 0.16]], (t) => 0.034 * Math.sin(PI * (0.1 + 0.8 * t)), { sides: 4, v: 0.26, dye: 'ichor', ink: 0 }); }          // its rings
+    if (bloom) {
+      for (let k = 0; k < 4; k++) q.at([0, mid, 0.17], [0, 0, k * HALF + PI / 4], (e) => { e.extrude(lensShape(1.0, 0.5), 0.05, { p: [0.52, 0, 0], v: [0.36, 0.52], dye: 'ichor' }, 'tanP'); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) e.cone(0.03, 0.13, 4, { p: [0.28 + i * 0.17, s * (0.2 - i * 0.028), 0.06], r: [0, 0, s > 0 ? 0 : PI], v: 0.92, dye: 'bone', ink: 0 }); e.sph(0.045, 6, 4, { p: [0.98, 0, 0.06], v: 0.72, dye: 'brass', ink: 0.4 }); });
+      q.cyl(0.24, 0.24, 0.05, 16, { p: [0, mid, 0.2], r: [HALF, 0, 0], v: 0.06, dye: 'spire' });
+    }
+  });
+  skin(181.55, 22.55, 0, 1.3, 3.4, true); skin(178.95, 25.4, HALF, 1.05, 2.9, false);
 }
 
 // The two lids of the last gate: shut until the First Victor has fallen.

@@ -7,9 +7,9 @@ import { ACCENT } from '../config.js';
 
 const cache = new Map();
 // how each weapon is carried at rest (the rig picks its stance from this)
-const CARRY = { spear: 'pole', goad: 'pole', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', boltgunFoe: 'gun', axe: 'heavy', maul: 'heavy' };
+const CARRY = { spear: 'pole', goad: 'pole', censer: 'staff', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', boltgunFoe: 'gun', axe: 'heavy', maul: 'heavy' };
 // in the 64-bit picture everything that is held is a size too big: thicker, broader, longer
-const HEFT = { sword: [1.7, 1.7, 1.14], dagger: [1.6, 1.6, 1.24], axe: [1.7, 1.22, 1.08], spear: [1.75, 1.75, 1.05], laser: [1.3, 1.3, 1.1], laserFoe: [1.3, 1.3, 1.1], boltgun: [1.24, 1.24, 1.06], boltgunFoe: [1.24, 1.24, 1.06], maul: [1.22, 1.22, 1.06], shield: [1.12, 1.14, 1.14], exo: [1.1, 1.1, 1.1] }, LARGER = [1.36, 1.36, 1.2];
+const HEFT = { sword: [1.7, 1.7, 1.14], dagger: [1.6, 1.6, 1.24], axe: [1.7, 1.22, 1.08], spear: [1.75, 1.75, 1.05], laser: [1.3, 1.3, 1.1], laserFoe: [1.3, 1.3, 1.1], boltgun: [1.24, 1.24, 1.06], boltgunFoe: [1.24, 1.24, 1.06], maul: [1.22, 1.22, 1.06], shield: [1.12, 1.14, 1.14], exo: [1.1, 1.1, 1.1], gauntlets: [1.1, 1.1, 1.1], gauntlet: [1.22, 1.18, 1.22] }, LARGER = [1.36, 1.36, 1.2];
 function build(key, fn) {
   let g = cache.get(key);
   if (!g) { const geo = new Geo({ ink: 0.017, dye: 'iron', gloss: (v) => (v >= 0.45 ? 0.8 : 0) }); fn(geo); g = geo.swell(...(HEFT[key.split(':')[0]] || LARGER)).build(); cache.set(key, g); }
@@ -145,6 +145,14 @@ const BUILDERS = {
     g.sweep([[0, 0, 1.46], [0, -0.14, 1.5], [0, -0.22, 1.4], [0, -0.2, 1.24], [0, -0.1, 1.2]], (t) => 0.026 * (1 - t) + 0.006, { sides: 6, v: [0.4, 0.9], gloss: 1 });
     g.cone(0.034, 0.16, 5, { p: [0, 0, -0.56], r: [-Math.PI / 2, 0, 0], v: 0.6 });
   },
+  censer(g) { // a staff with a lamp at its end, and what smoulders in the lamp is not oil
+    g.cyl(0.026, 0.032, 1.95, 7, { p: [0, 0, 0.42], r: X90, v: 0.24, dye: 'husk' }); for (const z of [0.55, 0.95, 1.3]) g.torus(0.036, 0.013, 5, 10, { p: [0, 0, z], v: 0.7, dye: 'brass' });
+    g.sph(0.175, 12, 9, { p: [0, 0, 1.66], s: [1, 1, 1.14], v: [0.86, 0.6], dye: 'fume' });
+    for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.3, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 0.03, s * 0.03, 1.4], [c * 0.14, s * 0.14, 1.49], [c * 0.2, s * 0.2, 1.66], [c * 0.14, s * 0.14, 1.84], [c * 0.02, s * 0.02, 1.95]], 0.019, { sides: 5, v: 0.66, dye: 'brass', gloss: 1 }); }
+    g.cyl(0.075, 0.05, 0.08, 9, { p: [0, 0, 1.41], r: X90, v: 0.5, dye: 'brass', gloss: 1 }); g.cone(0.052, 0.24, 6, { p: [0, 0, 2.05], r: X90, v: 0.8, dye: 'brass', gloss: 1 });
+    for (const s of [-1, 1]) g.sweep([[0, s * 0.02, 1.36], [0, s * 0.17, 1.33], [0, s * 0.26, 1.46], [0, s * 0.27, 1.64]], (t) => 0.024 * (1 - t) + 0.007, { sides: 5, v: 0.6, dye: 'brass', gloss: 1 });
+    g.cone(0.034, 0.14, 5, { p: [0, 0, -0.62], r: [-Math.PI / 2, 0, 0], v: 0.6 });
+  },
   shield(g) { // worn on the forearm, face along +X
     g.dye = 'brass';
     g.cyl(0.43, 0.43, 0.05, 12, { r: [0, 0, Math.PI / 2], s: [1, 1, 1], v: 0.6 });                      // the rim
@@ -176,6 +184,11 @@ const BUILDERS = {
     g.box(0.16, 0.3, 0.1, { v: 0.4, dye: 'brass' });
     g.box(0.17, 0.05, 0.11, { p: [0, 0.07, 0], c: ACCENT.bolt.core });
     g.box(0.17, 0.05, 0.11, { p: [0, -0.05, 0], c: ACCENT.bolt.core });
+  },
+  key(g) {              // of brass, with teeth like a jaw, and an eye to hold it by
+    g.dye = 'brass'; g.torus(0.17, 0.05, 7, 18, { p: [0, 0.3, 0], v: [0.4, 0.9] }); g.sph(0.075, 8, 6, { p: [0, 0.3, 0], c: [ACCENT.gold.mid, ACCENT.gold.hot] });
+    g.cyl(0.045, 0.055, 0.62, 8, { p: [0, -0.17, 0], v: [0.3, 0.8] }); g.torus(0.07, 0.03, 5, 12, { p: [0, 0.11, 0], r: X90, v: 0.9 });
+    for (const [y, w] of [[-0.46, 0.21], [-0.34, 0.14], [-0.23, 0.19]]) g.sweep([[0, y, 0], [w * 0.6, y - 0.01, 0], [w, y + 0.035, 0]], (t) => 0.036 * (1 - 0.6 * t), { sides: 6, v: 0.86, dye: 'bone' });
   },
   vial(g) {
     g.octa(0.2, { s: [1, 1.5, 1], v: 2.1, dye: 'vitae' });
@@ -231,7 +244,43 @@ const BUILDERS = {
 const A = ACCENT;
 // ribs along the haft or barrel, from z0 to z1
 const ribs = (g, n, z0, z1, r, o = {}) => { for (let k = 0; k < n; k++) g.torus(r(k / Math.max(1, n - 1)), 0.012, 4, 8, { p: [o.x || 0, o.y || 0, z0 + ((z1 - z0) * k) / Math.max(1, n - 1)], v: o.v ?? 0.75, dye: o.dye ?? 'bone', ink: 0.5 }); };
+// One of the Poison Gauntlets, in the frame of the grip: the fingers towards -Y, the thumb towards +Z, the back of the hand outside.
+// s: -1 the right hand, 1 the left. The hide of something that lived in the mire, the teeth of its young across the knuckles, and on
+// the back of the hand what comes out of them.
+const glove = (g, s) => {
+  g.dye = 'ichor';
+  g.sph(0.108, 11, 8, { p: [0, -0.01, 0], s: [0.86, 1, 1.06], v: [0.3, 0.5] });
+  for (const k of [-1.5, -0.5, 0.5, 1.5]) g.seg([s * 0.035, -0.085, k * 0.041], [-s * 0.052, -0.09, k * 0.039], 0.032, 0.026, 6, { v: 0.46 });          // the fingers, folded
+  g.seg([-s * 0.03, 0.04, 0.052], [-s * 0.024, -0.04, 0.086], 0.037, 0.03, 7, { v: 0.48 });                                                               // and the thumb over them
+  g.box(0.046, 0.16, 0.19, { p: [s * 0.078, 0.005, 0], r: [0, 0, -s * 0.05], v: [0.6, 0.86], dye: 'brass', sm: false });                                   // the plate
+  g.cyl(0.036, 0.036, 0.13, 9, { p: [s * 0.112, 0.012, 0], c: [A.bane.mid, A.bane.core], ink: 0.8 }); g.cyl(0.013, 0.013, 0.1, 6, { p: [s * 0.142, 0.018, 0.008], c: A.bane.hot, ink: 0 });      // the vial
+  for (const y of [-0.056, 0.08]) g.cyl(0.044, 0.044, 0.024, 9, { p: [s * 0.112, y, 0], v: 0.8, dye: 'brass' });
+  for (const k of [-1.5, -0.5, 0.5, 1.5]) {
+    g.sweep([[s * 0.06, -0.08, k * 0.043], [s * 0.088, -0.12, k * 0.046], [s * 0.074, -0.18, k * 0.05]], (t) => 0.026 * (1 - t) ** 0.8 + 0.003, { sides: 5, v: [0.72, 1], dye: 'bone' });                       // four teeth
+    g.sweep([[s * 0.108, -0.055, k * 0.014], [s * 0.112, -0.088, k * 0.034], [s * 0.088, -0.115, k * 0.045]], 0.0085, { sides: 4, c: A.bane.core, ink: 0 });                                                       // fed from the vial
+  }
+  g.cyl(0.118, 0.084, 0.09, 11, { p: [0, 0.084, -0.002], v: [0.36, 0.6] }); g.torus(0.116, 0.017, 6, 16, { p: [0, 0.127, -0.002], r: X90, v: 0.8, dye: 'brass' }); g.torus(0.09, 0.011, 5, 14, { p: [0, 0.05, -0.002], r: X90, v: 0.62, dye: 'brass' });
+};
 const EPIC = {
+  venom(g) { for (const s of [-1, 1]) g.at([s * 0.125, 0, 0], [0, -s * Math.PI / 2, s * Math.PI / 2], (g) => glove(g, s)); },
+  venomR: (g) => glove(g, -1), venomL: (g) => glove(g, 1),
+  canker(g) {           // a milk tooth of the Devourer's, pulled with the root still on it: broad, notched, and never quite dry
+    const W = (t) => 0.098 * (1 - t) ** 0.62 * (0.9 + 0.1 * Math.cos(t * 9)) + 0.003, bend = (t) => 0.1 * t * t - 0.02;
+    blade(g, 0.1, 0.8, W, { n: 13, bend, thick: 0.42, v: [0.72, 1.0] });
+    for (const s of [-1, 1]) for (let k = 0; k < 5; k++) { const t = 0.12 + k * 0.16, x = bend(t) + s * W(t) * 0.94; g.cone(0.02, 0.055, 4, { p: [x + s * 0.012, 0, 0.1 + 0.7 * t], r: [0.5, 0, -s * 1.25], v: 1, dye: 'bone', ink: 0.6 }); }
+    for (const q of [-1, 1]) g.sweep([[0, q * 0.026, 0.12], [0.012, q * 0.034, 0.3], [0.024, q * 0.024, 0.5], [0.07, q * 0.008, 0.72]], (t) => 0.019 * (1 - t * 0.75), { sides: 5, c: [A.bane.mid, A.bane.hot], ink: 0 });
+    for (const [x, y, z] of [[0.07, 0.02, 0.22], [-0.055, 0.03, 0.34]]) g.sph(0.02, 6, 4, { p: [x, y, z], c: A.bane.core, ink: 0.5 });
+    g.sweep([[-0.1, 0, 0.13], [-0.05, 0.035, 0.09], [0.05, 0.035, 0.09], [0.1, 0, 0.13]], 0.032, { sides: 6, v: 0.44, dye: 'gum', capA: true, capB: true }); g.sweep([[-0.1, 0, 0.12], [-0.05, -0.035, 0.09], [0.05, -0.035, 0.09], [0.1, 0, 0.12]], 0.032, { sides: 6, v: 0.4, dye: 'gum', capA: true, capB: true });
+    for (const s of [-1, 1]) g.sweep([[s * 0.036, 0, 0.09], [s * 0.026, 0.01, -0.02], [-s * 0.012, 0.012, -0.11], [s * 0.034, 0, -0.21]], (t) => 0.036 * (1 - t * 0.68), { sides: 6, v: [0.5, 0.86], dye: 'bone' });      // two roots, grown round one another: the grip
+    for (const z of [0.0, -0.06]) g.torus(0.05, 0.013, 4, 10, { p: [0, 0.008, z], v: 0.24, dye: 'leather' });
+  },
+  exhale(g) {           // a lung in a cage, and a wide mouth to breathe out of
+    BUILDERS.boltgun(g, A.bane, ['ichor', 'brass', 'ichor']);
+    g.sph(0.112, 10, 8, { p: [0, 0.185, 0.24], s: [0.95, 0.9, 1.7], c: [A.bane.mid, A.bane.core], ink: 0.8 }); g.sph(0.05, 7, 5, { p: [0.03, 0.245, 0.2], s: [0.7, 0.6, 2], c: A.bane.hot, ink: 0 });
+    for (let k = 0; k < 4; k++) g.torus(0.112 - Math.abs(k - 1.5) * 0.014, 0.014, 5, 12, { p: [0, 0.185, 0.1 + k * 0.093], v: 0.78, dye: 'bone', ink: 0.6 });
+    g.sweep([[0, 0.2, 0.42], [0, 0.23, 0.56], [0, 0.16, 0.68], [0, 0.1, 0.76]], 0.024, { sides: 6, c: [A.bane.core, A.bane.mid], ink: 0.6 });
+    g.cyl(0.2, 0.13, 0.12, 12, { p: [0, 0.06, 0.93], r: X90, v: [0.4, 0.66], dye: 'brass' }); g.torus(0.196, 0.02, 5, 16, { p: [0, 0.06, 0.99], v: 0.9, dye: 'brass' }); g.sph(0.12, 9, 6, { p: [0, 0.06, 0.97], s: [1, 1, 0.3], c: A.bane.hot, ink: 0 });
+  },
   emberglass(g) {       // a blade of black glass, with the fire that made it still inside
     blade(g, 0.12, 1.3, (t) => (t < 0.7 ? 0.075 + 0.03 * Math.sin(t * 9) * t : 0.075 * (1 - (t - 0.7) / 0.3) + 0.004), { v: 0.16, n: 12, thick: 0.24 });
     for (const s of [-1, 1]) g.sweep([[s * 0.03, 0, 0.18], [s * 0.052, 0, 0.5], [s * 0.028, 0, 0.8], [s * 0.012, 0, 1.12]], (t) => 0.021 * (1 - t * 0.7), { sides: 4, flat: [1.5, 1], c: [A.fire.core, A.fire.hot], ink: 0 });

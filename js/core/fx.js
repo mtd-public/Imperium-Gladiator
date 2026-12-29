@@ -10,6 +10,7 @@
 import { THREE, gfx, cam, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir, everywhere } from './gfx.js';
 import { Blobs, Bits, Marks, Warnings, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN, SLIT, SPRAY, GUST, SHELL } from './sprites.js';
 import { Fumes } from '../world/fumes.js';
+import { Terrain } from '../world/terrain.js';
 import { Strokes, initStrokes } from './strokes.js';
 import { ACCENT, RAMP } from '../config.js';
 import { G } from '../state.js';
@@ -100,6 +101,8 @@ export const FX = {
     const kind = shape ? SHAPE[shape] : col !== undefined || grey >= 1 ? SPARK : grey <= 0.1 ? DROP : CHIP;
     Bits.add(kind, x, y, z, vx, vy, vz, life, size, grav, floorY, a, b, trail);
   },
+  // What falls at (x, z) from the height y comes to lie on this; from the edge of something higher it falls past it
+  ground(x, z, y) { const h = Terrain.heightAt(x, z); return h > y + 0.4 ? y - 0.2 : h; },
   // radial burst. o: {n, speed, up, size, life, grey, grav, dirX, dirZ, cone, floorY, col, col2, ramp, shape, trail}
   // ramp is a RAMP entry ({from, to}) and stands in for col + col2.
   burst(x, y, z, o = {}) {
@@ -107,9 +110,10 @@ export const FX = {
     const grey = o.grey ?? 1, grav = o.grav ?? 22;
     const col = o.ramp ? o.ramp.from : o.col, col2 = o.ramp ? o.ramp.to : o.col2, shape = o.shape ?? (o.ramp ? o.ramp.shape : undefined);
     const base = o.dirX !== undefined ? Math.atan2(o.dirZ, o.dirX) : 0, cone = o.dirX !== undefined ? (o.cone ?? 0.9) : Math.PI;
+    const floor = o.floorY ?? FX.ground(x, z, y);
     for (let i = 0; i < n; i++) {
       const a = base + rand(-cone, cone), s = sp * rand(0.35, 1);
-      FX.spawn(x, y, z, Math.cos(a) * s, up * rand(0.3, 1), Math.sin(a) * s, life * rand(0.6, 1.2), size * rand(0.6, 1.4), Array.isArray(grey) ? rand(grey[0], grey[1]) : grey, grav, o.floorY ?? 0, col, col2, shape, o.trail);
+      FX.spawn(x, y, z, Math.cos(a) * s, up * rand(0.3, 1), Math.sin(a) * s, life * rand(0.6, 1.2), size * rand(0.6, 1.4), Array.isArray(grey) ? rand(grey[0], grey[1]) : grey, grav, floor, col, col2, shape, o.trail);
     }
   },
   blood(x, y, z, dirX = 0, dirZ = 0, n = 9) {
@@ -122,7 +126,7 @@ export const FX = {
     FX.burst(x, y, z, { n, speed: 9, up: 5, size: 0.07, life: 0.32, grey: 1, grav: 26, dirX, dirZ, cone: 1.1, ramp });
   },
   debris(x, y, z, n = 10, grey = [0.15, 0.5]) {
-    FX.burst(x, y, z, { n, speed: 6.5, up: 7, size: 0.24, life: 0.9, grey, grav: 24, floorY: y > 0.6 ? 0 : y - 0.2 });
+    FX.burst(x, y, z, { n, speed: 6.5, up: 7, size: 0.24, life: 0.9, grey, grav: 24 });
   },
 
   // ---- dust: low clouds that roll away along the ground from (x, z) ----
@@ -135,10 +139,10 @@ export const FX = {
     }
   },
   // ---- a burst of powder in a colour of its own, out of something that broke: it billows, hangs and settles ----
-  powder(x, y, z, r, pal, ang) {
+  powder(x, y, z, r, pal, ang, y0 = 0) {
     for (let i = 0, n = Math.round(9 * plenty()) + 2; i < n; i++) {
       const a = ang === undefined || i % 3 === 0 ? rand(0, TAU) : ang + rand(-0.8, 0.8), sp = r * rand(2.4, 6.5), s = r * rand(0.28, 0.6);
-      Blobs.add(PUFF, pal, x + rand(-0.3, 0.3) * r, y * rand(0.4, 1.1), z + rand(-0.3, 0.3) * r, s, rand(0.4, 0.85), { vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: rand(0.4, 2.8), drag: 4.6, rise: 0.3, grow: 1.9, spin: rand(-1, 1), pull: clearOf(s, y) });
+      Blobs.add(PUFF, pal, x + rand(-0.3, 0.3) * r, y0 + (y - y0) * rand(0.4, 1.1), z + rand(-0.3, 0.3) * r, s, rand(0.4, 0.85), { vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: rand(0.4, 2.8), drag: 4.6, rise: 0.3, grow: 1.9, spin: rand(-1, 1), pull: clearOf(s, y - y0) });
     }
   },
   // ---- one cloud of smoke. o: { pal ('smoke' | 'dust' | 'white'), vx, vy, vz, grow, delay, h (its height above the ground) }

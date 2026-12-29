@@ -17,10 +17,17 @@ import { ACCENT } from '../config.js';
 
 export const WEAPONS = {
   fists: {
-    name: 'Fists', kind: 'melee', anim: 'punch', dmg: 10, range: 1.45, arc: 1.8, time: 0.25, hitAt: 0.34, kb: 3.5, lunge: 2.8, stam: 5, sound: 'punch', hit: 'hit',
+    name: 'Fists', kind: 'melee', fist: true, anim: 'punch', dmg: 10, range: 1.45, arc: 1.8, time: 0.25, hitAt: 0.34, kb: 3.5, lunge: 2.8, stam: 5, sound: 'punch', hit: 'hit',
     chain: [{ v: 1 }, { v: -1 }, { v: 1 }, { anim: 'xUpper', mul: 2.4, time: 0.46, hitAt: 0.41, kb: 11, lunge: 4.6, stun: 0.6, stam: 10, rest: 0.2, fin: true }],
     air: { anim: 'dFists', mul: 2.4, r: 2.3, stun: 0.8, kb: 9, stam: 10 },
     slide: { anim: 'slideKick', mul: 1.8, r: 1.35, stun: 0.9, kb: 11, stam: 6 },
+  },
+  // Worn, not held: a pair of them, one on either hand. They strike with the moves of the fists, only harder. There is no plain pair
+  gauntlets: {
+    name: 'Worn on both hands', kind: 'melee', fist: true, pair: true, anim: 'punch', dmg: 15, range: 1.6, arc: 1.8, time: 0.25, hitAt: 0.34, kb: 4.5, lunge: 2.9, dur: 54, stam: 6, sound: 'punch', hit: 'heavyHit', model: 'gauntlets',
+    chain: [{ v: 1 }, { v: -1 }, { v: 1 }, { anim: 'xUpper', mul: 2.4, time: 0.46, hitAt: 0.41, kb: 12, lunge: 4.6, stun: 0.6, stam: 11, rest: 0.2, fin: true }],
+    air: { anim: 'dFists', mul: 2.3, r: 2.5, stun: 0.8, kb: 10, stam: 11 },
+    slide: { anim: 'slideKick', mul: 1.6, r: 1.4, stun: 0.9, kb: 11, stam: 7 },
   },
   sword: {
     name: 'Gladius', kind: 'melee', anim: 'slash', dmg: 21, range: 2.3, arc: 2.3, time: 0.34, hitAt: 0.35, kb: 5.5, lunge: 3.4, dur: 40, parry: 0.22, stam: 9, sound: 'swing', hit: 'hit', model: 'sword',
@@ -76,6 +83,7 @@ export const EPICS = [
   E('emberglass', 'sword', 'Emberglass', 'ember', 'Burns', 'Blows set foes alight', 'fire'),
   E('twiceborn', 'sword', 'Twice-Born', 'echo', 'Echoes', 'Every blow is struck again by its own shadow', 'brood'),
   E('thirst', 'dagger', 'Thirst', 'leech', 'Drinks', 'Every blow mends you a little', 'vita'),
+  E('canker', 'dagger', 'Milk Tooth', 'fester', 'Festers', 'Each cut goes deeper into the last, and what it leaves spreads from the dead', 'bane'),
   E('nettle', 'dagger', 'Nettle', 'storm', 'Arcs', 'Lightning leaps from whoever it cuts to those nearby', 'las'),
   E('faultline', 'axe', 'Faultline', 'quake', 'Splits earth', 'Its last blow, and any from above, splits the ground open ahead', 'gold'),
   E('furnace', 'axe', 'Furnace', 'furnace', 'Scorches', 'Leaves the ground burning where it comes down', 'fire'),
@@ -87,11 +95,13 @@ export const EPICS = [
   E('prism', 'laser', 'Prism', 'split', 'Splits', 'Its bolts break in two on whoever they hit, and fly on', 'boon'),
   E('verdict', 'boltgun', 'Verdict', 'burst', 'Explodes', 'Its bolts explode', 'fire'),
   E('stillness', 'boltgun', 'Stillness', 'stasis', 'Stills', 'Whoever it hits moves as if under water', 'las'),
+  E('exhale', 'boltgun', 'Last Breath', 'breath', 'Fumes', 'Where its bolts strike hangs a poison that harms only your foes', 'bane'),
+  E('venom', 'gauntlets', 'Poison Gauntlets', 'venom', 'Poisons', 'Every blow poisons, the last lets out a cloud, and no poison gas harms you', 'bane'),
 ];
 export const epicOf = (id) => EPICS.find((e) => e.id === id) || null;
-// one for this weapon (any weapon if none is named), sooner one that has not been seen yet
+// one for this weapon (any weapon that lies about in the pit if none is named), sooner one that has not been seen yet
 export function rollEpic(type, seen = [], random = Math.random) {
-  const all = EPICS.filter((e) => !type || e.type === type), fresh = all.filter((e) => !seen.includes(e.id)), from = fresh.length ? fresh : all;
+  const all = EPICS.filter((e) => (type ? e.type === type : WEAPON_POOL.includes(e.type))), fresh = all.filter((e) => !seen.includes(e.id)), from = fresh.length ? fresh : all;
   return from[Math.floor(random() * from.length)] || null;
 }
 const EPIC_LASTS = 1.5;                       // an epic weapon is better made: it wears, and empties, more slowly

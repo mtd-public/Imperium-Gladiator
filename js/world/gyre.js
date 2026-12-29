@@ -6,18 +6,20 @@
 //   the Rib Road  a dead worm, longer than a street        the Warren    husk and thread, and something violet inside
 //   the Root      where the Eye goes down into the ground: bronze, gold, and very little light
 //   the Pens      black wood and iron bars over beaten earth, hides hung up to dry, and something behind every bar
+//   the Blight    pale stone that has gone soft, hoses and flasks, a lake of poison, and what grows in it; and a round floor with a moat of it, for its children
 
-import { THREE, Geo, MAT, gfx, glowSprite, archFrameShape, dyeId, Twins } from '../core/gfx.js';
-import { ACCENT } from '../config.js';
+import { THREE, Geo, MAT, gfx, glowSprite, archFrameShape, dyeId, Twins, setFume } from '../core/gfx.js';
+import { ACCENT, FUMES } from '../config.js';
 import { clamp01, lerp, makeRng, smooth, TAU, damp } from '../core/util.js';
 import { painted, lensShape } from './arena.js';
 import { Pens } from './floortex.js';
 import { scarred } from './scars.js';
 import { hole, sill, across, flank, stair, lamp, wall, slab } from './blind.js';
-import { waterMaterial, pourMaterial } from './waters.js';
-import { landmarks, GAZE, makeCamp, makeCasket, makeGate, makeLever, makeLift, makeLids, makeCage, makeShaft, makeCapstan } from './gyrethings.js';
+import { waterMaterial, pourMaterial, mirePool, mireRing, mireTide, mirePour, setMire, TIDE } from './waters.js';
+import { makeCaps } from './caps.js';
+import { landmarks, Sheaf, POURS, DROWNED, GAZE, makePods, makeCamp, makeCasket, makeGate, makeIris, makeLever, makeLift, makeLids, makeCage, makeShaft, makeCapstan } from './gyrethings.js';
 import { standingFire, Lights, lavaMaterial } from '../core/sprites.js';
-import { byId, AREAS, CISTERN, RIBS, FOUNDRY, WARREN, ROOT, PENS, FLOORS, SOLIDS, PILLARS, POOLS, FIRES, CASKETS, GATES, LEVERS, CAGES, CAPSTAN, draw, groundAt, floorAt, maskAt, clear, VOID, LAVA_Y, POOL_Y } from './gyremap.js';
+import { byId, AREAS, CISTERN, RIBS, FOUNDRY, WARREN, ROOT, PENS, BLIGHT, FLOORS, SOLIDS, PILLARS, POOLS, BASINS, FIRES, CASKETS, GATES, LEVERS, CAGES, CAPSTAN, draw, groundAt, floorAt, maskAt, mireAt, clear, VOID, LAVA_Y, POOL_Y } from './gyremap.js';
 
 const PI = Math.PI, HALF = PI / 2, TILE = 16;
 
@@ -25,9 +27,9 @@ const PI = Math.PI, HALF = PI / 2, TILE = 16;
 // A pavement for every place, each a square of sixteen metres that fits onto itself on every side; and after them the few that
 // single floors have for themselves.
 const wrap = (fn) => { for (const dx of [0, -TILE, TILE]) for (const dz of [0, -TILE, TILE]) fn(dx, dz); };
-function canvas(size, v) {
+function canvas(size, v, span = TILE) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const g = cv.getContext('2d');
-  g.fillStyle = v; g.fillRect(0, 0, size, size); g.scale(size / TILE, size / TILE); g.lineCap = g.lineJoin = 'round'; return [cv, g];
+  g.fillStyle = v; g.fillRect(0, 0, size, size); g.scale(size / span, size / span); g.lineCap = g.lineJoin = 'round'; return [cv, g];
 }
 function done(cv) { const t = Pens.finish(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()); return t; }
 // Courses of cut stone. A stone that crosses the edge of the square is laid twice, and is the same stone both times.
@@ -101,6 +103,19 @@ function pavements(size) {
     straw(g, rng, 15, 26); straw(g, rng, 60, 2);
     out.push(done(cv));
   }
+  { // the Blight: flags of pale stone that swell and split, a crust that has spread over them in rings, and threads from one to the next
+    const rng = makeRng(97), [cv, g] = canvas(size, hued(0.11, '#241434', 1, 1.1));
+    coursed(g, rng, 6, 0.5, [['#b4b088', 0.62], ['#a49c84', 0.5], ['#988ca0', 0.55], ['#beb87c', 0.7], ['#8c7c98', 0.6]], [1.7, 3.3], 0);
+    blot(g, rng, 26, 0.8, 2.8, (i) => (i % 3 ? hued(0.19, '#3a2450', 0.46, 1) : hued(0.72, '#d8d48c', 0.34, 0.9)), (i) => (i % 3 ? hued(0.19, '#3a2450', 0, 1) : hued(0.72, '#d8d48c', 0, 0.9)));
+    for (let i = 0; i < 15; i++) {                                         // each ring a year, and none of them quite round
+      const x = rng() * TILE, z = rng() * TILE, R = rng.range(0.35, 1.15), n = Math.round(R * 5) + 2, p = rng() * 9, bits = [];
+      for (let k = 0; k < n; k++) { const r = R * (1 - k / n), a0 = rng() * TAU, a1 = a0 + rng.range(3.4, 5.6); bits.push([r, a0, a1]); }
+      wrap((dx, dz) => { soft(g, x + dx, z + dz, R * 1.15, hued(0.74, '#dcd68e', 0.5, 0.9), hued(0.74, '#dcd68e', 0, 0.9)); for (const [r, a0, a1] of bits) for (const [o, v, h, w] of [[0.035, 0.24, '#4a2c54', 0.05], [0, 0.86, '#f2ecae', 0.055]]) { g.strokeStyle = hued(v, h, 0.9, 0.9); g.lineWidth = w; g.beginPath(); for (let q = 0; q <= 18; q++) { const a = a0 + ((a1 - a0) * q) / 18, e = r * (1 + 0.09 * Math.sin(a * 3 + p) + 0.05 * Math.sin(a * 7 + p * 2)); g.lineTo(x + dx + o + Math.cos(a) * e, z + dz + o + Math.sin(a) * e * 0.92); } g.stroke(); } });
+    }
+    for (let i = 0; i < 54; i++) { const x = rng() * TILE, z = rng() * TILE, a = rng() * TAU, l = rng.range(0.5, 1.5), q = rng.range(-0.5, 0.5); line(g, x + 0.03, z + 0.04, a, l, 0.055, hued(0.14, '#2c1640', 0.75), q); line(g, x, z, a, l, 0.03, hued(0.6, '#b07c90', 0.95, 1.1), q); }
+    for (let i = 0; i < 46; i++) { const x = rng() * TILE, z = rng() * TILE, r = rng.range(0.06, 0.2); wrap((dx, dz) => { g.fillStyle = hued(0.13, '#2c1640', 0.8); g.beginPath(); g.ellipse(x + dx + r * 0.3, z + dz + r * 0.34, r * 1.1, r, 0, 0, TAU); g.fill(); g.fillStyle = hued(0.62, '#c4bc7c', 1, 1); g.beginPath(); g.ellipse(x + dx, z + dz, r, r * 0.92, 0, 0, TAU); g.fill(); g.fillStyle = hued(0.94, '#fbf6cc', 1, 1); g.beginPath(); g.ellipse(x + dx - r * 0.32, z + dz - r * 0.2, r * 0.3, r * 0.2, 0.6, 0, TAU); g.fill(); }); }
+    out.push(done(cv));
+  }
   { // and where they are broken: deep sand, never level, that has been bled on
     const rng = makeRng(89), [cv, g] = canvas(size, hued(0.52, '#b89464', 1, 0.62));
     blot(g, rng, 30, 1.1, 3.8, (i) => hued(i % 3 ? 0.66 : 0.36, i % 3 ? '#d8b87c' : '#7c5a54', 0.36, 0.66), (i) => hued(i % 3 ? 0.66 : 0.36, i % 3 ? '#d8b87c' : '#7c5a54', 0, 0.66));
@@ -109,10 +124,49 @@ function pavements(size) {
     clawed(g, rng, 17, hued(0.3, '#74403a', 0.95), hued(0.8, '#f4d298', 0.9)); straw(g, rng, 26, 2);
     out.push(done(cv));
   }
+  out.push(cradle(Math.round(size * 1.5)));
   return out;
 }
-const DYE = ['stone', 'sand', 'basalt', 'husk', 'stone', 'sienna', 'sand'];
-const GROUND = { sandrun: AREAS.length, ring: AREAS.length, den1: AREAS.length, den2: AREAS.length };
+// The floor of the Cradle, one painting for the whole of it: a mouth, laid in flags, ring within ring, with four lips in the middle. A groove runs
+// round it, set with teeth, and whatever lies outside of that has been under the poison many a time (young.js).
+export const TIDEMARK = 7.4;
+function cradle(size) {
+  const { g8, hued, soft, stone, block, cut, GOLD } = Pens, rng = makeRng(131), S = OWN.cradle[2], [cv, g] = canvas(size, hued(0.1, '#241434', 1, 1.1), S), R1 = byId.cradle.D[2], polar = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
+  g.translate(S / 2, S / 2); const wet = [['#8f8a6e', 0.55], ['#7c6f80', 0.6], ['#96906a', 0.6], ['#73688a', 0.6]], dry = [['#c2bc94', 0.62], ['#b0a88c', 0.5], ['#a296a8', 0.55], ['#c8c084', 0.68]];
+  for (const [r0, r1, n, v, hues] of [[3.75, 5.45, 15, 0.56, dry], [5.45, 7.12, 19, 0.52, dry], [7.72, 9.4, 24, 0.33, wet], [9.4, 11.5, 28, 0.27, wet]]) { const o = rng() * TAU; for (let i = 0; i < n; i++) stone(g, rng, block(rng, r0, r1, o + (i / n) * TAU, o + ((i + 1) / n) * TAU, 0.05), v * rng.range(0.86, 1.16), hues[rng.int(0, 3)], 1); }
+  // what the poison leaves behind when it runs back: a crust, line within line, and a dark tongue in every joint
+  for (let k = 0; k < 4; k++) { const r = 7.95 + k * 0.72, p = rng() * 9, w = (a) => r + 0.16 * Math.sin(a * 5 + p) + 0.1 * Math.sin(a * 13 + p * 2) + 0.05 * Math.sin(a * 31 + p); for (const [o, v, h, l, q] of [[0.05, 0.14, '#2c1640', 0.1, 0.55], [0, 0.72 - k * 0.09, '#d8d08c', 0.05, 0.75]]) { g.strokeStyle = hued(v, h, q, 1); g.lineWidth = l; g.beginPath(); for (let i = 0; i <= 260; i++) { const a = (i / 260) * TAU; g.lineTo(...polar(w(a) + o, a)); } g.stroke(); } }
+  for (let i = 0; i < 40; i++) { const a = rng() * TAU, r = rng.range(8, 11), [x, y] = polar(r, a), s = rng.range(0.4, 1.3); soft(g, x, y, s, hued(0.1, '#2c1640', 0.5), hued(0.1, '#2c1640', 0)); }
+  for (let i = 0; i < 90; i++) { const a = rng() * TAU, [x, y] = polar(rng.range(7.9, 11), a), s = rng.range(0.03, 0.11); g.fillStyle = hued(0.12, '#2c1640', 0.8); g.beginPath(); g.arc(x + 0.03, y + 0.03, s * 1.15, 0, TAU); g.fill(); g.fillStyle = hued(0.8, '#ece6a8', 1, 1); g.beginPath(); g.arc(x, y, s, 0, TAU); g.fill(); }
+  // the groove, and its teeth: they point outwards, as the teeth of their mothers point in
+  for (const [r, w, v, h] of [[7.42, 0.6, 0.06, '#1c1030'], [7.42, 0.46, 0.2, '#4a3a58'], [7.2, 0.13, 0.62, GOLD], [7.66, 0.07, 0.5, GOLD]]) { g.strokeStyle = hued(v, h, 1, 1.15); g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
+  for (let i = 0; i < 72; i++) { const a = (i / 72) * TAU, long = i % 3 ? 0.3 : 0.46, b = 0.026; for (const [o, v, h, k] of [[0.035, 0.05, '#1c1030', 1.15], [0, 0.88, '#f2ecd0', 1]]) { g.fillStyle = hued(v, h, 1, 0.8); g.beginPath(); g.moveTo(...polar(7.24, a - b * k + o * 0.2)); g.quadraticCurveTo(...polar(7.45, a - b * 0.7), ...polar(7.24 + long * k, a + 0.012 + o * 0.2)); g.quadraticCurveTo(...polar(7.42, a + b * 0.9), ...polar(7.24, a + b * k + o * 0.2)); g.fill(); } }
+  // The mouth, as one sees it who stands before it: four lips thrown wide, and the throat.
+  g.fillStyle = hued(0.07, '#1c1030', 1, 1.2); g.beginPath(); g.arc(0, 0, 3.62, 0, TAU); g.fill();
+  for (const [r, w, v] of [[3.56, 0.13, 0.6], [3.36, 0.05, 0.44]]) { g.strokeStyle = hued(v, GOLD, 1, 1.15); g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
+  const fang = (x, y, a, w, l) => { for (const [o, v, h] of [[0.045, 0.06, '#2c1030'], [0, 0.93, '#f6f0d4']]) { g.fillStyle = hued(v, h, 1, 0.8); g.beginPath(); g.moveTo(x + o - Math.sin(a) * w, y + o + Math.cos(a) * w); g.quadraticCurveTo(x + o + Math.cos(a) * l * 0.5 - Math.sin(a) * w * 0.7, y + o + Math.sin(a) * l * 0.5 + Math.cos(a) * w * 0.7, x + o + Math.cos(a) * l, y + o + Math.sin(a) * l); g.lineTo(x + o + Math.sin(a) * w, y + o - Math.cos(a) * w); g.closePath(); g.fill(); } };
+  for (let k = 0; k < 4; k++) {
+    const m = (k / 4) * TAU + PI / 4, c = Math.cos(m), q = Math.sin(m), wide = (t) => 1.04 * (t < 0.42 ? 0.58 + 0.42 * Math.sin((t / 0.42) * HALF) : Math.max(0, 1 - ((t - 0.42) / 0.58) ** 2) ** 0.8), edge = (t, s) => { const l = 0.95 + 2.3 * t, w = s * wide(t); return [c * l - q * w, q * l + c * w]; }, P = [];
+    for (let i = 0; i <= 26; i++) P.push(edge(i / 26, 1)); for (let i = 25; i >= 0; i--) P.push(edge(i / 26, -1));
+    stone(g, rng, P, 0.36, ['#a8505e', 1.05], 1);
+    g.save(); g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.clip();
+    for (const s of [-0.8, 0.8]) { g.strokeStyle = hued(0.16, '#5a1f38', 0.55, 1); g.lineWidth = 0.2; g.beginPath(); for (let i = 0; i <= 24; i++) g.lineTo(...edge(i / 24, s * 1.12)); g.stroke(); }          // the flesh thickens towards its edge
+    for (const s of [-0.3, 0, 0.3]) cut(g, 0.045, () => { g.beginPath(); for (let i = 0; i <= 12; i++) { const t = (i / 12) * (s ? 0.42 : 0.6); g.lineTo(...edge(t, s * (0.7 + t))); } });
+    g.restore();
+    // two rows of teeth along its edges, bent in towards the throat, a claw at the tip
+    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const t = 0.16 + i * 0.105, [x, y] = edge(t, s * 0.8); fang(x, y, m + PI - s * 1.05, 0.105 - i * 0.006, 0.36 - i * 0.022); }
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const t = 0.3 + i * 0.16, [x, y] = edge(t, s * 0.36); fang(x, y, m + PI - s * 0.5, 0.07, 0.23); }
+    fang(...edge(0.965, 0), m, 0.13, 0.36);
+  }
+  for (const [r, v, h] of [[1.16, 0.05, '#140a24'], [1.1, 0.42, '#a8505e'], [0.92, 0.5, GOLD], [0.82, 0.05, '#140a24'], [0.46, 0.17, '#4a2450'], [0.27, 0.04, '#140a24']]) { g.fillStyle = hued(v, h, 1, 1.15); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); }
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + 0.1; fang(Math.cos(a) * 0.98, Math.sin(a) * 0.98, a + PI, 0.085, i % 2 ? 0.27 : 0.4); }
+  // and what the young have scraped into it, coming in from every side: furrows, three and three
+  for (let i = 0; i < 19; i++) { const a = (i / 19) * TAU + rng.range(-0.12, 0.12), r0 = rng.range(9.6, 10.8), l = rng.range(2.2, 5.2), q = rng.range(-0.3, 0.3); for (let j = 0; j < 3; j++) { const o = (j - 1) * 0.24; for (const [e, w, v, h, k] of [[0.04, 0.055, 0.7, '#e8dfb0', 0.55], [0, 0.07, 0.09, '#2c1640', 0.7]]) { const [x, y] = polar(r0 - (j === 1 ? 0 : 0.3), a), n = [-Math.sin(a) * o + e, Math.cos(a) * o + e], [X, Y] = polar(r0 - l * (j === 1 ? 1 : 0.86), a + q); g.strokeStyle = hued(v, h, k, 1); g.lineWidth = w; g.beginPath(); g.moveTo(x + n[0], y + n[1]); g.quadraticCurveTo((x + X) / 2 + n[0] - Math.sin(a) * q * 1.4, (y + Y) / 2 + n[1] + Math.cos(a) * q * 1.4, X + n[0], Y + n[1]); g.stroke(); } } }
+  return done(cv);
+}
+const DYE = ['stone', 'sand', 'basalt', 'husk', 'stone', 'sienna', 'blain', 'sand', 'blain'];
+const GROUND = { sandrun: AREAS.length, ring: AREAS.length, den1: AREAS.length, den2: AREAS.length, cradle: AREAS.length + 1 };
+const OWN = { cradle: [byId.cradle.D[0], byId.cradle.D[1], 24] };          // a painting that is not repeated: where its middle lies, and how many metres it covers
 
 // Everything far below the gladiator sinks into the dark; whatever stands before them opens (see blind.js).
 function sunk(shader) {
@@ -152,8 +206,8 @@ function grounds(B, tex) {
     return k;
   };
   for (let area = 0; area < AREAS.length; area++) for (const F of FLOORS) {
-    if (F.area !== area || F.stair) continue;
-    const P = [], N = [], T = [], K = [], I = [], pt = (x, z) => { P.push(x, F.y, z); N.push(0, 1, 0); T.push(x / TILE, 1 - z / TILE); const k = shade(x, z, F.y, F); K.push(k, k, k); return P.length / 3 - 1; };
+    if (F.area !== area || F.stair || F.cap) continue;
+    const own = OWN[F.id], lid = F.R && FLOORS.find((o) => o.D && o.name && o.name === F.name && o.y === F.y), P = [], N = [], T = [], K = [], I = [], pt = (x, z) => { P.push(x, F.y - (lid && Math.hypot(x - lid.D[0], z - lid.D[1]) < lid.D[2] - 0.1 ? 0.09 : 0), z); N.push(0, 1, 0); if (own) T.push((x - own[0]) / own[2] + 0.5, 0.5 - (z - own[1]) / own[2]); else T.push(x / TILE, 1 - z / TILE); const k = shade(x, z, F.y, F); K.push(k, k, k); return P.length / 3 - 1; };
     if (F.D) {
       const [cx, cz, r] = F.D, rings = Math.max(2, Math.round(r / 1.1)), n = Math.max(20, Math.round(r * 6)); pt(cx, cz);
       for (let i = 1; i <= rings; i++) for (let j = 0; j < n; j++) { const a = (j / n) * TAU, q = (i / rings) * r; pt(cx + Math.cos(a) * q, cz + Math.sin(a) * q); }
@@ -180,6 +234,7 @@ const STUFF = [
   { wall: 'husk', spire: 'ichor', stone: 'husk', brass: 'bone', iron: 'husk', rust: 'rust', bone: 'husk' },
   { wall: 'spire', stone: 'spire', rust: 'iron', bone: 'brass' },
   { wall: 'sienna', stone: 'sienna', spire: 'umber', brass: 'iron' },
+  { wall: 'blain', stone: 'blain', spire: 'ichor', iron: 'ichor', rust: 'husk' },
 ];
 const BAYS = [
   // the Cistern: the wall of the hall, and pipes that weep
@@ -235,11 +290,42 @@ const BAYS = [
     for (const x of [-1.667, 0, 1.667]) { if (!k && !x) continue; g.sweep([[x, 0.1, 0.42], [x, 3.4, 0.5], [x, 6.6, 0.72], [x, 9.0, 1.8], [x, 10.6, 3.8], [x, 11.2, 6.2]], (t) => 0.14 * (1 - t * 0.5), { sides: 7, v: (t) => 0.56 * (1 - t) ** 1.5, dye: 'iron', capB: true }); for (const y of [0.7, 3.0]) g.torus(0.18, 0.055, 5, 12, { p: [x, y, 0.45], r: [HALF, 0, 0], v: 0.5, dye: 'iron' }); }
     for (const [y, z, v] of [[6.1, 0.66, 0.26], [8.7, 1.62, 0.14]]) g.box(BAY, 0.2, 0.1, { p: [0, y, z], v, dye: 'iron' });
   },
+  // the Blight: a wall like the inside of a throat. Hoses run along it in bundles, held by jaws of bone; and in between: a flask let into the
+  // wall, with somebody's child in it; shelves that have grown out of the joints; or a sac, ripe, that has begun to split
+  (g, rng, k, small) => {
+    g.box(BAY, 12, 0.9, { p: [0, 6, -1.0], v: [0.14, 0.0], dye: 'blain', ink: 0 });
+    let u = -BAY / 2; while (u < BAY / 2 - 0.05) { let l = rng.range(1.0, 2.0); if (BAY / 2 - u - l < 0.8) l = BAY / 2 - u; const q = rng(), h = 0.55 + q * 0.4; g.box(l - 0.07, h, 0.56 + q * 0.12, { p: [u + l / 2, h / 2, -0.08], r: [0, 0, (q - 0.5) * 0.03], v: [0.16, 0.44 + q * 0.12], dye: q < 0.3 ? 'husk' : 'blain' }); u += l; }
+    for (let i = 0; i < 8; i++) { const x = ((i + 0.5) / 8 - 0.5) * BAY, q = rng(); g.sweep([[x, 0.6, -0.42], [x + (q - 0.5) * 0.2, 3.4, -0.5], [x, 6.4, -0.34], [x, 9.4, 0.3], [x, 11.4, 1.6]], (t) => 0.36 * (1 - 0.25 * t), { sides: 6, v: (t) => (0.34 + q * 0.12) * (1 - t) ** 1.5, dye: 'blain' }); }
+    // the hoses: one ring thick, one ring thin
+    for (const [y, r, z, sag, n] of [[1.36, 0.3, 0.1, 0.1, 28], [1.92, 0.19, 0.16, 0.16, 30], [5.7, 0.34, 0.0, 0.2, 22], [6.42, 0.22, 0.1, 0.12, 24]]) { g.sweep(Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [(t - 0.5) * BAY * 1.004, y - sag * Math.sin((t * 2 % 1) * PI), z]; }), (t, i) => r * (i % 2 ? 1 : 0.8), { sides: y > 4 ? 6 : 7, v: (t, i) => (i % 2 ? 0.54 : 0.24) * (y > 4 ? 0.62 : 1), dye: 'ichor' }); }
+    if (k === 0) {
+      g.extrude(lensShape(3.3, 1.02), 0.1, { p: [0, 3.86, -0.24], r: [0, 0, HALF], v: 0.05, dye: 'spire', ink: 0 }, 'blN'); g.torus(1.28, 0.13, 6, 28, { p: [0, 3.86, -0.02], s: [0.66, 1.2, 1], v: 0.6, dye: 'brass' });
+      g.sph(0.94, 16, 11, { p: [0, 3.86, -0.28], s: [0.78, 1.52, 0.62], v: [0.46, 0.74], dye: 'fume', sm: true });
+      const c = (t) => { const a = 0.6 + t * 7.4, q = 0.5 - 0.3 * t; return [Math.cos(a) * q * 0.98, 3.92 + Math.sin(a) * q * 1.5 - 0.1 * t, 0.2 + 0.08 * t]; }; g.sweep(Array.from({ length: 23 }, (_, i) => c(i / 22)), (t, i) => (0.07 + 0.14 * Math.sin(PI * (0.12 + 0.8 * (1 - t)))) * (i % 2 ? 1 : 0.84), { sides: 6, v: (t, i) => (i % 2 ? 0.4 : 0.2), dye: 'abyss', capA: true, capB: true });
+      g.extrude(lensShape(1.5, 0.1), 0.03, { p: [-0.42, 4.2, 0.33], r: [0, -0.5, HALF + 0.24], v: 0.98, dye: 'chalk', ink: 0 }, 'blG');
+      for (const s of [-1, 1]) g.sweep([[s * 0.3, 2.35, 0.0], [s * 0.42, 2.0, 0.3], [s * 0.7, 1.75, 0.34], [s * 1.0, 1.46, 0.2]], 0.1, { sides: 6, v: 0.44, dye: 'gum' });
+    } else if (k === 1) {
+      for (const [x, y, r] of [[-1.5, 2.75, 0.72], [-0.75, 3.55, 0.95], [0.1, 2.95, 0.5], [0.75, 4.35, 0.8], [1.5, 3.2, 0.62], [-1.6, 4.75, 0.52]]) { g.cyl(r, r * 0.95, 0.13, 18, { p: [x, y, -0.1], s: [1, 1, 0.86], v: 0.62, dye: 'cap' }); g.cyl(r * 0.9, r * 0.16, r * 0.95, 16, { p: [x, y - 0.06 - r * 0.475, -0.1], s: [1, 1, 0.86], v: [0.26, 0.62], dye: 'gum' }); for (const q of r > 0.7 ? [0.72, 0.42] : [0.66]) g.torus(r * q, 0.024, 3, 18, { p: [x, y + 0.07, -0.1], r: [HALF, 0, 0], s: [1, 0.86, 1], v: 0.36, dye: 'cap', ink: 0 }); }
+    } else if (k === 2) {
+      g.sph(1, 15, 11, { p: [0.1, 3.7, -0.04], s: [0.98, 1.5, 0.66], v: [0.34, 0.6], dye: 'gum', sm: true });
+      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.5; g.sweep([[0.1 + Math.sin(a) * 0.35, 5.15, 0.05], [0.1 + Math.sin(a) * 0.86, 4.3, Math.cos(a) * 0.62 - 0.02], [0.1 + Math.sin(a) * 0.94, 3.4, Math.cos(a) * 0.64 - 0.02], [0.1 + Math.sin(a) * 0.5, 2.4, Math.cos(a) * 0.36]], (t) => 0.055 * (1 - t) + 0.016, { sides: 5, v: 0.24, dye: 'ichor' }); }
+      g.extrude(lensShape(1.7, 0.36), 0.08, { p: [0.28, 3.42, 0.55], r: [0, 0.2, HALF + 0.12], v: 0.12, dye: 'ichor' }, 'blS'); g.extrude(lensShape(1.4, 0.2), 0.08, { p: [0.29, 3.42, 0.6], r: [0, 0.2, HALF + 0.12], v: 0.86, dye: 'fume', ink: 0 }, 'blT');
+      for (const [x, y, l] of [[0.34, 2.5, 0.5], [0.24, 2.3, 0.3], [0.46, 2.68, 0.26]]) g.sweep([[x, y, 0.5], [x, y - l * 0.7, 0.5], [x, y - l, 0.5]], (t) => 0.03 + 0.05 * t * t, { sides: 6, v: 0.8, dye: 'fume', capB: true, ink: 0 });
+      g.sweep([[0.1, 5.1, -0.05], [0.0, 5.5, 0.2], [-0.3, 5.75, 0.3]], 0.17, { sides: 7, v: 0.4, dye: 'gum' });
+    }
+    if (small) return;
+    for (const x of [-BAY / 2 + 0.62, BAY / 2 - 0.62]) { g.loft([[x, -0.1, 0.32, 0.38, 1, 1.25], [x, 2.6, 0.64, 0.25, 1, 1.3], [x, 5.8, 0.6, 0.26, 1, 1.3], [x, 8.8, 1.2, 0.24, 1, 1.2], [x, 11, 2.9, 0.21, 1, 1.1], [x, 12.1, 5.4, 0.18]], { n: 15, sides: 7, v: (t) => 0.62 * (1 - t) ** 1.5, dye: 'bone' }); for (const y of [1.36, 5.7]) g.torus(0.42, 0.1, 5, 14, { p: [x, y, 0.24], r: [0, HALF, 0], v: y < 4 ? 0.56 : 0.34, dye: 'bone' }); }
+  },
 ];
 function kerb(g, rng, area) {
   if (area === PENS) {                 // logs, lashed to stakes that lean outwards
     for (let i = 0; i < 2; i++) { const l = SIDE / 2, q = rng(); g.cyl(0.19, 0.22, l - 0.04, 9, { p: [(i - 0.5) * l, 0.2 + q * 0.03, -0.24], r: [0, 0, HALF], v: 0.42 + q * 0.12, dye: 'wood' }); }
     for (let i = 0; i < 5; i++) { const x = ((i + 0.5) / 5 - 0.5) * SIDE, q = rng(); g.sweep([[x, -0.4, -0.02], [x, 0.2, 0.06], [x + (q - 0.5) * 0.2, 0.62 + q * 0.14, 0.3]], (t) => 0.1 * (1 - t) ** 0.7 + 0.012, { sides: 6, v: (t) => 0.4 + 0.3 * t, dye: 'bone', capB: true }); g.torus(0.23, 0.04, 5, 12, { p: [x, 0.21, -0.22], r: [0, HALF, 0], v: 0.56, dye: 'rag' }); }
+    return;
+  }
+  if (area === BLIGHT) {               // a hose as thick as a leg, and what holds it down
+    const n = 24; g.sweep(Array.from({ length: n + 1 }, (_, i) => [(i / n - 0.5) * SIDE * 1.004, 0.22, -0.25]), (t, i) => (i % 2 ? 0.25 : 0.2), { sides: 7, v: (t, i) => (i % 2 ? 0.56 : 0.24), dye: 'ichor' });
+    for (const x of [-1.35, 1.05]) { const q = rng(); g.box(0.42, 0.14, 0.86, { p: [x, 0.06, -0.26], r: [0, (q - 0.5) * 0.1, 0], v: [0.2, 0.48], dye: 'blain' }); g.torus(0.29, 0.065, 5, 14, { p: [x, 0.2, -0.25], r: [0, HALF, 0], v: 0.6, dye: 'brass' }); }
     return;
   }
   if (area === RIBS || area === WARREN) { const n = 7; for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * SIDE, q = rng(); g.sph(0.36, 8, 6, { p: [x, 0.12, -0.24], r: [0, q, 0], s: [0.98, 0.95 + q * 0.3, 0.85], v: [0.2, 0.44 + q * 0.12], dye: area === RIBS ? 'bone' : 'husk' }); } return; }
@@ -250,6 +336,12 @@ function kerb(g, rng, area) {
 function lip(g, rng) { let u = -SIDE / 2; while (u < SIDE / 2 - 0.05) { let l = rng.range(0.6, 1.5); if (SIDE / 2 - u - l < 0.5) l = SIDE / 2 - u; const q = rng(); g.box(l - 0.05, 0.1, 0.26 + q * 0.2, { p: [u + l / 2, 0.0, -0.1 - q * 0.06], v: [0.2, 0.5 + q * 0.12], dye: 'wall' }); u += l; } }
 // two posts and what they carry, over a way that leads through a far wall. w: how wide the way is
 function doorway(g, w, area) {
+  if (area === BLIGHT) {                 // ribs that lean together over the way, like the fingers of two hands, and what has ripened where they meet
+    const H = 3.5 + w * 0.3;
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const o = i * 0.36, z = 0.62 - i * 0.3, h = H + o * 0.9, e = w / 2 + 0.28 + o; g.loft([[s * e, -0.1, z, 0.32 - i * 0.03, 1, 1.25], [s * (e + 0.14), h * 0.34, z + 0.06, 0.2, 1, 1.2], [s * (e + 0.02), h * 0.62, z + 0.05, 0.19, 1, 1.2], [s * (w * 0.33 + o * 0.7), h * 0.88, z, 0.17, 1, 1.1], [s * 0.04, h, z, 0.12]], { n: 19, sides: 8, v: (t) => 0.62 - i * 0.13 + 0.05 * t, dye: ['bone', 'ichor', 'bone'][i] }); }
+    g.sph(0.36, 12, 10, { p: [0, H - 0.1, 0.62], s: [0.86, 1.4, 0.8], v: [0.34, 0.58], dye: 'gum', sm: true }); g.extrude(lensShape(0.82, 0.17), 0.08, { p: [0, H - 0.14, 0.86], r: [0, 0, HALF], v: 0.86, dye: 'fume', ink: 0 }, 'blD');
+    return;
+  }
   [0, 1].forEach((k) => g.extrude(archFrameShape(w + 0.1 + k * 0.9, 3.0, 0.46, 0.55), 0.3 + k * 0.3, { p: [0, 0, 0.3 - k * 0.24], v: [0.5, 0.24][k], dye: ['brass', 'iron'][k] }));
   if (area === PENS) { for (const s of [-1, 1]) g.sweep([[s * (w / 2 + 0.5), 2.6, 0.5], [s * (w / 2 + 1.3), 3.5, 0.9], [s * (w / 2 + 1.2), 4.7, 1.1], [s * (w / 2 + 0.3), 5.5, 1.0]], (t) => 0.3 * (1 - t) + 0.03, { sides: 9, v: (t) => 0.5 + 0.3 * t, dye: 'bone', capB: true }); return; }
   g.extrude(lensShape(1.3, 0.34), 0.1, { p: [0, 3.55 + w * 0.42, 0.66], c: [ACCENT.gold.core, ACCENT.gold.core], ink: 0.6 });
@@ -263,15 +355,20 @@ function layOut(B) {
   const put = (key, x, y, z, yaw, sx = 1, top = 0) => { const at = key + '|' + Math.floor(x / 34) + '|' + Math.floor(z / 34) + (top ? 'cut' : ''); if (!bags.has(at)) bags.set(at, { key, list: [], tops: [] }); const b = bags.get(at); b.list.push(M.compose(P.set(x, y, z), q.setFromAxisAngle(Y, yaw), S.set(sx, 1, 1)).clone()); b.tops.push(top); };
   // A wall is no higher than what lies behind it allows: whoever stands on the floor above must not vanish behind it. What a
   // spot at height y hides lies on the line (-1, -1, -1) from there.
-  const topOf = (x, y, z, yaw, w, area) => { let top = 1e4; for (const u of [-0.5, 0, 0.5]) for (let s = 1; s < 22; s += 0.5) { const X = x + Math.cos(yaw) * u * w - s, Z = z - Math.sin(yaw) * u * w - s, h = groundAt(X, Z); if (h > y - 4 && h + s > y + 1) { top = Math.min(top, h + s + 0.3); break; } } return top > y + 16 ? 0 : area === PENS ? Math.min(top, y + 4.6) : top; };
+  const topOf = (x, y, z, yaw, w, area) => { let top = 1e4; for (const u of [-0.5, 0, 0.5]) for (let s = 1; s < 22; s += 0.5) { const X = x + Math.cos(yaw) * u * w - s, Z = z - Math.sin(yaw) * u * w - s, h = Math.max(groundAt(X, Z), mireAt(X, Z) ?? -99); if (h > y - 4 && h + s > y + 1) { top = Math.min(top, h + s + 0.3); break; } } return top > y + 16 ? 0 : area === PENS ? Math.min(top, y + 4.6) : top; };
+  // which of its kind: where a wall of the Blight is that low, nothing grows on it that would be cut through
+  const bare = (k, area, y, top) => (area === BLIGHT && top && top < y + 5.8 ? 3 : k);
   const run = (F, kind, x0, z0, x1, z1, yaw) => {              // along a straight stretch
     const L = Math.hypot(x1 - x0, z1 - z0), unit = kind === 'bay' ? BAY : SIDE, n = Math.max(1, Math.round(L / unit)); if (L < 0.3) return;
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, k = rng.int(0, kind === 'bay' ? 2 : 1), a = F.area; put(piece(kind + a + k, a, kind === 'bay' ? (g, r) => BAYS[a](g, r, k) : kind === 'side' ? (g, r) => flank(g, r, SIDE) : kind === 'kerb' ? (g, r) => kerb(g, r, a) : (g, r) => lip(g, r), kind === 'bay' || kind === 'kerb'), lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n / unit, kind === 'bay' ? topOf(lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n, a) : 0); }
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n, a = F.area, top = kind === 'bay' ? topOf(lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n, a) : 0, k = bare(rng.int(0, kind === 'bay' ? 2 : 1), a, F.y, top);
+      put(piece(kind + a + k, a, kind === 'bay' ? (g, r) => BAYS[a](g, r, k) : kind === 'side' ? (g, r) => flank(g, r, SIDE) : kind === 'kerb' ? (g, r) => kerb(g, r, a) : (g, r) => lip(g, r), kind === 'bay' || kind === 'kerb'), lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n / unit, top);
+    }
   };
   // what is just beyond the edge there: a floor one can step onto, nothing, or something shut
   const beyond = (F, x, z) => { const G = floorAt(x, z); if (G && G !== F && Math.abs(groundAt(x, z) - F.y) < 1) return 'way'; return maskAt(x, z) === VOID || G ? 'air' : 'shut'; };
   for (const F of FLOORS) {
-    if (F.stair) continue;
+    if (F.stair || F.cap) continue;
     if (F.R) {
       const [a, b, c, d] = F.R;
       for (const [side, x0, z0, x1, z1, ox, oz, yaw, far] of [['Z', a, c, b, c, 0, -0.5, 0, 1], ['X', a, d, a, c, -0.5, 0, HALF, 1], ['z', a, d, b, d, 0, 0.5, 0, 0], ['x', b, d, b, c, 0.5, 0, HALF, 0]]) {
@@ -280,7 +377,7 @@ function layOut(B) {
           const t = (i + 0.5) / n, now = i === n ? null : beyond(F, lerp(x0, x1, t) + ox, lerp(z0, z1, t) + oz); if (now === was) continue;
           if (was) {
             const A = [lerp(x0, x1, from / n), lerp(z0, z1, from / n)], E = [lerp(x0, x1, i / n), lerp(z0, z1, i / n)], w = Math.hypot(E[0] - A[0], E[1] - A[1]);
-            if (was === 'way') { if (far && w > 1.5 && w < 9) { const key = piece('door' + F.area + w.toFixed(1), F.area, (g) => doorway(g, w, F.area), true); put(key, (A[0] + E[0]) / 2, F.y, (A[1] + E[1]) / 2, yaw); } }
+            if (was === 'way') { if (far && w > 1.5 && w < 9 && !(F.area === BLIGHT && floorAt((A[0] + E[0]) / 2 + ox, (A[1] + E[1]) / 2 + oz)?.name === F.name)) { const key = piece('door' + F.area + w.toFixed(1), F.area, (g) => doorway(g, w, F.area), true); put(key, (A[0] + E[0]) / 2, F.y, (A[1] + E[1]) / 2, yaw); } }
             else if (far) { if (was === 'shut') run(F, 'bay', ...A, ...E, yaw); else run(F, 'lip', ...A, ...E, yaw + PI); }
             else { run(F, 'side', ...A, ...E, yaw); run(F, was === 'shut' ? 'kerb' : 'lip', ...A, ...E, yaw); }
           }
@@ -298,6 +395,31 @@ function layOut(B) {
       }
       // where a way leads out through the far wall of a round floor
       for (const G of FLOORS) if (G.stair && Math.abs((G.ya + G.yb) / 2 - F.y) < 4) { const [a, b, c, d] = G.R, X = G.axis === 'x', near = X ? Math.abs(b - cx) < r + 0.6 && b < cx : Math.abs(d - cz) < r + 0.6 && d < cz; if (near && (X ? c > cz - r && d < cz + r : a > cx - r && b < cx + r)) { const w = X ? d - c : b - a, key = piece('door' + F.area + w.toFixed(1), F.area, (g) => doorway(g, w, F.area), true); put(key, X ? b : (a + b) / 2, F.y, X ? (c + d) / 2 : d, X ? HALF : 0); } }
+    }
+  }
+  // what holds the mire: walls on the far sides of it, a dam on the near ones; but not where a floor ends in it, for that has sides of its own
+  for (const q of BASINS) {
+    const low = { area: q.area, y: q.y - 0.25 }, dam = { area: q.area, y: q.D ? q.rim - 0.45 : Math.min(q.rim, q.y + 0.9) - (q.rim > q.y + 0.7 ? 0 : 0.45) };
+    if (q.D) {                                                            // a round one: from the end of one way to the beginning of the next
+      const [cx, cz, r] = q.D, ar = q.area, N = 400, free = (i) => !floorAt(cx + Math.cos((i / N) * TAU) * (r - 0.3), cz + Math.sin((i / N) * TAU) * (r - 0.3)); let s0 = 0, from = -1; while (free(s0)) s0++;
+      for (let i = s0; i <= s0 + N; i++) {
+        const f = i < s0 + N && free(i); if (f && from < 0) from = i; if (f || from < 0) continue;
+        const L = ((i - from) / N) * TAU * r, n = Math.max(1, Math.round(L / 4.5)), da = ((i - from) / N) * TAU / n, w = 2 * r * Math.tan(da / 2) + 0.02;
+        for (let j = 0; j < n; j++) {
+          const a = (from / N) * TAU + (j + 0.5) * da, c = Math.cos(a), s = Math.sin(a), x = cx + c * r, z = cz + s * r, tilt = HALF - a, top = c + s < -0.3 ? topOf(x, low.y, z, tilt + PI, w, ar) : 0, k = bare(j % 3, ar, low.y, top);
+          if (c + s < -0.3) put(piece('bay' + ar + k, ar, (g, rn) => BAYS[ar](g, rn, k), true), x + c * 0.1, low.y, z + s * 0.1, tilt + PI, w / BAY, top);
+          else { put(piece('side' + ar + (j % 2), ar, (g, rn) => flank(g, rn, SIDE), false), x, dam.y, z, tilt, w / SIDE); put(piece('kerb' + ar + (j % 2), ar, (g, rn) => kerb(g, rn, ar), true), x, dam.y, z, tilt, w / SIDE); }
+        }
+        from = -1;
+      }
+      continue;
+    }
+    const [a, b, c, d] = q.R; for (const [x0, z0, x1, z1, ox, oz, yaw, far] of [[a, c, b, c, 0, 1, 0, 1], [a, d, a, c, 1, 0, HALF, 1], [a, d, b, d, 0, -1, 0, 0], [b, d, b, c, -1, 0, HALF, 0]]) {
+      const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.25); let from = -1;
+      for (let i = 0; i <= n; i++) {
+        const t = (i + 0.5) / n, free = i < n && !floorAt(lerp(x0, x1, t) + ox * 0.3, lerp(z0, z1, t) + oz * 0.3) && !(far && floorAt(lerp(x0, x1, t) - ox * 0.4, lerp(z0, z1, t) - oz * 0.4)); if (free && from < 0) from = i;
+        if (!free && from >= 0) { const A = [lerp(x0, x1, from / n), lerp(z0, z1, from / n)], E = [lerp(x0, x1, i / n), lerp(z0, z1, i / n)]; if (far) run(low, 'bay', ...A, ...E, yaw); else { run(dam, 'side', ...A, ...E, yaw); run(dam, 'kerb', ...A, ...E, yaw); } from = -1; }
+      }
     }
   }
   for (const { key, list, tops } of bags.values()) {
@@ -339,28 +461,45 @@ const COLUMN = [
     for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.9; g.torus(0.2, 0.05, 5, 14, { p: [Math.cos(a) * (T + 0.16), 2.12, Math.sin(a) * (T + 0.16)], r: [0, -a, 0], v: 0.6, dye: 'iron' }); }
     g.at([0, 3.95, 0], [0.12, 0.78, 0], (q) => { q.sph(0.4, 12, 9, { p: [0, 0.18, 0], s: [0.95, 0.82, 1.1], v: 0.7, dye: 'chalk' }); q.loft([[0, 0.1, 0.2, 0.3], [0, 0, 0.62, 0.22], [0, -0.1, 1.0, 0.14]], { sides: 9, v: 0.66, dye: 'chalk', capB: true }); for (const s of [-1, 1]) { q.sph(0.13, 8, 6, { p: [s * 0.2, 0.17, 0.36], v: 0.04, dye: 'spire', ink: 0 }); q.sweep([[s * 0.28, 0.34, -0.05], [s * 0.72, 0.6, 0.0], [s * 0.98, 0.42, 0.42], [s * 0.86, 0.3, 0.86]], (t) => 0.14 * (1 - t) + 0.015, { sides: 8, v: 0.6, dye: 'bone', capB: true }); } });
   },
+  // a flask as tall as two men, and in it, wound about nothing, one that never hatched
+  (g, r) => {
+    g.cyl(r * 1.24, r * 1.36, 0.34, 18, { p: [0, 0.17, 0], v: [0.16, 0.46], dye: 'blain' }); g.torus(r * 1.12, 0.09, 6, 28, { p: [0, 0.38, 0], r: [HALF, 0, 0], v: 0.6, dye: 'brass' }); g.cyl(r * 0.96, r * 1.06, 0.3, 18, { p: [0, 0.54, 0], v: [0.2, 0.44], dye: 'ichor' });
+    const at = (t) => r * [0.7, 0.96, 1, 0.98, 0.84, 0.5, 0.36][Math.round(t * 6)], y = [0.66, 1.0, 1.7, 2.5, 3.05, 3.42, 3.7];
+    g.sweep(y.map((q) => [0, q, 0]), at, { sides: 22, v: (t) => 0.46 + 0.36 * t, dye: 'fume', sm: true });
+    const n = 44, w = (t) => { const a = 0.4 - t * 9.2, q = r * (0.9 - 0.12 * Math.abs(t - 0.4)); return [Math.cos(a) * q, 0.98 + t * 1.86, Math.sin(a) * q]; };
+    g.sweep(Array.from({ length: n + 1 }, (_, i) => w(i / n)), (t, i) => r * (0.09 + 0.17 * Math.min(1, t * 3)) * (i % 2 ? 1 : 0.84) * (t > 0.94 ? 0.8 : 1), { sides: 8, v: (t, i) => (i % 2 ? 0.42 : 0.2), dye: 'abyss', capA: true, capB: true });
+    { const p = w(1), a = 0.4 - 9.2; for (let i = 0; i < 4; i++) { const b = (i / 4) * TAU + 0.5; g.sweep([p, [p[0] + Math.sin(a) * 0.12 + Math.cos(b) * 0.09 * Math.cos(a), p[1] + Math.sin(b) * 0.09 + 0.02, p[2] - Math.cos(a) * 0.12 + Math.cos(b) * 0.09 * Math.sin(a)], [p[0] + Math.sin(a) * 0.3, p[1] + 0.05, p[2] - Math.cos(a) * 0.3]], (t) => 0.1 * (1 - t) + 0.015, { sides: 6, v: 0.56, dye: 'gum' }); } }
+    for (const [x, q, z, b] of [[0.5, 1.5, 0.92, 0.07], [0.95, 2.3, 0.42, 0.055], [0.2, 2.7, 0.98, 0.05], [0.86, 1.2, 0.62, 0.045], [0.7, 2.95, 0.58, 0.06]]) g.sph(b, 8, 6, { p: [x * r, q, z * r], v: 0.96, dye: 'fume', ink: 0 });
+    for (const [a, l, h, q] of [[2.2, 1.5, 0.13, 1.95], [2.55, 0.8, 0.07, 1.75]]) g.at([Math.cos(a) * r * 1.0, q, Math.sin(a) * r * 1.0], [0, HALF - a, 0], (e) => e.extrude(lensShape(l, h), 0.05, { p: [0, 0, 0], r: [0, 0, HALF], v: 0.98, dye: 'chalk', ink: 0 }, 'flG' + l));
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 1.4, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * r * 1.16, 0.3, s * r * 1.16], [c * r * 1.24, 1.2, s * r * 1.24], [c * r * 1.18, 2.4, s * r * 1.18], [c * r * 0.74, 3.36, s * r * 0.74]], (t) => 0.1 * (1 - 0.5 * t), { sides: 7, v: 0.56, dye: 'bone' }); }
+    g.cyl(r * 0.5, r * 0.58, 0.34, 16, { p: [0, 3.76, 0], v: [0.3, 0.56], dye: 'brass' }); g.torus(r * 0.56, 0.08, 6, 20, { p: [0, 3.62, 0], r: [HALF, 0, 0], v: 0.62, dye: 'brass' });
+    g.sweep(Array.from({ length: 41 }, (_, i) => { const t = i / 40, a = -PI * 0.75 - 1.1 * t, q = r * (0.05 + 1.62 * smooth(Math.min(1, t * 2.1))); return [Math.cos(a) * q, t < 0.3 ? 3.86 + 0.42 * Math.sin((t / 0.3) * HALF) : lerp(4.28, -0.05, smooth((t - 0.3) / 0.7) ** 0.86), Math.sin(a) * q]; }), (t, i) => 0.2 * (i % 2 ? 1 : 0.8), { sides: 8, v: (t, i) => (i % 2 ? 0.52 : 0.22), dye: 'ichor' });
+  },
 ];
 function columns(B) {
   const bags = new Map();
   for (const S of SOLIDS.slice(0, PILLARS)) { const F = floorAt(S[0], S[1]); if (!F) continue; const key = F.area + '|' + S[2] + '|' + !!S.low; if (!bags.has(key)) bags.set(key, { area: F.area, r: S[2], low: S.low, at: [] }); bags.get(key).at.push([S[0], F.y, S[1]]); }
   const M = new THREE.Matrix4();
-  for (const { area, r, low, at } of bags.values()) { const g = new Geo({ dye: 'wall' }); COLUMN[area](g, r, low); const m = new THREE.InstancedMesh(g.build(), stuff, at.length); at.forEach(([x, y, z], i) => { M.makeRotationY((x * 7 + z * 3) % 6); M.setPosition(x, y, z); m.setMatrixAt(i, M); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; B.group.add(m); }
+  for (const { area, r, low, at } of bags.values()) { const g = new Geo({ dye: 'wall' }); COLUMN[area](g, r, low); const m = new THREE.InstancedMesh(g.build(), stuff, at.length); at.forEach(([x, y, z], i) => { M.makeRotationY(area === BLIGHT ? 0 : (x * 7 + z * 3) % 6); M.setPosition(x, y, z); m.setMatrixAt(i, M); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; B.group.add(m); }
 }
 
 // Fires on posts, wherever somebody would have put one: beside the stairs, along the ways, in the corners.
 const LAMPS = [
-  [12.6, 3.1], [12.6, -3.1], [4.2, -3.6], [-4, 10.7], [2.1, 14.2], [-17.8, 17], [-10.2, 23.4], [16.8, 8.2], [24.2, 8.2], [30.2, -7.9], [37, -7], [45, 5], [6.9, 14.9], [33.1, 14.9], [21.5, 18.4], [6.9, 40.1], [23.0, 40.1], [30.0, 40.1], [26.5, 47.6], [19.2, 62.2],
+  [12.6, 3.1], [12.6, -3.1], [4.2, -3.6], [-4, 10.7], [2.1, 14.2], [-17.8, 17], [-12.9, 23.4], [16.8, 8.2], [24.2, 8.2], [30.2, -7.9], [37, -7], [45, 5], [6.9, 14.9], [33.1, 14.9], [21.5, 18.4], [6.9, 40.1], [23.0, 40.1], [30.0, 40.1], [26.5, 47.6], [19.2, 62.2],
   [43, 48.2], [59.2, 48], [59.2, 64], [73, 51], [85, 51], [98.8, 51], [83.2, 42], [107.6, 50.4], [131, 65], [116.8, 34.4], [123.2, 34.4],
   [107, 77.6], [133, 77.6], [133, 91], [107, 91], [86, 82.6], [74.4, 90.6], [50, 83], [76.0, 104.0], [84.6, 112.6], [107, 98.8], [113.1, 110.1], [67, 122], [93, 122], [67, 140], [93, 140], [59, 128],
   [101, 126.2], [118.5, 135.4], [133.6, 127.2], [142.6, 134.6], [134, 103], [128, 149], [148.6, 163.6],
   [118, 150], [118, 164], [85.2, 150], [85.2, 164], [73, 149], [73, 165], [58, 149], [58, 165], [92, 172], [109, 172],
   [23.2, 73.7], [29.7, 73.7], [36.8, 73.7], [43.3, 77], [10.7, 73.7], [34.8, 85.3], [42.4, 85.3], [-6.3, 72.7], [5.3, 72.7], [-6.3, 83.3], [10.7, 93.1], [34.9, 93.1], [25.6, 93.1], [10.4, 105.3], [17.7, 105.3], [41.3, 105.3],
+  [141, 81.3], [141, 91.2], [142.2, 76.9], [148.9, 76.9], [159.2, 91.2], [148.2, 68.8], [141.8, 65.4], [166.3, 68.8], [174.2, 65.6], [175.2, 47.2], [181.8, 42.2], [166.8, 76.9], [173.4, 76.9], [174.2, 91.2], [164, 87.1], [171.4, 91.2],
+  [153.8, 32.1], [153.8, 26.3], [161.5, 32.1], [171.5, 32.1], [161.5, 14], [171.5, 14], [179.2, 32.3], [187.9, 28.4],
+  [165.75, 104.75], [170.25, 104.75], [158.4, 110.4], [158.4, 119.6], [146.3, 118.2], [146.3, 125.8],
   [9.6, 113.1], [18, 112.9], [2.1, 118.8], [26.9, 121.5], [27.3, 126.6], [-11.4, 120], [-11.4, 129.4], [35.4, 122.6], [45, 125.3], [53.4, 122.6], [50.7, 111], [53.4, 101.4],
 ];
 function lamps(B) {
-  const parts = AREAS.map(() => new Geo({ dye: 'wall' }));
-  for (const [x, z] of LAMPS) { const F = floorAt(x, z); if (!F) { console.warn('a lamp over nothing', x, z); continue; } const g = parts[F.area], n = g.D.length, f = lamp(g, x, F.y, z, F.area === ROOT ? 2 : 1.4); redye(g, n, STUFF[F.area]); if (F.area === ROOT) f.s = 0.62; B.flames.push(f); }
-  for (const g of parts) { const m = g.mesh(stuff, true); m.receiveShadow = true; B.group.add(m); }
+  const parts = AREAS.map(() => new Sheaf({ dye: 'wall' }, 24));
+  for (const [x, z] of LAMPS) { const F = floorAt(x, z); if (!F) { console.warn('a lamp over nothing', x, z); continue; } const g = parts[F.area].to(x, z), n = g.D.length, f = lamp(g, x, F.y, z, F.area === ROOT ? 2 : 1.4); redye(g, n, STUFF[F.area]); if (F.area === ROOT) f.s = 0.62; B.flames.push(f); }
+  for (const s of parts) s.hang(B.group, stuff);
 }
 
 // ================================================================== the whole of it
@@ -392,6 +531,11 @@ export const Gyre = {
     for (const f of B.flames) { if (Math.abs(f.x - p.x) + Math.abs(f.z - p.z) < 60) f.glow.material.opacity = f.k * (0.3 + (Math.sin(t * 13 + f.ph) * 0.14 + Math.sin(t * 23.7 + f.ph * 2) * 0.1) * 0.45); if (f.lamp) f.lamp.power = (0.85 + f.s * 0.5) * f.k; }
     gfx.sun.target.position.set(p.x, p.y, p.z); gfx.sun.position.set(p.x - 38, p.y + 62, p.z + 24);
   },
+  get caps() { return B.caps; },          // descent.js moves them, in the fight's own time
+  get moat() { return B.moat; },          // and young.js the poison round the Cradle, and what hangs over it
+  get pods() { return B.pods; },
+  // The colour of the poison down there, this time
+  hue(h) { if (!FUMES[h]) return; setFume(h); setMire(h); for (const l of B.glows) if (l.fume) { l.color = FUMES[h].core; if (l.lamp) { l.lamp.dead = true; l.lamp = Lights.add(l.x, l.y, l.z, { r: l.r, power: l.power, color: l.color, keep: true, below: true }); } } },
   look(p, dt) { const c = gfx.camera; c.updateMatrixWorld(); sill.value = p.y + 1.3; _v.set(p.x, p.y + 0.9, p.z).applyMatrix4(c.matrixWorldInverse); hole.value.set(_v.x, _v.y, _v.z, damp(hole.value.w, 1.9, 6, dt)); },
 };
 
@@ -403,11 +547,12 @@ function build() {
   liquids(B); falls(B, landmarks(B, stuff)); pour(B); tick();
   B.fires = FIRES.map((f) => { const o = makeCamp(f.x, groundAt(f.x, f.z - 1.6), f.z, stuff); o.id = f.id; o.name = f.name; B.group.add(o.root); B.flames.push(o.flame); return o; });
   B.caskets = CASKETS.map((c) => { const o = makeCasket(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff); o.id = c.id; B.group.add(o.root); return o; });
-  B.gates = GATES.map((c) => { const o = Object.assign(makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); B.group.add(o.root); return o; });
+  B.gates = GATES.map((c) => { const o = Object.assign(c.iris ? makeIris(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff, !!c.key) : makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); B.group.add(o.root); return o; });
   B.levers = LEVERS.map((c) => { const o = Object.assign(makeLever(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff), c); o.set(0); B.group.add(o.root); return o; });
   B.cages = CAGES.map((c) => { const low = makeCage(c.at[0], groundAt(...c.at), c.at[1], stuff, 30), high = makeCage(c.top[0], byId.wheel.y, c.top[1], stuff), shaft = makeShaft(c.top[0], byId.wheel.y, c.top[1], stuff); B.group.add(low.root, high.root, shaft.root); return { ...c, low, high, shaft }; });
   B.capstan = makeCapstan(CAPSTAN[0], byId.wheel.y, CAPSTAN[1], stuff, CAGES.map((c) => c.top)); B.group.add(B.capstan.root);
   B.lids = makeLids(stuff); B.lids.set(0); B.group.add(B.lids.root);
+  B.caps = makeCaps(stuff); B.pods = makePods(stuff); B.group.add(B.caps.root, B.pods.root);
   B.lift = makeLift(stuff); B.lift.position.set(0, byId.landing.y, 0); B.group.add(B.lift);
   B.fire = standingFire(B.flames); for (const q of B.flames) q.k ??= 1; B.fire.place(); B.group.add(B.fire.mesh); B.fire.mesh.frustumCulled = false;
   const rng = makeRng(3); for (const q of B.flames) { q.glow = glowSprite(q.s * 4.4, 0.3 * q.k, ACCENT.fire.mid); q.glow.position.set(q.x, q.y + 0.3, q.z); q.ph = rng() * 9; B.group.add(q.glow); }
@@ -435,6 +580,47 @@ function liquids(B) {
   const plane = (x0, x1, z0, z1, y, mat) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-HALF), mat); m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); B.group.add(m); return m; };
   for (const [a, b, c, d] of POOLS) plane(a, b, c, d, POOL_Y, waterMaterial(4));
   plane(40, 106, 62, 119.4, LAVA_Y, lavaMaterial());
+  mires(B);
   shore(B);
   plane(-160, 320, -160, 340, -22, waterMaterial(3));
+}
+// The one that lies round the Cradle. It rises (young.js), runs in over the floor from every side as far as the groove, and runs back.
+function moat(B, q, slant) {
+  const [cx, cz, r1] = q.D, isle = FLOORS.find((F) => F.in === q.id), r0 = isle.D[2], h = isle.y - q.y, ways = FLOORS.filter((F) => F.R && !F.stair && F.name === isle.name && !F.shut).map((F) => F.R), low = q.y;
+  const box = (x, z, [a, b, c, d]) => { const dx = Math.max(a - x, x - b), dz = Math.max(c - z, z - d); return dx < 0 && dz < 0 ? Math.max(dx, dz) : Math.hypot(Math.max(0, dx), Math.max(0, dz)); };
+  const lake = mireRing([cx, cz, r0 - 0.4, r1], low, (x, z) => {
+    const X = x - cx, Z = z - cz, r = Math.hypot(X, Z), k = (-X * slant[0] - Z * slant[1]) / r; let near = Math.min(r - r0, r1 - r - (X + Z < 0 ? 0.35 : 0)), cast = Math.min(Math.hypot(X - slant[0] * h, Z - slant[1] * h) - r0, k > 0 ? r1 - r - 6.5 * k : 9);
+    for (const R of ways) { near = Math.min(near, box(x, z, R) - 0.1); cast = Math.min(cast, box(x - slant[0] * h, z - slant[1] * h, R)); } return [Math.max(0, near), cast];
+  }), sheet = mireTide([cx, cz, 5.5, r0 + 0.2], isle.y + 0.06), glows = [];
+  sheet.visible = false; B.group.add(lake, sheet);
+  for (let i = 0; i < 7; i++) { const a = -1.2 + (i / 7) * TAU, g = { x: cx + Math.cos(a) * 13.7, y: low + 1.5, z: cz + Math.sin(a) * 13.7, r: 8, power: 0.6, color: FUMES.green.core, fume: true }; B.glows.push(g); glows.push(g); }
+  return {
+    k: 0, front: r0 + 1.4, x: cx, z: cz, r0, r1, low, floor: isle.y, ways, lamps: LAMPS.filter(([x, z]) => Math.hypot(x - cx, z - cz) < r0),
+    get y() { return q.y; },
+    // k: how far it has risen (1: just over the floor); front: how near to the middle it has come
+    set(k, front) { if (k === this.k && front === this.front) return; this.k = k; this.front = front; q.y = low + k * (isle.y + 0.05 - low); lake.position.y = q.y - low; sheet.visible = k > 0.93 && front < r0 + 1.2; TIDE.uFront.value = front; },
+    wet(x, z, y) { return this.k > 0.93 && y < isle.y + 0.35 && Math.hypot(x - cx, z - cz) > this.front + 0.25; },          // is that in it?
+  };
+}
+// The mire of the Blight, and the two throats it comes from.
+function mires(B) {
+  const slant = [38 / 62, -24 / 62];                                       // where the shadow of a thing falls, for every metre that it is high
+  for (const q of BASINS) {
+    if (q.D) { B.moat = moat(B, q, slant); continue; }
+    const [a, b, c, d] = q.R, caps = FLOORS.filter((F) => F.in === q.id && F.cap), banks = FLOORS.filter((F) => !F.cap && !F.stair && F.R && F.area === q.area && F.R[1] > a && F.R[0] < b && F.R[3] > c && F.R[2] < d), isles = FLOORS.filter((F) => F.in === q.id && !F.cap && F.D), stems = q.id === 'swamp' ? [...POURS.map(([x, z]) => [x, z, 0.95]), ...DROWNED.map(([x, z, r]) => [x, z, r * 0.95])] : [];
+    const box = (x, z, [x0, x1, z0, z1]) => { const dx = Math.max(x0 - x, x - x1), dz = Math.max(z0 - z, z - z1); return dx < 0 && dz < 0 ? Math.max(dx, dz) : Math.hypot(Math.max(0, dx), Math.max(0, dz)); };
+    B.group.add(mirePool(q.R, q.y, (x, z) => {
+      let near = 3, cast = 3;
+      for (const F of caps) { const [X, Z, r] = F.D, h = F.y - q.y; near = Math.min(near, Math.hypot(x - X, z - Z) - (F.sinks ? 0.14 : 0.3 + r * 0.17)); cast = Math.min(cast, Math.hypot(x - X - slant[0] * h, z - Z - slant[1] * h) - r); }
+      for (const F of banks) { const h = F.y - q.y; near = Math.min(near, box(x, z, F.R) - 0.1); cast = Math.min(cast, box(x - slant[0] * h, z - slant[1] * h, F.R)); }
+      for (const F of isles) { const [X, Z, r] = F.D, h = F.y - q.y; near = Math.min(near, Math.hypot(x - X, z - Z) - r); cast = Math.min(cast, Math.hypot(x - X - slant[0] * h, z - Z - slant[1] * h) - r); }
+      for (const [X, Z, r] of stems) near = Math.min(near, Math.hypot(x - X, z - Z) - r);
+      near = Math.min(near, x - a - 0.35, z - c - 0.35, b - x, d - z); cast = Math.min(cast, x - a - (b - a > 10 ? 4.6 : 0.5) + 0.8 * Math.sin(z * 0.9)); return [Math.max(0, near), cast];
+    }));
+  }
+  const y = BASINS[0].y;
+  for (const [x, z, h] of POURS) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.98, h - y + 0.3, 18, 1, true, -PI / 4, PI), mirePour()); m.position.set(x, (h + y - 0.3) / 2, z); B.group.add(m); }
+  for (const [x, z, r, k] of [[158.2, 38.5, 10, 0.8], [175.4, 38.2, 10, 0.8], [145.4, 44.4, 9, 0.7], [156.6, 64.2, 9, 0.6], [145, 57, 8, 0.45], [171, 58.4, 9, 0.55], [163, 46.6, 9, 0.6], [186, 64, 9, 0.55], [186, 45.6, 7, 0.45]]) B.glows.push({ x, y: y + 1.6, z, r, power: k, color: FUMES.green.core, fume: true });
+  B.glows.push({ x: 151, y: BASINS[1].y + 1.4, z: 88.4, r: 6.5, power: 0.6, color: FUMES.green.core, fume: true });
+  for (const S of SOLIDS.slice(0, PILLARS)) if (S.length === 3 && floorAt(S[0], S[1])?.area === BLIGHT) B.glows.push({ x: S[0] + 0.9, y: groundAt(S[0], S[1]) + 2.1, z: S[1] + 0.9, r: 5, power: 0.5, color: FUMES.green.core, fume: true });
 }

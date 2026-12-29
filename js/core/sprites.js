@@ -44,7 +44,7 @@ function noiseTexture() {
 const four = (a) => [a.deep, a.mid, a.core, a.hot];
 const PALS = {
   fire: four(ACCENT.fire), las: four(ACCENT.las), bolt: four(ACCENT.bolt), foe: four(ACCENT.foe), acid: four(ACCENT.acid),
-  gold: four(ACCENT.gold), brood: four(ACCENT.brood), boon: four(ACCENT.boon), vita: four(ACCENT.vita),
+  bane: four(ACCENT.bane), fume_bane: four(ACCENT.bane), gold: four(ACCENT.gold), brood: four(ACCENT.brood), boon: four(ACCENT.boon), vita: four(ACCENT.vita),
   smoke: [0x0c0c0e, 0x25252a, 0x47474f, 0x787882],
   dust: [0x4a4a4f, 0x77777d, 0xa0a0a6, 0xc8c8ce],
   white: [0x9b9ba0, 0xe4e4e8, 0xffffff, 0xffffff],

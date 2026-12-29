@@ -122,7 +122,7 @@ void main() {
     vec3 c = gl_FragColor.rgb * mix(1.0, texel(vPaint.yz, vPaint.w) * 2.0, 0.9);
     if (vFace.w > 0.0) { vec3 n = normalize(vFace.xyz); float m = texel(vec2(n.x * 0.42 + n.y * 0.18 + 0.5, 0.5 + n.y * 0.46), ${LAYER.chrome}.0); c = c * mix(1.0, 0.62 + m * 1.05, vFace.w) + vFace.w * m * m * 0.34 * min(1.0, dot(vLight, vec3(0.5))); }
     float row = floor(vOf.x + 0.5);
-    if (uColour > 0.5) c = inDye(c, row, vOf.y > 0.5 ? ${K.bane}.0 : ${K.wine}.0, uKeep);
+    if (uColour > 0.5 || row == ${K.fume}.0) c = inDye(c, row, vOf.y > 0.5 ? ${K.bane}.0 : ${K.wine}.0, uKeep);
     else if (uKeep > 0.5 && uTurn.w < 0.0) c = vec3(min(1.0, dot(c, vec3(0.4, 0.4, 0.55))));
     gl_FragColor.rgb = c;
   }

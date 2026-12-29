@@ -9,10 +9,11 @@ import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { Terrain } from '../world/terrain.js';
-import { sunk } from '../world/gyremap.js';
+import { sunk, under, slick, foothold } from '../world/gyremap.js';
 import { Crowd } from '../world/crowd.js';
 import { moveEntity, beyond } from './combat.js';
 import { dropLoot } from './items.js';
+import { passOn } from './poison.js';
 import { ACCENT, RAMP } from '../config.js';
 import { makeWeapon, rollEpic } from '../items/weapons.js';
 
@@ -36,6 +37,7 @@ export class Enemy {
     this.untargetable = false; this.mountable = false; this.tamed = false; this.dazeT = 0; this.wasDazed = false;
     this.downT = 0; this.wasDowned = false; this.openT = 0; this.doomed = false; this.slain = null;      // see fallToKnees() and execute.js
     this.vx = 0; this.vz = 0; this.speedNow = 0; this.hitWall = false; this.noCollide = false;
+    this.stoodAt = Terrain.heightAt(x, z); this.freeX = x; this.freeZ = z;
     this.boss = !!def.boss; this.strafe = Math.random() < 0.5 ? 1 : -1; this.opts = o;
     this.root = new THREE.Group();
     gfx.scene.add(this.root);
@@ -54,7 +56,7 @@ export class Enemy {
   // ---- helpers for AI code ----
   toPlayer() {
     const p = G.player, dx = p.x - this.x, dz = p.z - this.z;
-    if (Terrain.deep) { const w = Terrain.deep.lead(this, p); if (w) return { dx: Math.cos(w.ang) * w.d, dz: Math.sin(w.ang) * w.d, d: w.d, ang: w.ang, p }; }      // round the corner, or down the stairs
+    if (Terrain.deep) { const w = Terrain.deep.lead(this, p); if (w) return { dx: Math.cos(w.ang) * w.d, dz: Math.sin(w.ang) * w.d, d: w.d, ang: w.ang, p, cut: w.cut }; }      // round the corner, or down the stairs
     return { dx, dz, d: Math.hypot(dx, dz), ang: Math.atan2(dz, dx), p };
   }
   face(ang, rate, dt) { this.facing = angDamp(this.facing, ang, rate, dt); }
@@ -63,17 +65,42 @@ export class Enemy {
     this.hitWall = false;
     const c = Math.cos(ang), s = Math.sin(ang);
     // over lava or the void, nobody walks off a ledge on purpose
-    if (this.grounded && (Terrain.deep || Terrain.mode === 'void' || Terrain.flood.type === 'lava') && Terrain.heightAt(this.x + c * (this.r + 0.5), this.z + s * (this.r + 0.5)) < this.y - (Terrain.deep ? 1.8 : 0.45)) { this.hitWall = true; return true; }
+    if (Terrain.deep) { const w = this.brink(c, s, speed * dt); if (w > 0) this.dare(ang); if (w) return w > 0 && (this.hitWall = true); }
+    else if (this.grounded && (Terrain.mode === 'void' || Terrain.flood.type === 'lava') && Terrain.heightAt(this.x + c * (this.r + 0.5), this.z + s * (this.r + 0.5)) < this.y - 0.45) { this.hitWall = true; return true; }
     const blocked = moveEntity(this, c * speed * dt, s * speed * dt);
-    if (blocked && !this.hitWall && this.grounded && !this.def.noHop) { this.vy = 8.4; this.grounded = false; }
+    if (blocked && !this.hitWall && this.grounded && !this.def.noHop && !Terrain.deep) { this.vy = 8.4; this.grounded = false; }
     return blocked;
+  }
+  // Down in the Gyre: can they go that way? 1: no, there is an edge. -1: it is not up to them, for they are falling, or sliding. 0: yes
+  brink(c, s, step) {
+    const at = (d) => Terrain.heightAt(this.x + c * d, this.z + s * d);
+    if (this.grounded) {
+      if (!this.tamed && this.kx * c + this.kz * s < -2 && slick(this.x, this.z)) return -1;
+      const low = this.y - 1.8; return at(this.r + 0.5) < low || at(Math.max(0.35, step)) < low || at(step) < low ? 1 : 0;            // (the very next step too: along a round rim the edge is not where it was)
+    }
+    if (this.tamed) return 0;
+    if (Terrain.heightAt(this.x, this.z) < this.stoodAt - 8) return -1;            // whoever has been knocked out there does not walk back through the air
+    return at(this.r + 0.5) < this.stoodAt - 8 ? 1 : 0;
+  }
+  // At the rim of a cap, with the next one before them on the way to the gladiator (descent.js: across): crouched for a moment, for all to
+  // see, and over. Whoever is struck in the air comes down short of it.
+  dare(ang) {
+    const W = this.leadW, F = W && W.leap; if (!F || this.atk || this.stunT > 0 || this.t < (this.leapT || 0) || Math.abs(angDiff(ang, W.ang)) > 0.8 || !Terrain.deep.roomOn(F, this)) return;
+    const [x, z] = foothold(F, this.x, this.z), d = Math.hypot(x - this.x, z - this.z); if (d > 4.9) return;
+    const T = 0.42 + d * 0.045, windup = 0.36, recover = T + 0.3; this.leapT = this.t + rand(1.6, 3); this.facing = Math.atan2(z - this.z, x - this.x); this.blocking = false;
+    this.startAttack({
+      anim: 'jump', windup, recover, animU: -1, cd: 0.3, told: true, over: F,
+      strike(en) { if (!en.grounded) { en.endAttack(0.5); return; } const a = en.atk; a.vx = (x - en.x) / T; a.vz = (z - en.z) / T; en.vy = GRAV / 2 * T + (F.y - en.y) / T; en.grounded = false; Audio.play('jump'); FX.dust(en.x, en.z, 5, en.y + 0.1, 3); if (en.rig) en.rig.squash = 0.2; },
+      after(en, dt, k) { const a = en.atk; if (en.grounded && k > 0.1) { a.animU = 1; if (!a.down) { a.down = true; Audio.play('land'); FX.dust(en.x, en.z, 5, en.y + 0.1, 3); if (en.rig) en.rig.squash = -0.2; } return; } a.animU = Math.min(1, -1 + (2 * k * recover) / T); if (en.hitT > 0.14) a.vx = a.vz = 0; moveEntity(en, a.vx * dt, a.vz * dt); },
+    });
+    if (this.rig) this.rig.squash = -0.16;
   }
   canAttack() {
     if (G.state === 'dead') return false;            // nobody strikes a body
     if (this.boss) return true;
     if (G.player.exec) return false;                 // nobody steps in on an execution
     let n = 0;
-    for (const e of G.enemies) if (e.alive && e.atk && !e.boss) n += e.def.weight || 1;      // small things may come several at a time
+    for (const e of G.enemies) if (e.alive && e.atk && !e.atk.over && !e.boss) n += e.def.weight || 1;      // small things may come several at a time
     return n < (G.round ? G.round.tokens || 2 : 2);
   }
   // a: { name, windup, recover, strike(e), tele?: handle, track (turn rate during windup), anim, lunge }
@@ -102,7 +129,7 @@ export class Enemy {
     dmg = Math.max(1, dmg);
     this.hp -= dmg;
     if (this.hp <= 0 && this.def.lastStand && !this.wasDowned) this.hp = 1;          // a boss is not simply killed: it falls to its knees first
-    this.hitT = 0.2; this.blink(o.part);
+    if (!(o.quiet && this.atk && this.atk.over)) this.hitT = 0.2; this.blink(o.part);          // (a leap from cap to cap is broken by a blow, not by a fever)
     const fx = o.fromX ?? this.x, fz = o.fromZ ?? this.z;
     const dx = this.x - fx, dz = this.z - fz, l = Math.hypot(dx, dz) || 1;
     if (o.kb && !this.tamed) {
@@ -111,7 +138,7 @@ export class Enemy {
     }
     if (o.stun && !this.boss) this.stunT = Math.max(this.stunT, o.stun * (this.def.stunMul ?? 1));
     // light enemies are knocked out of their wind-up by a solid blow
-    if (this.atk && !this.atk.struck && !this.def.poise && (o.heavy || o.stun || (this.mass < 2.5 && !this.elite))) this.endAttack(0.7);
+    if (this.atk && !this.atk.struck && !this.def.poise && (o.heavy || o.stun || (o.src !== 'venom' && this.mass < 2.5 && !this.elite))) this.endAttack(0.7);
     if (!o.quiet) {
       const at = o.part || this;
       if (this.def.bleeds) FX.burst(at.x, at.y + at.height * 0.5, at.z, { n: 6, speed: 6, up: 4.5, size: 0.14, life: 0.5, grav: 16, dirX: dx, dirZ: dz, cone: 0.9, ramp: RAMP[this.def.bleeds] });
@@ -179,6 +206,7 @@ export class Enemy {
     this.atk = null; this.noCollide = true;
     if (this.crown) { this.root.remove(this.crown); this.crown = null; FX.burst(this.x, this.y + this.height + 0.6, this.z, { n: 14, speed: 5, up: 5, size: 0.13, life: 0.6, grey: 1, grav: 12 }); }
     if (this.def.onDeath) this.def.onDeath(this, o);
+    if (this.sickT > 0 && this.sickLeaps && !o.fell) passOn(this);
     Audio.play(this.boss ? 'bossRoar' : this.def.cry || 'death');
     if (!this.def.bleeds) FX.blood(this.x, this.y + this.height * 0.5, this.z, 0, 0, 14);
     if (this.tamed) { if (!G.dying.includes(this)) G.dying.push(this); }   // no longer in G.enemies: keep it updating while it falls
@@ -250,19 +278,21 @@ export class Enemy {
 
   // ---- frame ----
   physics(dt) {
-    const gy = Terrain.heightAt(this.x, this.z);
     if (this.flying) return;
+    let gy = Terrain.heightAt(this.x, this.z);
+    if (Terrain.deep && !this.grounded && gy > this.y + 0.9) { this.x = this.freeX; this.z = this.freeZ; gy = Terrain.heightAt(this.x, this.z); }          // whoever falls past the edge of a floor meets the side of it, and is not lifted onto it
+    else { this.freeX = this.x; this.freeZ = this.z; }
     if (this.grounded) {
       if (gy < this.y - 0.06) this.grounded = false; else this.y = gy;
     }
     if (!this.grounded) {
       this.vy -= GRAV * dt; this.y += this.vy * dt;
-      if (this.y <= gy && this.vy <= 0) { this.y = gy; this.vy = 0; this.grounded = true; }
+      if (this.y <= gy && this.vy <= 0) { this.y = gy; if (Terrain.deep && this.vy < -2) Terrain.deep.lands(this.x, this.z, this.mass); this.vy = 0; this.grounded = true; }
     }
     if (Terrain.deep) {
       if (this.grounded) this.stoodAt = this.y;
-      const s = this.alive && !this.grounded && sunk(this.x, this.y, this.z, this.stoodAt ?? this.y);
-      if (s) { Terrain.deep.splash(s, this.x, this.y, this.z, this.r); this.hp = 0; this.die({ noLoot: true, fell: true }); this.root.visible = false; }
+      const s = this.alive && (this.grounded ? under(this.x, this.z, this.y) && 'mire' : sunk(this.x, this.y, this.z, this.stoodAt));
+      if (s) { Terrain.deep.splash(s, this.x, this.y, this.z, this.r); this.hp = 0; if (s === 'mire') Terrain.deep.yields(this); this.die({ noLoot: true, fell: true }); this.root.visible = false; }
     } else if (this.y < -5.5 && this.alive) { this.hp = 0; this.die({ noLoot: true, fell: true }); } // into the void
     const b = this.grounded ? Terrain.blockAt(this.x, this.z) : null;
     if (b) { this.onBlock = b; Terrain.carry(this, dt); }
@@ -289,13 +319,18 @@ export class Enemy {
     this.hurt(F.dmg, { fromX: x, fromZ: z, stun: 0.7, heavy: true, src: 'quake' });
   }
 
-  // alight, or stilled, by an epic weapon (epic.js)
+  // alight, stilled or poisoned by an epic weapon (epic.js, poison.js)
   suffer(dt) {
     if (this.burnT > 0) {
       this.burnT -= dt; this.burnTick = (this.burnTick || 0) - dt;
       const b = this.burnAt && this.burnAt.alive ? this.burnAt : this;
       if (Math.random() < dt * 14) FX.flame(b.x + rand(-0.5, 0.5) * b.r, b.y + rand(0.2, 0.6) * b.height, b.z + rand(-0.5, 0.5) * b.r, rand(0.6, 1.1) * Math.min(1.5, 0.6 + b.r * 0.5), rand(0.3, 0.5));
       if (this.burnTick <= 0) { this.burnTick = 0.5; this.hurt(this.burnDps * 0.5, { src: 'fire', quiet: true }); }
+    }
+    if (this.sickT > 0 && !(this.downT > 0) && !(this.dazeT > 0)) {           // (it does not take them out of the gladiator's hands)
+      this.sickT -= dt; this.sickTick = (this.sickTick || 0) - dt; const b = this.sickAt && this.sickAt.alive ? this.sickAt : this;
+      if (Math.random() < dt * 9) FX.smoke(b.x + rand(-0.6, 0.6) * b.r, b.y + rand(0.25, 0.9) * b.height, b.z + rand(-0.6, 0.6) * b.r, rand(0.11, 0.2), rand(0.4, 0.75), { pal: 'fume_bane', vy: rand(0.6, 1.4), grow: 1.8 });
+      if (this.sickTick <= 0) { this.sickTick = 0.5; this.hurt(this.sickDps * 0.5, { src: 'venom', quiet: true }); }
     }
     if (this.numbT > 0) {
       this.numbT -= dt;
@@ -304,7 +339,7 @@ export class Enemy {
   }
 
   update(dt) {
-    if (this.alive && (this.burnT > 0 || this.numbT > 0)) { this.suffer(dt); if (this.numbT > 0 && !this.entering) dt *= this.boss ? 0.7 : 0.42; }
+    if (this.alive && (this.burnT > 0 || this.numbT > 0 || this.sickT > 0)) { this.suffer(dt); if (this.numbT > 0 && !this.entering) dt *= this.boss ? 0.7 : 0.42; }
     if (this.alive && this.hurryT > 0) { this.hurryT -= dt; if (!this.asleep) { if (Math.random() < dt * 9) FX.spawn(this.x + rand(-0.6, 0.6) * this.r, this.y + rand(0.3, 1) * this.height, this.z + rand(-0.6, 0.6) * this.r, 0, rand(0.8, 2), 0, 0.4, rand(0.06, 0.12), 1, -1, this.y, 0xff9ad8, 0x7a1048); dt *= 1.24; } }          // whipped on (master.js)
     this.t += dt;
     this.tickFlash(dt);
@@ -328,7 +363,8 @@ export class Enemy {
       else { this.x += (dx / d) * sp; this.z += (dz / d) * sp; }
       this.y = Terrain.heightAt(this.x, this.z);
     } else {
-      this.kx = damp(this.kx, 0, 7, dt); this.kz = damp(this.kz, 0, 7, dt);
+      const grip = Terrain.deep && this.grounded && slick(this.x, this.z) ? 4 : 7;            // on a cap a shove goes a long way
+      this.kx = damp(this.kx, 0, grip, dt); this.kz = damp(this.kz, 0, grip, dt);
       if (Math.abs(this.kx) + Math.abs(this.kz) > 0.05) { this.hitWall = false; const stopped = moveEntity(this, this.kx * dt, this.kz * dt); if (this.flung) this.tumble(stopped); }
       if (this.doomed) { /* in the gladiator's hands */ }
       else if (this.downT > 0) {

@@ -4,7 +4,7 @@
 //
 // They stand only on the flat floor, in rounds that are a fight, and well clear of where anybody or anything comes up.
 
-import { THREE, gfx, MAT, Geo, everywhere } from '../core/gfx.js';
+import { THREE, gfx, cam, MAT, Geo, everywhere } from '../core/gfx.js';
 import { G } from '../state.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
@@ -13,7 +13,7 @@ import { ARENA_R as R } from '../config.js';
 import { Terrain } from './terrain.js';
 import { Scars, CRACKS, PIT } from './scars.js';
 
-const INK = 0.028, MAX = 14, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _w = new THREE.Vector3();
+const INK = 0.028, MAX = 48, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _w = new THREE.Vector3();
 const geo = (dye, fn, gloss = 0) => { const g = new Geo({ dye, ink: INK, gloss, smooth: true }); fn(g); return g.build(); };
 const turn = (g, prof, v, dye, sides = 12) => { for (let i = 0; i < prof.length - 1; i++) g.tube(prof[i + 1][1], prof[i][1], prof[i + 1][0] - prof[i][0], sides, { p: [0, (prof[i][0] + prof[i + 1][0]) / 2, 0], v: typeof v === 'function' ? v(i) : v, dye }); };
 
@@ -135,15 +135,16 @@ const PER = 60;
 export const Shards = {
   sets: null, live: [],
   init() { this.sets = {}; for (const k in BITS) this.sets[k] = { mesh: many(BITS[k](), PER, false), next: 0, dirty: false }; },
-  // n pieces of a kind thrown up from (x, y, z), along `ang` if it is given
+  // n pieces of a kind thrown up from (x, y, z), along `ang` if it is given. They start somewhere between there and the ground (or y0)
   throw(kind, x, y, z, n, o = {}) {
     const S = this.sets[kind]; if (!S) return;
+    const gy = o.y0 ?? Terrain.heightAt(x, z), foot = gy < y - 6 ? y - 1 : Math.min(y, gy);
     n = Math.max(1, Math.round(n * (gfx.quality === 'low' ? 0.5 : gfx.quality === 'medium' ? 0.75 : 1)));
     for (let i = 0; i < n; i++) {
       const id = S.next; S.next = (S.next + 1) % PER;
       const old = this.live.findIndex((q) => q.S === S && q.id === id); if (old >= 0) this.live.splice(old, 1);
       const a = o.ang === undefined ? rand(0, TAU) : o.ang + rand(-1, 1) * (o.spread ?? 0.9), v = (o.speed ?? 4) * rand(0.35, 1.15);
-      this.live.push({ S, id, x: x + rand(-0.15, 0.15), y: y * rand(0.5, 1.1) + (o.y0 ?? 0), z: z + rand(-0.15, 0.15), vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(2.5, 6.5) * (o.up ?? 1), rx: rand(0, TAU), ry: rand(0, TAU), rz: rand(0, TAU), wx: rand(-14, 14), wz: rand(-14, 14), s: rand(0.7, 1.25) * (o.size ?? 1), t: rand(12, 20), rest: false });
+      this.live.push({ S, id, x: x + rand(-0.15, 0.15), y: foot + (y - foot) * rand(0.5, 1.1), z: z + rand(-0.15, 0.15), vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(2.5, 6.5) * (o.up ?? 1), rx: rand(0, TAU), ry: rand(0, TAU), rz: rand(0, TAU), wx: rand(-14, 14), wz: rand(-14, 14), s: rand(0.7, 1.25) * (o.size ?? 1), t: rand(12, 20), rest: false });
       S.mesh.count = Math.max(S.mesh.count, id + 1);
     }
   },
@@ -192,11 +193,11 @@ export const Props = {
   init() {
     this.sets = {};
     for (const k in KINDS) this.sets[k] = { whole: many(KINDS[k].whole(), MAX, true), left: many(KINDS[k].left(), MAX, false), n: 0, dirty: false };
-    Shards.init();
+    Shards.init(); gfx.before.push(() => this.pack());
   },
   clear() {
     this.list.length = 0; Shards.clear();
-    if (this.sets) for (const k in this.sets) { const S = this.sets[k]; S.n = S.whole.count = S.left.count = 0; }
+    if (this.sets) for (const k in this.sets) { const S = this.sets[k]; S.n = S.whole.count = S.left.count = 0; S.dirty = false; }
   },
   // dress the pit for a fight. `keep`: places to leave clear [x, z, r]
   dress(seed, keep, where = 'all') {
@@ -224,16 +225,28 @@ export const Props = {
   },
   add(kind, x, z, size = 1, yaw = 0) {
     const S = this.sets[kind], K = KINDS[kind]; if (S.n >= MAX) return null;
-    const p = { kind, K, S, id: S.n++, x, z, r: K.r * size, h: K.h * size, size, yaw, hp: K.hp, alive: true, shake: 0, lean: 0, leanA: 0, press: 0 };
-    S.whole.count = S.left.count = S.n; this.list.push(p); this.place(p);
+    const p = { kind, K, S, id: S.n++, x, y: 0, z, r: K.r * size, h: K.h * size, size, yaw, hp: K.hp, alive: true, shake: 0, lean: 0, leanA: 0, press: 0, M: new THREE.Matrix4(), seen: false };
+    this.list.push(p); this.place(p);
     return p;
   },
   place(p) {
-    const y = Terrain.heightAt(p.x, p.z), sh = p.shake > 0 ? Math.sin(p.shake * 90) * p.shake * 0.35 : 0;
-    _q.setFromAxisAngle(_w.set(Math.sin(p.leanA), 0, -Math.cos(p.leanA)), -(p.lean + sh)); _q.multiply(_q2.setFromAxisAngle(_w.set(0, 1, 0), p.yaw));
-    _m.compose(_p.set(p.x, y, p.z), _q, _s.setScalar(p.alive ? p.size : 0.0001)); p.S.whole.setMatrixAt(p.id, _m);
-    _m.compose(_p.set(p.x, y, p.z), _q2, _s.setScalar(p.alive ? 0.0001 : p.size)); p.S.left.setMatrixAt(p.id, _m);
-    p.S.dirty = true;
+    const y = p.y = Terrain.heightAt(p.x, p.z), sh = p.shake > 0 ? Math.sin(p.shake * 90) * p.shake * 0.35 : 0;
+    _q.setFromAxisAngle(_w.set(Math.sin(p.leanA), 0, -Math.cos(p.leanA)), -(p.lean + sh)); _q2.setFromAxisAngle(_w.set(0, 1, 0), p.yaw);
+    p.M.compose(_p.set(p.x, y, p.z), p.alive ? _q.multiply(_q2) : _q2, _s.setScalar(p.size)); p.S.dirty = true;
+  },
+  // Before every picture: only what is in it is drawn. In the pit that is all of it; the Gyre is ten times as wide as what one sees of it.
+  pack() {
+    if (!this.list.length) return;
+    const deep = !!Terrain.deep, c = gfx.camera, E = _m.elements; let X = 0, Y = 0;
+    if (deep) { c.updateMatrixWorld(); _m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); X = 1 + 11 / cam.viewW; Y = 1 + 11 / cam.viewH; }            // (and somewhat more, for what throws its shadow in)
+    for (const p of this.list) {
+      let on = true;
+      if (deep) { const w = E[3] * p.x + E[7] * p.y + E[11] * p.z + E[15]; on = w > 0 && Math.abs(E[0] * p.x + E[4] * p.y + E[8] * p.z + E[12]) < w * X && Math.abs(E[1] * p.x + E[5] * p.y + E[9] * p.z + E[13]) < w * Y; }
+      if (on !== p.seen) { p.seen = on; p.S.dirty = true; }
+    }
+    for (const k in this.sets) { const S = this.sets[k]; if (S.dirty) S.whole.count = S.left.count = 0; }
+    for (const p of this.list) { const S = p.S; if (S.dirty && p.seen) { const m = p.alive ? S.whole : S.left; m.setMatrixAt(m.count++, p.M); } }
+    for (const k in this.sets) { const S = this.sets[k]; if (S.dirty) { S.whole.instanceMatrix.needsUpdate = S.left.instanceMatrix.needsUpdate = true; S.dirty = false; } }
   },
   // A blow on it. ang: the way it was struck
   hit(p, power, ang, o = {}) {
@@ -241,7 +254,7 @@ export const Props = {
     p.hp -= power;
     if (p.hp > 0) {
       p.shake = 0.28; p.lean = 0.1; p.leanA = ang;
-      const y = p.h * 0.6;
+      const y = p.y + p.h * 0.6;
       if (p.K.cover) { FX.burst(p.x - Math.cos(ang) * p.r, y, p.z - Math.sin(ang) * p.r, { n: 5, speed: 5, up: 4, size: 0.1, life: 0.4, grav: 18, grey: 0.7 }); Shards.throw('rock', p.x, y, p.z, 2, { ang: ang + Math.PI, speed: 3, size: 0.6 }); Audio.play('clang'); }
       else Audio.play('thunk');
       return;
@@ -250,11 +263,11 @@ export const Props = {
   },
   smash(p, ang, force = 1) {
     p.alive = false; this.place(p);
-    const K = p.K, [bit, n] = K.bits, y = p.h * 0.5;
+    const K = p.K, [bit, n] = K.bits, y = p.y + p.h * 0.5;
     Shards.throw(bit, p.x, y, p.z, n * (0.6 + p.size * 0.4), { ang, speed: 5.4 * force, spread: ang === undefined ? 3.2 : 1.15 });
     FX.star(p.x, y, p.z, 0.55 * p.size, 'white', { dur: 0.09, points: 8 });
-    FX.powder(p.x, y, p.z, p.r * 1.5, K.puff, ang);
-    FX.dust(p.x, p.z, 7, 0.1, 3.4);
+    FX.powder(p.x, y, p.z, p.r * 1.5, K.puff, ang, p.y);
+    FX.dust(p.x, p.z, 7, p.y + 0.1, 3.4);
     if (K.steam) for (let i = 0; i < 5; i++) FX.smoke(p.x, y + i * 0.2, p.z, rand(0.25, 0.4), rand(0.6, 1), { pal: 'white', vy: 3 + i * 0.5, h: 1 });
     if (K.cover) { Scars.add(CRACKS, p.x, p.z, rand(0, TAU), 1.9, 1.9, 1); FX.shake(0.18); } else Scars.add(PIT, p.x, p.z, 0, p.r * 1.5, p.r * 1.5, 0.6);
     Audio.play(K.sound);
@@ -262,9 +275,8 @@ export const Props = {
   // everything within an arc (or, with no arc, a circle) of a blow
   strike(x, z, r, power, o = {}) {
     let n = 0;
-    if (o.y !== undefined && o.y > 2) return 0;
     for (const p of this.list) {
-      if (!p.alive) continue;
+      if (!p.alive || (o.y !== undefined && Math.abs(o.y - p.y) > 2)) continue;
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
       if (d - p.r > r || (o.arc !== undefined && d > p.r + 0.4 && Math.abs(angDiff(o.facing, Math.atan2(dz, dx))) > o.arc / 2 + Math.atan2(p.r, d) * 0.7)) continue;
       this.hit(p, power, d > 0.05 ? Math.atan2(dz, dx) : o.facing, o); n++;
@@ -282,10 +294,10 @@ export const Props = {
   },
   // Where a body moving to (nx, nz) comes up against them. Big bodies, and anyone rolling or charging, go straight through.
   stop(e, nx, nz, out) {
-    if (!this.list.length || e.y > 1.1) return false;
+    if (!this.list.length) return false;
     const heavy = e.r > 0.85 || e.rolling || e.charging || e.leaping, v = Math.atan2(nz - e.z, nx - e.x); let hit = false;
     for (const p of this.list) {
-      if (!p.alive) continue;
+      if (!p.alive || Math.abs(e.y - p.y) > 1.1) continue;
       const dx = nx - p.x, dz = nz - p.z, d = Math.hypot(dx, dz), min = p.r * 0.86 + Math.min(e.r, 0.45);
       if (d > (heavy ? p.r + e.r * 0.8 : min)) continue;
       if (heavy) { if (!e.rolling || !p.K.cover) { this.hit(p, 9, v, { force: 1.2 }); continue; } }
@@ -302,7 +314,6 @@ export const Props = {
       p.shake -= dt; p.lean *= Math.exp(-dt * 7); if (p.shake <= 0) p.shake = 0;
       this.place(p);
     }
-    if (this.sets) for (const k in this.sets) { const S = this.sets[k]; if (S.dirty) { S.whole.instanceMatrix.needsUpdate = S.left.instanceMatrix.needsUpdate = true; S.dirty = false; } }
     Shards.update(dt);
   },
 };

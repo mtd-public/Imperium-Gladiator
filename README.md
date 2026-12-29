@@ -114,9 +114,9 @@ Laurels outlive the run. Spend them in the **Store** on the title screen, on upg
 
 A dungeon under the hall of victors, open only to whoever has won ten rounds and rests there. It is one large place built by
 hand, the same at every visit, so it can be learned: five regions, one under the other, from the Cistern under the hall down to the Root,
-and one beside the way that you can leave out or not, the **Pens**.
+and two beside the way that you can leave out or not, the **Pens** and the **Blight**.
 
-- **Seven camps.** Setup Camp wherever the game offers it. Resting at a camp heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
+- **Eight camps.** Setup Camp wherever the game offers it. Resting at a camp heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
   camp you have made. Everyone you have slain stands up again, save the guardians.
 - **Shortcuts** open from the far side. Beyond every region, past its guardian, stands a chain lift: loose it, and it runs between there and
   the Wheelhouse beside the first camp. A bridge cuts the way through the Foundry short. Nobody slain stands up again for a ride.
@@ -124,10 +124,16 @@ and one beside the way that you can leave out or not, the **Pens**.
 - **The Pens** open off the Sluice. The Beast Master's people keep there what they have broken: a tiger
   that stands saddled for whoever climbs on, sharks in a run of sand, and a caged beast that is let loose on you if a drover whistles for it. Their master fights in a ring of posts, with a lash, with a horn that opens the
   dens, and from the back of a blind Gatebreaker that charges at what it hears. Whoever beats them has a second way down, past the Rib Road into the Foundry.
+- **The Blight** opens off the Foundry: the stills where the Imperium's poison is brewed, and the swamp it drains into. The way across is over
+  caps, some just wide enough for one, some with room for four. They are slick. A hard blow sends whoever takes it sliding, and a foe who goes over the edge is gone; you
+  climb out again, the worse for it. The pale caps are firm, the dark ones sink. Behind the north wall lie three rooms: one full of vials, one full of traps with a
+  relic at its end, and one that is locked. The Tanner has the key, out on the Mound.
+- **The Devourer's Young** hold the Blight: a pack of small sand worms with one life between them. They swim in a ring of poison round a great circle of floor, leap out of it at
+  you, and lie there a moment before they crawl back. Each can be killed by itself, but others hatch from the pods on the wall. Whoever beats them has a second way down, into the Warren.
 - **Mouths in the floor** throw poison. They swell and hiss first: step off, or let a foe walk into it.
 - **Death** does not end the run. You wake at your last camp. The credits you had not spent lie where you fell, and
   are gone if you fall again before you reach them.
-- **Fourteen caskets and five guardians** hold epic weapons, relics, credits and supplies. An epic brought up from the Gyre hangs on the rack in
+- **Twenty caskets and six guardians** hold epic weapons, relics, credits and supplies. An epic brought up from the Gyre hangs on the rack in
   the Blind for good, and any run can begin with it. Relics make every later run a little stronger, and add up.
 - **No end.** Past the last guardian a gate leads round to the first camp again. That is the next Turn: harder, with more foes, and with every
   casket filled anew.
@@ -155,7 +161,8 @@ screen.
 | `js/palette.js` | The colours of everything else: one ramp for each material, and the moods of the rounds |
 | `js/items/weapons.js`, `js/game/epic.js` | Weapons, their moves, the epic ones and what they do; grenades |
 | `js/game/roundlist.js` | The forty-three rounds and the two bosses |
-| `js/game/gladiators.js`, `beasts.js`, `scarabs.js`, `bosses.js` | Enemies: looks, numbers, behaviour |
+| `js/game/gladiators.js`, `beasts.js`, `scarabs.js`, `ram.js`, `blight.js` | Enemies: looks, numbers, behaviour |
+| `js/game/bosses.js`, `master.js`, `young.js`, `victor.js` | The two bosses of the pit, the Beast Master, the Devourer's Young, the First Victor |
 | `js/game/drones.js` | The drones, what they bring, and when they come |
 | `js/game/strikes.js`, `js/core/strokes.js` | What each weapon paints in the air and leaves on the ground |
 | `js/game/flourish.js` | How the gladiator shows a weapon at the choice before a run |
@@ -163,7 +170,8 @@ screen.
 | `js/world/` | The arena, the crowd, the big screens, the ground, the desert and its sky |
 | `js/world/blind.js`, `js/actors/victors.js`, `js/game/rest.js` | The hall under the arena, the victors in it, and what they do and say |
 | `js/world/gyremap.js`, `js/game/gyreposts.js` | The Gyre: its map, and who and what stands where in it |
-| `js/world/gyre.js`, `gyrethings.js`, `js/game/descent.js`, `js/actors/victor.js` | How it looks, how it plays, and its last guardian |
+| `js/world/gyre.js`, `gyrethings.js`, `js/game/descent.js` | How it looks, and how it plays |
+| `js/world/caps.js`, `waters.js`, `fumes.js`, `js/game/poison.js` | The caps of the Blight, its lakes, the poison in the air, and what poison does to whoever carries it |
 | `js/game/keep.js` | The champion who waits under the arena, saved in the browser |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |
 | `js/core/low.js`, `texels.js`, `retro.js`, `puffs.js`, `css/retro.css` | The Retro 64 picture: its shapes, textures, light, spells and menus |

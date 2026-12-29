@@ -210,7 +210,7 @@ function kept(id, draw) {
 export function weaponIcon(model, small = false) {
   return kept((small ? 'small:' : '') + (model || 'fists'), (mode) => {
     const grp = new THREE.Group(), mesh = model ? weaponModel(model) : fist();
-    if (model) mesh.rotation.set(0, 0, 0.5); else mesh.rotation.set(0, 0.35, 0.18);
+    if (model) mesh.rotation.set(0, 0, /^gauntlets/.test(model) ? 0.8 : 0.5); else mesh.rotation.set(0, 0.35, 0.18);
     grp.add(mesh);
     grp.rotation.set(-Math.PI * (model ? 0.25 : 0.14), 0, 0);
     const url = small ? shoot(grp, 176, /pixel/.test(mode) ? 8 : 1, 0.54) : shoot(grp, 208, !/pixel/.test(mode) ? 1 : mode === 'big pixel' ? 5.2 : 4, 0.56);

@@ -1,6 +1,7 @@
 // The Gyre: what lies under the hall of the victors. This is its plan, and it is always the same one: five places, one below
 // the other, that go down in one long bend from the lift under the Blind to a last round floor. A gate there leads round
-// to the top again, one turn deeper (game/descent.js). Nothing of it is left to chance: whoever learns it, knows it.
+// to the top again, one turn deeper (game/descent.js). Beside that way lie other places, which nobody has to enter; but whoever
+// beats what holds them has another way down. Nothing of it is left to chance: whoever learns it, knows it.
 //
 // World axes: +x runs down-right on the screen, +z down-left. The way always leads down the screen, so that nothing stands
 // in front of the place where the gladiator is, and tall walls stand only at the -x and -z sides of a floor.
@@ -10,14 +11,17 @@
 
 import { clamp, clamp01, lerp } from '../core/util.js';
 
+// rank: how far down it counts as, for the strength of whoever lives there
 export const AREAS = [
-  { id: 'cistern', name: 'The Cistern', mood: 'cistern' },
-  { id: 'ribs', name: 'The Rib Road', mood: 'ribs' },
-  { id: 'foundry', name: 'The Foundry', mood: 'foundry' },
-  { id: 'warren', name: 'The Warren', mood: 'warren' },
-  { id: 'root', name: 'The Root', mood: 'root' },
+  { id: 'cistern', name: 'The Cistern', mood: 'cistern', rank: 0 },
+  { id: 'ribs', name: 'The Rib Road', mood: 'ribs', rank: 1 },
+  { id: 'foundry', name: 'The Foundry', mood: 'foundry', rank: 2 },
+  { id: 'warren', name: 'The Warren', mood: 'warren', rank: 3 },
+  { id: 'root', name: 'The Root', mood: 'root', rank: 4 },
+  { id: 'pens', name: 'The Pens', mood: 'pens', rank: 1.5 },
 ];
-const CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4, HALF = Math.PI / 2;
+export const CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4, PENS = 5;
+const HALF = Math.PI / 2;
 
 // ================================================================== the floors
 // R: [x0, x1, z0, z1]. D: [x, z, r]. y: how high. open: the sides from which one can fall ('x' and 'z' are the near sides, 'X'
@@ -31,7 +35,7 @@ room('landing', CISTERN, { D: [0, 0, 6], y: 46 });
 stair('s1', CISTERN, 'x', [5.4, 11.5, -2.2, 2.2], 46, 43);
 // the head of the chain lifts: they come up here from wherever one has got to
 stair('s0', CISTERN, 'z', [-2.2, 2.2, 5.3, 9.8], 46, 44);
-room('wheel', CISTERN, { R: [-12.4, 3, 9.8, 21.4], y: 44, name: 'The Wheelhouse' });
+room('wheel', CISTERN, { R: [-18.8, 3, 9.8, 24.4], y: 44, name: 'The Wheelhouse' });
 room('court', CISTERN, { R: [11.5, 31, -9, 9], y: 43, name: 'The Cold Court' });
 room('vaultway', CISTERN, { R: [31, 36, -3, 1], y: 43 });
 room('vault', CISTERN, { R: [36, 46, -8, 6], y: 43, name: 'The Dry Vault' });
@@ -93,6 +97,26 @@ room('ante', ROOT, { R: [57, 74, 148, 166], y: 7.5, name: 'The Threshold' });
 stair('s14', ROOT, 'x', [47.6, 57, 154, 160], 3, 7.5);
 room('last', ROOT, { D: [30, 157, 18.2], y: 3, name: 'The Last Floor' });
 
+// Beside the way, and down the other side of the Sluice: where the beasts of the pit are bred, and broken. Whoever beats their
+// master comes out at the far end of the Foundry's runnels, and has gone round the whole of the Rib Road.
+stair('s16', PENS, 'z', [24, 29, 65.6, 73], 37.4, 34);
+room('stalls', PENS, { R: [10, 44, 73, 86], y: 34, name: 'The Stalls' });
+room('pen1', PENS, { R: [30.4, 36, 67, 73], y: 34, name: 'The Stalls' });
+room('pen2', PENS, { R: [37.6, 43.2, 67, 73], y: 34, name: 'The Stalls' });
+room('tackway', PENS, { R: [6, 10, 77, 81], y: 34 });
+room('tack', PENS, { R: [-7, 6, 72, 84], y: 34, name: 'The Tack Room' });
+stair('s17', PENS, 'z', [35.6, 41.6, 86, 92.4], 34, 31);
+room('sandrun', PENS, { R: [10, 42, 92.4, 106], y: 31, name: 'The Sand Run' });
+stair('s18', PENS, 'z', [11, 17, 106, 112.4], 31, 28);
+room('ring', PENS, { D: [14, 126, 14.5], y: 28, name: 'The Breaking Ring' });
+room('den1', PENS, { R: [19, 25, 107.4, 116], y: 28, name: 'The Breaking Ring' });
+room('den2', PENS, { R: [-5, 5, 131.6, 137.6], y: 28, name: 'The Breaking Ring' });
+room('trophy', PENS, { R: [-12, 0.5, 119.4, 130], y: 28, name: 'The Trophy Room' });
+room('drove0', PENS, { R: [27, 36, 122, 125.8], y: 28, name: "The Drovers' Bridge" });
+room('drove1', PENS, { R: [36, 54, 122, 125.8], y: 28, open: 'zZ', name: "The Drovers' Bridge" });
+room('drove2', PENS, { R: [50.2, 54, 100.4, 122], y: 28, open: 'xX', name: "The Drovers' Bridge" });
+stair('s19', PENS, 'z', [50.2, 54, 90.9, 100.4], 25, 28);
+
 export const byId = Object.fromEntries(FLOORS.map((f, i) => [f.id, (f.n = i + 1, f)]));
 
 // What stands on them and is as hard as a wall: [x, z, r] or [x0, x1, z0, z1].
@@ -107,8 +131,12 @@ export const SOLIDS = [
   [104.4, 135.8, 1.3], [115.8, 125.4, 1.2], [131.4, 150.4, 1.2], [144.8, 164, 1.3], [146.4, 150.2, 1.1],
   // the columns of the nave, and of the threshold
   ...[90, 98, 106, 114].flatMap((x) => [[x, 152.6, 0.9], [x, 161.4, 0.9]]), [61, 151.6, 0.9], [61, 162.4, 0.9], [70, 151.2, 0.9], [70, 162.8, 0.9],
+  // posts of the Pens, that beasts are tied to until they have worn themselves out
+  [22.6, 84.2, 0.8], [30.4, 84.2, 0.8], [8.2, 120.2, 0.95], [19.8, 120.2, 0.95], [8.2, 131.8, 0.95], [19.8, 131.8, 0.95],
 ];
 
+// Low walls in the middle of a floor: nobody gets over them, but shots do. [x0, x1, z0, z1]
+export const RAILS = [[17, 35, 98.6, 99.8]];
 export const PILLARS = SOLIDS.length;                                  // those are drawn as columns; what follows has a shape of its own
 
 // ================================================================== what is to be found there
@@ -116,20 +144,23 @@ export const PILLARS = SOLIDS.length;                                  // those 
 export const FIRES = [
   { id: 'court', name: 'The Cold Court', x: 21.4, z: -1.6 }, { id: 'jaw', name: 'The Jaw', x: 51, z: 53 }, { id: 'cooling', name: 'The Cooling Floor', x: 111.5, z: 82 },
   { id: 'husk', name: 'The Husk Hall', x: 110, z: 130.4 }, { id: 'nave', name: 'The Long Nave', x: 105.8, z: 157.2 }, { id: 'ante', name: 'The Threshold', x: 64.2, z: 159.6 },
+  { id: 'stalls', name: 'The Stalls', x: 17, z: 79 },
 ];
 // yaw: which way it opens (0: +z). What is in it is a matter for game/descent.js.
 export const CASKETS = [
   { id: 'vault', x: 41, z: -5.4, yaw: 0 }, { id: 'drum', x: 15.2, z: 27.2, yaw: 0.8 }, { id: 'niche', x: 79, z: 43, yaw: 0 }, { id: 'perch', x: 64.2, z: 78.2, yaw: 0.8 },
   { id: 'tomb', x: 120, z: 36, yaw: 0 }, { id: 'mould', x: 54.6, z: 87.4, yaw: 0.8 }, { id: 'cinder', x: 60.4, z: 131, yaw: HALF }, { id: 'larder', x: 138, z: 104.6, yaw: 0 },
   { id: 'clutch', x: 154.6, z: 157, yaw: HALF }, { id: 'reliquary', x: 95.4, z: 173.4, yaw: 0 }, { id: 'altar', x: 105.6, z: 173.4, yaw: 0 },
+  { id: 'tack', x: -4.6, z: 78, yaw: HALF }, { id: 'run', x: 12.4, z: 94.8, yaw: 0.8 }, { id: 'trophy', x: -9.4, z: 124.7, yaw: HALF },
 ];
 // The chain lifts, one from the beginning of every place but the first. at: where each of them stands down there; top: its
 // shaft in the Wheelhouse. Somebody has to loose the chain down there; from then on it runs both ways, until the turn ends.
 export const CAGES = [
-  { id: 'jaw', name: 'the Jaw', at: [45.4, 62], top: [-9.7, 12.9] }, { id: 'cooling', name: 'the Cooling Floor', at: [115, 89.4], top: [-9.7, 18.6] },
-  { id: 'husk', name: 'the Husk Hall', at: [108.6, 138], top: [-4.4, 18.6] }, { id: 'nave', name: 'the Long Nave', at: [110, 162.4], top: [0.4, 18.6] },
+  { id: 'jaw', name: 'the Jaw', at: [45.4, 62], top: [-10, 12.6] }, { id: 'cooling', name: 'the Cooling Floor', at: [115, 89.4], top: [-15.8, 21.4] },
+  { id: 'husk', name: 'the Husk Hall', at: [108.6, 138], top: [-4.2, 21.4] }, { id: 'nave', name: 'the Long Nave', at: [110, 162.4], top: [0.4, 21.4] },
+  { id: 'stalls', name: 'the Stalls', at: [13, 83.2], top: [-15.8, 12.6] },
 ];
-export const CAGE_R = 1.55, CAPSTAN = [-3.8, 13.4, 0.95];
+export const CAGE_R = 1.55, CAPSTAN = [-7.2, 17, 0.95];
 // Gates of blades. half: half their width. lever: opened by one. by: opened by the death of a guardian. ring: they rise about
 // a fight, and sink when it is over.
 export const GATES = [
@@ -138,6 +169,9 @@ export const GATES = [
   { id: 'cinder', x: 66, z: 131, axis: 'x', half: 4.2, by: 'founder' }, { id: 'founder1', x: 80, z: 119.8, axis: 'z', half: 2.7, ring: 'founder' }, { id: 'founder2', x: 95.2, z: 131, axis: 'x', half: 3.2, by: 'founder' },
   { id: 'clutch', x: 151.3, z: 157, axis: 'x', half: 4.2, by: 'matriarch' }, { id: 'matriarch1', x: 138, z: 142.8, axis: 'z', half: 2.7, ring: 'matriarch' }, { id: 'matriarch2', x: 123.8, z: 157, axis: 'x', half: 3.2, by: 'matriarch' },
   { id: 'victor1', x: 49.4, z: 157, axis: 'x', half: 3.2, ring: 'victor' }, { id: 'bridge', x: 87.5, z: 108.8, axis: 'x', half: 1.7, lever: true, far: true },
+  { id: 'master1', x: 14, z: 110.4, axis: 'z', half: 3.2, ring: 'master' }, { id: 'master2', x: 34.2, z: 123.9, axis: 'x', half: 2.1, by: 'master' }, { id: 'master3', x: 52.1, z: 93.7, axis: 'z', half: 2.1, by: 'master' }, { id: 'trophy', x: -0.6, z: 124.7, axis: 'x', half: 5.4, by: 'master' },
+  // whoever is behind these comes out when they are let out
+  { id: 'pen1', x: 33.2, z: 72.6, axis: 'z', half: 2.9, pen: true }, { id: 'pen2', x: 40.4, z: 72.6, axis: 'z', half: 2.9, pen: true }, { id: 'den1', x: 22, z: 112, axis: 'z', half: 3.1, pen: true }, { id: 'den2', x: 0.2, z: 134.6, axis: 'x', half: 3.1, pen: true },
 ];
 export const LEVERS = [{ id: 'vault', x: 7.2, z: 28, yaw: HALF, name: 'the Dry Vault' }, { id: 'reliquary', x: 141.8, z: 105, yaw: -0.8, name: 'the Reliquary' },
   { id: 'bridge', x: 85, z: 106, yaw: -HALF, name: 'the short way', say: 'From the Cooling Floor straight over the lake: the short way is free' }];
@@ -198,6 +232,7 @@ export function draw() {
     stamp(...B, (k, x, z) => { if (F.D ? Math.hypot(x - F.D[0], z - F.D[1]) > F.D[2] : x < B[0] || x > B[1] || z < B[2] || z > B[3]) return; if (ids[k] && heightOf(FLOORS[ids[k] - 1], x, z) > heightOf(F, x, z)) return; ids[k] = F.n; mask[k] = FLOOR; });
   }
   for (const S of SOLIDS) { if (S.length === 3) stamp(S[0] - S[2], S[0] + S[2], S[1] - S[2], S[1] + S[2], (k, x, z) => { if (Math.hypot(x - S[0], z - S[1]) <= S[2]) mask[k] = WALL; }); else stamp(...S, (k, x, z) => { if (x >= S[0] && x <= S[1] && z >= S[2] && z <= S[3]) mask[k] = WALL; }); }
+  for (const [a, b, c, d] of RAILS) stamp(a, b, c, d, (k, x, z) => { if (x >= a && x <= b && z >= c && z <= d) mask[k] = KERB; });
   const shut = (k) => mask[k] === WALL || mask[k] === KERB, out = distances(shut), into = distances((k) => !shut(k));
   sd = new Float32Array(W * H); for (let k = 0; k < sd.length; k++) sd[k] = (shut(k) ? 0.5 - Math.sqrt(into[k]) : Math.sqrt(out[k]) - 0.5) * C;
 }

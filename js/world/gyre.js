@@ -1,10 +1,11 @@
-// How the Gyre looks. Its plan (gyremap.js) says where the floors, walls and edges are; here each of its five places gets
+// How the Gyre looks. Its plan (gyremap.js) says where the floors, walls and edges are; here each of its places gets
 // its own stone, its own light and its own things. Walls, kerbs and the sides of the floors are laid out by themselves along
 // that plan, from a few pieces for every place; whatever is there only once stands where it was put by hand.
 //
 //   the Cistern   sea-green stone and black water          the Foundry   burnt rock, brass, and a lake of fire
 //   the Rib Road  a dead worm, longer than a street        the Warren    husk and thread, and something violet inside
 //   the Root      where the Eye goes down into the ground: bronze, gold, and very little light
+//   the Pens      black wood and iron bars over beaten earth, hides hung up to dry, and something behind every bar
 
 import { THREE, Geo, MAT, gfx, glowSprite, archFrameShape, dyeId, Twins } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
@@ -16,13 +17,13 @@ import { hole, sill, across, flank, stair, lamp, wall, slab } from './blind.js';
 import { waterMaterial, pourMaterial } from './waters.js';
 import { landmarks, GAZE, makeCamp, makeCasket, makeGate, makeLever, makeLift, makeLids, makeCage, makeShaft, makeCapstan } from './gyrethings.js';
 import { standingFire, Lights, lavaMaterial } from '../core/sprites.js';
-import { byId, AREAS, FLOORS, SOLIDS, PILLARS, POOLS, FIRES, CASKETS, GATES, LEVERS, CAGES, CAPSTAN, draw, groundAt, floorAt, maskAt, clear, VOID, LAVA_Y, POOL_Y } from './gyremap.js';
+import { byId, AREAS, CISTERN, RIBS, FOUNDRY, WARREN, ROOT, PENS, FLOORS, SOLIDS, PILLARS, POOLS, FIRES, CASKETS, GATES, LEVERS, CAGES, CAPSTAN, draw, groundAt, floorAt, maskAt, clear, VOID, LAVA_Y, POOL_Y } from './gyremap.js';
 
 const PI = Math.PI, HALF = PI / 2, TILE = 16;
-const CISTERN = 0, RIBS = 1, FOUNDRY = 2, WARREN = 3, ROOT = 4;
 
 // ================================================================== the ground
-// Five pavements, each a square of sixteen metres that fits onto itself on every side.
+// A pavement for every place, each a square of sixteen metres that fits onto itself on every side; and after them the few that
+// single floors have for themselves.
 const wrap = (fn) => { for (const dx of [0, -TILE, TILE]) for (const dz of [0, -TILE, TILE]) fn(dx, dz); };
 function canvas(size, v) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const g = cv.getContext('2d');
@@ -87,9 +88,31 @@ function pavements(size) {
     blot(g, rng, 14, 1, 3, () => g8(0.02, 0.4), () => g8(0.02, 0));
     out.push(done(cv));
   }
+  const line = (g, x, z, a, l, w, col, bend = 0) => wrap((dx, dz) => { const c = Math.cos(a) * l, s = Math.sin(a) * l; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x + dx - c, z + dz - s); g.quadraticCurveTo(x + dx - s * bend, z + dz + c * bend, x + dx + c, z + dz + s); g.stroke(); });
+  // Straw: a wisp here, a trampled heap there.
+  const straw = (g, rng, heaps, each) => { for (let h = 0; h < heaps; h++) { const X = rng() * TILE, Z = rng() * TILE, R = rng.range(0.5, 2.1), way = rng() * 3; for (let i = 0; i < each; i++) { const b = rng() * TAU, r = Math.sqrt(rng()) * R, v = rng.range(0.52, 0.9), a = way + rng.range(-0.9, 0.9), l = rng.range(0.13, 0.36), x = X + Math.cos(b) * r, z = Z + Math.sin(b) * r, q = rng.range(-0.3, 0.3); line(g, x + 0.03, z + 0.04, a, l, 0.06, hued(0.12, '#3a1c1c', 0.55), q); line(g, x, z, a, l, 0.042, hued(v, ['#e8c06a', '#f2d88c', '#c8984a'][i % 3], 1, 1.1), q); } } };
+  // What four claws leave: long furrows side by side, each with a bright edge.
+  const clawed = (g, rng, n, dark, lit) => { for (let i = 0; i < n; i++) { const x = rng() * TILE, z = rng() * TILE, a = rng() * TAU, l = rng.range(0.45, 0.95), q = rng.range(-0.25, 0.25), f = rng.int(3, 4); for (let k = 0; k < f; k++) { const o = (k - (f - 1) / 2) * 0.21, u = x - Math.sin(a) * o, w = z + Math.cos(a) * o, e = l * (1 - Math.abs(k - (f - 1) / 2) * 0.16); line(g, u + 0.03, w + 0.045, a, e, 0.05, lit, q); line(g, u, w, a, e, 0.085, dark, q); } } };
+  { // the Pens: small setts, sunk in earth that has been trodden for a hundred years, and straw
+    const rng = makeRng(83), [cv, g] = canvas(size, hued(0.13, '#40282a', 1, 0.9));
+    coursed(g, rng, 14, 0.41, [['#a07a58', 0.72], ['#8c6c56', 0.72], ['#a88862', 0.7], ['#786256', 0.7], ['#86746a', 0.55]], [0.8, 1.7], 0);
+    blot(g, rng, 30, 0.7, 2.3, (i) => hued(i % 3 ? 0.27 : 0.2, i % 3 ? '#74523e' : '#48302e', 0.82, 0.8), (i) => hued(i % 3 ? 0.27 : 0.2, i % 3 ? '#74523e' : '#48302e', 0, 0.8));
+    clawed(g, rng, 9, hued(0.1, '#30141a', 0.9), hued(0.56, '#d09a6c', 0.8));
+    straw(g, rng, 15, 26); straw(g, rng, 60, 2);
+    out.push(done(cv));
+  }
+  { // and where they are broken: deep sand, never level, that has been bled on
+    const rng = makeRng(89), [cv, g] = canvas(size, hued(0.52, '#b89464', 1, 0.62));
+    blot(g, rng, 30, 1.1, 3.8, (i) => hued(i % 3 ? 0.66 : 0.36, i % 3 ? '#d8b87c' : '#7c5a54', 0.36, 0.66), (i) => hued(i % 3 ? 0.66 : 0.36, i % 3 ? '#d8b87c' : '#7c5a54', 0, 0.66));
+    blot(g, rng, 5, 0.5, 1.3, () => hued(0.24, '#7c1c22', 0.5, 1.2), () => hued(0.24, '#7c1c22', 0, 1.2));
+    for (let i = 0; i < 230; i++) { const x = rng() * TILE, z = rng() * TILE, a = rng() * TAU, r = rng.range(0.1, 0.24); wrap((dx, dz) => { g.strokeStyle = hued(0.76, '#f0c88c', 0.75, 1); g.lineWidth = 0.05; g.beginPath(); g.arc(x + dx, z + dz + 0.05, r, a, a + 2.5); g.stroke(); g.strokeStyle = hued(0.32, '#7a4438', 0.85, 1); g.lineWidth = 0.075; g.beginPath(); g.arc(x + dx, z + dz, r, a, a + 2.5); g.stroke(); }); }
+    clawed(g, rng, 17, hued(0.3, '#74403a', 0.95), hued(0.8, '#f4d298', 0.9)); straw(g, rng, 26, 2);
+    out.push(done(cv));
+  }
   return out;
 }
-const DYE = ['stone', 'sand', 'basalt', 'husk', 'stone'];
+const DYE = ['stone', 'sand', 'basalt', 'husk', 'stone', 'sienna', 'sand'];
+const GROUND = { sandrun: AREAS.length, ring: AREAS.length, den1: AREAS.length, den2: AREAS.length };
 
 // Everything far below the gladiator sinks into the dark; whatever stands before them opens (see blind.js).
 function sunk(shader) {
@@ -142,7 +165,7 @@ function grounds(B, tex) {
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I);
-    const m = new THREE.Mesh(g, mats[area]); m.receiveShadow = true; B.group.add(m);
+    const m = new THREE.Mesh(g, mats[GROUND[F.id] ?? area]); m.receiveShadow = true; B.group.add(m);
   }
 }
 
@@ -156,6 +179,7 @@ const STUFF = [
   { wall: 'basalt', spire: 'basalt', stone: 'basalt', bone: 'brass' },
   { wall: 'husk', spire: 'ichor', stone: 'husk', brass: 'bone', iron: 'husk', rust: 'rust', bone: 'husk' },
   { wall: 'spire', stone: 'spire', rust: 'iron', bone: 'brass' },
+  { wall: 'sienna', stone: 'sienna', spire: 'umber', brass: 'iron' },
 ];
 const BAYS = [
   // the Cistern: the wall of the hall, and pipes that weep
@@ -184,8 +208,40 @@ const BAYS = [
     g.box(BAY, 0.5, 0.9, { p: [0, 0.24, 0.24], v: [0.16, 0.42], dye: 'wall' }); g.box(BAY, 0.09, 0.95, { p: [0, 0.52, 0.24], v: 0.56, dye: 'brass' });
     if (k !== 2) { const x = k ? 1.25 : -0.42; g.extrude(lensShape(2.8, 0.26), 0.1, { p: [x, 5.6, 0.56], r: [0, 0, HALF], c: [GAZE.deep, GAZE.core], ink: 0 }, 'gyS'); }
   },
+  // the Pens: sleepers of black wood on a foot of stone, and bars that bend over the hall as if it, too, were a cage. In between:
+  // a cell that is not empty, a hide hung up to dry (whatever it was had six legs), or collars, and a tally of who wore them
+  (g, rng, k, small) => {
+    g.box(BAY, 12, 0.9, { p: [0, 6, -1.0], v: [0.13, 0.0], dye: 'umber', ink: 0 });
+    let u = -BAY / 2; while (u < BAY / 2 - 0.05) { let l = rng.range(0.9, 1.9); if (BAY / 2 - u - l < 0.8) l = BAY / 2 - u; const q = rng(); if (k || Math.abs(u + l / 2) > 1.4 + l / 2) g.box(l - 0.06, 0.7 + q * 0.26, 0.62 + q * 0.12, { p: [u + l / 2, 0.35 + q * 0.13, -0.14], v: [0.13, 0.38 + q * 0.12], dye: q < 0.3 ? 'rust' : 'sienna' }); u += l; }
+    for (let i = 0; i < 9; i++) { const y = 1.2 + i * 0.66, f = 1 - i / 10, q = rng(), o = { r: [0, 0, (q - 0.5) * 0.025], v: [0.1 * f, (0.33 + q * 0.1) * f], dye: 'wood' }; if (!k && y < 3.4) { for (const s of [-1, 1]) g.box(0.96, 0.58, 0.4, { p: [s * 2.02, y, -0.34 + q * 0.08], ...o }); } else g.box(BAY, 0.58, 0.4, { p: [0, y, -0.34 + q * 0.08], ...o }); }
+    if (k === 0) {
+      g.box(3.1, 3.1, 0.1, { p: [0, 1.6, -0.5], v: 0.015, dye: 'spire', ink: 0 });
+      for (const s of [-1, 1]) g.box(0.24, 3.3, 0.5, { p: [s * 1.56, 1.65, 0.0], v: [0.18, 0.44], dye: 'iron' });
+      g.box(3.5, 0.3, 0.56, { p: [0, 3.36, 0.0], v: [0.2, 0.5], dye: 'iron' }); g.box(3.2, 0.14, 0.2, { p: [0, 1.1, 0.06], v: 0.44, dye: 'iron' });
+      const bend = [0, 0.05, -0.12, 0.34, 0.3, -0.06, 0]; bend.forEach((b, i) => { const x = (i - 3) * 0.44; g.sweep([[x, 0, 0], [x + b * 0.5, 0.9, Math.abs(b) * 0.7], [x + b, 1.7, Math.abs(b) * 1.1], [x + b * 0.4, 2.6, Math.abs(b) * 0.4], [x, 3.3, 0]], 0.066, { sides: 6, v: 0.56, dye: 'iron' }); });
+      for (const [x, y, s, r] of [[-0.62, 1.95, 1, 0.34], [-0.2, 1.95, 1, -0.34], [0.72, 0.72, 0.62, 0.3], [0.98, 0.7, 0.62, -0.3]]) g.extrude(lensShape(0.3, 0.1), 0.04, { p: [x, y, -0.36], r: [0, 0, r], s, c: ACCENT.eye.core, ink: 0 }, 'pnE');
+    } else if (k === 1) {
+      for (const s of [-1, 1]) g.cyl(0.09, 0.11, 4.1, 7, { p: [s * 1.5, 2.9, 0.34], r: [0, 0, s * 0.05], v: [0.3, 0.52], dye: 'bone' }); for (const y of [1.0, 4.75]) g.cyl(0.08, 0.08, 3.5, 7, { p: [0, y, 0.4], r: [0, 0, HALF + 0.03], v: 0.5, dye: 'bone' });
+      const S = new THREE.Shape(), P = [[0, 1.72], [0.3, 1.5], [0.34, 1.16], [1.3, 1.42], [1.38, 1.18], [0.66, 0.62], [0.62, 0.3], [1.36, 0.22], [1.38, -0.04], [0.62, -0.24], [0.66, -0.7], [1.22, -1.36], [1.02, -1.5], [0.36, -1.06], [0.12, -1.24], [0.06, -1.76], [0, -1.8]]; S.moveTo(...P[0]); for (const p of P.slice(1)) S.lineTo(...p); for (const [x, y] of [...P].reverse().slice(1, -1)) S.lineTo(-x, y); S.closePath();
+      g.extrude(S, 0.07, { p: [0, 2.9, 0.4], v: [0.42, 0.68], dye: 'sienna' }, 'pnH');
+      for (let i = 0; i < 5; i++) g.box(0.5 - Math.abs(i - 2) * 0.09, 0.09, 0.03, { p: [0, 3.9 - i * 0.44, 0.49], v: 0.2, dye: 'umber', ink: 0 });
+      for (const s of [-1, 1]) for (const [x, y, X, Y] of [[1.34, 4.2, 1.52, 4.5], [1.36, 3.0, 1.52, 3.05], [1.12, 1.5, 1.45, 1.05]]) g.seg([s * x, y, 0.45], [s * X, Y, 0.42], 0.028, 0.028, 5, { v: 0.6, dye: 'rag', ink: 0 });
+    } else {
+      g.box(3.7, 0.34, 0.24, { p: [0, 3.9, -0.02], v: [0.24, 0.5], dye: 'wood' });
+      [[-1.4, 0.34, 1.0], [-0.55, 0.42, 1.5], [0.4, 0.3, 0.8], [1.2, 0.5, 1.8]].forEach(([x, r, d], i) => { g.torus(0.1, 0.035, 5, 10, { p: [x, 3.72, 0.16], v: 0.56, dye: 'iron' }); for (let q = 0; q < d / 0.17; q++) g.torus(0.075, 0.026, 4, 8, { p: [x, 3.58 - q * 0.17, 0.17], r: [0, q % 2 ? HALF : 0, 0], s: [0.8, 1.35, 1], v: 0.42, dye: 'iron' }); g.torus(r, 0.075, 6, 18, { p: [x, 3.5 - d - r, 0.2], v: 0.5, dye: i % 2 ? 'brass' : 'iron' }); for (let q = 0; q < 7; q++) { const a = (q / 7) * TAU; g.cone(0.045, 0.17, 5, { p: [x + Math.cos(a) * (r - 0.1), 3.5 - d - r + Math.sin(a) * (r - 0.1), 0.2], r: [0, 0, a + HALF], v: 0.66, dye: 'iron', ink: 0 }); } });
+      for (let i = 0; i < 17; i++) { const x = -1.5 + (i % 9) * 0.22 + (i > 8 ? 1.0 : 0), y = i > 8 ? 4.75 : 5.35; g.box(0.045, 0.4, 0.05, { p: [x, y, -0.1], r: [0, 0, (rng() - 0.5) * 0.2 + (i % 9 === 4 ? 1.1 : 0)], v: 0.62, dye: 'bone', ink: 0 }); }
+    }
+    if (small) return;
+    for (const x of [-1.667, 0, 1.667]) { if (!k && !x) continue; g.sweep([[x, 0.1, 0.42], [x, 3.4, 0.5], [x, 6.6, 0.72], [x, 9.0, 1.8], [x, 10.6, 3.8], [x, 11.2, 6.2]], (t) => 0.14 * (1 - t * 0.5), { sides: 7, v: (t) => 0.56 * (1 - t) ** 1.5, dye: 'iron', capB: true }); for (const y of [0.7, 3.0]) g.torus(0.18, 0.055, 5, 12, { p: [x, y, 0.45], r: [HALF, 0, 0], v: 0.5, dye: 'iron' }); }
+    for (const [y, z, v] of [[6.1, 0.66, 0.26], [8.7, 1.62, 0.14]]) g.box(BAY, 0.2, 0.1, { p: [0, y, z], v, dye: 'iron' });
+  },
 ];
 function kerb(g, rng, area) {
+  if (area === PENS) {                 // logs, lashed to stakes that lean outwards
+    for (let i = 0; i < 2; i++) { const l = SIDE / 2, q = rng(); g.cyl(0.19, 0.22, l - 0.04, 9, { p: [(i - 0.5) * l, 0.2 + q * 0.03, -0.24], r: [0, 0, HALF], v: 0.42 + q * 0.12, dye: 'wood' }); }
+    for (let i = 0; i < 5; i++) { const x = ((i + 0.5) / 5 - 0.5) * SIDE, q = rng(); g.sweep([[x, -0.4, -0.02], [x, 0.2, 0.06], [x + (q - 0.5) * 0.2, 0.62 + q * 0.14, 0.3]], (t) => 0.1 * (1 - t) ** 0.7 + 0.012, { sides: 6, v: (t) => 0.4 + 0.3 * t, dye: 'bone', capB: true }); g.torus(0.23, 0.04, 5, 12, { p: [x, 0.21, -0.22], r: [0, HALF, 0], v: 0.56, dye: 'rag' }); }
+    return;
+  }
   if (area === RIBS || area === WARREN) { const n = 7; for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * SIDE, q = rng(); g.sph(0.36, 8, 6, { p: [x, 0.12, -0.24], r: [0, q, 0], s: [0.98, 0.95 + q * 0.3, 0.85], v: [0.2, 0.44 + q * 0.12], dye: area === RIBS ? 'bone' : 'husk' }); } return; }
   let u = -SIDE / 2; while (u < SIDE / 2 - 0.05) { let l = rng.range(0.9, 1.7); if (SIDE / 2 - u - l < 0.7) l = SIDE / 2 - u; const q = rng(); g.box(l - 0.05, 0.42, 0.5, { p: [u + l / 2, 0.21, -0.25], v: [0.16, 0.4 + q * 0.1], dye: q < 0.2 ? 'rust' : 'wall' }); u += l; }
   g.box(SIDE, 0.07, 0.56, { p: [0, 0.45, -0.25], v: 0.58, dye: 'brass' });
@@ -195,6 +251,7 @@ function lip(g, rng) { let u = -SIDE / 2; while (u < SIDE / 2 - 0.05) { let l = 
 // two posts and what they carry, over a way that leads through a far wall. w: how wide the way is
 function doorway(g, w, area) {
   [0, 1].forEach((k) => g.extrude(archFrameShape(w + 0.1 + k * 0.9, 3.0, 0.46, 0.55), 0.3 + k * 0.3, { p: [0, 0, 0.3 - k * 0.24], v: [0.5, 0.24][k], dye: ['brass', 'iron'][k] }));
+  if (area === PENS) { for (const s of [-1, 1]) g.sweep([[s * (w / 2 + 0.5), 2.6, 0.5], [s * (w / 2 + 1.3), 3.5, 0.9], [s * (w / 2 + 1.2), 4.7, 1.1], [s * (w / 2 + 0.3), 5.5, 1.0]], (t) => 0.3 * (1 - t) + 0.03, { sides: 9, v: (t) => 0.5 + 0.3 * t, dye: 'bone', capB: true }); return; }
   g.extrude(lensShape(1.3, 0.34), 0.1, { p: [0, 3.55 + w * 0.42, 0.66], c: [ACCENT.gold.core, ACCENT.gold.core], ink: 0.6 });
 }
 
@@ -206,10 +263,10 @@ function layOut(B) {
   const put = (key, x, y, z, yaw, sx = 1, top = 0) => { const at = key + '|' + Math.floor(x / 34) + '|' + Math.floor(z / 34) + (top ? 'cut' : ''); if (!bags.has(at)) bags.set(at, { key, list: [], tops: [] }); const b = bags.get(at); b.list.push(M.compose(P.set(x, y, z), q.setFromAxisAngle(Y, yaw), S.set(sx, 1, 1)).clone()); b.tops.push(top); };
   // A wall is no higher than what lies behind it allows: whoever stands on the floor above must not vanish behind it. What a
   // spot at height y hides lies on the line (-1, -1, -1) from there.
-  const topOf = (x, y, z, yaw, w) => { let top = 1e4; for (const u of [-0.5, 0, 0.5]) for (let s = 1; s < 22; s += 0.5) { const X = x + Math.cos(yaw) * u * w - s, Z = z - Math.sin(yaw) * u * w - s, h = groundAt(X, Z); if (h > y - 4 && h + s > y + 1) { top = Math.min(top, h + s + 0.3); break; } } return top > y + 16 ? 0 : top; };
+  const topOf = (x, y, z, yaw, w, area) => { let top = 1e4; for (const u of [-0.5, 0, 0.5]) for (let s = 1; s < 22; s += 0.5) { const X = x + Math.cos(yaw) * u * w - s, Z = z - Math.sin(yaw) * u * w - s, h = groundAt(X, Z); if (h > y - 4 && h + s > y + 1) { top = Math.min(top, h + s + 0.3); break; } } return top > y + 16 ? 0 : area === PENS ? Math.min(top, y + 4.6) : top; };
   const run = (F, kind, x0, z0, x1, z1, yaw) => {              // along a straight stretch
     const L = Math.hypot(x1 - x0, z1 - z0), unit = kind === 'bay' ? BAY : SIDE, n = Math.max(1, Math.round(L / unit)); if (L < 0.3) return;
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, k = rng.int(0, kind === 'bay' ? 2 : 1), a = F.area; put(piece(kind + a + k, a, kind === 'bay' ? (g, r) => BAYS[a](g, r, k) : kind === 'side' ? (g, r) => flank(g, r, SIDE) : kind === 'kerb' ? (g, r) => kerb(g, r, a) : (g, r) => lip(g, r), kind === 'bay' || kind === 'kerb'), lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n / unit, kind === 'bay' ? topOf(lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n) : 0); }
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, k = rng.int(0, kind === 'bay' ? 2 : 1), a = F.area; put(piece(kind + a + k, a, kind === 'bay' ? (g, r) => BAYS[a](g, r, k) : kind === 'side' ? (g, r) => flank(g, r, SIDE) : kind === 'kerb' ? (g, r) => kerb(g, r, a) : (g, r) => lip(g, r), kind === 'bay' || kind === 'kerb'), lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n / unit, kind === 'bay' ? topOf(lerp(x0, x1, t), F.y, lerp(z0, z1, t), yaw, L / n, a) : 0); }
   };
   // what is just beyond the edge there: a floor one can step onto, nothing, or something shut
   const beyond = (F, x, z) => { const G = floorAt(x, z); if (G && G !== F && Math.abs(groundAt(x, z) - F.y) < 1) return 'way'; return maskAt(x, z) === VOID || G ? 'air' : 'shut'; };
@@ -236,7 +293,7 @@ function layOut(B) {
         const a = ((i + 0.5) / n) * TAU, c = Math.cos(a), s = Math.sin(a), k = c + s, q = [-0.3, 0, 0.3].map((o) => { const e = a + (o * TAU) / n; return beyond(F, cx + Math.cos(e) * (r + 0.5), cz + Math.sin(e) * (r + 0.5)); }), way = q.filter((v) => v === 'way').length, x = cx + c * r, z = cz + s * r;
         if (way > 1) continue; const shut = q.includes('shut') && !F.open, tilt = HALF - a, ar = F.area;
         if (F.id === 'last' && Math.abs(((a - PI * 1.25 + 9 * PI) % TAU) - PI) < 0.3) continue;            // the last gate is there
-        if (shut && k < -0.3) put(piece('bow' + ar + (i % 3), ar, (g, rn) => BAYS[ar](g, rn, i % 3, true), true), cx + c * (r + 0.1), F.y, cz + s * (r + 0.1), tilt + PI, w / BAY, topOf(x, F.y, z, tilt + PI, w));
+        if (shut && k < -0.3) put(piece('bow' + ar + (i % 3), ar, (g, rn) => BAYS[ar](g, rn, i % 3, true), true), cx + c * (r + 0.1), F.y, cz + s * (r + 0.1), tilt + PI, w / BAY, topOf(x, F.y, z, tilt + PI, w, ar));
         else { if (k > -0.6) put(piece('side' + ar + (i % 2), ar, (g, rn) => flank(g, rn, SIDE), false), x, F.y, z, tilt, w / SIDE); put(piece((shut ? 'kerb' : 'lip') + ar + (i % 2), ar, (g, rn) => (shut ? kerb(g, rn, ar) : lip(g, rn)), shut), x, F.y, z, tilt, w / SIDE); }
       }
       // where a way leads out through the far wall of a round floor
@@ -265,6 +322,15 @@ const COLUMN = [
   (g, r) => { g.box(r * 1.7, 0.5, r * 1.7, { p: [0, 0.25, 0], v: [0.12, 0.36], dye: 'basalt' }); g.cyl(r * 0.94, r * 1.02, 1.5, 12, { p: [0, 1.2, 0], v: [0.16, 0.42], dye: 'iron' }); for (const y of [0.8, 1.6]) g.torus(r * 1.0, 0.1, 6, 18, { p: [0, y, 0], r: [HALF, 0, 0], v: 0.5, dye: 'brass' }); g.cyl(r * 0.8, r * 0.8, 0.05, 14, { p: [0, 1.96, 0], c: [ACCENT.fire.deep, ACCENT.fire.mid], ink: 0 }); for (const [x, z, q, a] of [[-0.3, 0.25, 0.36, 0], [0.2, -0.42, 0.24, 1], [0.44, 0.1, 0.2, 2], [0.16, 0.5, 0.17, 0.5], [-0.46, -0.3, 0.15, 1.4]]) g.cyl(r * q, r * q * 1.08, 0.07, 5, { p: [x * r, 2.0, z * r], r: [0, a, 0], s: [1.25, 1, 0.8], v: 0.12, dye: 'basalt' }); g.torus(r * 0.88, 0.17, 7, 20, { p: [0, 1.96, 0], r: [HALF, 0, 0], v: 0.36, dye: 'basalt' }); },
   (g, r) => { const N = 9; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * r, -0.2, s * r], [c * r * 1.06, 1, s * r * 1.06], [c * r * 0.86, 2.3, s * r * 0.86], [c * r * 0.4, 3.3, s * r * 0.4], [c * 0.1, 3.7, s * 0.1]], (t) => 0.3 * r * (1 - 0.6 * t), { sides: 7, v: (t) => 0.3 + 0.2 * t, dye: 'husk' }); } g.sph(r * 0.82, 14, 10, { p: [0, 1.5, 0], s: [1, 1.75, 1], c: [ACCENT.brood.deep, ACCENT.brood.mid], ink: 0 }); },
   (g, r, H = 14) => { g.cyl(r * 1.35, r * 1.5, 0.6, 12, { p: [0, 0.3, 0], v: [0.12, 0.36], dye: 'spire' }); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, big = i % 2; g.sweep([[Math.cos(a) * r * 1.0, 0.4, Math.sin(a) * r * 1.0], [Math.cos(a) * r * 0.74, 2.4, Math.sin(a) * r * 0.74], [Math.cos(a) * r * 0.66, 7, Math.sin(a) * r * 0.66], [Math.cos(a) * r * 0.9, H, Math.sin(a) * r * 0.9]], r * (big ? 0.3 : 0.22), { sides: 7, v: (t) => 0.44 * (1 - t) ** 1.6, dye: big ? 'iron' : 'spire' }); } for (let q = 0; q < 6; q++) g.torus(r * (0.98 - q * 0.012), 0.1 + (q % 2) * 0.05, 6, 20, { p: [0, 0.7 + q * 1.25, 0], r: [HALF, 0, 0], v: 0.66 * (1 - q / 7.5), dye: 'brass' }); },
+  // a trunk, bound in iron, gnawed and clawed, with rings to tie something to and the skull of something that was
+  (g, r) => {
+    const T = r * 0.7; for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; g.sweep([[Math.cos(a) * r, 0, Math.sin(a) * r], [Math.cos(a) * T, 0.5, Math.sin(a) * T], [Math.cos(a) * T * 0.8, 1.3, Math.sin(a) * T * 0.8]], (t) => 0.2 * (1 - t) + 0.05, { sides: 7, v: 0.4, dye: 'wood' }); }
+    g.sweep([[0, -0.1, 0], [0.03, 1.2, 0], [0, 2.6, 0.04], [0.04, 3.7, 0]], (t) => T * (1.06 - 0.24 * t + 0.05 * Math.sin(t * 17)), { sides: 11, v: (t) => 0.3 + 0.2 * t, dye: 'wood', capB: true });
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 0.9 + (i % 4) * 0.42; g.box(0.05, 0.62, 0.05, { p: [Math.cos(a) * T * 0.97, y, Math.sin(a) * T * 0.97], r: [0, -a, 0.3], v: 0.72, dye: 'bone', ink: 0 }); }
+    for (const y of [0.62, 2.3, 3.3]) g.torus(T * 1.0, 0.1, 6, 20, { p: [0, y, 0], r: [HALF, 0, 0], v: 0.52, dye: 'iron' });
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.9; g.torus(0.2, 0.05, 5, 14, { p: [Math.cos(a) * (T + 0.16), 2.12, Math.sin(a) * (T + 0.16)], r: [0, -a, 0], v: 0.6, dye: 'iron' }); }
+    g.at([0, 3.95, 0], [0.12, 0.78, 0], (q) => { q.sph(0.4, 12, 9, { p: [0, 0.18, 0], s: [0.95, 0.82, 1.1], v: 0.7, dye: 'chalk' }); q.loft([[0, 0.1, 0.2, 0.3], [0, 0, 0.62, 0.22], [0, -0.1, 1.0, 0.14]], { sides: 9, v: 0.66, dye: 'chalk', capB: true }); for (const s of [-1, 1]) { q.sph(0.13, 8, 6, { p: [s * 0.2, 0.17, 0.36], v: 0.04, dye: 'spire', ink: 0 }); q.sweep([[s * 0.28, 0.34, -0.05], [s * 0.72, 0.6, 0.0], [s * 0.98, 0.42, 0.42], [s * 0.86, 0.3, 0.86]], (t) => 0.14 * (1 - t) + 0.015, { sides: 8, v: 0.6, dye: 'bone', capB: true }); } });
+  },
 ];
 function columns(B) {
   const bags = new Map();
@@ -275,11 +341,13 @@ function columns(B) {
 
 // Fires on posts, wherever somebody would have put one: beside the stairs, along the ways, in the corners.
 const LAMPS = [
-  [12.6, 3.1], [12.6, -3.1], [4.2, -3.6], [-4, 10.7], [2.1, 14.2], [-11.5, 15.8], [-7, 20.6], [16.8, 8.2], [24.2, 8.2], [30.2, -7.9], [37, -7], [45, 5], [6.9, 14.9], [33.1, 14.9], [21.5, 18.4], [6.9, 40.1], [23.0, 40.1], [30.0, 40.1], [26.5, 47.6], [19.2, 62.2],
+  [12.6, 3.1], [12.6, -3.1], [4.2, -3.6], [-4, 10.7], [2.1, 14.2], [-17.8, 17], [-10.2, 23.4], [16.8, 8.2], [24.2, 8.2], [30.2, -7.9], [37, -7], [45, 5], [6.9, 14.9], [33.1, 14.9], [21.5, 18.4], [6.9, 40.1], [23.0, 40.1], [30.0, 40.1], [26.5, 47.6], [19.2, 62.2],
   [43, 48.2], [59.2, 48], [59.2, 64], [73, 51], [85, 51], [98.8, 51], [83.2, 42], [107.6, 50.4], [131, 65], [116.8, 34.4], [123.2, 34.4],
   [107, 77.6], [133, 77.6], [133, 91], [107, 91], [86, 82.6], [74.4, 90.6], [50, 83], [76.0, 104.0], [84.6, 112.6], [107, 98.8], [113.1, 110.1], [67, 122], [93, 122], [67, 140], [93, 140], [59, 128],
   [101, 126.2], [118.5, 135.4], [133.6, 127.2], [142.6, 134.6], [134, 103], [128, 149], [148.6, 163.6],
   [118, 150], [118, 164], [85.2, 150], [85.2, 164], [73, 149], [73, 165], [58, 149], [58, 165], [92, 172], [109, 172],
+  [23.2, 73.7], [29.7, 73.7], [36.8, 73.7], [43.3, 77], [10.7, 73.7], [34.8, 85.3], [42.4, 85.3], [-6.3, 72.7], [5.3, 72.7], [-6.3, 83.3], [10.7, 93.1], [34.9, 93.1], [25.6, 93.1], [10.4, 105.3], [17.7, 105.3], [41.3, 105.3],
+  [9.6, 113.1], [18, 112.9], [2.1, 118.8], [26.9, 121.5], [27.3, 126.6], [-11.4, 120], [-11.4, 129.4], [35.4, 122.6], [45, 125.3], [53.4, 122.6], [50.7, 111], [53.4, 101.4],
 ];
 function lamps(B) {
   const parts = AREAS.map(() => new Geo({ dye: 'wall' }));

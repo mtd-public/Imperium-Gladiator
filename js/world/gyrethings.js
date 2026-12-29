@@ -1,11 +1,11 @@
 // What stands in the Gyre and nowhere else: its fires, caskets, gates and levers, the lift, and the one great thing each of
-// its five places is known by.
+// its places is known by.
 
 import { THREE, Geo, MAT, Twins } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { clamp01, lerp, makeRng, smooth, TAU } from '../core/util.js';
 import { lensShape } from './arena.js';
-import { byId, groundAt } from './gyremap.js';
+import { byId, groundAt, AREAS, RAILS } from './gyremap.js';
 
 const PI = Math.PI, HALF = PI / 2;
 export const GAZE = { hot: 0xdcf6ff, core: 0x7cc4f0, mid: 0x2f7fc8, deep: 0x174a98 };           // the light in the Eye: colder and bluer than anything else down there
@@ -150,8 +150,8 @@ export function makeHoist(stuff) {
 
 // ================================================================ the great things
 export function landmarks(B, stuff) {
-  const parts = Array.from({ length: 5 }, () => new Geo({ dye: 'wall' })), water = [];
-  const [cis, rib, fou, war, roo] = parts, rng = makeRng(61);
+  const parts = AREAS.map(() => new Geo({ dye: 'wall' })), water = [];
+  const [cis, rib, fou, war, roo, pen] = parts, rng = makeRng(61);
 
   { // the Cistern: the wheel of the sluice, and two pipes that have run into the pools for as long as anyone knows
     const y = groundAt(26, 56), X = 17.1, Z = 56, H = y + 4.1;
@@ -221,8 +221,64 @@ export function landmarks(B, stuff) {
     for (const [r, t] of [[2.4, 0.12], [2.8, 0.05], [7.2, 0.08], [12.4, 0.12], [12.9, 0.05]]) roo.torus(r, t, 4, 96, { p: [c[0], c[1] + 0.01, c[2]], r: [HALF, 0, 0], s: [1, 1, 0.35], v: 0.56, dye: 'brass', ink: 0 });
     for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU, l = i % 2 ? 1.6 : 4.0; roo.box(l, 0.05, 0.12, { p: [c[0] + Math.cos(a) * (12.3 - l / 2), c[1] + 0.01, c[2] + Math.sin(a) * (12.3 - l / 2)], r: [0, -a, 0], v: 0.5, dye: 'brass', ink: 0 }); }
   }
+  pens(pen);
   for (const g of parts) { const m = g.mesh(stuff); B.group.add(m); }
   return water;
+}
+
+// ---------------------------------------------------------------- the Pens
+// The skull of a Maul: a plate like an anvil, two horns that come forward round it, and no eyes.
+export function maulSkull(g, v = 0.66) {
+  g.loft([[0, 0.35, -0.5, 0.5, 1.2, 0.9], [0, 0.3, 0, 0.72, 1.35, 0.92], [0, 0.1, 0.6, 0.7, 1.3, 0.8], [0, -0.35, 1.05, 0.46, 1.25, 0.7]], { n: 9, sides: 12, v, dye: 'chalk', capA: true, capB: true });
+  g.sweep([[0, 0.95, -0.35], [0, 1.02, 0.2], [0, 0.72, 0.75], [0, 0.1, 1.12]], (t) => 0.16 * (1 - t * 0.4), { sides: 7, flat: [1, 0.7], v: v + 0.08, dye: 'bone', capA: true, capB: true });
+  for (const s of [-1, 1]) {
+    g.sweep([[s * 0.75, 0.45, -0.2], [s * 1.55, 0.62, -0.05], [s * 2.0, 0.3, 0.6], [s * 1.75, -0.05, 1.35], [s * 1.2, -0.1, 1.85]], (t) => 0.32 * (1 - t) ** 0.8 + 0.02, { sides: 9, v: (t) => v - 0.12 + 0.24 * t, dye: 'bone', capB: true });
+    for (let i = 0; i < 4; i++) g.box(0.5, 0.075, 0.1, { p: [s * 0.55, 0.42 - i * 0.2, 0.62 + i * 0.09], r: [0, s * 0.5, s * -0.5], v: 0.05, dye: 'spire', ink: 0 });
+    g.sph(0.2, 8, 6, { p: [s * 0.42, -0.42, 0.72], s: [1, 1.5, 0.9], v: v - 0.06, dye: 'chalk' });
+  }
+}
+function pens(pen) {
+  const rng = makeRng(83), Y = byId.stalls.y;
+  const eyes = (g, x, y, z, yaw, s = 1) => g.at([x, y, z], [0, yaw, 0], (q) => { for (const e of [-1, 1]) q.extrude(lensShape(0.3, 0.1), 0.04, { p: [e * 0.2 * s, 0, 0], r: [0, 0, -e * 0.34], s, c: ACCENT.eye.core, ink: 0 }, 'pnE'); });
+  const straw = (x, y, z, r, h) => { for (let i = 0; i < r * 13; i++) { const a = rng() * TAU, d = Math.sqrt(rng()) * r, l = rng.range(0.3, 0.6), b = rng() * TAU, u = h * (1 - d / r) + 0.03; pen.beam([x + Math.cos(a) * d - Math.cos(b) * l, y + u * rng.range(0.6, 1), z + Math.sin(a) * d - Math.sin(b) * l], [x + Math.cos(a) * d + Math.cos(b) * l, y + u + rng.range(-0.02, 0.1), z + Math.sin(a) * d + Math.sin(b) * l], 0.055, 0.03, { v: rng.range(0.44, 0.74), dye: 'brass', ink: 0 }); } pen.sph(r * 0.9, 14, 7, { p: [x, y - r * 0.32 + h * 0.35, z], s: [1, 0.4, 1], v: 0.42, dye: 'brass', ink: 0 }); };
+  // links of a chain that lies about on the ground
+  const links = (x0, z0, x1, z1, y, sag = 0) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 0.36), a = Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, o = Math.sin(t * PI) * sag; pen.torus(0.17, 0.052, 5, 10, { p: [x0 + (x1 - x0) * t - Math.sin(a) * o, y + 0.05, z0 + (z1 - z0) * t + Math.cos(a) * o], r: [i % 2 ? HALF : 1.1, -a - (sag ? Math.cos(t * PI) * sag * 2.6 / L : 0), 0], s: [1.35, 0.8, 1], v: 0.46, dye: 'iron' }); } };
+  // cages that hang from the dark; not all of them are empty
+  const cage = (x, z, y, r, h, tilt, full) => pen.at([x, y, z], [tilt, 0.4, tilt * 0.6], (g) => {
+    g.cyl(r, r * 0.9, 0.14, 18, { p: [0, 0, 0], v: [0.12, 0.34], dye: 'wood' }); for (const q of [0.06, h * 0.72]) g.torus(r * (q > 1 ? 1.04 : 1), 0.065, 6, 26, { p: [0, q, 0], r: [HALF, 0, 0], v: 0.5, dye: 'iron' });
+    for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * r, 0, s * r], [c * r * 1.1, h * 0.36, s * r * 1.1], [c * r * 1.03, h * 0.72, s * r * 1.03], [c * r * 0.5, h * 1.05, s * r * 0.5], [0, h * 1.16, 0]], 0.05, { sides: 5, v: 0.48, dye: 'iron' }); }
+    g.torus(0.2, 0.06, 6, 14, { p: [0, h * 1.24, 0], v: 0.56, dye: 'iron' }); chain(g, 0, h * 1.3, h * 1.3 + 9, 0, 0.15, 0.4);
+    if (full) { g.sph(r * 0.62, 12, 9, { p: [0, r * 0.5, -0.1], s: [1.05, 0.8, 1.1], v: 0.16, dye: 'umbra' }); g.sweep([[-r * 0.5, 0.3, 0.3], [-r * 0.9, 0.1, 0.6], [-r * 1.15, -0.5, 0.9], [-r * 1.1, -1.1, 0.8]], (t) => 0.11 * (1 - t) + 0.03, { sides: 6, v: 0.24, dye: 'umbra', capB: true }); eyes(g, 0.05, r * 0.62, r * 0.55, 0.3, 0.85); }
+    else for (let i = 0; i < 5; i++) { const a = i * 2.1, l = 0.34; g.seg([Math.cos(a) * 0.4 - l, 0.12 + i * 0.04, Math.sin(a) * 0.4], [Math.cos(a) * 0.4 + l, 0.14, Math.sin(a * 2) * 0.4], 0.055, 0.045, 5, { v: 0.6, dye: 'bone' }); }
+  });
+  cage(20.4, 74.6, Y + 4.3, 0.95, 2.1, 0.06, true); cage(17.2, 74.2, Y + 6.4, 0.8, 1.8, -0.05, false); cage(12.0, 74.8, Y + 5.2, 0.85, 1.9, 0.04, false); cage(28.4, 93.6, byId.sandrun.y + 5.4, 0.9, 2, -0.06, true); cage(12.2, 93.8, byId.sandrun.y + 6.2, 0.8, 1.7, 0.05, false);
+  // the stalls: a trough along the edge, straw in the pens and in the corners
+  pen.at([26.5, Y, 85.35], [0, 0, 0], (g) => { g.box(6.4, 0.5, 0.86, { p: [0, 0.28, 0], v: [0.12, 0.34], dye: 'wood' }); for (const s of [-1, 1]) { g.box(6.5, 0.12, 0.14, { p: [0, 0.56, s * 0.38], v: 0.5, dye: 'iron' }); g.box(0.2, 0.62, 1.0, { p: [s * 3.2, 0.32, 0], v: 0.44, dye: 'iron' }); } g.box(6.0, 0.05, 0.6, { p: [0, 0.5, 0], v: 0.1, dye: 'maw', ink: 0 }); for (let i = 0; i < 13; i++) { const x = rng.range(-2.7, 2.7), a = rng() * 3; g.seg([x - Math.cos(a) * 0.3, 0.55, Math.sin(a) * 0.18], [x + Math.cos(a) * 0.3, 0.6 + rng() * 0.1, -Math.sin(a) * 0.18], 0.07, 0.05, 5, { v: 0.66, dye: 'bone' }); } });
+  straw(33.2, Y, 68.6, 2.1, 0.34); straw(40.4, Y, 68.6, 2.1, 0.34); straw(42.6, Y, 84.6, 1.0, 0.7); straw(11.3, Y, 75.1, 0.9, 0.6); straw(-0.6, Y, 74.4, 1.6, 0.5); straw(22, byId.ring.y, 109.4, 1.9, 0.3); straw(-3.2, byId.ring.y, 134.6, 1.9, 0.3);
+  // the tack room: saddles on their trestles, lashes on hooks, a yoke for something with two heads
+  for (const [x, z, yaw] of [[2.8, 73.5, 0], [-4.4, 82.6, 0.3]]) pen.at([x, Y, z], [0, yaw, 0], (g) => {
+    for (const s of [-1, 1]) for (const q of [-0.5, 0.5]) g.seg([s * 0.42, 0, q], [s * 0.12, 1.05, q], 0.07, 0.06, 6, { v: 0.4, dye: 'wood' }); g.cyl(0.12, 0.12, 1.5, 8, { p: [0, 1.08, 0], r: [HALF, 0, 0], v: 0.44, dye: 'wood' });
+    g.loft([[0, 1.24, -0.62, 0.2, 1.5, 1.5], [0, 1.2, -0.3, 0.3, 1.7, 0.7], [0, 1.18, 0.2, 0.3, 1.7, 0.66], [0, 1.28, 0.55, 0.16, 1.3, 1.6]], { n: 9, sides: 10, v: 0.42, dye: 'crimson', capA: true, capB: true }); for (const s of [-1, 1]) { g.box(0.05, 0.62, 0.4, { p: [s * 0.48, 0.92, 0], v: 0.3, dye: 'leather' }); g.torus(0.13, 0.035, 5, 12, { p: [s * 0.5, 0.52, 0], r: [0, HALF, 0], v: 0.6, dye: 'brass' }); }
+  });
+  for (let i = 0; i < 4; i++) { const x = -5.4 + i * 1.5; pen.torus(0.42, 0.05, 6, 22, { p: [x, Y + 2.2, 72.5], s: [0.8, 1.2, 1], v: 0.34, dye: 'leather' }); pen.torus(0.36, 0.045, 6, 20, { p: [x + 0.05, Y + 2.15, 72.56], s: [0.8, 1.2, 1], v: 0.4, dye: 'leather' }); pen.cyl(0.05, 0.06, 0.9, 7, { p: [x + 0.26, Y + 1.5, 72.6], r: [0, 0, 0.15], v: [0.3, 0.5], dye: 'wood' }); pen.cone(0.06, 0.3, 6, { p: [x, Y + 2.85, 72.5], r: [0.8, 0, 0], v: 0.6, dye: 'iron' }); }
+  // the run: a low wall down the middle, and three cones at either end of it that the beasts are driven round
+  { const [a, b, c, d] = RAILS[0], y = byId.sandrun.y, z = (c + d) / 2, w = d - c; let u = a;
+    while (u < b - 0.05) { let l = rng.range(1.2, 2.4); if (b - u - l < 0.9) l = b - u; const q = rng(); pen.box(l - 0.05, 0.75, w - 0.1, { p: [u + l / 2, y + 0.34, z], v: [0.12, 0.4 + q * 0.1], dye: q < 0.3 ? 'rust' : 'sienna' }); pen.box(l - 0.03, 0.14, w + 0.06, { p: [u + l / 2, y + 0.77, z], v: 0.52, dye: 'iron' }); u += l; }
+    for (const x of [a + 0.9, b - 0.9]) for (const [dx, h] of [[-0.52, 2.0], [0.52, 2.0], [0, 2.7]]) { pen.cone(0.36, h, 12, { p: [x + dx, y + 0.84 + h / 2, z + (dx ? 0.1 : -0.24)], v: [0.24, 0.6], dye: 'verdigris' }); for (const q of [0.25, 0.55]) pen.torus(0.36 * (1 - q) + 0.03, 0.045, 5, 14, { p: [x + dx, y + 0.84 + h * q, z + (dx ? 0.1 : -0.24)], r: [HALF, 0, 0], v: 0.6, dye: 'brass' }); pen.sph(0.12, 8, 6, { p: [x + dx, y + 0.9 + h, z + (dx ? 0.1 : -0.24)], v: 0.66, dye: 'brass' }); }
+    pen.at([(a + b) / 2, y + 1.35, z], [0.1, 0.5, 0], (g) => maulSkull(g, 0.7), 0.95);
+    for (const x of [a + 4.4, b - 4.4]) { pen.cyl(0.06, 0.08, 2.1, 6, { p: [x, y + 1.7, z], v: [0.3, 0.5], dye: 'wood' }); pen.sph(0.24, 10, 8, { p: [x, y + 2.8, z], s: [0.9, 1.1, 1], v: 0.7, dye: 'chalk' }); for (const s of [-1, 1]) pen.sph(0.065, 6, 5, { p: [x + 0.13 + s * 0.06, y + 2.82, z + 0.13 - s * 0.06], v: 0.03, dye: 'spire', ink: 0 }); }
+  }
+  // the ring: an iron eye in the middle of it, chains to the posts, and over the way in what the master thinks of whoever comes
+  { const y = byId.ring.y, [x, z] = byId.ring.D; pen.torus(1.25, 0.14, 7, 34, { p: [x, y + 0.02, z], r: [HALF, 0, 0], v: 0.5, dye: 'iron' }); pen.torus(0.42, 0.11, 7, 20, { p: [x, y + 0.12, z], r: [HALF - 0.3, 0, 0], v: 0.6, dye: 'iron' }); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; pen.box(0.9, 0.07, 0.2, { p: [x + Math.cos(a) * 0.82, y + 0.02, z + Math.sin(a) * 0.82], r: [0, -a, 0], v: 0.44, dye: 'iron' }); }
+    [[8.2, 120.2, 0.7], [19.8, 120.2, -0.9], [8.2, 131.8, -0.6], [19.8, 131.8, 0.5]].forEach(([X, Z, s], i) => { const k = i === 1 ? 0.5 : i === 3 ? 0.72 : 1, l = Math.hypot(X - x, Z - z), a0 = 0.45 / l, a1 = (l - 1.2) / l; links(x + (X - x) * a0, z + (Z - z) * a0, x + (X - x) * a1 * k, z + (Z - z) * a1 * k, y, s); });
+    pen.at([14, y + 6.5, 113.3], [0.3, 0, 0], (g) => maulSkull(g, 0.62), 1.3); }
+  // the trophies: the pit's own beasts, and at the end of the row a place that is still free
+  { const y = byId.trophy.y, board = (x, z, yaw, fn) => pen.at([x, y + 2.7, z], [0, yaw, 0], (g) => { g.extrude(lensShape(3.1, 1.15), 0.14, { p: [0, 0, 0], r: [0, 0, HALF], v: [0.16, 0.4], dye: 'wood' }, 'pnB'); g.torus(1.2, 0.07, 6, 36, { p: [0, 0, 0.14], s: [0.86, 1.22, 1], v: 0.56, dye: 'brass' }); fn(g); });
+    board(-8.8, 119.9, 0, (g) => { g.loft([[0, 0.75, 0.2, 0.3, 1, 1], [0, 0.5, 0.7, 0.36, 0.86, 1], [0, 0.1, 1.25, 0.25, 0.8, 0.9], [0, -0.4, 1.75, 0.1, 0.8, 0.9]], { n: 12, sides: 11, v: 0.36, dye: 'umbra', capA: true, capB: true }); for (const s of [-1, 1]) { g.extrude(lensShape(0.6, 0.14), 0.05, { p: [s * 0.3, 0.36, 0.86], r: [0.7, s * 0.9, s * -0.6], v: 0.04, dye: 'spire', ink: 0 }, 'pnT'); for (let i = 0; i < 4; i++) g.sweep([[s * 0.2, 0.6 - i * 0.05, 0.3], [s * (0.6 + i * 0.12), 1.0 - i * 0.34, 0.24], [s * (0.95 + i * 0.1), 1.35 - i * 0.62, 0.1]], (t) => 0.1 * (1 - t) + 0.01, { sides: 5, flat: [1, 0.3], v: 0.3, dye: 'umbra', capB: true }); } });
+    board(-4.2, 119.9, 0, (g) => { g.torus(0.82, 0.13, 7, 30, { p: [0, 0, 0.3], s: [1, 1.15, 1], v: 0.62, dye: 'chalk' }); for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, r = 0.72; g.cone(0.085, 0.42, 5, { p: [Math.cos(a) * (r - 0.1), Math.sin(a) * (r - 0.05) * 1.15, 0.36], r: [0, 0, a + HALF], v: 0.78, dye: 'chalk' }); } g.sph(0.6, 12, 8, { p: [0, 0, 0.12], s: [1, 1.15, 0.2], v: 0.05, dye: 'maw', ink: 0 }); });
+    board(-11.5, 122.1, HALF, (g) => { for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * 0.2, s * 0.2, 0.3], [c * 0.9, s * 0.9, 0.75], [c * 1.5, s * 1.5, 0.35], [c * 2.0, s * 2.0, 0.02]], (t) => 0.12 * (1 - t) + 0.02, { sides: 6, v: 0.34, dye: 'ichor', capB: true }); } g.sph(0.42, 12, 9, { p: [0, 0, 0.3], s: [1, 1.2, 0.8], v: 0.3, dye: 'ichor' }); for (const s of [-1, 1]) g.extrude(lensShape(0.5, 0.1), 0.04, { p: [s * 0.15, 0.05, 0.62], r: [0, s * 0.3, HALF - s * 0.3], v: 0.05, dye: 'spire', ink: 0 }, 'pnW'); });
+    board(-11.5, 127.4, HALF, (g) => { for (const s of [-1, 1]) g.cone(0.05, 0.5, 6, { p: [s * 0.3, 0.2, 0.3], r: [HALF - 0.3, 0, 0], v: 0.66, dye: 'iron' }); });
+  }
 }
 
 // The two lids of the last gate: shut until the First Victor has fallen.

@@ -14,6 +14,7 @@ import { damp, clamp, clamp01, smooth, lerp } from '../core/util.js';
 import { makeBones, skinMesh, brawn, Dangle } from './rig.js';
 import { exoLayers } from './exo.js';
 import { bootLayer } from './boots.js';
+import { skull as blade } from './tiger.js';
 
 const HIP = 0.93;
 const PI = Math.PI;
@@ -55,6 +56,12 @@ export const LOOKS = {
   // the First Victor: everything the gladiator can still buy, worn for an age in the dark: gilt, a cloak bleached as white as salt, and the Eye's own light behind the visor
   victor: { skin: 0.62, armor: 0.62, trim: 0.9, leather: 0.1, cloth: 0.8, dark: 0.04, helm: 'crest', plume: 0.96, crest: 1.6, headSize: 1.06, glowC: 0x9fdcff, glow: 2.6, pauldron: 'both', manica: 'R', chest: 'plate', skirt: 'pteruges', greaves: 'both', legs: 'wraps', bracers: 'leather', bulk: 1.3, cape: 'tatters', capeV: 0.86,
     dye: { sk: 'pallor', ar: 'gilt', tr: 'bone', cl: 'chalk', pl: 'chalk', ca: 'chalk', lg: 'husk' } },
+  // the keepers of the Pens, in the blinkers they took off their beasts
+  drover: { skin: 0.54, armor: 0.3, trim: 0.7, leather: 0.24, cloth: 0.46, dark: 0.05, helm: 'blinkers', pauldron: 'none', chest: 'harness', skirt: 'coat', greaves: 'none', legs: 'wraps', bulk: 1.12, glow: 2.4, scarf: [0.5, 0.4],
+    dye: { sk: 'umber', cl: 'fuchsia', tr: 'brass', ar: 'leather' } },
+  // the Beast Master wears what they have broken: the face of a tiger, the fin of a shark, the legs of a widow, the skin of a worm
+  master: { skin: 0.62, armor: 0.34, trim: 0.84, leather: 0.18, cloth: 0.46, dark: 0.05, helm: 'prowl', headSize: 1.34, pauldron: 'trophies', chest: 'straps', skirt: 'rags', greaves: 'both', legs: 'wraps', bulk: 1.5, hands: 1.1, cape: 'tatters', capeV: 0.74, teeth: true,
+    dye: { sk: 'umber', cl: 'fuchsia', ca: 'worm', tr: 'chalk', ar: 'husk', bt: 'leather' } },
 };
 
 // ================================================================== the model
@@ -244,6 +251,19 @@ function buildModel(L) {
       g.sph(0.05 * am, 6, 5, { p: [s * ex - s * 0.004, el[1], -0.03], s: [1, 1.2, 0.8], v: TR, dye: W.tr, gloss: 1, bone: F });         // elbow cop
     } else if (L.chest !== 'bones' && L.bracers !== 'none') brace(...(L.chest === 'wraps' ? [CL * 2, TR, W.cl] : [LE, TR, W.le]));
     // ---- shoulder guard ----
+    if (L.pauldron === 'trophies') {
+      const bw = () => [I.chest, A, 0.5];
+      if (s > 0) {           // on the left, the brow of a land shark with its fin still on
+        g.sph(0.13 * am, 12, 8, { p: [sw + 0.03, 1.46, 0.005], s: [1.12, 0.78, 1.3], v: 0.78, dye: 'pearl', bw }); g.sph(0.115 * am, 10, 6, { p: [sw + 0.055, 1.4, 0.0], s: [1.05, 0.6, 1.24], v: 0.36, dye: 'shark', bw });
+        g.sweep([[sw - 0.01, 1.52, 0.02], [sw + 0.03, 1.66, -0.03], [sw + 0.06, 1.81, -0.12], [sw + 0.07, 1.9, -0.23]], 1, { sides: 4, up: [1, 0, 0], flat: (t) => [0.026 * (1 - t) + 0.007, 0.15 * Math.pow(1 - t, 0.8) + 0.008], v: [0.34, 0.66], dye: 'shark', bone: I.chest, sm: false });
+        for (let k = 0; k < 5; k++) g.cone(0.018, 0.075, 4, { p: [sw + 0.12, 1.375, 0.12 - k * 0.056], r: [PI, 0, 0.3], v: 0.95, dye: 'bone', bone: A, sm: false, ink: 0.5 });
+      } else {               // on the right, what a Widow walked on, spread like a fan
+        g.sph(0.12 * am, 10, 7, { p: [-(sw + 0.025), 1.455, 0], s: [1.14, 0.7, 1.24], v: 0.34, dye: 'ichor', bw }); g.torus(0.1 * am, 0.013, 5, 14, { p: [-(sw + 0.04), 1.4, 0], r: [PI / 2, 0, 0], s: [1.05, 1.2, 1], v: 0.7, dye: 'chalk', bw, ink: 0.6 });
+        for (let k = 0; k < 6; k++) { const a = 0.35 + k * 0.3, c = Math.cos(a), q = Math.sin(a), l = 0.5 - Math.abs(k - 2.4) * 0.035, x = -(sw - 0.05), y = 1.47, z = -0.09;
+          g.sweep([[x, y, z], [x - q * l * 0.55, y + c * l * 0.75 + 0.06, z - 0.07], [x - q * l * 1.05, y + c * l * 1.12, z - 0.1], [x - q * l * 1.4 - 0.03, y + c * l * 1.22 - 0.1, z - 0.06]], (t) => 0.026 * (1 - t) + 0.007, { sides: 5, v: [0.5, 0.28], dye: 'ichor', bone: I.chest, ink: 0.7 });
+          g.sph(0.027, 6, 5, { p: [x - q * l * 0.55, y + c * l * 0.75 + 0.06, z - 0.07], v: 0.6, dye: 'ichor', bone: I.chest, ink: 0 }); }
+      }
+    }
     const hasP = L.pauldron === 'both' || L.pauldron === 'spiked' || L.pauldron === S;
     if (hasP) {
       const pw = (x, y, z) => [I.chest, A, 0.62];
@@ -420,6 +440,8 @@ function buildModel(L) {
     default: break;
   }
 
+  if (L.teeth) for (let k = -5; k <= 5; k++) { const q = surf(1.475 - (5 - Math.abs(k)) * 0.011, k * 0.17, 0.02); g.cone(0.02, 0.1 - Math.abs(k) * 0.006, 5, { p: q, r: [PI + 0.3, 0, k * 0.05], v: [0.95, 0.6], dye: 'bone', bone: I.chest, sm: false, ink: 0.6 }); }
+
   // ---- things carried on the back ----
   if (L.quiver) {
     g.at(surf(1.34, PI - 0.25, 0.05), [0.12, 0, -0.42], () => {
@@ -469,7 +491,7 @@ function buildModel(L) {
   const hs = L.headSize ?? (1.34 - 0.1 * (b - 1));
   const HB = B.head;
   g.on(I.head, HB, () => g.at([0, 0, 0], null, () => {
-    const plain = L.helm !== 'skull' && L.helm !== 'cowl' && L.helm !== 'visor' && L.helm !== 'husk' && L.helm !== 'slab';
+    const plain = L.helm !== 'skull' && L.helm !== 'cowl' && L.helm !== 'visor' && L.helm !== 'husk' && L.helm !== 'slab' && L.helm !== 'prowl' && L.helm !== 'blinkers';
     if (plain) {
       g.sph(0.108, 10, 8, { p: [0, 0.145, 0.008], s: [0.93, 1.05, 1.1], v: SK , dye: W.sk});
       g.sph(0.08, 8, 6, { p: [0, 0.07, 0.032], s: [0.92, 0.84, 1.0], v: SK, dye: W.sk, ink: 0.6 });
@@ -609,6 +631,31 @@ function buildModel(L) {
         }
         g.cone(0.016, 0.04, 3, { p: [0, 0.098, 0.13], r: [PI / 2, 0, 0], v: 0.01, sm: false, ink: 0 });
         for (let k = 0; k < 5; k++) g.cone(0.022, 0.24 + (k === 2 ? 0.14 : k % 2 ? 0.06 : 0), 4, { p: [0, 0.3 + (k === 2 ? 0.06 : 0.02), 0.07 - k * 0.045], r: [-0.25 - k * 0.2, 0, 0], v: [0.6, 0.95], dye: 'bone', sm: false, ink: 0.7 });
+        break;
+      }
+      case 'blinkers': {        // leather to the eyes, a plate at either side so that they look one way only, and an iron bit between the teeth
+        g.sph(0.128, 12, 9, { p: [0, 0.158, -0.012], s: [0.97, 1.02, 1.08], v: LE * 1.3, dye: W.le }); g.sweep([[0, 0.02, -0.135], [0, 0.19, -0.155], [0, 0.29, -0.05], [0, 0.262, 0.08], [0, 0.19, 0.128]], 0.016, { sides: 5, v: TR, dye: W.tr, gloss: 1, ink: 0.6 });
+        for (const s of [-1, 1]) {
+          g.sweep([[s * 0.112, 0.225, 0.03], [s * 0.15, 0.2, 0.105], [s * 0.176, 0.13, 0.165], [s * 0.17, 0.05, 0.16]], 1, { sides: 4, up: [s, 0, 0], flat: (t) => [0.012, 0.085 * Math.sin(PI * (0.2 + 0.62 * t))], v: [LE * 1.7, LE * 0.9], dye: W.le, sm: false });
+          g.sph(0.021, 6, 5, { p: [s * 0.045, 0.148, 0.122], s: [1.3, 0.7, 0.5], ...eye({}) });
+          g.torus(0.036, 0.009, 5, 12, { p: [s * 0.098, 0.052, 0.088], r: [0, PI / 2, 0], v: TR, dye: W.tr, gloss: 1, ink: 0.6 });
+        }
+        g.cyl(0.012, 0.012, 0.2, 6, { p: [0, 0.052, 0.112], r: [0, 0, PI / 2], v: 0.6, dye: 'iron', ink: 0.6 }); g.box(0.15, 0.03, 0.025, { p: [0, 0.105, 0.128], v: LE * 1.7, dye: W.le, sm: false, ink: 0.6 });
+        break;
+      }
+      case 'prowl': {           // a tiger's face, worn like a hood. Whatever burned behind the slits has never gone out
+        g.sph(0.112, 10, 8, { p: [0, 0.135, 0], s: [0.98, 1.02, 1.02], v: SK, dye: W.sk }); g.sph(0.088, 9, 7, { p: [0, 0.062, 0.034], s: [0.96, 0.86, 1.02], v: 0.44, dye: W.cl, ink: 0.7 });          // the jaw is painted
+        g.box(0.062, 0.01, 0.012, { p: [0, 0.052, 0.12], v: 0.06, dye: 'maw', sm: false, ink: 0 }); for (const x of [-0.03, 0, 0.03]) g.cone(0.017, 0.1, 5, { p: [x, -0.035, 0.085], r: [PI - 0.2, 0, 0], v: 0.16, dye: W.hr, ink: 0.5 });
+        g.at([0, 0.215, -0.01], [0.26, 0, 0], () => {
+          const zs = []; for (let i = 0; i <= 20; i++) zs.push(lerp(-0.74, 1.26, i / 20));
+          g.shell(blade, zs, 16, { v: 0.27, dye: 'umbra', gloss: 1 });
+          for (const s of [1, -1]) for (const [P, h] of [[[[0.92, 24], [0.76, 35], [0.55, 43], [0.33, 46]], 0.062], [[[0.24, 38], [0.12, 45], [0.0, 48]], 0.042], [[[-0.1, 40], [-0.2, 47], [-0.3, 50]], 0.032]]) {
+            const Q = P.map(([z, d]) => [z, (s > 0 ? d : 180 - d) * (PI / 180)]), H = (t) => h * Math.pow(Math.max(0, Math.sin(PI * t)), 0.7);
+            g.ribbon(blade, Q, (t) => H(t) + 0.02, { v: 0, n: 10, lift: 0.006, ink: 0 }); g.ribbon(blade, Q, H, { c: ACCENT.eye.mid, n: 10, lift: 0.014, ink: 0 }); g.ribbon(blade, Q, (t) => H(t) * 0.5, { c: ACCENT.eye.core, n: 10, lift: 0.022, ink: 0 });
+          }
+        }, 0.37);
+        for (let k = 0; k < 7; k++) { const a = lerp(-1.32, 1.32, k / 6), c = Math.cos(a), q = Math.sin(a), l = 0.3 + 0.05 * Math.cos(a * 2);      // and its mane behind the head
+          g.sweep([[q * 0.08, 0.13 + c * 0.08, -0.1], [q * 0.2, 0.13 + c * 0.22, -0.17], [q * (0.12 + l * 0.8), 0.13 + c * (0.12 + l * 0.85), -0.19], [q * (0.1 + l), 0.13 + c * (0.1 + l * 1.1), -0.16]], 1, { sides: 4, up: [0, 0, 1], flat: (t) => [0.01, 0.05 * Math.pow(Math.max(0, Math.sin(PI * (0.12 + 0.88 * t))), 0.8) + 0.003], v: [0.25, 0.52], dye: 'umbra', sm: false }); }
         break;
       }
       case 'cowl': {            // the Emperor's own: a bone death-mask under a long black skull, framed in the same two golden ribs as the Eye
@@ -797,7 +844,7 @@ export function makeHumanoid(lookName, scale = 1) {
 }
 
 // windup fraction of each attack animation: owners map their telegraph onto [0, W]
-export const WINDUP = { slash: 0.28, chop: 0.4, stab: 0.3, punch: 0.25, throw: 0.45, slam: 0.5, kick: 0.3 };
+export const WINDUP = { blow: 0.5, slash: 0.28, chop: 0.4, stab: 0.3, punch: 0.25, throw: 0.45, slam: 0.5, kick: 0.3 };
 // While the edge is moving: from and to (shares of the whole animation), how much longer the weapon is drawn at full speed,
 // and whether a bare hand paints too.
 const STROKE = {
@@ -1112,6 +1159,12 @@ function computePose(a, P, M) {
       P.rSx = P.lSx = -2.9 + Math.sin(t * 9) * 0.15; P.rSz = -0.4; P.lSz = 0.4; P.rEl = P.lEl = 0.25; P.rWr = 0.3; P.lSy = 0; P.rSy = 0;
       P.hy = Math.abs(Math.sin(t * 9)) * 0.08; P.lean = -0.1; P.headX = -0.3; P.pelY = 0;
       break;
+    case 'blow': {         // a horn at the mouth: the chest filled, the head back, and out it goes
+      const k = smooth(seg(u, 0, 0.3)) * (1 - smooth(seg(u, 0.9, 1))), full = smooth(seg(u, 0.3, 0.5)), b = u > 0.5 ? Math.sin(t * 38) * 0.012 : 0;
+      P.lSx = lerp(P.lSx, -1.5, k); P.lSy = lerp(P.lSy, -0.62, k); P.lSz = lerp(P.lSz, 0.05, k); P.lEl = lerp(P.lEl, 1.78, k); P.lWr = lerp(P.lWr, 0.1, k);
+      P.rSx = lerp(P.rSx, 0.3, k); P.rSz = lerp(P.rSz, -0.55, k); P.rEl = lerp(P.rEl, 0.4, k); P.lean = lerp(P.lean, -0.12 - 0.12 * full + b, k); P.headX = lerp(P.headX, -0.2 - 0.12 * full, k); P.headY = lerp(P.headY, 0, k); P.twist = lerp(P.twist, 0.16, k);
+      P.rHip = lerp(P.rHip, 0.16, k); P.lHip = lerp(P.lHip, -0.2, k); P.lKnee = lerp(P.lKnee, 0.12, k); break;
+    }
     case 'raise': {        // one arm thrust up with what it holds, head back, chest out
       const k = smooth(clamp01(u * 5)) * (1 - smooth(clamp01((u - 0.82) / 0.18)));
       P.rSx = lerp(P.rSx, -2.95, k); P.rSy = lerp(P.rSy, 0, k); P.rSz = lerp(P.rSz, -0.12, k); P.rEl = lerp(P.rEl, 0.08, k); P.rWr = lerp(P.rWr, 0.15 + Math.sin(t * 13) * 0.08, k);

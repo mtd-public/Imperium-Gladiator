@@ -7,7 +7,7 @@ import { ACCENT } from '../config.js';
 
 const cache = new Map();
 // how each weapon is carried at rest (the rig picks its stance from this)
-const CARRY = { spear: 'pole', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', boltgunFoe: 'gun', axe: 'heavy', maul: 'heavy' };
+const CARRY = { spear: 'pole', goad: 'pole', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', boltgunFoe: 'gun', axe: 'heavy', maul: 'heavy' };
 // in the 64-bit picture everything that is held is a size too big: thicker, broader, longer
 const HEFT = { sword: [1.7, 1.7, 1.14], dagger: [1.6, 1.6, 1.24], axe: [1.7, 1.22, 1.08], spear: [1.75, 1.75, 1.05], laser: [1.3, 1.3, 1.1], laserFoe: [1.3, 1.3, 1.1], boltgun: [1.24, 1.24, 1.06], boltgunFoe: [1.24, 1.24, 1.06], maul: [1.22, 1.22, 1.06], shield: [1.12, 1.14, 1.14], exo: [1.1, 1.1, 1.1] }, LARGER = [1.36, 1.36, 1.2];
 function build(key, fn) {
@@ -128,6 +128,22 @@ const BUILDERS = {
     for (const s of [-1, 1]) g.cone(0.14, 0.42, 4, { p: [0, s * 0.43, 1.62], r: [s > 0 ? 0 : Math.PI, 0, 0], v: 0.9 });
     g.cone(0.1, 0.3, 4, { p: [0, 0, 2.14], r: X90, v: 0.9 });
     g.cone(0.09, 0.3, 4, { p: [0, 0, -0.38], r: [-Math.PI / 2, 0, 0], v: 0.7 });
+  },
+  lash(g) { // what the Beast Master holds of it: the rest is a rope with a mind of its own (game/lash.js)
+    g.cyl(0.034, 0.044, 0.5, 8, { p: [0, 0, 0.1], r: X90, v: 0.24, dye: 'leather' }); for (let k = 0; k < 6; k++) g.torus(0.041, 0.01, 4, 10, { p: [0, 0, -0.1 + k * 0.075], v: 0.46, dye: 'fuchsia', ink: 0 });
+    g.sph(0.062, 9, 7, { p: [0, 0, -0.17], v: 0.72, dye: 'brass' }); g.torus(0.05, 0.014, 5, 12, { p: [0, 0, 0.34], v: 0.7, dye: 'brass' });
+  },
+  horn(g) { // the horn that every beast down there knows. The mouthpiece lies at the origin
+    const P = []; for (let i = 0; i <= 14; i++) { const t = i / 14, a = t * 2.5; P.push([0, 0.34 * (1 - Math.cos(a)) * 0.62, 0.34 * Math.sin(a) * 1.25]); }
+    g.sweep(P, (t, i) => (0.016 + 0.085 * t * t) * (i % 3 === 1 ? 1.12 : 1), { sides: 9, v: [0.42, 0.86], dye: 'bone', capA: true }); g.torus(0.1, 0.014, 5, 16, { p: P[14], r: [Math.PI / 2 - 0.6, 0, 0], v: 0.7, dye: 'brass', ink: 0.6 });
+    g.torus(0.045, 0.012, 5, 12, { p: P[7], r: [0.2, 0, 0], v: 0.7, dye: 'brass', ink: 0 }); g.cyl(0.02, 0.024, 0.05, 7, { p: [0, 0, -0.01], r: X90, v: 0.7, dye: 'brass', ink: 0.6 });
+  },
+  goad(g) { // a drover's pole: a fork to hold a beast off with, and a hook to fetch it back
+    g.cyl(0.03, 0.034, 2.1, 7, { p: [0, 0, 0.55], r: X90, v: 0.3, dye: 'wood' }); g.torus(0.045, 0.016, 5, 10, { p: [0, 0, 1.52], v: 0.7, dye: 'brass' });
+    for (let k = 0; k < 4; k++) g.torus(0.038, 0.012, 4, 9, { p: [0, 0, 1.28 + k * 0.05], v: 0.44, dye: 'fuchsia', ink: 0 });
+    for (const s of [-1, 1]) g.sweep([[0, 0, 1.55], [s * 0.13, 0, 1.64], [s * 0.17, 0, 1.8], [s * 0.12, 0, 2.02]], (t) => 0.03 * (1 - t) + 0.006, { sides: 6, v: [0.4, 0.95], gloss: 1 });
+    g.sweep([[0, 0, 1.46], [0, -0.14, 1.5], [0, -0.22, 1.4], [0, -0.2, 1.24], [0, -0.1, 1.2]], (t) => 0.026 * (1 - t) + 0.006, { sides: 6, v: [0.4, 0.9], gloss: 1 });
+    g.cone(0.034, 0.16, 5, { p: [0, 0, -0.56], r: [-Math.PI / 2, 0, 0], v: 0.6 });
   },
   shield(g) { // worn on the forearm, face along +X
     g.dye = 'brass';
@@ -258,6 +274,16 @@ const EPIC = {
     g.cyl(0.07, 0.06, 0.2, 7, { p: [0, 0, 0.93], r: X90, v: 0.4, dye: 'brass' }); g.cone(0.05, 0.24, 4, { p: [0, 0.16, 0.93], v: 0.8 });
     ribs(g, 4, 0.5, 0.74, () => 0.045, { dye: 'bone' }); g.sph(0.045, 6, 4, { p: [0, 0, -0.24], c: A.fire.core });
   },
+  ramshead(g) {         // the brow of a Gatebreaker, small, on a haft: it opens what is shut
+    g.cyl(0.036, 0.042, 1.3, 6, { p: [0, 0, 0.44], r: X90, v: 0.22, dye: 'husk' });
+    g.sweep([[0, 0.12, 0.93], [0, -0.04, 0.93], [0, -0.22, 0.93], [0, -0.38, 0.93], [0, -0.46, 0.93]], (t) => 0.1 + 0.075 * Math.sin(t * Math.PI * 0.86) + (t > 0.9 ? -0.02 : 0), { sides: 8, flat: [0.62, 1.1], v: [0.62, 1.02], dye: 'bone', capA: true, capB: true });
+    g.sweep([[0, 0.06, 0.93], [0, -0.2, 0.93], [0, -0.5, 0.93]], (t) => 0.05 - 0.012 * t, { sides: 5, flat: [3.1, 1], v: 1, dye: 'bone', capB: true, sm: false });
+    for (const s of [-1, 1]) {
+      g.sweep([[0, 0.06, 0.93 + s * 0.1], [0, 0.13, 0.93 + s * 0.24], [0, 0.05, 0.93 + s * 0.38], [0, -0.13, 0.93 + s * 0.42], [0, -0.3, 0.93 + s * 0.35], [0, -0.38, 0.93 + s * 0.23]], (t) => 0.058 * (1 - t) ** 0.7 + 0.006, { sides: 6, v: (t) => 0.3 + 0.4 * t, dye: 'husk', capA: true });
+      for (const q of [-1, 1]) for (const k of [0, 1]) g.sweep([[q * 0.098, -0.06 - k * 0.12, 0.93 + s * 0.05], [q * 0.112, -0.1 - k * 0.12, 0.93 + s * 0.1], [q * 0.09, -0.11 - k * 0.12, 0.93 + s * 0.16]], (t) => 0.019 * Math.sin(Math.PI * (0.1 + 0.8 * t)), { sides: 4, c: [A.vita.mid, A.vita.hot], ink: 0 });
+    }
+    ribs(g, 3, 0.6, 0.72, () => 0.05, { dye: 'brass' }); g.torus(0.06, 0.016, 5, 10, { p: [0, 0, -0.26], c: A.vita.core, ink: 0.6 });
+  },
   homeward(g) {         // two wings and a ring: it looks as if it wanted to turn round
     g.cyl(0.022, 0.026, 2.1, 6, { p: [0, 0, 0.3], r: X90, v: 0.8, dye: 'bone' });
     blade(g, 1.36, 1.9, (t) => 0.06 * Math.sin(Math.min(1, t * 1.6 + 0.3) * 1.57) * (1 - t) ** 0.5 + 0.003, { n: 7, thick: 0.4 });
@@ -273,6 +299,15 @@ const EPIC = {
     g.sph(0.05, 6, 4, { p: [0, 0, 1.24], c: A.las.core, ink: 0.7 });
     ribs(g, 4, 0.92, 1.12, (t) => 0.036 + t * 0.012, { dye: 'brass' }); for (const z of [0, 0.14]) g.cyl(0.034, 0.034, 0.03, 6, { p: [0, 0, z], r: X90, v: 0.14, ink: 0, dye: 'leather' });
     g.cone(0.04, 0.16, 4, { p: [0, 0, -0.83], r: [-Math.PI / 2, 0, 0], v: 0.6 });
+  },
+  goad(g) {             // one long tine to drive with, and a crook to hold with
+    g.cyl(0.025, 0.029, 2.0, 6, { p: [0, 0, 0.25], r: X90, v: 0.3, dye: 'wood' });
+    blade(g, 1.2, 1.94, (t) => 0.036 * (1 - t) ** 0.8 + 0.004, { n: 6, thick: 0.6, v: 1 });
+    g.sweep([[0, 0, 1.14], [0.09, 0, 1.24], [0.2, 0, 1.4], [0.22, 0, 1.58], [0.12, 0, 1.68], [0.05, 0, 1.6]], (t) => 0.034 * (1 - t) ** 0.6 + 0.007, { sides: 5, v: 0.85, dye: 'brass' });
+    g.sph(0.052, 7, 5, { p: [0.115, 0, 1.5], s: [1, 1, 1.3], c: A.brood.core, ink: 0.7 }); g.sph(0.03, 6, 4, { p: [0.115, 0.03, 1.5], s: [1, 1, 1.4], c: A.brood.hot, ink: 0 });
+    g.sweep([[-0.03, 0, 1.18], [-0.1, 0, 1.1], [-0.08, -0.02, 0.96]], (t) => 0.02 * (1 - t) + 0.006, { sides: 4, v: 0.7, dye: 'fuchsia' }); g.sweep([[-0.03, 0, 1.12], [-0.12, 0.01, 1.0], [-0.11, 0, 0.84]], (t) => 0.018 * (1 - t) + 0.006, { sides: 4, v: 0.6, dye: 'fuchsia' });
+    ribs(g, 3, 1.02, 1.16, () => 0.038, { dye: 'brass' }); for (const z of [0, 0.14]) g.cyl(0.034, 0.034, 0.03, 6, { p: [0, 0, z], r: X90, v: 0.14, ink: 0, dye: 'leather' });
+    g.torus(0.06, 0.016, 5, 10, { p: [0, 0, -0.8], c: A.brood.core, ink: 0.6 });
   },
   swarm(g) {            // a comb: many small mouths, each with its own light
     BUILDERS.laser(g, A.gold, ['wood', 'brass', 'leather']);

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.12.0 "The Beast Master", 29 December 2026
+
+**The Gyre: a new region, the Pens**
+- A way opens off the Sluice. Behind it lie the stalls, a tack room with a tiger that stands saddled for whoever climbs on, a run of sand that
+  sharks are kept in, cages, dens, a room of trophies and a ring with posts. A camp, three caskets and a chain lift to the Wheelhouse belong to it.
+- **Drovers** keep the beasts. They stab and haul you in with a forked pole, and whistle: every beast that hears it hurries, and a cage opens.
+- The **Gatebreaker** is a new beast: huge, armoured in front, and blind. It listens. Stand still and it loses you; run, and it charges where it
+  heard you. Lead it into a post and it reels, and then it can be ridden like the others, horns first.
+- The guardian is the **Beast Master**: a lash that cracks, sweeps and drags you close, a horn that lets out one beast after another, and the back
+  of the Gatebreaker, where no blow reaches them. Unseat them with a post. Once they have fallen, the beast that is left lets you mount it.
+- Beating them opens a second way down, over the Drovers' Bridge into the Foundry, and past the Rib Road.
+- Two new epic weapons: **Ram's Head**, an axe that hurls whoever it hits, hurt again by whatever they strike; and **The Goad**, a spear to which
+  beasts and rivals kneel sooner. A new relic, the **Bone Whistle**: beasts you ride tire more slowly and hit harder.
+- The Wheelhouse beside the first camp is larger. The rack in the hall has room for more weapons.
+
+**Repaired**
+- In the Gyre, footprints, blood, scorch marks and cracks were missing almost everywhere, and now and then one of them was drawn as a long line
+  across the floor. They stay where they belong now.
+- With the Retro 64 picture, the sand around the second and every later shark was black.
+
 ## 1.11.1 "Cast in Bronze", 29 December 2026
 
 - Retro 64: the chosen weapon stands out from the others, locked ones are dark, epic ones glow in their own colour, a boon you have taken is

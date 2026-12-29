@@ -113,17 +113,21 @@ Laurels outlive the run. Spend them in the **Store** on the title screen, on upg
 ## The Gyre
 
 A dungeon under the hall of victors, open only to whoever has won ten rounds and rests there. It is one large place built by
-hand, the same at every visit, so it can be learned: five regions, from the Cistern under the hall down to the Root.
+hand, the same at every visit, so it can be learned: five regions, one under the other, from the Cistern under the hall down to the Root,
+and one beside the way that you can leave out or not, the **Pens**.
 
-- **Six camps.** Setup Camp wherever the game offers it. Resting at a camp heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
+- **Seven camps.** Setup Camp wherever the game offers it. Resting at a camp heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
   camp you have made. Everyone you have slain stands up again, save the guardians.
 - **Shortcuts** open from the far side. Beyond every region, past its guardian, stands a chain lift: loose it, and it runs between there and
   the Wheelhouse beside the first camp. A bridge cuts the way through the Foundry short. Nobody slain stands up again for a ride.
 - **Every region is harder** than the one above it, and deep down more foes strike at once.
+- **The Pens** open off the Sluice. The Beast Master's people keep there what they have broken: a tiger
+  that stands saddled for whoever climbs on, sharks in a run of sand, and a caged beast that is let loose on you if a drover whistles for it. Their master fights in a ring of posts, with a lash, with a horn that opens the
+  dens, and from the back of a blind Gatebreaker that charges at what it hears. Whoever beats them has a second way down, past the Rib Road into the Foundry.
 - **Mouths in the floor** throw poison. They swell and hiss first: step off, or let a foe walk into it.
 - **Death** does not end the run. You wake at your last camp. The credits you had not spent lie where you fell, and
   are gone if you fall again before you reach them.
-- **Eleven caskets and four guardians** hold epic weapons, relics, credits and supplies. An epic brought up from the Gyre hangs on the rack in
+- **Fourteen caskets and five guardians** hold epic weapons, relics, credits and supplies. An epic brought up from the Gyre hangs on the rack in
   the Blind for good, and any run can begin with it. Relics make every later run a little stronger, and add up.
 - **No end.** Past the last guardian a gate leads round to the first camp again. That is the next Turn: harder, with more foes, and with every
   casket filled anew.

@@ -132,7 +132,7 @@ export const SOLIDS = [
   // the columns of the nave, and of the threshold
   ...[90, 98, 106, 114].flatMap((x) => [[x, 152.6, 0.9], [x, 161.4, 0.9]]), [61, 151.6, 0.9], [61, 162.4, 0.9], [70, 151.2, 0.9], [70, 162.8, 0.9],
   // posts of the Pens, that beasts are tied to until they have worn themselves out
-  [22.6, 84.2, 0.8], [30.4, 84.2, 0.8], [8.2, 120.2, 0.95], [19.8, 120.2, 0.95], [8.2, 131.8, 0.95], [19.8, 131.8, 0.95],
+  [22.6, 84.2, 0.8], [30.4, 84.2, 0.8], [8.2, 120.2, 0.95], [19.8, 120.2, 0.95], [8.2, 131.8, 0.95], Object.assign([19.8, 131.8, 0.95], { low: true }),
 ];
 
 // Low walls in the middle of a floor: nobody gets over them, but shots do. [x0, x1, z0, z1]
@@ -171,7 +171,7 @@ export const GATES = [
   { id: 'victor1', x: 49.4, z: 157, axis: 'x', half: 3.2, ring: 'victor' }, { id: 'bridge', x: 87.5, z: 108.8, axis: 'x', half: 1.7, lever: true, far: true },
   { id: 'master1', x: 14, z: 110.4, axis: 'z', half: 3.2, ring: 'master' }, { id: 'master2', x: 34.2, z: 123.9, axis: 'x', half: 2.1, by: 'master' }, { id: 'master3', x: 52.1, z: 93.7, axis: 'z', half: 2.1, by: 'master' }, { id: 'trophy', x: -0.6, z: 124.7, axis: 'x', half: 5.4, by: 'master' },
   // whoever is behind these comes out when they are let out
-  { id: 'pen1', x: 33.2, z: 72.6, axis: 'z', half: 2.9, pen: true }, { id: 'pen2', x: 40.4, z: 72.6, axis: 'z', half: 2.9, pen: true }, { id: 'den1', x: 22, z: 112, axis: 'z', half: 3.1, pen: true }, { id: 'den2', x: 0.2, z: 134.6, axis: 'x', half: 3.1, pen: true },
+  { id: 'pen1', x: 33.2, z: 72.6, axis: 'z', half: 2.9, pen: [33.2, 69.6] }, { id: 'pen2', x: 40.4, z: 72.6, axis: 'z', half: 2.9, pen: [40.4, 69.6] }, { id: 'den1', x: 22, z: 112, axis: 'z', half: 3.1, pen: [22, 109.6] }, { id: 'den2', x: 0.2, z: 134.6, axis: 'x', half: 3.1, pen: [-2.5, 134.6] },
 ];
 export const LEVERS = [{ id: 'vault', x: 7.2, z: 28, yaw: HALF, name: 'the Dry Vault' }, { id: 'reliquary', x: 141.8, z: 105, yaw: -0.8, name: 'the Reliquary' },
   { id: 'bridge', x: 85, z: 106, yaw: -HALF, name: 'the short way', say: 'From the Cooling Floor straight over the lake: the short way is free' }];

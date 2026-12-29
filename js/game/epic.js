@@ -99,6 +99,7 @@ export const Epic = {
     if (mod === 'echo') { if (b.again) after(0.17, () => b.again(0.5)); return; }
     if (!hits.length) return;
     if (mod === 'thunder') { if (b.big) Epic.thunder(hits[0].x, hits[0].z, hits[0], b.dmg * 0.7); return; }      // its thrust, and its fall from above
+    if (mod === 'hurl') { for (const e of hits) { const q = body(e); if (!q.alive || q.boss || e !== q) continue; const k = Math.min(b.big ? 27 : 17, (b.big ? 46 : 30) / Math.max(1, q.mass * 0.55)), a = b.down && !b.stab ? Math.atan2(q.z - p.z, q.x - p.x) : b.ang; q.kx = Math.cos(a) * k; q.kz = Math.sin(a) * k; q.flung = { dmg: b.dmg * (b.big ? 0.6 : 0.45), but: null }; FX.gust(q.x, mid(q), q.z, Math.cos(a), 0, Math.sin(a), 1.1, 'vita', { dur: 0.24 }); } return; }
     if (mod === 'ember') for (const e of hits) ignite(e, b.big ? 12 : 8, 3);
     else if (mod === 'storm') { if (b.big || !(p.stormT > 0)) { p.stormT = 0.3; leap(hits[0], b.dmg * (b.big ? 0.6 : 0.5), b.big ? 4 : 2); } }
     else if (mod === 'leech' && p.hp < p.maxHp) {

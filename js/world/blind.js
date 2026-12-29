@@ -501,10 +501,10 @@ function corners(g, B, rng) {
   jar(-22.2, 4.2, -8.2, 1.0); jar(-22.3, 4.2, -21.6, 1.2, 'verdigris'); jar(-21.3, 4.2, -23.9, 0.8); chest(-22.2, 4.2, -19.6, HALF);
   // the terrace: a rack of arms by the forge, a bench and a crate with the parts of a gun on it, bales by the way out
   g.at([-14.2, 2.4, -24.3], null, (g) => {
-    for (const s of [-1, 1]) { g.sweep([[s * 1.42, 0, 0.1], [s * 1.36, 1.7, -0.02], [s * 1.4, 3.3, 0], [s * 1.22, 3.95, 0.06]], (t) => 0.13 - 0.05 * t, { sides: 7, v: [0.16, 0.42], dye: 'spire' }); g.box(0.5, 0.14, 0.7, { p: [s * 1.4, 0.07, 0.1], v: 0.34, dye: 'iron' }); }
-    for (const [y, z] of [[0.42, 0.14], [1.55, 0.02], [2.2, 0.12], [3.25, 0.02]]) g.box(2.9, 0.1, 0.12, { p: [0, y, z], v: 0.5, dye: 'brass' });
-    for (let k = 0; k < 6; k++) for (const y of [0.42, 2.2]) { const x = -1.06 + k * 0.425; g.box(0.06, 0.1, 0.2, { p: [x - 0.12, y + 0.02, 0.22], v: 0.4, dye: 'iron' }); g.box(0.06, 0.1, 0.2, { p: [x + 0.12, y + 0.02, 0.22], v: 0.4, dye: 'iron' }); }
-  }); block({ b: [-15.5, -12.9, -25, -23.9], y: 2.4 });
+    for (const s of [-1, 1]) { g.sweep([[s * 1.86, 0, 0.1], [s * 1.8, 1.7, -0.02], [s * 1.84, 3.3, 0], [s * 1.66, 3.95, 0.06]], (t) => 0.13 - 0.05 * t, { sides: 7, v: [0.16, 0.42], dye: 'spire' }); g.box(0.5, 0.14, 0.7, { p: [s * 1.84, 0.07, 0.1], v: 0.34, dye: 'iron' }); }
+    for (const [y, z] of [[0.42, 0.14], [1.55, 0.02], [2.2, 0.12], [3.25, 0.02]]) g.box(3.78, 0.1, 0.12, { p: [0, y, z], v: 0.5, dye: 'brass' });
+    for (let k = 0; k < 8; k++) for (const y of [0.42, 2.2]) { const x = hook(k); g.box(0.06, 0.1, 0.2, { p: [x - 0.12, y + 0.02, 0.22], v: 0.4, dye: 'iron' }); g.box(0.06, 0.1, 0.2, { p: [x + 0.12, y + 0.02, 0.22], v: 0.4, dye: 'iron' }); }
+  }); block({ b: [-15.95, -12.45, -25, -23.9], y: 2.4 });
   g.at([4.6, 2.4, -20.4], [0, 0.05, 0], (g) => { g.box(1.5, 0.62, 0.9, { p: [0, 0.31, 0], v: [0.22, 0.42], dye: 'wood' }); for (const s of [-1, 1]) g.box(0.12, 0.66, 0.96, { p: [s * 0.6, 0.33, 0], v: 0.5, dye: 'brass' }); g.box(1.3, 0.03, 0.7, { p: [0, 0.65, 0], v: 0.42, dye: 'tyrian' }); g.cyl(0.05, 0.05, 0.6, 8, { p: [-0.2, 0.71, 0.1], r: [0, 0.3, HALF], v: 0.5, dye: 'iron' }); g.box(0.24, 0.1, 0.13, { p: [0.36, 0.71, -0.12], r: [0, 0.6, 0], v: 0.36, dye: 'iron' }); for (let i = 0; i < 4; i++) g.cyl(0.035, 0.035, 0.09, 6, { p: [0.2 + i * 0.1, 0.71, 0.22], v: 0.6, dye: 'brass' }); }); block({ c: [4.6, -20.4, 0.78], y: 2.4 });
   drum(4.6, 2.4, -21.9, 0.46); block({ c: [4.6, -21.9, 0.5], y: 2.4 });
   jar(9.6, 2.4, -24.2, 1.2); jar(10.7, 2.4, -24.1, 0.85, 'crimson'); chest(12.6, 2.4, -24.0, 0.05); jar(1.4, 2.4, -24.2, 1.1, 'verdigris');
@@ -520,16 +520,17 @@ function corners(g, B, rng) {
   for (const [z, dye, h] of [[24.4, 'crimson', 2.6], [26.6, 'saffron', 2.2]]) { g.box(0.05, h, 1.3, { p: [-13.86, -2.7 + 3.4 - h / 2, z], v: [0.24, 0.4], dye }); g.box(0.07, 0.1, 1.46, { p: [-13.84, 0.74, z], v: 0.6, dye: 'brass' }); for (let i = 0; i < 3; i++) g.box(0.03, 0.07, 1.1, { p: [-13.82, -0.4 - i * 0.3, z], v: 0.62, dye: 'chalk', ink: 0 }); }
 }
 
-// What hangs on the rack by the forge: every epic weapon that has been brought up out of the Gyre
-const SLOTS = ['emberglass', 'twiceborn', 'faultline', 'furnace', 'homeward', 'thunderhead', 'thirst', 'nettle', 'swarm', 'prism', 'verdict', 'stillness'];
+// What hangs on the rack by the forge: every epic weapon that has been brought up out of the Gyre. Long arms below, the rest above.
+const SLOTS = ['emberglass', 'twiceborn', 'faultline', 'furnace', 'ramshead', 'homeward', 'thunderhead', 'goad', 'thirst', 'nettle', 'canker', 'swarm', 'prism', 'verdict', 'stillness', 'exhale'];
+function hook(k) { return -1.4875 + k * 0.425; }
 function armRack(B) {
   const box = new THREE.Group(); box.position.set(-14.2, 2.4, -24.3); B.group.add(box); let was = '';
   return (list) => {
     const key = list.join(); if (key === was) return; was = key; box.clear();
     for (const id of list) {
       const i = SLOTS.indexOf(id), E = epicOf(id); if (i < 0 || !E) continue;
-      const m = weaponModel(modelOf({ def: WEAPONS[E.type], epic: E })), pole = E.type === 'spear', low = i < 6;
-      m.rotation.set(-HALF, 0, 0); m.scale.setScalar(pole ? 0.86 : low ? 1.12 : 1.05); m.position.set(-1.06 + (i % 6) * 0.425, low ? (pole ? 1.25 : 0.56) : 2.34, 0.26); box.add(m);
+      const m = weaponModel(modelOf({ def: WEAPONS[E.type], epic: E })), pole = E.type === 'spear', low = i < 8;
+      m.rotation.set(-HALF, 0, 0); m.scale.setScalar(pole ? 0.86 : low ? 1.12 : 1.05); m.position.set(hook(i % 8), low ? (pole ? 1.25 : 0.56) : 2.34, 0.26); box.add(m);
     }
   };
 }

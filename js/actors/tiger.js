@@ -17,14 +17,14 @@ const HEAD = [0, 1.52, 1.3], EYES = [0, 0.1, 0.45], HINGE = [0, -0.06, 0.02];
 const HIDE = 0.25, EDGE = 0.5;                      // two greys of the dye `umbra`
 
 // ---------------------------------------------------------------- forms
-const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
-function ringAt(K, z) {
+export const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+export function ringAt(K, z) {
   let k = 0;
   while (k < K.length - 2 && z > K[k + 1][0]) k++;
   const u = clamp01((z - K[k][0]) / (K[k + 1][0] - K[k][0])), at = (i) => K[Math.max(0, Math.min(K.length - 1, i))];
   return [1, 2, 3, 4].map((q) => Math.max(q === 1 ? -9 : 0.004, cr(at(k - 1)[q], at(k)[q], at(k + 1)[q], at(k + 2)[q], u)));
 }
-const pw = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p);
+export const pw = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p);
 // key rings: z, centre height, half width, height above and depth below the centre
 const TRUNK = [
   [-1.3, 1.16, 0.05, 0.05, 0.05], [-1.12, 1.2, 0.2, 0.2, 0.2], [-0.82, 1.24, 0.28, 0.29, 0.3], [-0.42, 1.27, 0.21, 0.25, 0.22], [-0.05, 1.3, 0.165, 0.25, 0.17],

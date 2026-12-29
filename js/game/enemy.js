@@ -2,7 +2,7 @@
 // short of death: large beasts are dazed (and can be mounted), rivals go down on one knee. Either can be
 // executed (execute.js). Types live in gladiators.js, beasts.js and bosses.js and register themselves in TYPES.
 
-import { mark, spill, track, pound } from './strikes.js';
+import { mark, spill, track, pound, kickUp } from './strikes.js';
 import { THREE, gfx, Geo, MAT, disposeTree, inPicture } from '../core/gfx.js';
 import { G } from '../state.js';
 import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
@@ -128,9 +128,10 @@ export class Enemy {
     if (killed) { this.hp = 0; this.die(o); return true; }
     if (this.def.onHurt) this.def.onHurt(this, dmg, o);
     // a badly wounded beast reels: it can be mounted while it is dazed
-    if (this.def.mount && !this.wasDazed && !this.tamed && this.hp <= this.maxHp * 0.38 && o.src !== 'hazard') this.daze();
+    const goad = o.mod === 'goad' && !this.boss ? 0.2 : 0;                // The Goad (epic.js): they kneel to it sooner
+    if (this.def.mount && !this.wasDazed && !this.tamed && this.hp <= this.maxHp * (0.38 + goad) && o.src !== 'hazard') this.daze();
     // a rival near death goes down on one knee
-    else if (!this.wasDowned && !this.entering && o.src !== 'hazard' && (this.boss ? this.def.lastStand && this.hp <= 1 : this.rig && this.hp <= this.maxHp * (this.elite ? 0.22 : 0.35))) this.fallToKnees();
+    else if (!this.wasDowned && !this.entering && o.src !== 'hazard' && (this.boss ? this.def.lastStand && this.hp <= 1 : this.rig && this.hp <= this.maxHp * ((this.elite ? 0.22 : 0.35) + goad * 0.8))) this.fallToKnees();
     return true;
   }
 
@@ -203,7 +204,7 @@ export class Enemy {
     this.unmark();
     this.tamed = true; this.mountable = false; this.gift = false; this.dazeT = 0; this.stunT = 0; this.rider = rider;
     const m = rider.mods.beast;
-    this.hp = Math.max(this.hp, Math.round(this.maxHp * 0.6 * m)); this.maxHp = Math.max(this.maxHp, this.hp);
+    const goad = rider.weapon && rider.weapon.epic && rider.weapon.epic.mod === 'goad'; this.hp = Math.max(this.hp, Math.round(this.maxHp * (goad ? 0.85 : 0.6) * m)); this.maxHp = Math.max(this.maxHp, this.hp);
     this.rideCd = 0; this.dashCd = 0; this.untargetable = false; this.noCollide = false; this.kx = this.kz = 0; this.air = null;
     if (this.def.onTame) this.def.onTame(this);
     const i = G.enemies.indexOf(this);
@@ -217,7 +218,7 @@ export class Enemy {
     this.def.ride(this, dt, mv, input, rider);
     this.physics(dt);
     // a wounded beast does not last: it is dying under its rider
-    this.hp -= this.maxHp * 0.02 * dt;
+    this.hp -= this.maxHp * 0.02 * dt * rider.mods.tire;
     if (this.hp <= 0 && this.alive) { this.hp = 0; this.die({ noLoot: true, noReward: true }); }
     this.vx = (this.x - px) / Math.max(dt, 1e-4); this.vz = (this.z - pz) / Math.max(dt, 1e-4);
     this.speedNow = Math.hypot(this.vx, this.vz);
@@ -277,6 +278,17 @@ export class Enemy {
     }
   }
 
+  // hurled by the Ram's Head (epic.js): whatever stops them hurts, and if it was somebody, so does it them
+  tumble(stopped) {
+    const F = this.flung; if (Math.hypot(this.kx, this.kz) < 4.2) { this.flung = null; return; }
+    const q = stopped ? null : G.enemies.find((t) => t !== this && t.alive && !t.untargetable && t !== F.but && Math.abs(t.y - this.y) < 1.6 && Math.hypot(t.x - this.x, t.z - this.z) < t.r + this.r + 0.12);
+    if (!stopped && !q) return;
+    this.flung = null; const x = q ? (q.x + this.x) / 2 : this.x + Math.sign(this.kx) * this.r * 0.5, z = q ? (q.z + this.z) / 2 : this.z + Math.sign(this.kz) * this.r * 0.5, y = this.y + this.height * 0.5, a = Math.atan2(this.kz, this.kx);
+    FX.star(x, y, z, 1.7, 'vita', { dur: 0.13, points: 9 }); FX.debris(x, y, z, 6, [0.2, 0.6]); FX.shake(0.4); FX.impact(0.8); Audio.play('heavyHit'); this.kx *= -0.25; this.kz *= -0.25;
+    if (q) q.hurt(F.dmg, { fromX: this.x, fromZ: this.z, kb: 9, stun: 0.5, heavy: true, src: 'quake' }); else { FX.dust(x, z, 8, this.y + 0.1, 4); kickUp(x, z, this.y, a + Math.PI, 5, 5, 0.25); }
+    this.hurt(F.dmg, { fromX: x, fromZ: z, stun: 0.7, heavy: true, src: 'quake' });
+  }
+
   // alight, or stilled, by an epic weapon (epic.js)
   suffer(dt) {
     if (this.burnT > 0) {
@@ -293,6 +305,7 @@ export class Enemy {
 
   update(dt) {
     if (this.alive && (this.burnT > 0 || this.numbT > 0)) { this.suffer(dt); if (this.numbT > 0 && !this.entering) dt *= this.boss ? 0.7 : 0.42; }
+    if (this.alive && this.hurryT > 0) { this.hurryT -= dt; if (!this.asleep) { if (Math.random() < dt * 9) FX.spawn(this.x + rand(-0.6, 0.6) * this.r, this.y + rand(0.3, 1) * this.height, this.z + rand(-0.6, 0.6) * this.r, 0, rand(0.8, 2), 0, 0.4, rand(0.06, 0.12), 1, -1, this.y, 0xff9ad8, 0x7a1048); dt *= 1.24; } }          // whipped on (master.js)
     this.t += dt;
     this.tickFlash(dt);
     this.hitT -= dt;
@@ -316,7 +329,7 @@ export class Enemy {
       this.y = Terrain.heightAt(this.x, this.z);
     } else {
       this.kx = damp(this.kx, 0, 7, dt); this.kz = damp(this.kz, 0, 7, dt);
-      if (Math.abs(this.kx) + Math.abs(this.kz) > 0.05) moveEntity(this, this.kx * dt, this.kz * dt);
+      if (Math.abs(this.kx) + Math.abs(this.kz) > 0.05) { this.hitWall = false; const stopped = moveEntity(this, this.kx * dt, this.kz * dt); if (this.flung) this.tumble(stopped); }
       if (this.doomed) { /* in the gladiator's hands */ }
       else if (this.downT > 0) {
         this.downT -= dt; this.openT += dt;

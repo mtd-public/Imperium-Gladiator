@@ -5,6 +5,7 @@ import { THREE, Geo, MAT, Twins } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
 import { clamp01, lerp, makeRng, smooth, TAU } from '../core/util.js';
 import { lensShape } from './arena.js';
+import { ramSkull } from '../actors/ram.js';
 import { byId, groundAt, AREAS, RAILS } from './gyremap.js';
 
 const PI = Math.PI, HALF = PI / 2;
@@ -227,16 +228,6 @@ export function landmarks(B, stuff) {
 }
 
 // ---------------------------------------------------------------- the Pens
-// The skull of a Maul: a plate like an anvil, two horns that come forward round it, and no eyes.
-export function maulSkull(g, v = 0.66) {
-  g.loft([[0, 0.35, -0.5, 0.5, 1.2, 0.9], [0, 0.3, 0, 0.72, 1.35, 0.92], [0, 0.1, 0.6, 0.7, 1.3, 0.8], [0, -0.35, 1.05, 0.46, 1.25, 0.7]], { n: 9, sides: 12, v, dye: 'chalk', capA: true, capB: true });
-  g.sweep([[0, 0.95, -0.35], [0, 1.02, 0.2], [0, 0.72, 0.75], [0, 0.1, 1.12]], (t) => 0.16 * (1 - t * 0.4), { sides: 7, flat: [1, 0.7], v: v + 0.08, dye: 'bone', capA: true, capB: true });
-  for (const s of [-1, 1]) {
-    g.sweep([[s * 0.75, 0.45, -0.2], [s * 1.55, 0.62, -0.05], [s * 2.0, 0.3, 0.6], [s * 1.75, -0.05, 1.35], [s * 1.2, -0.1, 1.85]], (t) => 0.32 * (1 - t) ** 0.8 + 0.02, { sides: 9, v: (t) => v - 0.12 + 0.24 * t, dye: 'bone', capB: true });
-    for (let i = 0; i < 4; i++) g.box(0.5, 0.075, 0.1, { p: [s * 0.55, 0.42 - i * 0.2, 0.62 + i * 0.09], r: [0, s * 0.5, s * -0.5], v: 0.05, dye: 'spire', ink: 0 });
-    g.sph(0.2, 8, 6, { p: [s * 0.42, -0.42, 0.72], s: [1, 1.5, 0.9], v: v - 0.06, dye: 'chalk' });
-  }
-}
 function pens(pen) {
   const rng = makeRng(83), Y = byId.stalls.y;
   const eyes = (g, x, y, z, yaw, s = 1) => g.at([x, y, z], [0, yaw, 0], (q) => { for (const e of [-1, 1]) q.extrude(lensShape(0.3, 0.1), 0.04, { p: [e * 0.2 * s, 0, 0], r: [0, 0, -e * 0.34], s, c: ACCENT.eye.core, ink: 0 }, 'pnE'); });
@@ -265,13 +256,13 @@ function pens(pen) {
   { const [a, b, c, d] = RAILS[0], y = byId.sandrun.y, z = (c + d) / 2, w = d - c; let u = a;
     while (u < b - 0.05) { let l = rng.range(1.2, 2.4); if (b - u - l < 0.9) l = b - u; const q = rng(); pen.box(l - 0.05, 0.75, w - 0.1, { p: [u + l / 2, y + 0.34, z], v: [0.12, 0.4 + q * 0.1], dye: q < 0.3 ? 'rust' : 'sienna' }); pen.box(l - 0.03, 0.14, w + 0.06, { p: [u + l / 2, y + 0.77, z], v: 0.52, dye: 'iron' }); u += l; }
     for (const x of [a + 0.9, b - 0.9]) for (const [dx, h] of [[-0.52, 2.0], [0.52, 2.0], [0, 2.7]]) { pen.cone(0.36, h, 12, { p: [x + dx, y + 0.84 + h / 2, z + (dx ? 0.1 : -0.24)], v: [0.24, 0.6], dye: 'verdigris' }); for (const q of [0.25, 0.55]) pen.torus(0.36 * (1 - q) + 0.03, 0.045, 5, 14, { p: [x + dx, y + 0.84 + h * q, z + (dx ? 0.1 : -0.24)], r: [HALF, 0, 0], v: 0.6, dye: 'brass' }); pen.sph(0.12, 8, 6, { p: [x + dx, y + 0.9 + h, z + (dx ? 0.1 : -0.24)], v: 0.66, dye: 'brass' }); }
-    pen.at([(a + b) / 2, y + 1.35, z], [0.1, 0.5, 0], (g) => maulSkull(g, 0.7), 0.95);
+    pen.at([(a + b) / 2, y + 1.35, z], [0.1, 0.5, 0], (g) => ramSkull(g, { v: 0.7 }), 0.62);
     for (const x of [a + 4.4, b - 4.4]) { pen.cyl(0.06, 0.08, 2.1, 6, { p: [x, y + 1.7, z], v: [0.3, 0.5], dye: 'wood' }); pen.sph(0.24, 10, 8, { p: [x, y + 2.8, z], s: [0.9, 1.1, 1], v: 0.7, dye: 'chalk' }); for (const s of [-1, 1]) pen.sph(0.065, 6, 5, { p: [x + 0.13 + s * 0.06, y + 2.82, z + 0.13 - s * 0.06], v: 0.03, dye: 'spire', ink: 0 }); }
   }
   // the ring: an iron eye in the middle of it, chains to the posts, and over the way in what the master thinks of whoever comes
   { const y = byId.ring.y, [x, z] = byId.ring.D; pen.torus(1.25, 0.14, 7, 34, { p: [x, y + 0.02, z], r: [HALF, 0, 0], v: 0.5, dye: 'iron' }); pen.torus(0.42, 0.11, 7, 20, { p: [x, y + 0.12, z], r: [HALF - 0.3, 0, 0], v: 0.6, dye: 'iron' }); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; pen.box(0.9, 0.07, 0.2, { p: [x + Math.cos(a) * 0.82, y + 0.02, z + Math.sin(a) * 0.82], r: [0, -a, 0], v: 0.44, dye: 'iron' }); }
     [[8.2, 120.2, 0.7], [19.8, 120.2, -0.9], [8.2, 131.8, -0.6], [19.8, 131.8, 0.5]].forEach(([X, Z, s], i) => { const k = i === 1 ? 0.5 : i === 3 ? 0.72 : 1, l = Math.hypot(X - x, Z - z), a0 = 0.45 / l, a1 = (l - 1.2) / l; links(x + (X - x) * a0, z + (Z - z) * a0, x + (X - x) * a1 * k, z + (Z - z) * a1 * k, y, s); });
-    pen.at([14, y + 6.5, 113.3], [0.3, 0, 0], (g) => maulSkull(g, 0.62), 1.3); }
+    pen.at([14, y + 6.5, 113.3], [0.3, 0, 0], (g) => ramSkull(g, { v: 0.62 }), 0.95); }
   // the trophies: the pit's own beasts, and at the end of the row a place that is still free
   { const y = byId.trophy.y, board = (x, z, yaw, fn) => pen.at([x, y + 2.7, z], [0, yaw, 0], (g) => { g.extrude(lensShape(3.1, 1.15), 0.14, { p: [0, 0, 0], r: [0, 0, HALF], v: [0.16, 0.4], dye: 'wood' }, 'pnB'); g.torus(1.2, 0.07, 6, 36, { p: [0, 0, 0.14], s: [0.86, 1.22, 1], v: 0.56, dye: 'brass' }); fn(g); });
     board(-8.8, 119.9, 0, (g) => { g.loft([[0, 0.75, 0.2, 0.3, 1, 1], [0, 0.5, 0.7, 0.36, 0.86, 1], [0, 0.1, 1.25, 0.25, 0.8, 0.9], [0, -0.4, 1.75, 0.1, 0.8, 0.9]], { n: 12, sides: 11, v: 0.36, dye: 'umbra', capA: true, capB: true }); for (const s of [-1, 1]) { g.extrude(lensShape(0.6, 0.14), 0.05, { p: [s * 0.3, 0.36, 0.86], r: [0.7, s * 0.9, s * -0.6], v: 0.04, dye: 'spire', ink: 0 }, 'pnT'); for (let i = 0; i < 4; i++) g.sweep([[s * 0.2, 0.6 - i * 0.05, 0.3], [s * (0.6 + i * 0.12), 1.0 - i * 0.34, 0.24], [s * (0.95 + i * 0.1), 1.35 - i * 0.62, 0.1]], (t) => 0.1 * (1 - t) + 0.01, { sides: 5, flat: [1, 0.3], v: 0.3, dye: 'umbra', capB: true }); } });

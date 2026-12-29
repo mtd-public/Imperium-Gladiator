@@ -92,7 +92,7 @@ export const tilesOf = (layer) => PER[NAMES[layer]];
 const BY_DYE = {
   stone: 'stone', wall: 'stone', stand: 'stone', slab: 'stone', sand: 'sand', spire: 'spire', basalt: 'rock', bone: 'bone', chalk: 'bone', worm: 'scale', brass: 'brass', gilt: 'brass', iron: 'iron', slate: 'iron', cobalt: 'iron', verdigris: 'iron',
   husk: 'chitin', ichor: 'chitin', resin: 'chitin', abyss: 'chitin', porcelain: 'plain', umbra: 'hide', umber: 'hide', sienna: 'hide', shark: 'scale', pearl: 'scale', gum: 'flesh', maw: 'flesh', vitae: 'flesh',
-  rust: 'cloth', rag: 'cloth', indigo: 'cloth', tyrian: 'cloth', crimson: 'cloth', hero: 'cloth', saffron: 'cloth', coral: 'cloth', cinder: 'cloth', venom: 'cloth', wood: 'wood', leather: 'leather', tan: 'skin', skin: 'skin', pallor: 'skin', hair: 'hair', window: 'glass',
+  rust: 'cloth', rag: 'cloth', indigo: 'cloth', tyrian: 'cloth', crimson: 'cloth', hero: 'cloth', saffron: 'cloth', coral: 'cloth', fuchsia: 'cloth', cinder: 'cloth', venom: 'cloth', wood: 'wood', leather: 'leather', tan: 'skin', skin: 'skin', pallor: 'skin', hair: 'hair', window: 'glass',
 };
 const LIST = Object.keys(DYES).map((n) => LAYER[BY_DYE[n] || 'plain']);
 export const layerOf = (dye) => LIST[dye] ?? LAYER.cloth;              // 255, a member of the crowd: whatever they have on

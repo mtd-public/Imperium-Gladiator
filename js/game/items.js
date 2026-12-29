@@ -360,7 +360,7 @@ export function updateProjectiles(dt) {
         p.hit.add(e); if (e.proxy) p.hit.add(e.proxy);
         let dmg = p.dmg;
         if (p.backstab && e.facing !== undefined && p.way !== 'above' && Math.abs(angDiff(e.facing, Math.atan2(p.vz, p.vx))) < 1) { dmg *= p.backstab; FX.text(e.x, e.y + (e.height || 2) + 0.9, e.z, 'BACKSTAB', 'word'); }
-        const bit = e.hurt(dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, stun: p.stun, src: p.src, way: p.way });
+        const bit = e.hurt(dmg, { fromX: p.x - p.vx * 0.05, fromZ: p.z - p.vz * 0.05, kb: p.kb, stun: p.stun, src: p.src, way: p.way, mod: p.epic ? p.epic.mod : null });
         if (p.kind === 'spear') { const v = Math.hypot(p.vx, p.vy, p.vz) || 1, ux = p.vx / v, uy = p.vy / v, uz = p.vz / v; FX.cut(p.x + ux, p.y + uy, p.z + uz, ux, uy, uz, 2.2, p.epic ? p.epic.pal : 'gust', { wide: 0.1, dur: 0.2 }); FX.spray(p.x, p.y, p.z, 1.3, 'white', { n: 11, dur: 0.16 }); FX.gust(p.x + ux * 0.8, p.y, p.z + uz * 0.8, ux, uy, uz, 0.8, 'gust', { dur: 0.26, vx: ux * 5, vz: uz * 5 }); if (p.owner === 'player') { FX.kick(Math.atan2(uz, ux), 0.26); FX.hitstop(0.05); } }
         if (p.owner === 'player') strikes(p, e);
         if (p.pierce-- <= 0) { if (homes) { turnBack(p); break; } if (bit) p.into = e; killProjectile(p, true); break; }      // into: a shield that turned it keeps nothing

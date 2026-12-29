@@ -1,10 +1,12 @@
 // Who stands where in the Gyre, and what lies about. Nothing of it is left to chance: whoever comes back finds each of them
 // where they stood the last time, until they have learned it by heart. Coordinates as in world/gyremap.js.
 
+import { AREAS } from '../world/gyremap.js';
+
 const D = Math.PI / 180;
 // post(type, x, z, facing in degrees, more). facing: 0 looks along +x (down to the right in the picture), 90 along +z (down to the left).
 //   g: whoever wakes one of a group wakes all of it.   turn: only from this turn of the Gyre on (0 is the first).   see: how far they see.
-//   hp, dmg: times as much.   elite: crowned, with an epic weapon.   n: that many, about the spot
+//   hp, dmg: times as much.   elite: crowned, with an epic weapon.   n: that many, about the spot.   gift: it stands saddled, and minds nobody
 export const POSTS = [];
 const post = (type, x, z, face, o = {}) => POSTS.push({ id: POSTS.length, type, x, z, face: face * D, see: 11, turn: 0, ...o });
 
@@ -44,13 +46,21 @@ post('swordsman', 94.6, 154.2, 10, { g: 'n1', see: 8 });
 post('axeman', 97, 176.6, 0, { g: 're', elite: true, hp: 1.6, title: 'The Reliquary Warden' }); post('duelist', 104.6, 177.4, -90, { g: 're' }); post('duelist', 107, 175, -120, { g: 're' });
 post('swordsman', 94.6, 159.8, -10, { g: 'n1', turn: 1, see: 8 }); post('firebrand', 89.6, 157, 0, { g: 'n1', turn: 1, see: 12 }); post('spearman', 101, 178, -90, { g: 're', turn: 2 });
 
-// ---- the four who hold the way ----
+// ---- the Pens ----        (what stands in a cage is let out by the whistle of a drover of the same group: TRAPS)
+post('drover', 37, 76.6, 180, { g: 'b1', see: 13 }); post('ram', 33.2, 69.6, 90, { g: 'b1r', see: 6 });
+post('drover', -3.4, 81.6, -40, { g: 'b2', see: 9 }); post('tiger', 1.4, 75.4, 30, { g: 'b2t', gift: true });
+post('shark', 20, 95.8, 0, { g: 'b3', see: 13, hp: 0.75 }); post('shark', 30.6, 102.8, 180, { g: 'b3', see: 13, hp: 0.75 }); post('drover', 13.6, 101.4, 0, { g: 'b3', see: 17 });
+post('drover', 44.6, 123.9, 180, { g: 'b4', see: 13 }); post('spearman', 52.2, 119.4, 135, { g: 'b4', see: 14 }); post('drover', 52.2, 106.4, 90, { g: 'b5', see: 11 });
+post('tiger', 40.4, 69.6, 90, { g: 'b1t', see: 6, turn: 1 }); post('drover', 21, 103.2, 0, { g: 'b3', turn: 1, see: 15 }); post('duelist', 52.2, 103.4, 90, { g: 'b5', turn: 1 }); post('ram', 24, 95.4, 0, { g: 'b3', turn: 2, see: 13 });
+
+// ---- the five who hold the way ----
 // room: where the fight is held: centre, and how far in one has to be for it to begin. gives: what falls with them
 export const GUARDIANS = {
   night: { type: 'tiger', x: 122, z: 54, face: 180, size: 1.6, hp: 5.4, dmg: 1.35, speed: 1.08, name: 'Old Night', sub: 'First of its kind', room: [120, 56, 12.6], laurels: 8, pay: 60 },
   founder: { type: 'axeman', x: 80, z: 134.4, face: -90, size: 1.42, hp: 9, dmg: 1.3, speed: 1.24, name: 'The Founder', sub: 'Who cast the bells of the Imperium', room: [80, 131, 9.4, 13], laurels: 10, pay: 80, arms: ['furnace', 'faultline'] },
   matriarch: { type: 'spider', x: 138, z: 160.5, face: -90, size: 1.42, hp: 9.5, dmg: 1.5, speed: 1.16, name: 'The Matriarch', sub: 'All of these are hers', room: [138, 157, 11.8], laurels: 12, pay: 100, brood: [0.8, 0.6, 0.4, 0.2] },
-  victor: { type: 'victor', x: 22.4, z: 157, face: 0, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The First Victor', sub: 'Who won ten rounds, and went down', room: [30, 157, 14.6], laurels: 25, pay: 200, arms: ['thirst', 'nettle'], relic: 'crown' },
+  master: { type: 'master', x: 14, z: 130.4, face: -90, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The Beast Master', sub: 'Who has broken every beast but one', room: [14, 126, 11.8], laurels: 9, pay: 70, arms: ['ramshead', 'goad'], bare: true, call: 'warhorn' },
+  victor: { type: 'victor', x: 22.4, z: 157, face: 0, size: 1, hp: 1, dmg: 1, speed: 1, name: 'The First Victor', sub: 'Who won ten rounds, and went down', room: [30, 157, 14.6], laurels: 25, pay: 200, arms: ['thirst', 'nettle'], relic: 'crown', bare: true },
 };
 
 // ---- traps: each wakes when somebody comes near. turn: from which turn on it is there, till: until which ----
@@ -61,20 +71,22 @@ export const TRAPS = [
   // mouths that breathe poison: the first of them in a side room, where nobody is in a hurry. The Warren is full of them
   { kind: 'mouth', x: 40.6, z: -1.1, r: 2.6 }, { kind: 'mouth', x: 126.4, z: 131, r: 2.4, till: 1 }, { kind: 'mouth', x: 138, z: 130.8, r: 3.1 }, { kind: 'mouth', x: 138, z: 118.4, r: 2.4 }, { kind: 'mouth', x: 134.9, z: 108.2, r: 2.5 },
   { kind: 'mouth', x: 97.8, z: 157, r: 3.1 }, { kind: 'mouth', x: 100.6, z: 176.6, r: 2.7 },
+  { kind: 'pen', x: 33.2, z: 72.6, gate: 'pen1', g: 'b1' }, { kind: 'pen', x: 40.4, z: 72.6, gate: 'pen2', g: 'b1', turn: 1 },
   { kind: 'saw', x: 122, z: 131, to: [130.6, 131], speed: 5, turn: 1 }, { kind: 'bars', x: 26.5, z: 55, len: 4.6, speed: -0.8, turn: 2 },
 ];
 
 // ---- what is in the caskets ----
-// arms: one weapon in the odd turns, the other in the even ones. relic: see RELICS (progress.js). purse: credits and a bag
+// arms: one weapon in the odd turns, the other in the even ones. relic: see RELICS (progress.js). purse: credits, and a bag of one
+// kind or another in turn, or something to wear
 export const HOLDS = {
   vault: { arms: ['emberglass', 'twiceborn'] }, niche: { arms: ['thunderhead', 'homeward'] }, mould: { arms: ['prism', 'swarm'] }, reliquary: { arms: ['verdict', 'stillness'] },
-  drum: { purse: 120, bag: ['frag', 'sticky', 'flame'] },
-  perch: { relic: 'heron' }, tomb: { relic: 'nail' }, cinder: { relic: 'ember' }, larder: { relic: 'gland' }, clutch: { relic: 'unborn' }, altar: { relic: 'tear' },
+  drum: { purse: 120, bag: ['frag', 'sticky', 'flame'] }, run: { purse: 90, bag: ['sticky', 'flame', 'frag'] }, tack: { purse: 40, gear: 'boots' },
+  perch: { relic: 'heron' }, tomb: { relic: 'nail' }, cinder: { relic: 'ember' }, larder: { relic: 'gland' }, clutch: { relic: 'unborn' }, altar: { relic: 'tear' }, trophy: { relic: 'whistle' },
 };
 
 // ---- small things: they are back after every rest ----
-export const VIALS = [[33, 15.4], [44.6, 4.6], [21.4, 63.6], [82.6, 42.6], [98.4, 51.6], [132.6, 78], [50, 89], [80.6, 114.4], [143, 134.6], [84.6, 163.6], [109.4, 171.6]];
-export const CLIPS = [[7.4, 39.6], [98.6, 60.4], [107.6, 90.6], [74.4, 107], [85, 150.6]];
+export const VIALS = [[33, 15.4], [44.6, 4.6], [21.4, 63.6], [82.6, 42.6], [98.4, 51.6], [132.6, 78], [50, 89], [80.6, 114.4], [143, 134.6], [84.6, 163.6], [109.4, 171.6], [41.8, 84.4], [4.2, 82.4], [40.2, 104.4], [35, 124.6]];
+export const CLIPS = [[7.4, 39.6], [98.6, 60.4], [107.6, 90.6], [74.4, 107], [85, 150.6], [18.6, 104.4]];
 // kind, x, z, size: along the walls, where they are in nobody's way
 export const STUFF = [
   ['jar', 13, -7.6, 1.1], ['jar', 14.1, -7.9, 0.8], ['crate', 29.6, -7.4, 1], ['jar', 29.4, 7.4, 0.9], ['bones', 14, 7, 1],
@@ -84,10 +96,12 @@ export const STUFF = [
   ['bones', 112.4, 47.8, 1.2], ['bones', 128.1, 48.4, 1.1], ['spears', 116.6, 43.6, 1], ['bones', 108.4, 60, 1],
   ['canister', 126.4, 77.4, 1.1], ['canister', 127.6, 77.6, 0.9], ['crate', 107.4, 78, 1], ['canister', 132.6, 82, 1], ['crate', 50.4, 82.4, 1], ['canister', 58.6, 83, 1], ['canister', 76, 104.8, 1], ['crate', 67.4, 122.6, 1.1], ['canister', 92.6, 122.6, 1], ['canister', 91.6, 122.4, 0.8],
   ['jar', 104, 124.6, 1], ['jar', 117.6, 125, 1.1], ['bones', 143, 128, 1], ['bones', 133.4, 103.6, 1.1], ['jar', 142.4, 102.8, 1], ['bones', 128.8, 150, 1.2], ['bones', 145.4, 149, 1],
+  ['crate', 42.7, 84.7, 1.1], ['crate', 42.8, 83.3, 0.8], ['jar', 32.4, 84.9, 1], ['jar', 33.5, 85, 0.8], ['bones', 27.4, 74.4, 1], ['crate', -5.8, 82.6, 1], ['jar', 4.8, 73.2, 1], ['jar', 3.8, 73, 0.75],
+  ['bones', 40.4, 104.4, 1.2], ['spears', 25.6, 104.8, 1], ['bones', 28.6, 93.8, 1], ['jar', 40.8, 94, 1], ['bones', -10.6, 128.6, 1.1], ['jar', -3.2, 120.6, 1], ['crate', 28.2, 123, 0.9], ['bones', 46, 125, 0.9], ['crate', 53, 111.4, 0.9],
   ['jar', 117.4, 150.6, 1], ['jar', 116.2, 150.4, 0.8], ['stele', 88.4, 150.6, 1], ['crate', 92.6, 171.8, 1], ['stele', 70, 149.6, 1], ['jar', 59, 149.6, 1.1], ['jar', 60.2, 149.4, 0.8],
 ];
 
 // How strong they are: every place is harder than the one above it, and a new turn begins a little harder than the last one ended.
-export const might = (area, turn) => { const i = 8 + 2.2 * area + 9 * turn; return { i, hp: 1 + 0.06 * (i - 1), dmg: 1 + 0.045 * (i - 1) }; };
+export const might = (area, turn) => { const i = 8 + 2.2 * AREAS[area].rank + 9 * turn; return { i, hp: 1 + 0.06 * (i - 1), dmg: 1 + 0.045 * (i - 1) }; };
 const COUNT = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth'];
 export const turnName = (n) => (COUNT[n] ? `${COUNT[n]} Turn` : `Turn ${n + 1}`);

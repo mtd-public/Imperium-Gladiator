@@ -736,6 +736,7 @@ export const UI = {
       ['Win ten rounds', 'and you may leave as champion, stay for Run+, or rest: walk out under the arena, to those who won before you.'],
       ['The Gyre', 'lies under that hall. Ride the lift down, and back up, whenever you like: your champion waits, even if you close the game.'],
       ['Camps', 'heal you, mend your weapon and sell upgrades, but everyone you have slain stands up again. Fall, and you wake at the last one; your unspent credits lie where you fell, until you fall again.'],
+      ['The Pens', 'lie beside the way down: the Beast Master and all they have broken. The Gatebreaker is blind. Stand still and it loses you; run, and make sure there is a post behind you.'],
       ['Chain lifts', 'stand beyond every region you have fought through. Loose the chain, and it runs from there to the Wheelhouse beside the first camp, and back, without waking the slain.'],
       ['Caskets and guardians', 'hold epic weapons, which hang on the rack in the hall from then on, and relics that make every run stronger.'],
       ['Laurels', 'outlive you. Spend them in the store on the title screen.'],

@@ -42,6 +42,7 @@ export const RELICS = [
   { id: 'ember', name: 'Cold Ember', unit: 'Blasts reach 8% wider, and every bag holds 1 more grenade', now: (n) => `+${n * 8}%, +${n}`, apply(p, n) { p.mods.blast *= 1 + 0.08 * n; p.mods.grenadeBonus += n; } },
   { id: 'gland', name: 'Amber Gland', unit: 'Wrath builds 8% faster', now: (n) => `+${n * 8}%`, apply(p, n) { p.mods.ultGain *= 1 + 0.08 * n; } },
   { id: 'unborn', name: 'The Unborn', unit: 'Wounded beasts stay dazed 12% longer, and are 12% tougher under the saddle', now: (n) => `+${n * 12}%`, apply(p, n) { p.mods.beast *= 1 + 0.12 * n; } },
+  { id: 'whistle', name: 'Bone Whistle', unit: 'Beasts you ride tire 10% slower, and hit 6% harder', now: (n) => `${Math.round((1 - 0.9 ** n) * 100)}% slower, +${n * 6}%`, apply(p, n) { p.mods.tire *= 0.9 ** n; p.mods.whip += 0.06 * n; } },
   { id: 'tear', name: 'Tear of the Eye', unit: 'Take 4% less damage', now: (n) => `${Math.round((1 - 0.96 ** n) * 100)}% less`, apply(p, n) { p.mods.armor *= 0.96 ** n; } },
   { id: 'crown', name: 'The First Crown', unit: '+10 maximum vitae, and +4% damage with everything', now: (n) => `+${n * 10}, +${n * 4}%`, apply(p, n) { p.mods.hp += 10 * n; p.mods.power += 0.04 * n; } },
 ];

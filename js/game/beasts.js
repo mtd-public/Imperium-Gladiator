@@ -21,11 +21,11 @@ import { tigerModel, tigerSaddle, eyeSpot, MANE, T_BODY } from '../actors/tiger.
 import { L1, L2, W_BODY, LEG_ANG, LEG_R, legHip, NEEDLES, CAGE, JAWS, widowModel, widowSaddle } from '../actors/widow.js';
 import { weaponModel } from '../items/models.js';
 import { TYPES, spawnEnemy, stalk, nearWall } from './enemy.js';
-import { hurtPlayerArc, hurtPlayerCircle, hitEnemiesInArc, nearestEnemy } from './combat.js';
+import { hurtPlayerArc, hurtPlayerCircle, hitEnemiesInArc, nearestEnemy, beyond, edge } from './combat.js';
 import { spawnProjectile } from './items.js';
 
 const PI = Math.PI;
-const part = (e, geo, parent) => {
+export const part = (e, geo, parent) => {
   const m = new THREE.Mesh(geo, MAT.toon);
   m.castShadow = true; m.userData.sharedGeo = true;
   e.meshes.push(m); parent.add(m);
@@ -35,7 +35,7 @@ const grp = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.po
 
 // every beast is one skinned mesh on its own bones (see actors/rig.js)
 const model = bakeModel;
-function skinned(e, M) {
+export function skinned(e, M) {
   const { J, mesh } = instance(M, e.root);
   e.meshes.push(mesh);
   return J;
@@ -61,8 +61,8 @@ const curve = (keys) => (t) => {
 };
 
 // ---------------------------------------------------------------- riding helpers
-const riderDmg = (rider, base) => base * rider.dmgMul('melee') * rider.mods.beast;
-function steer(e, dt, mv, speed, turn) {
+export const riderDmg = (rider, base) => base * rider.dmgMul('melee') * rider.mods.beast * (1 + rider.mods.whip);
+export function steer(e, dt, mv, speed, turn) {
   const ml = Math.hypot(mv.x, mv.z);
   if (ml > 0.15) {
     e.face(Math.atan2(mv.z, mv.x), turn, dt);
@@ -71,7 +71,7 @@ function steer(e, dt, mv, speed, turn) {
   return ml;
 }
 // A ridden beast's blow: strikes every foe in the arc ahead.
-function mountStrike(e, rider, range, arc, dmg, o = {}) {
+export function mountStrike(e, rider, range, arc, dmg, o = {}) {
   const reach = range + e.r;
   const hits = hitEnemiesInArc(e.x, e.z, e.facing, reach, arc, riderDmg(rider, dmg), { kb: o.kb ?? 10, src: 'mount', heavy: true, stun: o.stun ?? 0.3, y: e.y, reach: 3 });
   rake(e, reach, arc, o.dir ?? 1);
@@ -79,7 +79,7 @@ function mountStrike(e, rider, range, arc, dmg, o = {}) {
   return hits;
 }
 // Everything a charging mount ploughs through is hit once.
-function trample(e, set, dmg, o = {}) {
+export function trample(e, set, dmg, o = {}) {
   for (const t of G.enemies) {
     if (!t.alive || t.untargetable || set.has(t)) continue;
     if (Math.hypot(t.x - e.x, t.z - e.z) > t.r + e.r + 0.45) continue;
@@ -424,13 +424,13 @@ function buildShark(e) {
   e.rigS = { body: J.body, head: J.head, jaw: J.jaw, fin: J.fin, t1: J.t1, t2: J.t2, cl: J.cl, cr: J.cr, pitch: 0, jawA: 0.12, roll: 0 };
   e.seat = { y: 0.98, z: 0.05 }; e.height = 1.9; e.dieSide = chance(0.5) ? 1 : -1;
   e.depth = 0; e.mode = 'surfaced'; e.wakeT = 0;
-  e.mound = new THREE.Mesh(moundModel(), MAT.toon); e.mound.visible = false; e.mound.receiveShadow = true; e.root.add(e.mound); e.meshes.push(e.mound);
+  e.mound = new THREE.Mesh(moundModel(), MAT.toon); e.mound.visible = false; e.mound.receiveShadow = e.mound.userData.sharedGeo = true; e.root.add(e.mound); e.meshes.push(e.mound);
 }
 // The ground it lifts as it goes: a bow wave, two banks of it that run back from the nose and fall shut behind, and the
 // furrow between them. In whatever the floor is made of.
 const mounds = new Map();
 function moundModel() {
-  const dye = G.arena.floorDye.value;
+  const dye = Terrain.deep ? 'sand' : G.arena.floorDye.value;
   if (!mounds.has(dye)) {
     const g = new Geo({ ink: 0, dye, smooth: false });
     g.sweep([[0, -0.02, 1.02], [0, -0.02, 0.2], [0, -0.03, -0.9], [0, -0.05, -2.4]], (t) => (0.5 + 0.3 * Math.sin(PI * Math.min(1, t * 1.5))) * (1 - t * 0.75), { sides: 10, flat: [1, 0.1], up: [1, 0, 0], v: 0.24 });          // the furrow
@@ -450,6 +450,15 @@ function sharkMode(e, mode, t) {
   const under = mode === 'burrow' || mode === 'under';
   e.untargetable = under; e.noCollide = under;
 }
+// Down in the Gyre a shark keeps to the sand it was found in (e.within, a floor of world/gyremap.js): stone is not for swimming.
+// The nearest place in there to (x, z), out of the walls
+function inSand(e, x, z) {
+  const F = e.within; if (!F) return [x, z]; const r = e.r + 0.2;
+  if (F.R) { x = clamp(x, F.R[0] + r, F.R[1] - r); z = clamp(z, F.R[2] + r, F.R[3] - r); } else { const dx = x - F.D[0], dz = z - F.D[1], d = Math.hypot(dx, dz), m = F.D[2] - r; if (d > m) { x = F.D[0] + (dx / d) * m; z = F.D[1] + (dz / d) * m; } }
+  for (let k = 0; k < 3; k++) { const over = beyond(x, z, r); if (over <= 0) break; x += edge.x * over; z += edge.z * over; }
+  return [x, z];
+}
+const onSand = (e, q) => !e.within || Terrain.deep.standsOn(e.within, q);
 function wake(e, dt, n) {
   e.wakeT -= dt;
   if (e.wakeT > 0) return;
@@ -532,7 +541,7 @@ function sharkBreach(e) {
     anim: 'breach', windup: 1.2, recover: 0.3, tele, cd: 0.6,
     during(en, dt, k) {
       const t = G.player.mount || G.player;
-      if (k < 0.62) { spot.x = damp(spot.x, t.x, 7, dt); spot.z = damp(spot.z, t.z, 7, dt); }
+      if (k < 0.62) { spot.x = damp(spot.x, t.x, 7, dt); spot.z = damp(spot.z, t.z, 7, dt); [spot.x, spot.z] = inSand(en, spot.x, spot.z); }
       en.x = damp(en.x, spot.x, 6, dt); en.z = damp(en.z, spot.z, 6, dt);          // slides beneath its mark
       if (chance(dt * 28)) FX.dust(spot.x + rand(-2, 2), spot.z + rand(-2, 2), 1, y + 0.05, 2);
     },
@@ -568,7 +577,12 @@ TYPES.shark = {
   },
   ai(e, dt) {
     e.cd -= dt; e.modeT -= dt;
+    if (e.within && !e.rush) [e.x, e.z] = inSand(e, e.x, e.z);
     const P = e.toPlayer();
+    if (e.mode === 'burrow' && !onSand(e, G.player.mount || G.player)) {         // nobody in there with it: it goes round and round, and waits
+      const F = e.within, x = F.R ? (F.R[0] + F.R[1]) / 2 : F.D[0], z = F.R ? (F.R[2] + F.R[3]) / 2 : F.D[1], a = Math.atan2(z - e.z, x - e.x), d = Math.hypot(x - e.x, z - e.z);
+      e.face(a + (d > 7 ? 0.5 : 1.5) * e.strafe, 2, dt); if (e.advance(e.speed * 0.7, dt)) e.face(a, 6, dt); wake(e, dt, 1); e.modeT = Math.max(e.modeT, 0.9); return;
+    }
     if (e.mode === 'burrow') {                // circles like a fin through water
       const want = 8.5, a = P.ang + (P.d > want + 1.5 ? 0.35 : P.d < want - 1.5 ? 2.2 : PI / 2) * e.strafe;
       e.face(a, 3.2, dt);

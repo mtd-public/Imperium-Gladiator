@@ -3,7 +3,7 @@
 // where all of them are stronger. Whoever goes there may come up again whenever they like.
 //
 // Camps are what the gladiator holds on to. One that has been set up heals, mends and refills, takes credits for upgrades,
-// and is where they wake if they fall. But whoever has been slain rises again as well, all but the four guardians. A fall costs
+// and is where they wake if they fall. But whoever has been slain rises again as well, all but the guardians. A fall costs
 // the credits earned since the last rest: they lie where it happened, until they are fetched, or until the next fall.
 //
 // The fight itself is the pit's own. What differs is told to it through Terrain.deep (walls, falls, the way to somebody) and
@@ -55,7 +55,7 @@ export const Descent = {
   get on() { return !!S; },
   get phase() { return S ? S.phase : null; },
   get calm() { return !!S && S.phase === 'play' && !(S.hush > 0); },        // a moment that may be stopped
-  get beset() { return !!S && (!!S.ring || G.enemies.some((e) => e.alive && !e.asleep && !e.tamed && Math.abs(e.y - p.y) < 3 && Math.hypot(e.x - p.x, e.z - p.z) < 13)); },
+  get beset() { return !!S && (!!S.ring || G.enemies.some((e) => e.alive && !e.asleep && !e.tamed && !e.gift && Math.abs(e.y - p.y) < 3 && Math.hypot(e.x - p.x, e.z - p.z) < 13)); },
   get place() { return S ? S.where : ''; },
   // What will be needed, made while there is time for it
   make() { B = Gyre.make(); },
@@ -121,15 +121,15 @@ export const Descent = {
     this.dressGates(true);
   },
   man(M) {
-    const q = M.q, m = might(M.area, gy().turn), o = { silent: true, hpMul: m.hp * (q.hp || 1), dmgMul: m.dmg * (q.dmg || 1), speedMul: 1 + 0.015 * M.area + 0.03 * Math.min(6, gy().turn), size: q.elite ? 1.16 : 1 };
-    const e = M.e = spawnEnemy(q.type, M.x, M.z, o); e.man = M; e.post = { face: q.face }; e.facing = q.face; e.asleep = true; e.sync(0);
+    const q = M.q, m = might(M.area, gy().turn), o = { silent: true, hpMul: m.hp * (q.hp || 1), dmgMul: m.dmg * (q.dmg || 1), speedMul: 1 + 0.015 * Map.AREAS[M.area].rank + 0.03 * Math.min(6, gy().turn), size: q.elite ? 1.16 : 1, saddled: !!q.gift };
+    const e = M.e = spawnEnemy(q.type, M.x, M.z, o); e.man = M; e.post = { face: q.face }; e.facing = q.face; e.asleep = !q.gift; if (q.type === 'shark') e.within = Map.floorAt(M.x, M.z); if (q.gift) Object.assign(e, { gift: true, untargetable: true, wasDazed: true, mountable: true, dazeT: 1e9 }); e.sync(0);
     if (q.elite) { crown(e); e.bounty = 24; armEpic(e); e.title = q.title; }
   },
   stand(H) {
     const D = H.D, a = Map.floorAt(D.x, D.z).area, m = might(a, gy().turn);
     const e = H.e = spawnEnemy(D.type, D.x, D.z, { silent: true, hpMul: m.hp * D.hp, dmgMul: m.dmg * D.dmg, speedMul: D.speed, size: D.size });
     e.guard = H.id; e.title = D.name; e.bounty = D.pay; e.post = { face: (D.face * Math.PI) / 180 }; e.facing = e.post.face; e.asleep = true;
-    if (D.type !== 'victor') { crown(e); if (D.arms && e.rig) { armEpic(e, epicOf(D.arms[gy().turn % 2])); } }
+    if (!D.bare) { crown(e); if (D.arms && e.rig) { armEpic(e, epicOf(D.arms[gy().turn % 2])); } }
     e.sync(0);
   },
   wake(e) {
@@ -138,11 +138,16 @@ export const Descent = {
     if (e.man && e.man.q.title) { e.title = e.man.q.title; G.round.bar = e; }
     if (e.man) for (const M of S.men) if (M.q.g === e.man.q.g && M.e && M.e.asleep) this.wake(M.e);
   },
+  standsOn: (F, q) => Map.floorAt(q.x, q.z) === F,
+  // A gate that has something behind it. What `where` says is the place in there
+  pen(id) { const q = B.gates.find((g) => g.id === id); if (!q || !q.pen) return null; q.stay = 1.6; if (q.want !== 1) { this.sink(q); FX.dust(q.x, q.z, 14, Map.groundAt(q.x, q.z) + 0.1, 5); FX.shake(0.3); } return { x: q.pen[0], z: q.pen[1] }; },
+  // a drover has whistled (master.js): the cages of that group open
+  whistled(e) { for (const T of S.traps) if (T.q.kind === 'pen' && !T.done && e.man && T.q.g === e.man.q.g) { T.done = true; this.pen(T.q.gate); } },
   struck(e) {
     if (e.asleep && !e.guard) this.wake(e);
     if (e.guard) {
       const H = S.guards[e.guard]; if (H && e.asleep) this.begin(H);
-      const b = H && H.D.brood; if (b && H.brood < b.length && e.hp < e.maxHp * b[H.brood]) { H.brood++; const m = might(4, gy().turn); hatch(e.x, e.z, 3 + Math.min(2, gy().turn), { hpMul: m.hp, dmgMul: m.dmg }); FX.text(e.x, e.y + e.height + 1.2, e.z, 'HER BROOD', 'word'); }
+      const b = H && H.D.brood; if (b && H.brood < b.length && e.hp < e.maxHp * b[H.brood]) { H.brood++; const m = might(Map.ROOT, gy().turn); hatch(e.x, e.z, 3 + Math.min(2, gy().turn), { hpMul: m.hp, dmgMul: m.dmg }); FX.text(e.x, e.y + e.height + 1.2, e.z, 'HER BROOD', 'word'); }
     }
   },
   slain(e) {
@@ -156,7 +161,7 @@ export const Descent = {
     const e = H.e, D = H.D; if (S.ring) return;
     S.ring = H.id; e.asleep = false; e.pose = null; e.cd = 1.3; G.round.boss = e;
     for (const q of B.gates) if (q.ring === H.id) this.shut(q); S.say = null; UI.hideToast();
-    UI.banner(D.sub, D.name, '', 2.6); Audio.play('bossRoar'); FX.shake(0.6); FX.ring(e.x, e.z, 0.5, 6, 0.6, { y: e.y });
+    UI.banner(D.sub, D.name, '', 2.6); Audio.play(D.call || 'bossRoar'); FX.shake(0.6); FX.ring(e.x, e.z, 0.5, 6, 0.6, { y: e.y });
   },
   beaten(e, tamed = false) {
     const H = S.guards[e.guard]; if (!H || H.dead) return;
@@ -167,7 +172,7 @@ export const Descent = {
     S.say = { t: 1.6, fn: () => { UI.banner(tamed ? `${D.name} is yours` : `${D.name} has fallen`, H.id === 'victor' ? 'The Last Gate Opens' : 'The Way Is Open', `+${D.laurels + 2 * turn} laurels`, 3.4); Audio.play('bell'); } };
     if (D.arms) { const E = epicOf(D.arms[turn % 2]); this.give(E, e.x, e.z, { x: e.x, y: e.y + 1.4, z: e.z }); }
     if (D.relic) { const own = Profile.relic(D.relic) < RELIC_MAX; if (own) Profile.find(D.relic); S.gift = { t: 4.6, id: D.relic, own }; }          // theirs from this moment, whatever happens next; shown when the banner has gone
-    if (!tamed) for (const q of G.enemies) if (q.alive && !q.guard && !q.man) q.hurt(1e4, { src: 'hazard', noReward: true });       // her brood goes with her
+    if (!tamed) for (const q of G.enemies) if (q.alive && !q.guard && !q.man && !q.gift) q.hurt(1e4, { src: 'hazard', noReward: true });       // her brood goes with her
     this.save();
   },
   // an epic weapon: it lies there to be taken, and its like hangs on the rack in the Blind from now on
@@ -183,7 +188,7 @@ export const Descent = {
     if (!own) Profile.find(id);
     // one more of it than a moment ago: what nine of them do is not nine times one
     const probe = (n) => { const q = { mods: { ...p.mods } }; r.apply(q, n); return q.mods; }, n = Profile.relic(id), was = probe(n - 1), now = probe(n);
-    for (const k in p.mods) if (now[k] !== was[k]) p.mods[k] = k === 'speed' || k === 'blast' || k === 'ultGain' || k === 'beast' || k === 'armor' ? p.mods[k] * (now[k] / was[k]) : p.mods[k] + now[k] - was[k];
+    for (const k in p.mods) if (now[k] !== was[k]) p.mods[k] = k === 'speed' || k === 'blast' || k === 'ultGain' || k === 'beast' || k === 'armor' || k === 'tire' ? p.mods[k] * (now[k] / was[k]) : p.mods[k] + now[k] - was[k];
     p.recalc(); p.raiseT = 1.3; FX.text(p.x, p.y + 3.2, p.z, r.name.toUpperCase(), 'word gold'); FX.star(p.x, p.y + 1.6, p.z, 2, 'gold', { dur: 0.16, points: 11 }); FX.ring(p.x, p.z, 0.3, 4, 0.6, { y: p.y, color: ACCENT.gold.core });
     UI.toast(r.name, `${r.unit}, in every run from now on${n > 1 ? `. So far ${r.now(n)}` : ''}`); Audio.play('epic'); this.save();
   },
@@ -206,6 +211,11 @@ export const Descent = {
   moving(dt) {
     const go = (q, rate) => { if (q.k === q.want) return false; const k = q.k < q.want ? Math.min(q.want, q.k + dt * rate) : Math.max(q.want, q.k - dt * rate); q.set(k); return true; };
     for (const q of B.gates) { if (go(q, q.want ? 0.7 : 2.4)) { if (Math.random() < dt * 12) FX.dust(q.x + (q.axis === 'x' ? 0 : rand(-1, 1) * q.half), q.z + (q.axis === 'x' ? rand(-1, 1) * q.half : 0), 2, Map.groundAt(q.x, q.z) + 0.1); } if (q.want === 1 && q.k > 0.55) Map.shutGates.delete(q); }
+    // while a guardian is fought, a den falls shut again behind whatever came out of it: it is no place to hide in
+    if (S.ring) for (const q of B.gates) if (q.pen && q.want === 1 && q.k >= 1 && (q.stay -= dt) < 0) {
+      const about = (o) => Math.hypot(o.x - q.pen[0], o.z - q.pen[1]) < 4.4 || Math.hypot(o.x - q.x, o.z - q.z) < 2.2 + o.r;
+      if (!about(p.mount || p) && !G.enemies.some((e) => e.alive && about(e))) this.shut(q); else q.stay = 0.5;
+    }
     for (const l of B.levers) go(l, 1.5); for (const c of B.caskets) go(c, 1.1); go(B.lids, 0.35);
     let lit = false; for (const f of B.fires) lit = go(f, 0.75) || lit; if (lit) B.fire.place();
   },
@@ -268,8 +278,9 @@ export const Descent = {
     if (H.arms) this.give(epicOf(H.arms[turn % 2]), fx, fz, { x: c.x, y: c.y + 0.8, z: c.z });
     else if (H.relic) this.relic(H.relic);
     else {
-      const n = H.purse + 60 * turn, type = H.bag[turn % 3]; G.run.credits += n; FX.text(c.x, c.y + 2.2, c.z, `+${n}`, 'credit'); Audio.play('coin');
-      Pickups.spawn('bag', fx, fz, { type, count: GRENADES[type].bag || 4 }, { from: { x: c.x, y: c.y + 0.8, z: c.z } }); UI.toast('A dead one\'s purse', `${n} credits, and a bag of ${GRENADES[type].name.toLowerCase()} grenades`);
+      const n = H.purse + 60 * turn, type = H.bag && H.bag[turn % 3]; G.run.credits += n; FX.text(c.x, c.y + 2.2, c.z, `+${n}`, 'credit'); Audio.play('coin');
+      if (H.gear) { Pickups.spawn('surge', fx, fz, { id: H.gear }, { from: { x: c.x, y: c.y + 0.8, z: c.z }, life: 1e9 }); UI.toast('Somebody left in a hurry', `${n} credits, and their Spiked Boots`); }
+      else { Pickups.spawn('bag', fx, fz, { type, count: GRENADES[type].bag || 4 }, { from: { x: c.x, y: c.y + 0.8, z: c.z } }); UI.toast('A dead one\'s purse', `${n} credits, and a bag of ${GRENADES[type].name.toLowerCase()} grenades`); }
     }
     this.save();
   },
@@ -414,7 +425,7 @@ export const Descent = {
   where(now) {
     const at = p.mount || p, F = Map.floorAt(at.x, at.z); if (!F || F === S.floor) return; S.floor = F;
     if (F.name) S.where = F.name; else if (F.id === 'landing') S.where = 'The Chain Lift';
-    G.round.objective = S.where; const m = might(F.area, gy().turn); Object.assign(G.round, { i: Math.round(m.i), hpMul: m.hp, dmgMul: m.dmg, tokens: 2 + (F.area > 2 ? 1 : 0) + Math.min(2, gy().turn) });          // deep down more of them strike at once
+    G.round.objective = S.where; const m = might(F.area, gy().turn); Object.assign(G.round, { i: Math.round(m.i), hpMul: m.hp, dmgMul: m.dmg, tokens: 2 + (Map.AREAS[F.area].rank > 2 ? 1 : 0) + Math.min(2, gy().turn) });          // deep down more of them strike at once
     if (F.area === S.area) return;
     const first = S.area < 0; S.area = F.area; setMood(Map.AREAS[F.area].mood, first || now ? 0 : 2.4);
     if (!first && !now && !S.ring) UI.banner(turnName(gy().turn), Map.AREAS[F.area].name, '', 2.2);
@@ -444,7 +455,7 @@ export const Descent = {
   trapping(dt) {
     const at = p.mount || p;
     for (const T of S.traps) {
-      const q = T.q, d = Math.hypot(at.x - q.x, at.z - q.z);
+      const q = T.q, d = Math.hypot(at.x - q.x, at.z - q.z); if (q.kind === 'pen') continue;
       if (!T.h) {
         if (d > 27) continue; const quick = 1 + 0.08 * Math.min(6, gy().turn);
         T.h = q.kind === 'bars' ? [flameBars(q.x, q.z, q.len, q.speed * quick, 2, { ang: 0.8 })] : q.kind === 'saw' ? [saw(q.x, q.z, q.to[0], q.to[1], q.speed * quick)] : q.kind === 'mouth' ? [mouth(q.x, q.z, q.r, { quick, first: 0.6 + ((q.x * 0.37 + q.z * 0.61) % 1) * 2.4, turn: q.x })] : q.at.map(([x, z]) => spikes(x, z, 1.5)); T.t = 0;

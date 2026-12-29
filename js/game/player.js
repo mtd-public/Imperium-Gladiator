@@ -35,7 +35,7 @@ export const BASE_MODS = {
   hp: 0, stamina: 0, staminaRegen: 1, power: 1, armor: 1, dura: 1,
   // boons
   melee: 1, ranged: 1, speed: 1, rollCost: 1, lifesteal: 0, durSave: 0, grenadeBonus: 0, blast: 1, credits: 1, loot: 1,
-  ultGain: 1, fist: 1, secondWind: 0, beast: 1, ultTime: 0, thorns: 0, reach: 1, high: 1, low: 1, lowCost: 1, fin: 1,
+  ultGain: 1, fist: 1, secondWind: 0, beast: 1, tire: 1, whip: 0, ultTime: 0, thorns: 0, reach: 1, high: 1, low: 1, lowCost: 1, fin: 1,
   // the store
   oath: 0,
 };
@@ -94,7 +94,7 @@ export class Player {
     this.dive = null; this.lowT = 0; this.lowX = 0; this.lowZ = 0; this.shotT = 9; this.floatT = 0; this.floatLeft = 0      // falling, sliding and firing from either
     this.parryT = 0; this.restT = 9; this.earlyT = 0; this.saidT = 0;        // turning bolts back (parries, deflect)
     this.exec = null;                 // an execution under way (execute.js)
-    this.mount = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z; this.stoodAt = this.y;
+    this.mount = null; this.caught = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z; this.stoodAt = this.y;
     this.bagAim = 0;                  // seconds a grenade has been held ready
     this.tip = null;
     this.secondWindUsed = false; this.prompt = null; this.numbT = 0; this.raiseT = 0; this.moveX = 0; this.moveZ = 0; this.dodgeT = 0; this.dodgedT = 0; this.airT = 0; this.jumpBuf = 0;
@@ -211,6 +211,7 @@ export class Player {
     }
     if (this.exec) { tickExecution(this, dt); return; }
     if (this.mount) { this.updateMounted(dt); return; }
+    if (this.caught && this.dragged(dt)) return;
 
     const mv = screenToWorldDir(Input.move.x, Input.move.y); let ml = Math.hypot(mv.x, mv.z);
     if (this.numbT > 0) { this.numbT = ml > 0.15 ? this.numbT - dt : 0; mv.x = mv.z = ml = 0; }          // just set back on their feet at an edge: whoever still pushes that way does not walk straight off it again
@@ -331,6 +332,17 @@ export class Player {
     this.showAim(mv, ml);
   }
 
+  // In the loop of the Beast Master's lash (master.js), and on their way to the one who holds it. False once they are loose
+  dragged(dt) {
+    const c = this.caught, by = c.by, dx = by.x - this.x, dz = by.z - this.z, d = Math.hypot(dx, dz) || 1, A = this.rig.anim; c.t += dt;
+    if (d < c.near || c.t > 0.85 || !this.alive || !by.alive || by.stunT > 0 || by.downT > 0) { this.caught = null; return false; }
+    if (Input.roll) c.fight = true;                  // they had the right idea
+    this.atk = null; this.rolling = null; this.plunge = false; this.dive = null; this.queued = false; this.bagAim = 0; this.kx = this.kz = 0; const v = Math.min(23, 5 + c.t * 80), px = this.x, pz = this.z;
+    moveEntity(this, (dx / d) * Math.min(v * dt, d), (dz / d) * Math.min(v * dt, d)); this.moveX = (this.x - px) / Math.max(dt, 1e-4); this.moveZ = (this.z - pz) / Math.max(dt, 1e-4); this.speedNow = 0; this.vertical(dt); this.hazards(dt); if (!this.caught) return false;
+    this.facing = angDamp(this.facing, Math.atan2(dz, dx), 14, dt); if (this.grounded && Math.random() < dt * 40) FX.dust(this.x, this.z, 1, this.y + 0.1, 3);
+    A.action = 'stun'; A.moving = 0; this.prompt = null; this.sync(dt); return true;
+  }
+
   vertical(dt) {
     let gy = Terrain.heightAt(this.x, this.z);
     if (Terrain.deep && !this.grounded) {          // whoever is falling past a floor's edge meets its side, and is not lifted onto it
@@ -404,7 +416,7 @@ export class Player {
     const b = Terrain.nearestSafe(this.safeX ?? this.x, this.safeZ ?? this.z);
     const c = b ? Terrain.centreOf(b) : Terrain.deep ? { x: this.safeX, z: this.safeZ } : { x: 0, z: 0 };
     this.x = c.x; this.z = c.z; this.y = (b ? b.h : Terrain.heightAt(c.x, c.z)) + 0.2; this.vy = 0; this.grounded = false;
-    this.kx = this.kz = 0; this.iT = 1.6; this.numbT = 0.55; this.rolling = null; this.atk = null; this.plunge = false; this.dive = null;
+    this.caught = null; this.kx = this.kz = 0; this.iT = 1.6; this.numbT = 0.55; this.rolling = null; this.atk = null; this.plunge = false; this.dive = null;
     FX.ring(this.x, this.z, 0.3, 2.2, 0.4, { y: this.y });
     if (live) FX.text(this.x, this.y + 2.2, this.z, '-18', 'hurt');
   }
@@ -577,7 +589,7 @@ export class Player {
     const way = o.way, bare = M.name === WEAPONS.fists.name, w = this.weapon, E = w && w.epic, f = o.ang ?? this.facing, c = Math.cos(f), s = Math.sin(f), x = o.x ?? this.x, z = o.z ?? this.z, y = this.y;
     const reach = this.mods.reach, big = !!(M.fin || way), base = this.worth(M, way) * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1) * (o.k ?? 1);
     const T = this.striking, cut = o.ghost ? null : { type: T, dir: this.atk ? this.atk.variant : 1, up: M.upright || M.anim === 'xUpper', way, fin: M.fin, stab: M.anim === 'stab' || M.anim === 'xThrust', pal: E ? E.pal : T === 'fists' ? null : HANDS[T] && HANDS[T].pal };
-    const H = { cut, kb: M.kb * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip };
+    const H = { cut, kb: M.kb * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip, mod: E ? E.mod : null };
     const cx = x + c * (M.ahead || 0), cz = z + s * (M.ahead || 0), R = (M.r || 0) * reach, range = M.range * reach;
     let stabbed = false;
     const worth = (e) => {

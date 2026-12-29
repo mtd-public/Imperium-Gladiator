@@ -322,9 +322,17 @@ const COLUMN = [
   (g, r) => { g.box(r * 1.7, 0.5, r * 1.7, { p: [0, 0.25, 0], v: [0.12, 0.36], dye: 'basalt' }); g.cyl(r * 0.94, r * 1.02, 1.5, 12, { p: [0, 1.2, 0], v: [0.16, 0.42], dye: 'iron' }); for (const y of [0.8, 1.6]) g.torus(r * 1.0, 0.1, 6, 18, { p: [0, y, 0], r: [HALF, 0, 0], v: 0.5, dye: 'brass' }); g.cyl(r * 0.8, r * 0.8, 0.05, 14, { p: [0, 1.96, 0], c: [ACCENT.fire.deep, ACCENT.fire.mid], ink: 0 }); for (const [x, z, q, a] of [[-0.3, 0.25, 0.36, 0], [0.2, -0.42, 0.24, 1], [0.44, 0.1, 0.2, 2], [0.16, 0.5, 0.17, 0.5], [-0.46, -0.3, 0.15, 1.4]]) g.cyl(r * q, r * q * 1.08, 0.07, 5, { p: [x * r, 2.0, z * r], r: [0, a, 0], s: [1.25, 1, 0.8], v: 0.12, dye: 'basalt' }); g.torus(r * 0.88, 0.17, 7, 20, { p: [0, 1.96, 0], r: [HALF, 0, 0], v: 0.36, dye: 'basalt' }); },
   (g, r) => { const N = 9; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, c = Math.cos(a), s = Math.sin(a); g.sweep([[c * r, -0.2, s * r], [c * r * 1.06, 1, s * r * 1.06], [c * r * 0.86, 2.3, s * r * 0.86], [c * r * 0.4, 3.3, s * r * 0.4], [c * 0.1, 3.7, s * 0.1]], (t) => 0.3 * r * (1 - 0.6 * t), { sides: 7, v: (t) => 0.3 + 0.2 * t, dye: 'husk' }); } g.sph(r * 0.82, 14, 10, { p: [0, 1.5, 0], s: [1, 1.75, 1], c: [ACCENT.brood.deep, ACCENT.brood.mid], ink: 0 }); },
   (g, r, H = 14) => { g.cyl(r * 1.35, r * 1.5, 0.6, 12, { p: [0, 0.3, 0], v: [0.12, 0.36], dye: 'spire' }); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, big = i % 2; g.sweep([[Math.cos(a) * r * 1.0, 0.4, Math.sin(a) * r * 1.0], [Math.cos(a) * r * 0.74, 2.4, Math.sin(a) * r * 0.74], [Math.cos(a) * r * 0.66, 7, Math.sin(a) * r * 0.66], [Math.cos(a) * r * 0.9, H, Math.sin(a) * r * 0.9]], r * (big ? 0.3 : 0.22), { sides: 7, v: (t) => 0.44 * (1 - t) ** 1.6, dye: big ? 'iron' : 'spire' }); } for (let q = 0; q < 6; q++) g.torus(r * (0.98 - q * 0.012), 0.1 + (q % 2) * 0.05, 6, 20, { p: [0, 0.7 + q * 1.25, 0], r: [HALF, 0, 0], v: 0.66 * (1 - q / 7.5), dye: 'brass' }); },
-  // a trunk, bound in iron, gnawed and clawed, with rings to tie something to and the skull of something that was
-  (g, r) => {
+  // a trunk, bound in iron, gnawed and clawed, with rings to tie something to and the skull of something that was. low: something
+  // has run into it, and what is left stands no higher than a man
+  (g, r, low) => {
     const T = r * 0.7; for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; g.sweep([[Math.cos(a) * r, 0, Math.sin(a) * r], [Math.cos(a) * T, 0.5, Math.sin(a) * T], [Math.cos(a) * T * 0.8, 1.3, Math.sin(a) * T * 0.8]], (t) => 0.2 * (1 - t) + 0.05, { sides: 7, v: 0.4, dye: 'wood' }); }
+    if (low) {
+      g.sweep([[0, -0.1, 0], [0.02, 0.5, 0], [0, 1.05, 0]], (t) => T * (1.06 - 0.08 * t), { sides: 11, v: (t) => 0.3 + 0.1 * t, dye: 'wood', capB: true }); g.cyl(T * 0.8, T * 0.86, 0.1, 11, { p: [0, 1.07, 0], v: 0.62, dye: 'bone' });
+      for (let i = 0; i < 11; i++) { const a = i * 2.4, q = T * (0.3 + 0.62 * ((i * 0.37) % 1)), h = 0.3 + 0.62 * ((i * 0.61) % 1), c = Math.cos(a) * q, s = Math.sin(a) * q; g.cone(0.12, h, 4, { p: [c, 1.05 + h / 2, s], r: [0.18 * Math.sin(a), a, -0.18 * Math.cos(a)], s: [1, 1, 0.55], v: [0.4, 0.78], dye: i % 3 ? 'wood' : 'bone' }); }
+      for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.3; g.box(0.05, 0.5, 0.05, { p: [Math.cos(a) * T * 1.0, 0.72, Math.sin(a) * T * 1.0], r: [0, -a, 0.35], v: 0.72, dye: 'bone', ink: 0 }); }
+      g.torus(T * 1.05, 0.1, 6, 20, { p: [0, 0.5, 0], r: [HALF, 0, 0], v: 0.52, dye: 'iron' }); g.torus(T * 0.82, 0.09, 6, 20, { p: [T * 1.25, 0.12, T * 0.55], r: [HALF - 0.12, 0, 0.1], v: 0.46, dye: 'iron' });       // a hoop of it has come off
+      return;
+    }
     g.sweep([[0, -0.1, 0], [0.03, 1.2, 0], [0, 2.6, 0.04], [0.04, 3.7, 0]], (t) => T * (1.06 - 0.24 * t + 0.05 * Math.sin(t * 17)), { sides: 11, v: (t) => 0.3 + 0.2 * t, dye: 'wood', capB: true });
     for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 0.9 + (i % 4) * 0.42; g.box(0.05, 0.62, 0.05, { p: [Math.cos(a) * T * 0.97, y, Math.sin(a) * T * 0.97], r: [0, -a, 0.3], v: 0.72, dye: 'bone', ink: 0 }); }
     for (const y of [0.62, 2.3, 3.3]) g.torus(T * 1.0, 0.1, 6, 20, { p: [0, y, 0], r: [HALF, 0, 0], v: 0.52, dye: 'iron' });
@@ -334,9 +342,9 @@ const COLUMN = [
 ];
 function columns(B) {
   const bags = new Map();
-  for (const S of SOLIDS.slice(0, PILLARS)) { const F = floorAt(S[0], S[1]); if (!F) continue; const key = F.area + '|' + S[2]; if (!bags.has(key)) bags.set(key, { area: F.area, r: S[2], at: [] }); bags.get(key).at.push([S[0], F.y, S[1]]); }
+  for (const S of SOLIDS.slice(0, PILLARS)) { const F = floorAt(S[0], S[1]); if (!F) continue; const key = F.area + '|' + S[2] + '|' + !!S.low; if (!bags.has(key)) bags.set(key, { area: F.area, r: S[2], low: S.low, at: [] }); bags.get(key).at.push([S[0], F.y, S[1]]); }
   const M = new THREE.Matrix4();
-  for (const { area, r, at } of bags.values()) { const g = new Geo({ dye: 'wall' }); COLUMN[area](g, r); const m = new THREE.InstancedMesh(g.build(), stuff, at.length); at.forEach(([x, y, z], i) => { M.makeRotationY((x * 7 + z * 3) % 6); M.setPosition(x, y, z); m.setMatrixAt(i, M); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; B.group.add(m); }
+  for (const { area, r, low, at } of bags.values()) { const g = new Geo({ dye: 'wall' }); COLUMN[area](g, r, low); const m = new THREE.InstancedMesh(g.build(), stuff, at.length); at.forEach(([x, y, z], i) => { M.makeRotationY((x * 7 + z * 3) % 6); M.setPosition(x, y, z); m.setMatrixAt(i, M); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; B.group.add(m); }
 }
 
 // Fires on posts, wherever somebody would have put one: beside the stairs, along the ways, in the corners.

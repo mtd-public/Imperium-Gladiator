@@ -760,6 +760,8 @@ export const UI = {
       ['Camps', 'heal you, mend your weapon and sell upgrades, but everyone you have slain stands up again. Fall, and you wake at the last one; your unspent credits lie where you fell, until you fall again.'],
       ['The Pens', 'lie beside the way down: the Beast Master and all they have broken. The Gatebreaker is blind. Stand still and it loses you; run, and make sure there is a post behind you.'],
       ['The Blight', 'lies off the Foundry: a swamp of poison, crossed on caps. They are slick. A hard blow sends whoever takes it sliding, you or them, and foes who go over the edge are gone. The dark caps sink.'],
+      ['The Dust Works', 'lie under the Root: a labyrinth full of Worm Dust. Breathe it and you see what is not there, and pass through walls that are not there either. Clean air comes up through the grates in the floor.'],
+      ['Seven pyres', 'stand on the title screen, one for each guardian of the Gyre. Beat a guardian and theirs burns for good. When all seven burn, the lift at the end of the Dust Works goes to the top.'],
       ['Chain lifts', 'stand beyond every region you have fought through. Loose the chain, and it runs from there to the Wheelhouse beside the first camp, and back, without waking the slain.'],
       ['Caskets and guardians', 'hold epic weapons, which hang on the rack in the hall from then on, and relics that make every run stronger.'],
       ['Laurels', 'outlive you. Spend them in the store on the title screen.'],

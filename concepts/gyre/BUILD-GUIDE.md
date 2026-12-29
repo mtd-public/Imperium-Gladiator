@@ -1,5 +1,18 @@
 # Build guide: seven pyres, the Dust Works, and the Eye
 
+> **All of this was built in version 1.15.0.** What follows is the plan as it was before that, kept for the reasons in it. Where plan and game differ, the game is right.
+>
+> | Part of the plan | Where it is now |
+> | --- | --- |
+> | Pyres (4) | `js/game/progress.js` (`PYRES`, `Profile.light`), `js/world/titleview.js` |
+> | The Dust Works (5): the place | `js/world/gyremap.js`, `gyre.js`, `dustworks.js`; who stands where: `js/game/gyreposts.js` |
+> | ... its people, being high, the boss | `js/game/dustfolk.js`, `stray.js` (the addicts' walk), `haze.js`, `highest.js` |
+> | Lift and rooms (6) | `js/world/spire.js`, `js/game/projectionist.js`, scenes `ascend` and `hoist` in `js/game/descent.js` |
+> | The Crown (7) | `js/world/crown.js`, `rays.js`, `js/game/crown.js` (the three parts), `eye.js`, `keeper.js` |
+> | Checks (8) | `node tools/check.mjs` |
+>
+> Decided on the way: the Projectionist has no pyre; pyres burn for good; numbers were set by letting one simple scripted fighter fight every guardian. No person has played the fights yet.
+
 For the agent (or person) who takes these concepts into the game. Written against version 1.14.0, commit `a41e251`. Line numbers
 drift, so names are given instead; search for them. Nothing under `concepts/` is part of the shipped game: the pages workflow does not
 copy it and `sw.js` does not list it.

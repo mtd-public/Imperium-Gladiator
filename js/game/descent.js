@@ -443,7 +443,7 @@ export const Descent = {
         if (!Q.gone) { const k = clamp01(Q.t / 1.4); p.x = damp(p.x, one.x, 8, dt); p.z = damp(p.z, one.z, 8, dt); one.set(7 * k * k); p.y = one.y + 0.12 + one.h; if (Q.t > 0.8 && !Q.dark) { Q.dark = true; UI.fade(true); } if (Q.t > 1.4) { Q.gone = true; Q.t0 = Q.t; one.set(0); T.way.visible = true; p.x = W.x; p.z = W.z; p.facing = 0.8; p.y = W.y; this.shot(1, true); UI.fade(false); } break; }
         const t = Q.t - Q.t0, k = clamp01(t / LONG), h = W.top * (0.12 * k + 0.88 * smooth(k)), i = Math.min(W.order.length - 1, Math.floor(h / W.step)); T.cage.set(h); p.x = W.x; p.z = W.z; p.y = W.y + 0.12 + h; W.light.y = p.y + 2.5; if (W.light.lamp) W.light.lamp.y = W.light.y;
         if (i !== Q.passed) { Q.passed = i; const a = W.order[i], F = Map.AREAS[a]; setMood(F.mood, i ? 1.0 : 0); S.mood = F.mood; Audio.play('step'); FX.shake(0.12); if (t < LONG - 1.4) UI.banner('', F.name, '', 1.0); } if (Math.random() < dt * 14) FX.spawn(p.x + rand(-2.4, 2.4), p.y + 9, p.z + rand(-2.4, 2.4), 0, -rand(3, 8), 0, 1.6, rand(0.04, 0.08), 0.4, 0, p.y - 12, ACCENT.fire.hot, ACCENT.fire.deep);
-        if (t > 1 && (Input.confirm || Input.back)) Q.t = Math.max(Q.t, Q.t0 + LONG - 0.5);
+        if (t > 1 && (Input.confirm || Input.back || Input.press)) Q.t = Math.max(Q.t, Q.t0 + LONG - 0.5);
         if (t > LONG - 0.7 && !Q.out) { Q.out = true; UI.hideBanner(); UI.fade(true); } if (t > LONG) { T.way.visible = false; T.cage.set(0); this.scene('hoist', { to: 'control', gone: true, t: 1.35 }); this.alight(S.scene); } break;
       }
       case 'hoist': {
@@ -460,7 +460,7 @@ export const Descent = {
         const C = Gyre.crown, E = C.eye; A.action = Q.t > 2.2 ? 'behold' : 'idle'; A.look = 0; p.facing = angDamp(p.facing, Math.atan2(-1, -1), 4, dt); if (E.state === 'dead' || E.state === 'empty') { E.want = Q.t > 1.6 ? 0 : 0.4; E.rate = 0.55; }
         const at = (t, id, fn) => { if (Q.t > t && !Q[id]) { Q[id] = true; fn(); } }; at(1.6, 'a', () => { Audio.play('crumble'); }); at(3.4, 'b', () => { Audio.play('gate'); FX.shake(0.9); rumble(0.6, 0.6, 260); setMood('dusk', 5); S.mood = 'dusk'; });
         at(6.2, 'c', () => { Audio.play('bell'); UI.banner('The Keeper has fallen', 'The Eye Is Shut', `+${Q.laurels} laurels`, 4.4); }); at(8.4, 'd', () => Audio.play('bell')); at(10.6, 'e', () => { Audio.play('bell'); UI.banner('', 'Nobody Is Watching', 'Seven fires burn over the sand', 4); }); at(14.6, 'f', () => UI.fade(true));
-        if (Q.t > 7 && (Input.confirm || Input.back)) Q.t = Math.max(Q.t, 14.7); if (Q.t > 15.5) { UI.fade(false); UI.hideBanner(); game.keep(); game.toTitle(); return; } break;
+        if (Q.t > 7 && (Input.confirm || Input.back || Input.press)) Q.t = Math.max(Q.t, 14.7); if (Q.t > 15.5) { UI.fade(false); UI.hideBanner(); game.keep(); game.toTitle(); return; } break;
       }
       case 'open': { const c = Q.c, s = Math.sin(c.yaw), k = Math.cos(c.yaw); to(c.x + s * 1.35, c.z + k * 1.35, c.x, c.z); A.action = 'bow'; A.look = clamp01((Q.t - 0.5) * 2) * 0.6; if (Q.t > 0.9 && !Q.given) { Q.given = true; this.contents(c); } if (Q.t > 1.35) this.play(); break; }
       case 'kindle': {

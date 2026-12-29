@@ -2,7 +2,8 @@
 // What can be checked without a picture:   node tools/check.mjs
 //   the plan of the Gyre: every place in it can be walked to, nobody stands in a wall, and the walls of the Dust Works that are not there save a way
 //   the Dust Addicts: a minute of their walk, fifty times over, has to be erratic and still stay about its place
-//   the pyres: as many as there are guardians with a level of their own
+//   the rooms at the top of the Spire: nobody can walk there from below, and in them everything can be walked to
+//   the pyres: seven, each with a guardian of its own, on the title as in the save; the Projectionist has none
 import * as Map from '../js/world/gyremap.js';
 import { newWalk, stray } from '../js/game/stray.js';
 import { makeRng } from '../js/core/util.js';
@@ -50,5 +51,15 @@ const DUST = AREAS.findIndex((a) => a.id === 'dust');
     path += l; still += stood;
   }
   say(far < 13, `addicts: never further than ${far.toFixed(1)} m from their place in ${N} minutes`); say(turns / N / S > 0.25, `they turn by ${(turns / N / S * 57.3).toFixed(0)} degrees a second`); say(path / N > 20 && still / N > 3, `${(path / N).toFixed(0)} m a minute, and ${(still / N).toFixed(0)} s of it standing`);
+}
+{
+  // the top is reached by the lift alone
+  const id = (n) => AREAS.findIndex((a) => a.id === n), SPIRE = id('spire'), top = FLOORS.filter((F) => F.area === SPIRE && !F.sinks), mid = (F) => (F.D ? [F.D[0], F.D[1]] : [(F.R[0] + F.R[1]) / 2, (F.R[2] + F.R[3]) / 2]), below = flood([9, 189.5], { dreams: true }), above = flood([146, 230]);
+  const up = top.filter((F) => Number.isFinite(below(...mid(F)))); say(top.length > 2 && !up.length, `the Spire: ${top.length} floors, none of them can be walked to from below${up.length ? ': but ' + up.map((F) => F.id).join(', ') : ''}`);
+  say(Number.isFinite(above(146, 206)) && Number.isFinite(above(139.2, 230.5)), 'from the lift of the control room to the Projection Room, and to the way up to the Crown');
+}
+{
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'), P = read('../js/game/progress.js').match(/PYRES = \[([^\]]*)\]/)[1].match(/\w+/g), G = read('../js/game/gyreposts.js').match(/GUARDIANS = \{[\s\S]*?\n\};/)[0], all = [...G.matchAll(/^  (\w+): \{ type/gm)].map((m) => m[1]);
+  say(P.length === 7 && new Set(P).size === 7 && P.every((q) => all.includes(q)), `seven pyres: ${P.join(', ')}`); say(all.filter((q) => !P.includes(q)).join() === 'lens', 'the Projectionist alone has none');
 }
 console.log(bad ? `${bad} wrong` : 'all well'); process.exit(bad ? 1 : 0);

@@ -1,5 +1,7 @@
 # Concepts for the Gyre: seven levels, seven pyres, and the Eye
 
+**Built into the game in version 1.15.0.** What is here is how it was planned.
+
 Concept art and plans, not part of the game. Nothing in here is shipped or loaded by it.
 
 | | |

@@ -79,7 +79,7 @@ const ACTS = {
   },
 };
 TYPES.oculist = {
-  id: 'oculist', name: 'The Projectionist', r: 1.5, mass: 14, height: 6.2, hp: 420, speed: 1.9, credits: 120, boss: true, poise: true, kbMul: 0, unmoved: true, noHop: true, wound: true, bleeds: 'las', trail: null,
+  id: 'oculist', name: 'The Projectionist', r: 1.5, mass: 14, height: 6.2, hp: 290, speed: 1.9, credits: 120, boss: true, poise: true, kbMul: 0, unmoved: true, noHop: true, wound: true, bleeds: 'las', trail: null,
   build(e) { const K = e.K = makeOculist(); e.root.add(K.root); e.meshes = [...K.meshes]; e.ray = new Ray(GAZE.core); e.core = new Ray(0xffffff); gfx.scene.add(e.ray.mesh, e.core.mesh); },
   init(e) { e.last = ''; e.shots = []; e.nod = 0; e.w = 0; e.walk = 0; e.sent = 0; e.reach = 0; e.told = false; },
   hurtMul(e) { if (e.stunT > 0) return 1.25; if (e.t - (e.rangT || -9) > 1) { e.rangT = e.t; Audio.play('clang'); FX.sparks(e.x + Math.cos(e.facing) * 1.3, e.y + 3.4, e.z + Math.sin(e.facing) * 1.3, 8); FX.text(e.x, e.y + 7.8, e.z, 'THE GLASS TURNS IT', 'dim'); } return 0.35; },

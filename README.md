@@ -113,10 +113,10 @@ Laurels outlive the run. Spend them in the **Store** on the title screen, on upg
 ## The Gyre
 
 A dungeon under the hall of victors. Two ways lead into it: win ten rounds, rest, and take the lift; or choose **Start in the Gyre** on the
-title screen, and a new gladiator rides straight down. It is one large place built by hand, the same at every visit, so it can be learned: five regions, one under the other, from the Cistern under the hall down to the Root,
-and two beside the way that you can leave out or not, the **Pens** and the **Blight**.
+title screen, and a new gladiator rides straight down. It is one large place built by hand, the same at every visit, so it can be learned: six regions, one under the other, from the Cistern under the hall down to the Root and the **Dust Works**,
+and two beside the way, the **Pens** and the **Blight**. From the bottom of it a lift goes to the top of the Spire, for whoever has beaten all seven guardians.
 
-- **Eight camps.** Setup Camp wherever the game offers it. Resting at a camp heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
+- **Eleven camps.** Setup Camp wherever the game offers it. Resting at a camp heals, mends the weapon in hand (or gives back the last one, if it is gone), sells the upgrades of the armory and lets you travel to any other
   camp you have made. Everyone you have slain stands up again, save the guardians.
 - **Shortcuts** open from the far side. Beyond every region, past its guardian, stands a chain lift: loose it, and it runs between there and
   the Wheelhouse beside the first camp. A bridge cuts the way through the Foundry short. Nobody slain stands up again for a ride.
@@ -130,12 +130,19 @@ and two beside the way that you can leave out or not, the **Pens** and the **Bli
   relic at its end, and one that is locked. The Tanner has the key, out on the Mound.
 - **The Devourer's Young** hold the Blight: a pack of small sand worms with one life between them. They swim in a ring of poison round a great circle of floor, leap out of it at
   you, and lie there a moment before they crawl back. Each can be killed by itself, but others hatch from the pods on the wall. Whoever beats them has a second way down, into the Warren.
+- **The Dust Works** lie under the Root: a labyrinth, twice as large as any other region, where Worm Dust is refined. The dust makes you high. Then foes have doubles that are not there (they cast no shadow),
+  and four walls are not there either, which makes the way half as long. Grates with clean air clear the head. Dust Addicts in torn suits of the Empire stagger about in it, lab assistants
+  throw flasks and run for the bell, Dust Masters swing censers, and straggler worms move under the dust. The **Most High** holds the far end.
+- **Seven pyres** stand on the title screen, one for each of the seven guardians: Old Night, the Founder, the Matriarch, the Beast Master, the Devourer's Young, the First Victor and the Most High. Beat one and
+  their pyre burns for good.
+- **The Spire.** Once seven pyres burn, the lift behind the Most High goes up past everything there was, into the Arena Control Room. Behind that lies the Arena Projection Room with the Projectionist, who has no
+  pyre, and over both the Crown: the last fight, against the Eye, the Keeper of the Empire, and both as one. The Eye cannot look into a fire. If you fall you begin again at the part you had reached.
 - **Mouths in the floor** throw poison. They swell and hiss first: step off, or let a foe walk into it.
 - **Death** does not end the run. You wake at your last camp. The credits you had not spent lie where you fell, and
   are gone if you fall again before you reach them.
-- **Twenty caskets and six guardians** hold epic weapons, relics, credits and supplies. An epic brought up from the Gyre hangs on the rack in
+- **Twenty-four caskets and seven guardians** hold epic weapons, relics, credits and supplies. An epic brought up from the Gyre hangs on the rack in
   the Blind for good, and any run can begin with it. Relics make every later run a little stronger, and add up.
-- **No end.** Past the last guardian a gate leads round to the first camp again. That is the next Turn: harder, with more foes, and with every
+- **No end.** Past the First Victor a gate leads round to the first camp again, also after the last fight. That is the next Turn: harder, with more foes, and with every
   casket filled anew.
 - **Come and go.** Ride up to the Blind and down again as often as you like. The gladiator is saved: close the game, and
   **Return to the Gyre** waits on the title screen. Climbing back to the pit, or taking the Way Out, ends the stay.
@@ -165,7 +172,9 @@ screen.
 | `js/items/weapons.js`, `js/game/epic.js` | Weapons, their moves, the epic ones and what they do; grenades |
 | `js/game/roundlist.js` | The forty-three rounds and the two bosses |
 | `js/game/gladiators.js`, `beasts.js`, `scarabs.js`, `ram.js`, `blight.js` | Enemies: looks, numbers, behaviour |
-| `js/game/bosses.js`, `master.js`, `young.js`, `victor.js` | The two bosses of the pit, the Beast Master, the Devourer's Young, the First Victor |
+| `js/game/bosses.js`, `master.js`, `young.js`, `victor.js`, `highest.js`, `projectionist.js` | The two bosses of the pit, the Beast Master, the Devourer's Young, the First Victor, the Most High, the Projectionist |
+| `js/game/crown.js`, `eye.js`, `keeper.js` | The last fight: its three parts and what the pyres do in it, the Eye, the Keeper of the Empire |
+| `js/game/dustfolk.js`, `stray.js`, `haze.js` | Who is about in the Dust Works, how the addicts walk, and what being high does |
 | `js/game/drones.js` | The drones, what they bring, and when they come |
 | `js/game/strikes.js`, `js/core/strokes.js` | What each weapon paints in the air and leaves on the ground |
 | `js/game/flourish.js` | How the gladiator shows a weapon at the choice before a run |
@@ -174,8 +183,11 @@ screen.
 | `js/world/blind.js`, `js/actors/victors.js`, `js/game/rest.js` | The hall under the arena, the victors in it, and what they do and say |
 | `js/world/gyremap.js`, `js/game/gyreposts.js` | The Gyre: its map, and who and what stands where in it |
 | `js/world/gyre.js`, `gyrethings.js`, `js/game/descent.js` | How it looks, and how it plays |
+| `js/world/dustworks.js`, `spire.js`, `crown.js`, `rays.js`, `pyres.js` | The Dust Works; the lift, the control room and the Projection Room; the Crown; beams of light; the pyres of the title |
 | `js/world/caps.js`, `waters.js`, `fumes.js`, `js/game/poison.js` | The caps of the Blight, its lakes, the poison in the air, and what poison does to whoever carries it |
 | `js/game/keep.js` | The champion who waits under the arena, saved in the browser |
+| `tools/check.mjs` | Checks the plan of the Gyre, the walk of the addicts and the pyres without a picture: `node tools/check.mjs` |
+| `concepts/gyre/` | The pictures and plans the Dust Works, the Spire and the last fight were built from. Not part of the game |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |
 | `js/core/low.js`, `texels.js`, `retro.js`, `puffs.js`, `css/retro.css` | The Retro 64 picture: its shapes, textures, light, spells and menus |
 | `css/style.css` | Menus and the display over the arena |

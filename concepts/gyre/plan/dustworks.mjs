@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../../..'), problems = [];
+if (/id: 'dust'/.test(readFileSync(join(root, 'js/world/gyremap.js'), 'utf8'))) { console.log('The Dust Works are in the game since 1.15.0, so there is nothing left to plan here. Check the real map with:  node tools/check.mjs'); process.exit(0); }
 const need = (ok, what) => { if (!ok) problems.push(what); return ok; };
 
 // ================================================================== the labyrinth, in cells

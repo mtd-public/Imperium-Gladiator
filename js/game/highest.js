@@ -160,7 +160,7 @@ function pose(e, dt) {
   if (e.seen !== false && chance(dt * (hid ? 7 : 16))) FX.smoke(e.x + rand(-0.4, 0.4), e.y + (hid ? 0.2 : rand(0.6, 2.4)), e.z + rand(-0.4, 0.4), rand(0.1, 0.2), rand(0.5, 0.9), { pal: 'worm', vy: -0.6, grow: 1.7 });
 }
 TYPES.highest = {
-  id: 'highest', name: 'The Most High', r: 1.55, mass: 14, height: 4.6, hp: 1150, speed: 2.1, credits: 200, boss: true, giant: true, sap: 'worm', poise: true, kbMul: 0, unmoved: true, lastStand: true, noHop: true, wound: true, bleeds: 'worm', trail: null,
+  id: 'highest', name: 'The Most High', r: 1.55, mass: 14, height: 4.6, hp: 860, speed: 2.1, credits: 200, boss: true, giant: true, sap: 'worm', poise: true, kbMul: 0, unmoved: true, lastStand: true, noHop: true, wound: true, bleeds: 'worm', trail: null,
   build(e) { const T = e.T = makeRetort(); T.root.scale.setScalar(S); e.root.add(T.root); e.meshes = [...T.meshes]; },
   init(e) { e.home = { x: e.x, y: e.y, z: e.z }; e.phase = 1; e.line = []; e.last = ''; e.cracks = [0, 0, 0, 0]; e.out = 0; e.sore = 0; e.since = 0; e.turnL = 0; e.wormT = 2; },
   hurtMul(e, o) {

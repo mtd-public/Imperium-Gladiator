@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.15.0 "Seven Pyres", 29 December 2026
+
+**Seven pyres**
+- Seven large pyres stand on the title screen, dark at first. Each belongs to one guardian of the Gyre. Beat a guardian, and theirs burns for good: through every later run and every Turn.
+  Whoever has beaten guardians before finds those pyres lit.
+- Once all seven burn, the way to the top of the Spire is open.
+
+**The Gyre: a new region, the Dust Works**
+- Past the First Victor a stair goes down to where the Imperium refines its drug of choice, **Worm Dust**. It is about twice as large as any other region, and a labyrinth. Two camps, four caskets
+  with two relics, the Thumb on the Scales and the Dreamer's Lamp, and a chain lift to the Wheelhouse belong to it.
+- The dust lies everywhere. Whoever breathes it grows **high**: the colours turn, foes have doubles that are not there, and four walls turn out not to be there either. Through them the way is
+  half as long. Clean air comes up through the grates in the floor.
+- **Dust Addicts** in torn suits of the Empire stagger about on paths nobody can foretell, mouths open and eyes violet. **Lab assistants** throw flasks and run for the bell. **Dust Masters** swing a
+  censer. **Straggler worms** move under the dust and leap out of it.
+- The guardian is the **Most High**, first of the Dust Masters, who floats in a glass retort on four legs. Break the glass from the side or from behind. What comes after that, only the high can see.
+- Two epic weapons, the **Ladle** and **Second Sight**, and a relic, the **Still**.
+
+**The Spire**
+- The lift at the end of the Dust Works goes all the way to the top, past every region there was, once seven pyres burn. Before that it tells you who still stands.
+- It arrives in the **Arena Control Room**, from which the pit is run. There is a camp in it, and a lever.
+- Behind it lies the **Arena Projection Room**, where what the crowd sees is made. The Projectionist fights with light. A beam can be led into a mirror.
+
+**The last fight: the Eye and the Keeper of the Empire**
+- On the Crown, the top of the Spire, inside a ring of your seven pyres. It has three parts: first the **Eye**, then the **Keeper of the Empire**, then both as one. If you fall you begin again at the part you had
+  reached.
+- The Eye cannot look into a fire. The pyres are your cover and your weapon; stand by a dark one to light it again.
+- After it comes an ending, and the title screen is not the same any more. The next Turns stay open.
+
+
 ## 1.14.0 "The Short Way Down", 29 December 2026
 
 **Start in the Gyre**

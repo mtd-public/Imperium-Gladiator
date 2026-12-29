@@ -29,7 +29,7 @@ import { UI } from '../ui/ui.js';
 const PI = Math.PI, V3 = THREE.Vector3, GR = 26, TP = 0.25, HANG = 0.34;       // TP: how close the points lie along the way of a head; HANG: how long a body stays in the air behind it
 const YOUNG = 88, ELDEST = 860, BIG = 1.38;                                      // what they can take, and how much bigger the eldest is
 const HOW_MANY = [3, 4, 5], PAUSE = [2, 1.5, 1.15], AT_ONCE = [1, 2, 2];        // in each third of the fight
-const LIE = 1.75;                                                               // how long one lies there when it has leapt
+const LIE = 1.75, BEND = 0.72;                                                  // how long one lies there when it has leapt; how far a part can turn from the next
 const MOVES = {                                                                // wind: how long it is seen coming; high: how far it rears up over the floor
   pounce: { wind: 0.88, high: 1.35 }, bite: { wind: 0.64, high: 0.62 }, spit: { wind: 0.82, high: 2.0 }, arch: { wind: 0.95, high: 1.0 }, star: { wind: 1.2, high: 1.35 },
 };
@@ -315,7 +315,7 @@ function hatching(e, P, M, dt) {
 }
 
 // ================================================================ the frame
-const _a = new V3(), _b = new V3(), _d = new V3();
+const _a = new V3(), _b = new V3(), _d = new V3(), _p = Array.from({ length: YN + 1 }, () => new V3());
 function act(e, dt) {
   const w = e.w, M = ring(); if (w.eldest && w.eldest.gone) { e.alive = false; e.sink = 9; return; }
   if (!e.alive) { dying(e, w, dt, M); return; }
@@ -329,6 +329,11 @@ function where(e, w, M) {
   e.x = w.x; e.z = w.z; e.y = w.y - 0.42 * w.S; e.facing = w.yaw; const hid = UNDER.has(w.mode) || w.y < M.y + 0.05 || (w.mode === 'heave');
   e.untargetable = hid; e.noCollide = hid || !LYING.has(w.mode); e.depth = hid ? 1 : 0;
 }
+// Which side of a part is up. Rearing it has its back to the wall, leaping to the sky; in between it must not roll over
+function upright(up, d, aim, dt) {
+  const c = Math.cos(aim), s = Math.sin(aim); _b.set(-c * d.y, d.x * c + d.z * s + Math.abs(d.z * c - d.x * s), -s * d.y); _b.addScaledVector(d, -_b.dot(d)); if (_b.lengthSq() < 0.02) return; _b.normalize();
+  if (up.dot(_b) < -0.8) { up.x += s * 0.5; up.z -= c * 0.5; } up.lerp(_b, 1 - Math.exp(-16 * dt)).normalize();
+}
 function draw(e, w, dt, M) {
   const S = w.S, J = w.J, H = J.head; w.gape = damp(w.gape, w.want, w.want < w.gape ? 24 : 11, dt);
   for (let k = 0; k < YPET; k++) w.pets[k].b.quaternion.setFromAxisAngle(w.pets[k].axis, -0.02 + w.gape * 1.24 + Math.sin(e.t * 3.1 + k * 1.7) * 0.06 * w.gape);
@@ -336,14 +341,29 @@ function draw(e, w, dt, M) {
   w.hdir.lerp(w.look || w.dir, 1 - Math.exp(-13 * dt)).normalize(); H.position.set(w.x, w.y, w.z); orient(H, w.hdir, w.up); const fat = S * (1 + w.puff); H.scale.setScalar(w.headless ? 0.001 : fat);
   w.throat.position.copy(w.hdir).multiplyScalar(0.62 * S).add(H.position); w.throat.material.opacity = w.headless || w.y < M.y ? 0 : w.gape * (0.42 + 0.06 * Math.sin(e.t * 11));
   // the body lies along the way the head has come, each part at its true distance behind the one before it
-  let x = w.x, y = w.y, z = w.z, i = w.T.length - 1, left = YSP * S, k = 0; const T = w.T; _a.set(x, y, z);
+  let x = w.x, y = w.y, z = w.z, i = w.T.length - 1, left = YSP * S, k = 0; const T = w.T; _p[0].set(x, y, z);
   while (k < YN) {
     if (i >= 0) { const q = T[i], dx = q.x - x, dy = q.y - y, dz = q.z - z, d = Math.hypot(dx, dy, dz); if (d < left) { left -= d; x = q.x; y = q.y; z = q.z; i--; continue; } const u = left / d; x += dx * u; y += dy * u; z += dz * u; }
-    left = YSP * S; const s = w.segs[k]; s.x = x; s.y = y; s.z = z; _b.set(x, y, z); _d.subVectors(_a, _b); if (_d.lengthSq() > 1e-6) orient(s.b, _d.normalize(), s.up);
-    s.b.position.copy(_b); const v = 1 + 0.055 * Math.sin(e.t * 5.6 - k * 0.85); s.b.scale.set(fat * v, fat * v, fat);
+    left = YSP * S; _p[++k].set(x, y, z);
+  }
+  // Out of the poison that way is rounded off: it goes straight up and then straight out, and a worm has no elbows. No part turns
+  // further from the one before it than BEND
+  w.soft = damp(w.soft || 0, UNDER.has(w.mode) ? 0 : LYING.has(w.mode) ? 0.4 : 1, 11, dt);
+  if (w.soft > 0.02) {
+    for (let n = 0; n < 3; n++) { _a.copy(_p[0]); for (let j = 1; j < YN; j++) { _b.copy(_p[j]); _p[j].lerp(_a.add(_p[j + 1]).multiplyScalar(0.5), 0.5 * w.soft); _a.copy(_b); } }
+    const most = lerp(PI, BEND, w.soft); _a.copy(w.hdir).negate();
+    for (let j = 1; j <= YN; j++) {
+      _d.subVectors(_p[j], _p[j - 1]); const l = _d.length(); if (l < 1e-3) _d.copy(_a); else _d.multiplyScalar(1 / l);
+      if (j > 1) { const c = clamp(_d.dot(_a), -1, 1), q = Math.acos(c); if (q > most) { _b.copy(_d).addScaledVector(_a, -c); if (_b.lengthSq() < 1e-6) _b.set(-_a.z, 0.3, _a.x); _b.normalize(); _d.copy(_a).multiplyScalar(Math.cos(most)).addScaledVector(_b, Math.sin(most)); } }
+      _p[j].copy(_p[j - 1]).addScaledVector(_d, YSP * S); _a.copy(_d);
+    }
+  }
+  const air = !UNDER.has(w.mode) && !LYING.has(w.mode);
+  for (k = 0; k < YN; k++) {
+    const s = w.segs[k], q = _p[k + 1]; s.x = q.x; s.y = q.y; s.z = q.z; _d.subVectors(_p[k], q); if (_d.lengthSq() > 1e-6) { _d.normalize(); if (air) upright(s.up, _d, w.aim, dt); orient(s.b, _d, s.up); }
+    s.b.position.copy(q); const v = 1 + 0.055 * Math.sin(e.t * 5.6 - k * 0.85); s.b.scale.set(fat * v, fat * v, fat);
     if (s.gone) { s.b.scale.setScalar(0.001); if (w.stump) s.b.position.copy(w.stump); }
-    const P = s.part; if (P) { P.x = x; P.z = z; P.y = y - s.r; P.untargetable = w.mode === 'heave' || !(y > M.floor + 0.28 || (!e.untargetable && y > M.y + 0.05)); P.noCollide = e.noCollide || P.untargetable; P.depth = P.untargetable ? 1 : 0; }
-    _a.copy(_b); k++;
+    const P = s.part; if (P) { P.x = q.x; P.z = q.z; P.y = q.y - s.r; P.untargetable = w.mode === 'heave' || !(q.y > M.floor + 0.28 || (!e.untargetable && q.y > M.y + 0.05)); P.noCollide = e.noCollide || P.untargetable; P.depth = P.untargetable ? 1 : 0; }
   }
   const B = e.meshes[0].boundingSphere, t = w.segs[YN - 1], m = w.segs[4]; B.center.set(m.x, m.y, m.z); B.radius = Math.max(Math.hypot(w.x - m.x, w.y - m.y, w.z - m.z), Math.hypot(t.x - m.x, t.y - m.y, t.z - m.z)) + 2.2 * S;       // all there is of it, for whoever draws the picture
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.1 "The Blight", 29 December 2026
+
+- The Devourer's Young bend in a curve when they rear up and leap; their bodies used to fold like a pipe. In the air their plates now face the sky.
+
 ## 1.13.0 "The Blight", 29 December 2026
 
 **The Gyre: a new region, the Blight**

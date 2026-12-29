@@ -9,7 +9,7 @@
 
 import { Strokes } from '../core/strokes.js';
 import { THREE, Geo, MAT } from '../core/gfx.js';
-import { ACCENT } from '../config.js';
+import { ACCENT, DUSTY, HIGH } from '../config.js';
 import { damp, clamp, clamp01, smooth, lerp } from '../core/util.js';
 import { makeBones, skinMesh, brawn, Dangle } from './rig.js';
 import { exoLayers } from './exo.js';
@@ -65,7 +65,19 @@ export const LOOKS = {
   // the Beast Master wears what they have broken: the face of a tiger, the fin of a shark, the legs of a widow, the skin of a worm
   master: { skin: 0.62, armor: 0.34, trim: 0.84, leather: 0.18, cloth: 0.46, dark: 0.05, helm: 'prowl', headSize: 1.34, pauldron: 'trophies', chest: 'straps', skirt: 'rags', greaves: 'both', legs: 'wraps', bulk: 1.5, hands: 1.1, cape: 'tatters', capeV: 0.74, teeth: true,
     dye: { sk: 'umber', cl: 'fuchsia', ca: 'worm', tr: 'chalk', ar: 'husk', bt: 'leather' } },
+  // The Dust Works. An addict wears what they had on when it began: the suit of an officer of the Imperium, chalk coat, black vest,
+  // brass. It is buttoned wrong, a shoulder piece is gone, and one boot. The mouth hangs open; the eyes are violet from lid to lid
+  addict: { skin: 0.7, armor: 0.2, trim: 0.8, leather: 0.14, cloth: 0.78, sleeves: true, dark: 0.05, helm: 'bare', hd: 'crop', agape: true, pauldron: 'R', chest: 'vest', skirt: 'coat', greaves: 'L', legs: 'cloth', bulk: 0.94, glow: 0.1, hands: 1.16, headSize: 1.44, slim: 1.02,
+    dye: { sk: 'pallor', ar: 'spire', tr: 'brass', cl: 'chalk', lg: 'spire', hr: 'umbra', le: 'leather' } },
+  // white coat to the shins, apron, round goggles, a snout of rubber: they carry the stuff at arm's length
+  assistant: { skin: 0.5, armor: 0.3, trim: 0.7, leather: 0.2, cloth: 0.82, dark: 0.05, helm: 'bare', hd: 'bald', goggles: true, pauldron: 'none', chest: 'vest', skirt: 'robe', sleeves: true, greaves: 'none', legs: 'cloth', bulk: 0.92, glow: 0.1, hands: 1.2, headSize: 1.44,
+    dye: { sk: 'pallor', ar: 'chalk', tr: 'verdigris', cl: 'chalk', lg: 'spire', hr: 'porcelain' } },
+  // a Dust Master breathes nothing that has not been through the still of copper on their head
+  duster: { skin: 0.4, armor: 0.34, trim: 0.8, leather: 0.16, cloth: 0.4, dark: 0.05, helm: 'still', pauldron: 'both', chest: 'mantle', skirt: 'robe', sleeves: true, greaves: 'none', legs: 'cloth', bulk: 1.16, glowC: HIGH.core, hands: 1.15, headSize: 1.22, cape: 'tatters',
+    dye: { sk: 'ichor', ar: 'verdigris', tr: 'brass', cl: 'saffron', ca: 'tyrian', lg: 'spire' } },
 };
+LOOKS.addictB = { ...LOOKS.addict, hd: 'long', pauldron: 'none', greaves: 'R', bulk: 0.86, cloth: 0.66 };
+LOOKS.addictC = { ...LOOKS.addict, hd: 'bald', pauldron: 'both', greaves: 'none', bulk: 1.14, cloth: 0.72 };
 
 // ================================================================== the model
 // The sole of a foot, seen from above with the toes at +Y: narrow at the heel, wide at the ball, the big toe towards the other foot.
@@ -512,11 +524,18 @@ function buildModel(L) {
     });
   }
 
+  if (L.agape) g.on(I.chest, B.chest, () => {          // the tie is undone, the order hangs by one pin
+    g.box(0.05, 0.3, 0.018, { p: [0.05, 0.1, 0.165], r: [0, 0, 0.2], v: 0.72, dye: 'chalk', sm: false }); for (let i = 0; i < 3; i++) g.sph(0.017, 6, 5, { p: [-0.05 + i * 0.012, i * 0.09, 0.172], v: 0.8, dye: 'brass' }); g.box(0.17, 0.045, 0.02, { p: [-0.11, 0.21, 0.14], r: [0.2, 0.3, 0.5], v: 0.4, dye: 'tyrian', sm: false });
+  });
+  if (L.goggles) g.on(I.chest, B.chest, () => {
+    g.box(0.24, 0.34, 0.02, { p: [0, 0.03, 0.17], v: [0.3, 0.44], dye: 'leather', sm: false }); for (const s of [-1, 1]) { g.box(0.05, 0.09, 0.03, { p: [s * 0.075, -0.04, 0.184], v: 0.24, dye: 'leather', sm: false }); g.cyl(0.012, 0.012, 0.12, 6, { p: [s * 0.075, 0.04, 0.19], c: [DUSTY.deep, DUSTY.core] }); }
+  });
+
   // ---- the head ----
   const hs = L.headSize ?? (1.34 - 0.1 * (b - 1));
   const HB = B.head;
   g.on(I.head, HB, () => g.at([0, 0, 0], null, () => {
-    const plain = L.helm !== 'skull' && L.helm !== 'cowl' && L.helm !== 'visor' && L.helm !== 'husk' && L.helm !== 'slab' && L.helm !== 'prowl' && L.helm !== 'blinkers' && L.helm !== 'bell';
+    const plain = L.helm !== 'skull' && L.helm !== 'cowl' && L.helm !== 'visor' && L.helm !== 'husk' && L.helm !== 'slab' && L.helm !== 'prowl' && L.helm !== 'blinkers' && L.helm !== 'bell' && L.helm !== 'still';
     if (plain) {
       g.sph(0.108, 10, 8, { p: [0, 0.145, 0.008], s: [0.93, 1.05, 1.1], v: SK , dye: W.sk});
       g.sph(0.08, 8, 6, { p: [0, 0.07, 0.032], s: [0.92, 0.84, 1.0], v: SK, dye: W.sk, ink: 0.6 });
@@ -553,7 +572,25 @@ function buildModel(L) {
         if (hd === 'bald') for (const s of [-1, 1]) g.sph(0.05, 6, 5, { p: [s * 0.08, 0.13, -0.052], s: [0.6, 0.8, 1], v: HR, dye: W.hr, ink: 0.5 });
         if (L.beard) { g.sph(0.086, 9, 6, { p: [0, 0.042, 0.05], s: [1.0, 0.86, 0.92], v: HR, dye: W.hr }); g.cone(0.07, L.beard, 6, { p: [0, 0.02 - L.beard * 0.42, 0.072], r: [PI + 0.14, 0, 0], s: [1, 1, 0.62], v: HR, dye: W.hr, sm: false, ink: 0.7 }); g.box(0.1, 0.022, 0.03, { p: [0, 0.083, 0.114], v: HR, dye: W.hr, sm: false, ink: 0 }); g.torus(0.032, 0.01, 4, 8, { p: [0, 0.01 - L.beard * 0.5, 0.074], r: [PI / 2, 0, 0], v: TR, dye: W.tr, ink: 0 }); }
         if (L.brow === 'plate') { g.sweep([[-0.12, 0.2, 0.03], [-0.075, 0.222, 0.1], [0, 0.23, 0.124], [0.075, 0.222, 0.1], [0.12, 0.2, 0.03]], 1, { sides: 4, phase: 0.5, flat: [0.016, 0.05], v: AR, dye: W.ar, gloss: 1, up: [0, 0.9, -0.5], capA: true, capB: true }); g.torus(0.122, 0.012, 4, 14, { p: [0, 0.19, -0.02], r: [PI / 2 - 0.12, 0, 0], s: [1, 1.08, 1], v: LE, dye: W.le, ink: 0.5 }); }
+        if (L.agape) {
+          g.sph(0.052, 10, 8, { p: [0, 0.012, 0.078], s: [1.1, 1.0, 0.95], v: 0.56, dye: 'pallor' }); g.sph(0.043, 10, 8, { p: [0, 0.052, 0.11], s: [0.94, 1.5, 0.62], v: [0.02, 0.12], dye: 'maw', ink: 0.8 }); g.box(0.05, 0.014, 0.016, { p: [0, 0.103, 0.132], v: 0.88, dye: 'bone', sm: false, ink: 0 });      // the jaw has dropped, and stays there
+          for (const s of [-1, 1]) { g.sph(0.036, 8, 6, { p: [s * 0.045, 0.143, 0.104], s: [1.25, 1.1, 0.66], c: [HIGH.mid, HIGH.core], ink: 0.6 }); g.sph(0.013, 6, 5, { p: [s * 0.045, 0.146, 0.128], c: HIGH.hot, ink: 0 }); g.box(0.05, 0.012, 0.016, { p: [s * 0.046, 0.098, 0.112], r: [0, 0, s * 0.25], v: 0.16, dye: 'umbra', sm: false, ink: 0 }); }
+          for (const [a, b, c] of [[-0.03, 0.02, 0.122], [0.026, 0.004, 0.116], [0.0, -0.018, 0.112], [0.04, 0.03, 0.112]]) g.sph(0.011, 5, 4, { p: [a, b, c], c: DUSTY.core, ink: 0 });                          // and what is left round it
+        }
+        if (L.goggles) {
+          g.sph(0.128, 12, 9, { p: [0, 0.165, -0.012], s: [1, 0.92, 1.05], v: 0.78, dye: 'porcelain' });
+          for (const s of [-1, 1]) { g.cyl(0.05, 0.056, 0.05, 12, { p: [s * 0.054, 0.142, 0.112], r: [PI / 2, 0, 0], v: 0.62, dye: 'brass', gloss: 1 }); g.cyl(0.039, 0.039, 0.056, 12, { p: [s * 0.054, 0.142, 0.114], r: [PI / 2, 0, 0], c: DUSTY.core, ink: 0 }); }
+          g.cyl(0.036, 0.054, 0.1, 10, { p: [0, 0.052, 0.14], r: [PI / 2 + 0.3, 0, 0], v: 0.24, dye: 'verdigris' }); g.cyl(0.046, 0.046, 0.03, 10, { p: [0, 0.034, 0.196], r: [PI / 2 + 0.3, 0, 0], v: 0.6, dye: 'brass' }); g.torus(0.13, 0.014, 5, 16, { p: [0, 0.142, -0.01], r: [PI / 2, 0, 0], v: 0.2, dye: 'leather' });
+        }
         if (L.hood) { g.torus(0.13, 0.05, 6, 14, { p: [0, 0.012, -0.022], r: [PI / 2 - 0.25, 0, 0], s: [1.08, 1.1, 1], v: CL * 1.2, dye: W.cl }); g.sph(0.1, 8, 6, { p: [0, -0.01, -0.13], s: [1.05, 0.7, 0.8], v: CL, dye: W.cl, ink: 0.7 }); }
+        break;
+      }
+      case 'still': {           // a still of copper with two windows, a grille to speak through, and a pipe that goes back down the neck
+        const dome = (u, a) => { const q = u < 0.35 ? 0.15 + 0.075 * Math.sin((u / 0.35) * PI / 2) : 0.225 * Math.pow(Math.max(0, 1 - ((u - 0.35) / 0.65) ** 2.2), 0.6) + 0.035; return [Math.sin(a) * q, -0.03 + u * 0.42, 0.005 + Math.cos(a) * q]; };
+        g.shell(dome, [0, 0.12, 0.25, 0.35, 0.5, 0.65, 0.8, 0.92, 1], 20, { v: [0.34, 0.66], dye: 'verdigris', tex: 'iron' }); for (const u of [0.02, 0.36]) g.torus(u > 0.1 ? 0.232 : 0.165, 0.018, 6, 20, { p: [0, -0.03 + u * 0.42, 0.005], r: [PI / 2, 0, 0], v: 0.72, dye: 'brass', gloss: 1 });
+        for (const s of [-1, 1]) g.at([s * 0.092, 0.15, 0.2], [0, s * 0.42, 0], () => { g.cyl(0.07, 0.078, 0.05, 14, { r: [PI / 2, 0, 0], v: 0.68, dye: 'brass', gloss: 1 }); g.cyl(0.054, 0.054, 0.056, 14, { r: [PI / 2, 0, 0], c: HIGH.core, ink: 0 }); g.sph(0.018, 6, 5, { p: [-0.014, 0.016, 0.03], c: HIGH.hot, ink: 0 }); });
+        g.sweep([[0, 0.38, 0], [0, 0.5, -0.02], [0, 0.57, -0.14], [0, 0.5, -0.3], [0, 0.3, -0.36], [0, 0.02, -0.33]], (t) => 0.05 - 0.018 * t, { sides: 8, dye: 'verdigris', band: (i) => (i % 2 ? 0.42 : 0.62) }); g.sph(0.055, 8, 6, { p: [0, 0.4, 0], v: 0.78, dye: 'brass', gloss: 1 });
+        for (let i = -1; i <= 1; i++) g.box(0.024, 0.09, 0.02, { p: [i * 0.045, 0.045, 0.19 - Math.abs(i) * 0.012], v: 0.06, sm: false, ink: 0 });
         break;
       }
       case 'disc': {            // the Keeper of the Well: eyes bound, and over all of it a hat like a pool, that no eye above can see through
@@ -923,6 +960,8 @@ function computePose(a, P, M) {
     switch (a.carry) {
       case 'pole':       // a spear: grounded upright at rest, levelled on the move
         P.rSx = -0.5 - sway; P.rEl = 1.25 - 0.25 * m; P.rWr = 0.12 + 1.05 * m; P.rSy = -0.3 * still; break;
+      case 'flask':      // held in both hands, as far from the face as it will go
+        P.rSx = -1.0 - sway * 0.15; P.rEl = 0.7; P.rSy = 0.34; P.rWr = 0.1; P.lSx = -1.0 - sway * 0.15; P.lEl = 0.7; P.lSy = -0.7; break;
       case 'staff':      // upright at all times, like a candle in a procession
         P.rSx = -0.62 - sway * 0.2; P.rEl = 1.2; P.rSy = -0.34; P.rSz = -0.16; point(P, -1.46); break;
       case 'gun':        // low ready
@@ -1108,6 +1147,15 @@ function computePose(a, P, M) {
       P.rHip = -1.25; P.rKnee = 1.75; P.rHipZ = -0.35; P.lHip = -0.25; P.lKnee = 0.5; P.lHipZ = 0.95;
       P.rSx = -1.35; P.rSy = -0.95; P.rEl = 0.06; P.lSx = -1.3; P.lSy = -1.3; P.lEl = 0.5; point(P, 0.05);
       break;
+    // Somebody full of dust. Nothing in this walk agrees with anything else: one leg is stiff and the other gives way, the arms hang from
+    // the wrists, and the head lies on one shoulder, with its face to the ceiling. variant: which side
+    case 'stray': case 'clutch': {
+      const v = a.variant < 0 ? -1 : 1, w = Math.sin(t * 0.83 + v), q = Math.sin(t * 1.7 + v * 2), reach = a.action === 'clutch' ? 1 : 0;
+      P.lean = 0.26 + 0.07 * w + 0.22 * reach; P.tilt = v * (0.24 + 0.1 * q) * (1 - 0.5 * reach) + 0.14 * s * m; P.twist = (v * 0.3 + 0.12 * w) * (1 - reach) + s * 0.1 * m; P.headX = -0.6 + 0.1 * q + 0.3 * reach; P.headY = v * 0.42 + 0.2 * w;
+      const stiff = v > 0 ? 'r' : 'l', soft = v > 0 ? 'l' : 'r'; P[stiff + 'Hip'] *= 0.55; P[stiff + 'Knee'] = 0.1 + 0.12 * P[stiff + 'Knee']; P[stiff + 'HipZ'] *= 3.2; P[soft + 'Knee'] = P[soft + 'Knee'] * 1.15 + 0.34; P[soft + 'Hip'] -= 0.24; P[stiff + 'Ank'] = 0.42 * m; P.hy -= 0.075 + 0.05 * Math.max(0, v * s) * m; P.pelZ = v * 0.1 + c * 0.1 * m;
+      const up = lerp(-1.34, -1.6, reach), low = lerp(-0.34, -1.5, reach); P.rSx = (v > 0 ? up : low) + 0.1 * q; P.lSx = (v > 0 ? low : up) - 0.12 * w; P.rEl = v > 0 ? 0.42 : 0.16; P.lEl = v > 0 ? 0.16 : 0.42; P.rEl += 0.2 * reach; P.lEl += 0.2 * reach; P.rWr = 0.85 - 0.5 * reach; P.lWr = 0.95 - 0.5 * reach; P.rSy = 0.12 + 0.2 * reach; P.lSy = -0.12 - 0.2 * reach; P.rSz = -0.22 + 0.1 * reach; P.lSz = 0.28 - 0.1 * reach;
+      break;
+    }
     case 'hit':
       P.lean = -0.4; P.headX = -0.4; P.rSx = 0.4; P.lSx = 0.4; P.rSz = -0.7; P.lSz = 0.7; P.rEl = 0.5; P.lEl = 0.5; P.hy -= 0.06; P.lSy = 0; P.rSy = 0;
       P.rKnee += 0.25; P.lKnee += 0.15;

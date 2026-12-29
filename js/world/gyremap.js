@@ -161,7 +161,7 @@ room('caul', BLIGHT, { R: [144.9, 150.5, 117.4, 126.6], y: 22, name: 'The Cradle
 stair('s24', BLIGHT, 'x', [143.8, 149.8, 106.2, 109.8], 19, 22);
 
 // And under the Last Floor, behind the First Victor: where the Imperium makes its Worm Dust. The largest place of them all and the last, a
-// labyrinth of white tile, seven metres from one way to the next. Its plan was drawn by tools/dustworks.mjs, which still checks it: there is
+// labyrinth of white tile, seven metres from one way to the next. tools/check.mjs walks it: there is
 // another way round nearly everything, and nothing cuts the way to the end short but four walls that are not there (GATES, dream).
 stair('s25', DUST, 'z', [27, 33, 173.8, 187.6], 3, 0);
 room('dw_weigh', DUST, { R: [20.9, 39.1, 187.4, 198.6], y: 0, name: 'The Weighing Hall' });

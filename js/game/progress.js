@@ -46,6 +46,9 @@ export const RELICS = [
   { id: 'caul', name: 'The Caul', unit: 'Blows throw you back 8% less far, and stamina recovers 5% faster', now: (n) => `${Math.round((1 - 0.92 ** n) * 100)}% less, +${n * 5}%`, apply(p, n) { p.mods.firm *= 0.92 ** n; p.mods.staminaRegen += 0.05 * n; } },
   { id: 'whistle', name: 'Bone Whistle', unit: 'Beasts you ride tire 10% slower, and hit 6% harder', now: (n) => `${Math.round((1 - 0.9 ** n) * 100)}% slower, +${n * 6}%`, apply(p, n) { p.mods.tire *= 0.9 ** n; p.mods.whip += 0.06 * n; } },
   { id: 'tear', name: 'Tear of the Eye', unit: 'Take 4% less damage', now: (n) => `${Math.round((1 - 0.96 ** n) * 100)}% less`, apply(p, n) { p.mods.armor *= 0.96 ** n; } },
+  { id: 'thumb', name: 'Thumb on the Scales', unit: 'Earn 5% more credits', now: (n) => `+${n * 5}%`, apply(p, n) { p.mods.credits *= 1 + 0.05 * n; } },
+  { id: 'lamp', name: "The Dreamer's Lamp", unit: '+6 maximum stamina', now: (n) => `+${n * 6}`, apply(p, n) { p.mods.stamina += 6 * n; } },
+  { id: 'still', name: 'The Still', unit: 'Worm Dust takes hold 15% more slowly, and +5 maximum vitae', now: (n) => `${Math.round((1 - 0.85 ** n) * 100)}% slower, +${n * 5}`, apply(p, n) { p.mods.dust *= 0.85 ** n; p.mods.hp += 5 * n; } },
   { id: 'crown', name: 'The First Crown', unit: '+10 maximum vitae, and +4% damage with everything', now: (n) => `+${n * 10}, +${n * 4}%`, apply(p, n) { p.mods.hp += 10 * n; p.mods.power += 0.04 * n; } },
 ];
 // The seven who hold the seven levels of the Gyre (GUARDIANS in gyreposts.js), in the order in which their pyres stand over the arena

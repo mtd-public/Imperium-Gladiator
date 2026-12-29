@@ -111,6 +111,7 @@ const SOUNDS = {
   gate: () => { tone('sawtooth', 62, 44, 0.85, 0.32); noise(0.85, 0.22, { f0: 280, q: 2 }); tone('square', 120, 90, 0.08, 0.2, { delay: 0.8 }); },
   rumble: () => { noise(1.3, 0.55, { f0: 110, type: 'lowpass' }); tone('sine', 44, 30, 1.2, 0.6); },
   growl: () => { tone('sawtooth', 96, 58, 0.45, 0.32); noise(0.4, 0.18, { f0: 380, q: 3 }); },
+  moan: (k = 1) => { const f = 118 + Math.random() * 46; tone('sawtooth', f, f * 0.72, 1.3, 0.09 * k, { attack: 0.35 }); tone('triangle', f * 1.5, f * 1.04, 1.1, 0.07 * k, { attack: 0.4 }); noise(1, 0.05 * k, { f0: 620, f1: 340, q: 2.4, attack: 0.3 }); },
   roar: () => { tone('sawtooth', 150, 62, 0.75, 0.45); tone('square', 78, 46, 0.8, 0.28); noise(0.7, 0.4, { f0: 650, f1: 260, q: 1.2 }); },
   bossRoar: () => { tone('sawtooth', 92, 34, 1.5, 0.6); tone('square', 50, 30, 1.6, 0.42); noise(1.5, 0.5, { f0: 480, f1: 140, q: 0.9 }); },
   hiss: () => noise(0.4, 0.26, { f0: 5200, f1: 2800, q: 1.4 }),

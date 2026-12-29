@@ -414,7 +414,7 @@ export class Enemy {
   }
 
   // Down in the Gyre they stand at their posts until somebody comes (descent.js)
-  doze(dt) { this.pose = this.watch || null; this.blocking = false; if (this.post) this.face(this.post.face + Math.sin(this.t * 0.5) * 0.35, 2, dt); }
+  doze(dt) { if (this.def.doze) { this.def.doze(this, dt); return; } this.pose = this.watch || null; this.blocking = false; if (this.post) this.face(this.post.face + Math.sin(this.t * 0.5) * 0.35, 2, dt); }
 
   // Light runs along the edge an instant before the blow: the moment to roll, or to swing back
   glint() {

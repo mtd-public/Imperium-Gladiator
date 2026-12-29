@@ -51,14 +51,14 @@ const PALS = {
   // what a blade paints into the air: sword and dagger, axe, fist and shaft, and those of the enemy
   steel: [0x1f6f8c, 0x7fd8dc, 0xf4fff6, 0xffffff], grit: [0x8c3f22, 0xeb9c4e, 0xfff0c8, 0xffffff], gust: [0xa8814e, 0xecd09a, 0xfff8e2, 0xffffff], ire: [0x5a0a2a, 0xd62a4c, 0xff9c84, 0xfff2dc],
   ...Object.fromEntries(Object.entries(FUMES).map(([k, a]) => ['fume_' + k, four(a)])),
-  dust: four(DUSTY), high: four(HIGH),
+  worm: four(DUSTY), high: four(HIGH),
   chalk: [0x5a5a60, 0x8c8c92, 0xb8b8be, 0xdcdce0], spice: [0x8a3a1e, 0xd8692a, 0xf6a23c, 0xffd884], coral: [0x5c2a52, 0xb0506a, 0xe88a78, 0xffc8a4],
 };
 // In colour, what is only smoke, dust or steel takes its tones from the dyes of palette.js, and so from the mood of the round.
 const DYED = { smoke: ['smoke', 0.07, 0.2, 0.34, 0.52], dust: ['sand', 0.34, 0.5, 0.64, 0.8], white: ['bone', 0.62, 0.86, 1, 1], chalk: ['stone', 0.36, 0.52, 0.68, 0.86] };      // dust: of whatever is underfoot (gfx.ground)
 const GREY = new Set(['steel', 'grit', 'gust', 'ire', 'spice', 'coral']);         // in black and white these are only light and dark
 export const PAL = {};
-Object.keys(PALS).forEach((k, i) => { PAL[k] = i; });
+Object.keys(PALS).forEach((k, i) => { PAL[k] = i; }); PAL.fume_dust = PAL.worm; PAL.fume_high = PAL.high;
 
 export const U = {       // uniforms, shared by reference
   uBook: { value: null }, uNoise: { value: null }, uTime: { value: 0 }, uDim: { value: 1 }, uInvDepth: { value: 1 }, uSoft: { value: 1 }, uGrain: { value: 0 },

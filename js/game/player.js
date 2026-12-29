@@ -21,6 +21,7 @@ import { AimLine } from './aim.js';
 import { Shards } from '../world/props.js';
 import { SURGES } from './drones.js';
 import { Epic, shimmer } from './epic.js';
+import { High, UP } from './haze.js';
 import { victimNear, beginExecution, tickExecution } from './execute.js';
 import { Profile, CLAIM_LAURELS } from './progress.js';
 import { HANDS, paintOf, swing, mark, kickUp } from './strikes.js';
@@ -39,7 +40,7 @@ export const BASE_MODS = {
   // the store
   oath: 0,
   // relics
-  breath: 1, firm: 1,
+  breath: 1, firm: 1, dust: 1,
 };
 const ULT_TIME = 9;
 // A gun with an empty clip is a thing to throw.
@@ -415,7 +416,7 @@ export class Player {
   // what is in the air here: the colour of the poison, or false
   choke(dt) {
     if (this.immune) { this.inGas = false; return; }                    // the Poison Gauntlets
-    const c = Fumes.thickAt(this.x, this.y, this.z); this.inGas = c ? c.hue : Terrain.dangerAt(this.x, this.z, this.y) === 'gas' && Terrain.hue;
+    const c = Fumes.thickAt(this.x, this.y, this.z); if (c && c.hue === 'dust') { High.breathe(UP.cloud * dt); this.inGas = false; return; } this.inGas = c ? c.hue : Terrain.dangerAt(this.x, this.z, this.y) === 'gas' && Terrain.hue;
     if (this.inGas) {
       this.gasT -= dt;
       if (this.gasT <= 0) { this.gasT = 0.5; this.hurt(6, { src: 'gas', pierce: true, quiet: true, noIFrames: true }); }

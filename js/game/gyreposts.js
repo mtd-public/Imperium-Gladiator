@@ -67,7 +67,18 @@ post('censer', 172.2, 79.2, -100, { g: 'st', see: 11 }); post('blister', 168, 83
 post('duelist', 180.6, 62.6, -70, { g: 'm5', turn: 1, see: 9 }); post('breacher', 168, 67.4, -30, { g: 'm5', turn: 1, see: 13 }); post('gunner', 186.2, 38, 140, { g: 'm3', turn: 1, see: 14 }); post('blister', 166.5, 17, 90, { n: 3, g: 'dr', turn: 1, see: 6 }); post('firebrand', 173.2, 88.4, -120, { g: 'st', turn: 1, see: 12 });
 post('scarabMother', 158.4, 78.4, 180, { g: 'e1', turn: 2, hp: 0.8 }); post('censer', 159, 55.4, 150, { g: 'm1', turn: 2, see: 12 });
 
-// ---- the six who hold the way ----
+// ---- the Dust Works ----    (the addicts are at no post: they walk about it, and see nobody who does not come near)
+post('assistant', 34.8, 193.4, 180, { g: 'dw', see: 11 }); post('addict', 30, 203.5, 90, { g: 'a1', see: 4 }); post('assistant', 16, 203.5, 90, { g: 'd1', see: 10 }); post('straggler', 44, 189.5, 0, { g: 'w1', see: 9 }); post('addict', 58, 189.5, 0, { g: 'a2', see: 4 });
+post('duster', 56.5, 223, -90, { g: 'gs', see: 13 }); post('assistant', 44.6, 212, 40, { g: 'gs', see: 12 }); post('assistant', 57.4, 214.8, 150, { g: 'gb', see: 11 }); post('assistant', 47.4, 223.9, -60, { g: 'gs', see: 12 }); post('straggler', 37, 210.5, 0, { g: 'w2', see: 9 });
+post('duster', 78.4, 197.2, 160, { g: 'wp', see: 12 }); post('straggler', 72.4, 197.4, 40, { g: 'wp', see: 10 }); post('straggler', 73, 203.4, -40, { g: 'wp', see: 10 }); post('straggler', 78.6, 203, -120, { g: 'wp', see: 10 }); post('straggler', 72, 189.5, 0, { g: 'w3', see: 8 });
+post('addict', 16.1, 218.2, 30, { g: 'x1', see: 4 }); post('addict', 19.5, 218.4, 90, { g: 'x2', see: 4 }); post('addict', 22.3, 220.4, 180, { g: 'x3', see: 4 }); post('addict', 17.3, 222.1, -60, { g: 'x4', see: 4 }); post('addict', 20.6, 224.4, -90, { g: 'x5', see: 4 }); post('addict', 15.6, 224.9, 0, { g: 'x6', see: 4 });
+post('duster', 25.4, 238.9, 60, { g: 'mt', see: 12 }); post('duster', 33, 244.4, -120, { g: 'mt', see: 12 }); post('assistant', 23.6, 244.6, -40, { g: 'mt', see: 12 }); post('assistant', 35.6, 239.2, 150, { g: 'mt', see: 12 }); post('straggler', 16, 238.5, 0, { g: 'w4', see: 8 });
+post('assistant', 66.6, 240.6, 120, { g: 'pk', see: 12 }); post('assistant', 71, 239.8, 150, { g: 'pk', see: 12 }); post('assistant', 67.4, 243.9, -90, { g: 'pk', see: 12 }); post('duster', 70.4, 246, -120, { g: 'pk', see: 12, elite: true, hp: 1.5, title: 'The Taster' });
+post('addict', 86, 224.5, 90, { g: 'a3', see: 4 }); post('addict', 72, 217.5, 0, { g: 'a4', see: 4 }); post('addict', 86, 210.5, 90, { g: 'a5', see: 4 }); post('addict', 86, 189.5, 180, { g: 'a6', see: 4 }); post('assistant', 51, 196.5, 90, { g: 'd2', see: 10 }); post('addict', 79, 231.5, 0, { g: 'a7', see: 4 }); post('addict', 51, 252.5, 0, { g: 'a8', see: 4 }); post('addict', 30, 231.5, 0, { g: 'a9', see: 4 });
+post('straggler', 9, 189.5, 90, { g: 'w5', see: 8 }); post('straggler', 86, 238.5, 90, { g: 'w6', see: 8 }); post('straggler', 9, 210.5, 90, { g: 'w7', see: 8 }); post('straggler', 9, 231.5, 90, { g: 'w8', see: 8 }); post('assistant', 30, 252.5, 0, { g: 'd3', see: 10 });
+post('duster', 58, 217.5, 180, { g: 'gs', turn: 1, see: 13 }); post('gunner', 24, 196.4, 0, { g: 'dw', turn: 1, see: 14 }); post('addict', 51, 203.5, 0, { g: 'a10', turn: 1, see: 4 }); post('straggler', 65, 224.5, 0, { g: 'w9', turn: 1, see: 8 }); post('censer', 71.8, 241.6, -90, { g: 'pk', turn: 2, see: 12 }); post('duster', 86, 217.5, -90, { g: 'd4', turn: 2, see: 12 });
+
+// ---- the seven who hold the way ----
 // room: where the fight is held: centre, and how far in one has to be for it to begin. gives: what falls with them
 export const GUARDIANS = {
   night: { type: 'tiger', x: 122, z: 54, face: 180, size: 1.6, hp: 5.4, dmg: 1.35, speed: 1.08, name: 'Old Night', sub: 'First of its kind', room: [120, 56, 12.6], laurels: 8, pay: 60 },
@@ -101,6 +112,7 @@ export const HOLDS = {
   drum: { purse: 120, bag: ['frag', 'sticky', 'flame'] }, run: { purse: 90, bag: ['sticky', 'flame', 'frag'] }, tack: { purse: 40, gear: 'boots' },
   phials: { purse: 110, bag: ['flame', 'frag', 'sticky'] }, still: { purse: 130, bag: ['sticky', 'flame', 'frag'] },
   caps: { arms: ['canker', 'exhale'] }, gloves: { arms: ['venom', 'venom'] }, drip: { relic: 'glass' }, caul: { relic: 'caul' },          // (of the Gauntlets there is only one pair)
+  lye: { purse: 160, bag: ['flame', 'sticky', 'frag'] }, scales: { relic: 'thumb' }, pantry: { purse: 180, bag: ['frag', 'flame', 'sticky'] }, cot: { relic: 'lamp' },
   perch: { relic: 'heron' }, tomb: { relic: 'nail' }, cinder: { relic: 'ember' }, larder: { relic: 'gland' }, clutch: { relic: 'unborn' }, altar: { relic: 'tear' }, trophy: { relic: 'whistle' },
 };
 

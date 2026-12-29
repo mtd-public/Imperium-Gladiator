@@ -17,7 +17,7 @@ import { foeSwing, paintOf, pound } from './strikes.js';
 
 // ---------------------------------------------------------------- shared rig glue
 export function buildHumanoid(e, look, scale = 1, held = null, shield = false) {
-  const rig = makeHumanoid(look, scale);
+  const rig = makeHumanoid(look, scale); e.look = look; e.scaleOf = scale; e.heldAs = held;          // (who sees double sees all of that twice: haze.js)
   e.rig = rig;
   e.root.add(rig.root);
   e.meshes.push(...rig.meshes);

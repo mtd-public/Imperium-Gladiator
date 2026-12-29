@@ -40,6 +40,7 @@ import { Epic } from './epic.js';
 import { Plate } from './execute.js';
 import { Profile, relicOf, RELIC_MAX, PYRES } from './progress.js';
 import { Keep } from './keep.js';
+import { High } from './haze.js';
 import { POSTS, GUARDIANS, TRAPS, HOLDS, VIALS, CLIPS, STUFF, might as mightAt, turnName } from './gyreposts.js';
 
 const NEAR = 33, FAR = 43;             // how close somebody has to come for a post to be manned, and how far away it is given up
@@ -76,7 +77,7 @@ export const Descent = {
     Terrain.hall = Map.groundAt; Terrain.deep = this; Lights.below = true; Crowd.calm(); Crowd.away = true;
     Gyre.enter(new Set([p.root, p.aura])); gfx.lampK = 0.4; gfx.dim = 0; setDim(0.66);
     Audio.below = 2; document.body.dataset.deep = '1';
-    G.round = this.stub(); G.deep = { name: 'The Gyre', get turn() { return turnName(gy().turn); }, get busy() { return S.phase !== 'play'; } };
+    G.round = this.stub(); G.deep = { name: 'The Gyre', get turn() { return turnName(gy().turn); }, get busy() { return S.phase !== 'play'; }, get dust() { return High.k; } };
     this.dressGates(true); p.root.visible = true; p.setHeld();
     game.setState('play'); UI.showHud(true);
     const f = how === 'fire' && g.fire ? fireOf(g.fire) : null;
@@ -89,7 +90,7 @@ export const Descent = {
     if (!S) return;
     if (p.mount) { const m = p.mount; p.mount = null; m.dispose(); }
     this.wipe(); this.dressGates(true); B.lift.position.y = Map.byId.landing.y;
-    Gyre.leave(); setMood('plain'); gfx.lampK = 1; gfx.dim = 0; Map.shutGates.clear(); Scars.clear();
+    Gyre.leave(); High.told = {}; setMood('plain'); gfx.lampK = 1; gfx.dim = 0; Map.shutGates.clear(); Scars.clear();
     Terrain.hall = Terrain.deep = null; Lights.below = false; Crowd.away = false; Audio.below = 0; delete document.body.dataset.deep; document.body.classList.remove('mending');
     p.rig.anim.look = 0; p.rig.anim.ease = false; G.round = null; G.deep = null; S = null; UI.fade(false); UI.hideBanner();
   },
@@ -101,14 +102,14 @@ export const Descent = {
     return {
       i: Math.round(m.i), def: { name: 'The Gyre', sub: '' }, t: 0, objective: '', boss: null, bar: null, tokens: 2 + Math.min(2, gy().turn), done: false, hpMul: m.hp, dmgMul: m.dmg, hazardMul: 1, trapMul: 1 + 0.35 * gy().turn, zoom: CAM.play,
       start: [0, 0], ends: [], ended: true, gateT: [], pending: [], perf: { taken: 0, dodges: 0, deflects: 0, flair: 0, kills: 0, streak: 0, earned: 0 }, par: 0,
-      onKill: (e, o) => this.slain(e, o), onDamage: (e) => this.struck(e), onTame: (e) => { if (e.guard) this.beaten(e, true); else if (e.man) e.man.dead = true; },
+      wake: (e) => this.wake(e), onKill: (e, o) => this.slain(e, o), onDamage: (e) => this.struck(e), onTame: (e) => { if (e.guard) this.beaten(e, true); else if (e.man) e.man.dead = true; },
     };
   },
 
   // ================================================================ who and what is there
   wipe() {
     Stuck.clear(); clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear(); Props.clear(); FX.reset(); Plate.clear();
-    Gyre.caps.still(); Gyre.moat.set(0, 12.4); p.exec = null; G.hitstop = G.slowmo = 0; S.men = []; S.guards = {}; S.traps = []; S.ring = null; if (G.round) G.round.boss = null;
+    High.reset(S.mood); if (S.mood) setMood(S.mood, 0); Gyre.caps.still(); Gyre.moat.set(0, 12.4); p.exec = null; G.hitstop = G.slowmo = 0; S.men = []; S.guards = {}; S.traps = []; S.ring = null; if (G.round) G.round.boss = null;
   },
   // everybody at their posts again
   lay() {
@@ -199,7 +200,7 @@ export const Descent = {
     if (!own) Profile.find(id);
     // one more of it than a moment ago: what nine of them do is not nine times one
     const probe = (n) => { const q = { mods: { ...p.mods } }; r.apply(q, n); return q.mods; }, n = Profile.relic(id), was = probe(n - 1), now = probe(n);
-    for (const k in p.mods) if (now[k] !== was[k]) p.mods[k] = k === 'speed' || k === 'blast' || k === 'ultGain' || k === 'beast' || k === 'armor' || k === 'tire' || k === 'breath' || k === 'firm' ? p.mods[k] * (now[k] / was[k]) : p.mods[k] + now[k] - was[k];
+    for (const k in p.mods) if (now[k] !== was[k]) p.mods[k] = k === 'speed' || k === 'blast' || k === 'ultGain' || k === 'beast' || k === 'armor' || k === 'tire' || k === 'breath' || k === 'firm' || k === 'dust' || k === 'credits' ? p.mods[k] * (now[k] / was[k]) : p.mods[k] + now[k] - was[k];
     p.recalc(); p.raiseT = 1.3; FX.text(p.x, p.y + 3.2, p.z, r.name.toUpperCase(), 'word gold'); FX.star(p.x, p.y + 1.6, p.z, 2, 'gold', { dur: 0.16, points: 11 }); FX.ring(p.x, p.z, 0.3, 4, 0.6, { y: p.y, color: ACCENT.gold.core });
     UI.toast(r.name, `${r.unit}, in every run from now on${n > 1 ? `. So far ${r.now(n)}` : ''}`); Audio.play('epic'); this.save();
   },
@@ -208,6 +209,7 @@ export const Descent = {
   dressGates(now) {
     Map.shutGates.clear();
     for (const q of B.gates) {
+      if (q.dream) { q.want = 0; q.set(0); Map.shutGates.add(q); continue; }          // a wall like any other, for whoever is sober (dreaming)
       const open = q.lever || q.hand || q.key ? has('open', q.id) : q.ring ? true : has('slain', q.by);
       q.want = open ? 1 : 0; if (now) q.set(q.want); if (!open) Map.shutGates.add(q);
     }
@@ -221,7 +223,7 @@ export const Descent = {
   sink(q) { q.want = 1; if (Math.hypot(q.x - p.x, q.z - p.z) < 40) Audio.play(q.iris ? 'iris' : 'gate'); },
   moving(dt) {
     const go = (q, rate) => { if (q.k === q.want) return false; const k = q.k < q.want ? Math.min(q.want, q.k + dt * rate) : Math.max(q.want, q.k - dt * rate); q.set(k); return true; };
-    for (const q of B.gates) { if (go(q, q.want ? 0.7 : 2.4)) { if (!q.iris && Math.random() < dt * 12) FX.dust(q.x + (q.axis === 'x' ? 0 : rand(-1, 1) * q.half), q.z + (q.axis === 'x' ? rand(-1, 1) * q.half : 0), 2, Map.groundAt(q.x, q.z) + 0.1); } if (q.want === 1 && q.k > 0.55) Map.shutGates.delete(q); }
+    for (const q of B.gates) { if (q.dream) { this.dreaming(q, go); continue; } if (go(q, q.want ? 0.7 : 2.4)) { if (!q.iris && Math.random() < dt * 12) FX.dust(q.x + (q.axis === 'x' ? 0 : rand(-1, 1) * q.half), q.z + (q.axis === 'x' ? rand(-1, 1) * q.half : 0), 2, Map.groundAt(q.x, q.z) + 0.1); } if (q.want === 1 && q.k > 0.55) Map.shutGates.delete(q); }
     // while a guardian is fought, a den falls shut again behind whatever came out of it: it is no place to hide in
     if (S.ring) for (const q of B.gates) if (q.pen && q.want === 1 && q.k >= 1 && (q.stay -= dt) < 0) {
       const about = (o) => Math.hypot(o.x - q.pen[0], o.z - q.pen[1]) < 4.4 || Math.hypot(o.x - q.x, o.z - q.z) < 2.2 + o.r;
@@ -229,6 +231,14 @@ export const Descent = {
     }
     for (const l of B.levers) go(l, 1.5); for (const c of B.caskets) go(c, 1.1); go(B.lids, 0.35);
     let lit = false; for (const f of B.fires) lit = go(f, 0.75) || lit; if (lit) B.fire.place();
+  },
+
+  // The four walls of the Dust Works that are only there for the sober. Nobody is ever shut in by one, or cut off in the middle of it
+  dreaming(q, go) {
+    const near = Math.hypot(q.x - p.x, q.z - p.z) < 26, thin = near ? clamp01((High.k - 0.28) / 0.32) : 0, within = (o) => Math.abs(o.x - q.x) < 2.6 && Math.abs(o.z - q.z) < 2.6;
+    if (High.open) q.want = 1; else if (q.want === 1 && !within(p.mount || p) && !G.enemies.some((e) => e.alive && within(e))) { q.want = 0; Map.shutGates.add(q); }
+    if (thin !== q.thin || q.k !== q.want) { q.thin = thin; if (!go(q, G.dt ? 1.3 : 0)) q.show(); } if (q.want === 1 && q.k > 0.4) Map.shutGates.delete(q);
+    if (near && Math.random() < G.dt * (5 + 16 * thin)) { const a = rand(-2, 2), b = rand(-1.4, 1.4), [x, z] = q.axis === 'z' ? [q.x + a, q.z + b] : [q.x + b, q.z + a]; FX.smoke(x, rand(0.2, 2), z, rand(0.08, 0.16) * (1 + thin), rand(0.6, 1.2), { pal: 'high', vy: rand(0.2, 0.7), grow: 1.8 }); }
   },
 
   // ================================================================ what Terrain.deep is asked for
@@ -469,7 +479,7 @@ export const Descent = {
       if (p.grounded && !p.mount) { const F = Map.floorAt(p.x, p.z); if (F && !F.sinks) S.stand = F; if (F && F.cap && !S.told) { S.told = true; if (!has('slain', 'young')) UI.toast('The caps are slick', 'Whoever is struck on one slides. The dark ones sink'); } }          // the floor they stand on, or stood on last
       Gyre.caps.update(dt, [p.mount || p, ...G.enemies]);
       if (S.phase === 'dead') this.dying(dt); else if (S.phase === 'play') p.update(dt); else { this.acting(dt); if (!S) return; }
-      this.moving(dt); this.where(false); this.people(dt); this.trapping(dt);
+      this.moving(dt); this.where(false); High.tick(S.phase === 'play' || S.phase === 'dead' ? dt : 0, S.mood || 'plain'); this.people(dt); this.trapping(dt);
       updateEnemies(dt); separate();
       updateProjectiles(dt); Stuck.update(dt); updateGrenades(dt); Epic.update(dt); FirePools.update(dt); Hazards.update(dt); Pickups.update(dt); Props.update(dt); AimLine.update(dt);
     }
@@ -483,8 +493,9 @@ export const Descent = {
     const at = p.mount || p, F = Map.floorAt(at.x, at.z); if (!F || F === S.floor) return; S.floor = F;
     if (F.name) S.where = F.name; else if (F.id === 'landing') S.where = 'The Chain Lift';
     G.round.objective = S.where; const m = might(F.area, gy().turn); Object.assign(G.round, { i: Math.round(m.i), hpMul: m.hp, dmgMul: m.dmg, tokens: 2 + (Map.AREAS[F.area].rank > 2 ? 1 : 0) + Math.min(2, gy().turn) });          // deep down more of them strike at once
+    const mood = F.mood || Map.AREAS[F.area].mood; if (mood !== S.mood) { const cut = !S.mood || now; S.mood = mood; if (!High.see) setMood(mood, cut ? 0 : 2.4); }
     if (F.area === S.area) return;
-    const first = S.area < 0; S.area = F.area; setMood(Map.AREAS[F.area].mood, first || now ? 0 : 2.4);
+    const first = S.area < 0; S.area = F.area;
     if (!first && !now && !S.ring) UI.banner(turnName(gy().turn), Map.AREAS[F.area].name, '', 2.2);
   },
   people(dt) {

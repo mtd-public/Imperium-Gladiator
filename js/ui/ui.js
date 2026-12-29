@@ -47,7 +47,7 @@ export const UI = {
   init() {
     D = {
       hud: $('hud'), hpFill: $('hp-fill'), hpLag: $('hp-lag'), hpText: $('hp-text'), ultBar: $('ult-bar'), ultFill: $('ult-fill'), ultText: $('ult-text'),
-      stBar: $('st-bar'), stFill: $('st-fill'), round: $('round-label'), objective: $('objective'), credits: $('credits-n'), creditsBox: $('credits'), weaponName: $('weapon-name'), weaponMeter: $('weapon-meter'), weaponCard: $('weapon-card'),
+      stBar: $('st-bar'), stFill: $('st-fill'), dustRow: $('dust-row'), dustBar: $('dust-bar'), dustFill: $('dust-fill'), round: $('round-label'), objective: $('objective'), credits: $('credits-n'), creditsBox: $('credits'), weaponName: $('weapon-name'), weaponMeter: $('weapon-meter'), weaponCard: $('weapon-card'),
       surges: $('surges'), bagCard: $('bag-card'), bagCount: $('bag-count'), bagName: $('bag-name'), boss: $('boss'), bossName: $('boss-name'), bossFill: $('boss-fill'), bossLag: $('boss-lag'),
       prompt: $('prompt'), banner: $('banner'), bSup: $('banner-sup'), bMain: $('banner-main'), bSub: $('banner-sub'), toast: $('toast'), toastMain: $('toast-main'), toastSub: $('toast-sub'), vfx: $('vfx'), say: $('say'), sayName: $('say-name'), sayText: $('say-text'), sayMore: $('say-more'), fade: $('fade'), screens: $('screens'),
       touch: $('touch-buttons'), tbUlt: $('tb-ult'), tbPickup: $('tb-pickup'), tbGrenade: $('tb-grenade'),
@@ -94,6 +94,7 @@ export const UI = {
     set('st', st.toFixed(3), () => { D.stFill.style.transform = `scaleX(${st})`; });
     set('stSeg', (p.rollCost / p.maxStamina * 100).toFixed(1), (v) => { D.stBar.style.setProperty('--seg', v + '%'); });
     set('stS', (p.stamina < p.rollCost && !p.wrath ? 's' : '') + (p.stamFlash > 0 ? 'd' : ''), (v) => { D.stBar.classList.toggle('spent', v.includes('s')); D.stBar.classList.toggle('deny', v.includes('d')); });
+    const dk = G.deep ? G.deep.dust || 0 : 0; set('dust', dk.toFixed(3), () => { D.dustRow.hidden = dk < 0.005; D.dustFill.style.transform = `scaleX(${dk})`; D.dustBar.classList.toggle('see', dk > 0.35); D.dustBar.classList.toggle('full', dk > 0.99); });
     // round + objective
     const hall = G.hall, deep = G.deep;
     set('round', deep ? 'g' + deep.turn : rd ? rd.i + '|' + rd.def.name : hall ? hall.name : '', () => {

@@ -25,6 +25,7 @@ import './ram.js';
 import './master.js';
 import './blight.js';
 import './young.js';
+import './dustfolk.js';
 import './bosses.js';
 import { separate } from './combat.js';
 import { Epic } from './epic.js';
@@ -319,7 +320,7 @@ export const Game = {
   // A kill is worth more on a streak without being hit, in front of a roaring crowd, or done with style.
   enemyDefeated(e, o = {}) {
     const rd = G.round, p = G.player;
-    if (!G.run || !rd) return;
+    if (!G.run || !rd || e.def.nobody) return;
     const perf = rd.perf;
     if (!e.def.aside) perf.kills++;            // a drone pays, but nobody died
     let mul = 1 + Math.min(1, perf.streak * 0.1) + Crowd.j * 0.25, tag = '';

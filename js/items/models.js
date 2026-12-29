@@ -3,11 +3,11 @@
 // g.dye is what the next pieces are made of (palette.js).
 
 import { THREE, Geo, MAT } from '../core/gfx.js';
-import { ACCENT } from '../config.js';
+import { ACCENT, DUSTY } from '../config.js';
 
 const cache = new Map();
 // how each weapon is carried at rest (the rig picks its stance from this)
-const CARRY = { spear: 'pole', goad: 'pole', censer: 'staff', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', boltgunFoe: 'gun', axe: 'heavy', maul: 'heavy' };
+const CARRY = { thurible: 'staff', flask: 'flask', spear: 'pole', goad: 'pole', censer: 'staff', laser: 'gun', laserFoe: 'gun', boltgun: 'gun', boltgunFoe: 'gun', axe: 'heavy', maul: 'heavy' };
 // in the 64-bit picture everything that is held is a size too big: thicker, broader, longer
 const HEFT = { sword: [1.7, 1.7, 1.14], dagger: [1.6, 1.6, 1.24], axe: [1.7, 1.22, 1.08], spear: [1.75, 1.75, 1.05], laser: [1.3, 1.3, 1.1], laserFoe: [1.3, 1.3, 1.1], boltgun: [1.24, 1.24, 1.06], boltgunFoe: [1.24, 1.24, 1.06], maul: [1.22, 1.22, 1.06], shield: [1.12, 1.14, 1.14], exo: [1.1, 1.1, 1.1], gauntlets: [1.1, 1.1, 1.1], gauntlet: [1.22, 1.18, 1.22] }, LARGER = [1.36, 1.36, 1.2];
 function build(key, fn) {
@@ -152,6 +152,14 @@ const BUILDERS = {
     g.cyl(0.075, 0.05, 0.08, 9, { p: [0, 0, 1.41], r: X90, v: 0.5, dye: 'brass', gloss: 1 }); g.cone(0.052, 0.24, 6, { p: [0, 0, 2.05], r: X90, v: 0.8, dye: 'brass', gloss: 1 });
     for (const s of [-1, 1]) g.sweep([[0, s * 0.02, 1.36], [0, s * 0.17, 1.33], [0, s * 0.26, 1.46], [0, s * 0.27, 1.64]], (t) => 0.024 * (1 - t) + 0.007, { sides: 5, v: 0.6, dye: 'brass', gloss: 1 });
     g.cone(0.034, 0.14, 5, { p: [0, 0, -0.62], r: [-Math.PI / 2, 0, 0], v: 0.6 });
+  },
+  thurible(g) { // a Dust Master's: a pole with a ring at its head, and in the ring a censer that never goes out
+    g.seg([0, 0, -1.1], [0, 0, 1.15], 0.022, 0.022, 7, { v: 0.36, dye: 'wood' }); g.torus(0.13, 0.02, 6, 16, { p: [0, 0, 1.28], r: [0, Math.PI / 2, 0], v: 0.74, dye: 'brass', gloss: 1 }); g.sph(0.045, 7, 5, { p: [0, 0, 1.45], v: 0.8, dye: 'brass', gloss: 1 });
+    for (const s of [-1, 1]) g.seg([0, 0.05 * s, 1.24], [0.16, 0.05 * s, 1.0], 0.008, 0.008, 4, { v: 0.6, dye: 'brass', ink: 0.4 });
+    g.at([0.22, 0, 0.86], [Math.PI / 2, 0, 0], () => { g.sph(0.13, 12, 8, { s: [1, 0.86, 1], v: [0.4, 0.74], dye: 'brass', gloss: 1 }); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.sph(0.026, 6, 5, { p: [Math.cos(a) * 0.115, 0.01, Math.sin(a) * 0.115], c: DUSTY.core, ink: 0 }); } g.cone(0.07, 0.11, 8, { p: [0, 0.14, 0], v: 0.7, dye: 'brass' }); });
+  },
+  flask(g) { // as big as a head, and full to the neck
+    g.at([0.12, 0, 0.12], [Math.PI / 2, 0, 0], () => { g.sph(0.15, 12, 9, { c: [DUSTY.deep, DUSTY.core] }); g.cyl(0.045, 0.06, 0.16, 10, { p: [0, 0.18, 0], v: 0.86, dye: 'chill' }); g.torus(0.055, 0.014, 5, 12, { p: [0, 0.26, 0], r: [Math.PI / 2, 0, 0], v: 0.8, dye: 'brass' }); g.sph(0.03, 6, 5, { p: [-0.06, 0.07, 0.11], c: DUSTY.hot, ink: 0 }); });
   },
   shield(g) { // worn on the forearm, face along +X
     g.dye = 'brass';

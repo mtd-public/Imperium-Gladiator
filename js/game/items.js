@@ -3,7 +3,7 @@
 
 import { THREE, gfx, MAT, Geo, hue, glowSprite, disposeTree } from '../core/gfx.js';
 import { G } from '../state.js';
-import { ACCENT, FUMES, RAMP } from '../config.js';
+import { ACCENT, SHADES, RAMP } from '../config.js';
 import { rand, TAU, clamp01, angDiff, perFrame } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Marks, BED, POOL, Blobs, HALO, STAR, haloOf } from '../core/sprites.js';
@@ -59,7 +59,7 @@ export function shotLook(kind, owner = 'enemy') {
   return owner !== 'player' ? SHOT.foe : kind === 'laser' ? SHOT.las : SHOT.bolt;
 }
 // A gob of poison flies in the colour of the poison.
-const fumeLook = (hue) => (TINTS['fume_' + hue] ||= { ...SHOT.acid, id: 'fume_' + hue, acc: { ...FUMES[hue] }, ramp: RAMP['fume_' + hue] });
+const fumeLook = (hue) => (TINTS['fume_' + hue] ||= { ...SHOT.acid, id: 'fume_' + hue, acc: { ...SHADES[hue] }, ramp: RAMP['fume_' + hue] });
 // An epic gun's shots fly in the colour of its modifier.
 export function tinted(look, E) {
   const key = look.id + ':' + E.pal;

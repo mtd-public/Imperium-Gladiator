@@ -108,6 +108,11 @@ body.paused #prompt { visibility: hidden; }
 #st-bar b { transition: opacity 0.15s; }
 #st-bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(var(--seg) - var(--u)), #000 calc(var(--seg) - var(--u)) var(--seg)); }
 #st-bar.spent b { opacity: 0.5; }
+/* Worm Dust: amber, until they see double; from then on violet. Notched where the walls go */
+html:not(.mono) #dust-bar { --fill: #e88a2c; --lit: #ffc45a; --low: #8a3a1e; }
+html:not(.mono) #dust-bar.see { --fill: #8a34e0; --lit: #c472ff; --low: #3c1478; }
+#dust-bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(35% - var(--u)), #000 calc(35% - var(--u)) 35%, transparent 35% calc(60% - var(--u)), #000 calc(60% - var(--u)) 60%, transparent 60%); }
+#dust-bar.full { --edge: #f4d8ff; animation: pulse 0.7s ease-in-out infinite; }
 #st-bar.deny { --edge: #fff; animation: shake 0.3s; }
 
 #hud-tc { position: absolute; left: 50%; top: calc(0.8rem + var(--sat)); transform: translateX(-50%); text-align: center; }

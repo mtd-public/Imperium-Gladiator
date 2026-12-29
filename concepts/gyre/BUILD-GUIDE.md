@@ -107,6 +107,8 @@ a damaged save loads; narrow phones in portrait still show all seven, or the arc
 
 ## 5. The Dust Works
 
+> Since 1.15.1 the region is a desert with walls of sandstone, not the tiled refinery that is described and pictured here. `js/world/dustworks.js` is right.
+
 White and sea-green tile, copper stills, columns of glass full of amber, and Worm Dust over everything: in drifts, in the joints of the floor, in the air.
 **The dust is amber. What it does to you is violet.** Keep the two apart, so that violet always means: this may not be there.
 

@@ -130,7 +130,7 @@ and two beside the way, the **Pens** and the **Blight**. From the bottom of it a
   relic at its end, and one that is locked. The Tanner has the key, out on the Mound.
 - **The Devourer's Young** hold the Blight: a pack of small sand worms with one life between them. They swim in a ring of poison round a great circle of floor, leap out of it at
   you, and lie there a moment before they crawl back. Each can be killed by itself, but others hatch from the pods on the wall. Whoever beats them has a second way down, into the Warren.
-- **The Dust Works** lie under the Root: a labyrinth, twice as large as any other region, where Worm Dust is refined. The dust makes you high. Then foes have doubles that are not there (they cast no shadow),
+- **The Dust Works** lie under the Root: a desert under the ground, and in it a labyrinth of sandstone walls, twice as large as any other region, where Worm Dust is refined. The dust makes you high. Then foes have doubles that are not there (they cast no shadow),
   and four walls are not there either, which makes the way half as long. Grates with clean air clear the head. Dust Addicts in torn suits of the Empire stagger about in it, lab assistants
   throw flasks and run for the bell, Dust Masters swing censers, and straggler worms move under the dust. The **Most High** holds the far end.
 - **Seven pyres** stand on the title screen, one for each of the seven guardians: Old Night, the Founder, the Matriarch, the Beast Master, the Devourer's Young, the First Victor and the Most High. Beat one and

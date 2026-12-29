@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.1 "Seven Pyres", 29 December 2026
+
+**The Dust Works are a desert now**
+- Sand in long ripples lies over the whole region, with the old paving showing where the wind has cleared it. Dunes fill the space between the passages, with rocks, thorn bushes, ribs and half-buried
+  pipes in them, and beyond the last kerb they run on down into the dark.
+- The walls are sandstone: courses of pale, weathered blocks with a coping on top. Some have niches with jars, some have a worm carved into them from end to end, and some have fallen in and let the sand through.
+  The great walls at the back have shelves cut out of the rock, and round carved mouths. The Retort is paved with the same stone.
+- Worm Dust is a deeper amber than before and glitters more, so that it cannot be mistaken for sand. The light is that of a late afternoon; violet is left to those who are high.
+- The way through the labyrinth, its foes, and the four walls that are not there have not changed.
+
 ## 1.15.0 "Seven Pyres", 29 December 2026
 
 **Seven pyres**

@@ -16,6 +16,7 @@ export const DYES = {
   // ---- the arena ----
   stone:   { 0: 0x060a12, 9: 0x142430, 18: 0x274350, 32: 0x41636b, 45: 0x608482, 60: 0x88a699, 78: 0xc0cfb0, 100: 0xfbf4d6 },
   sand:    { 0: 0x090b14, 12: 0x1c2234, 24: 0x3f3c4d, 36: 0x80604f, 48: 0xae845f, 60: 0xd0a676, 74: 0xe8c890, 88: 0xf7e3b8, 100: 0xfff8dc },                 // warm, but rose rather than yellow: skin, brass and torchlight must not sink into it
+  sandstone: { 0: 0x0e080d, 10: 0x35212a, 20: 0x6a4640, 30: 0x9c6f52, 42: 0xc3966a, 54: 0xd9b382, 68: 0xe9ca9a, 84: 0xf6e2ba, 100: 0xfff7de },              // the walls of the Dust Works: ochre and rose, layer upon layer
   wall:    { 0: 0x05080b, 12: 0x121d20, 24: 0x263a39, 36: 0x425852, 48: 0x657968, 60: 0x8c987c, 74: 0xb9ba95, 88: 0xe3dcb3, 100: 0xfef5d6 },
   stand:   { 0: 0x090a10, 12: 0x1b1e29, 24: 0x39363f, 36: 0x5d504f, 48: 0x847060, 60: 0xaa9174, 74: 0xcdb48f, 88: 0xecd8b2, 100: 0xfff5da },
   spire:   { 0: 0x03050a, 6: 0x07111b, 12: 0x0f202e, 24: 0x203b4a, 36: 0x365a69, 48: 0x557d86, 60: 0x7aa09b, 74: 0xa9c6b1, 88: 0xdde6c4, 100: 0xfff6dc },
@@ -54,6 +55,7 @@ export const DYES = {
   coral:   { 0: 0x12060a, 12: 0x401422, 24: 0x842c34, 36: 0xc64a3c, 48: 0xf06c44, 60: 0xfa965e, 74: 0xfcbc8a, 88: 0xfde0bc, 100: 0xfff7de },
   cinder:  { 0: 0x100608, 12: 0x3a1418, 24: 0x7a2a1c, 36: 0xbc4a1c, 48: 0xe87420, 60: 0xf89c40, 74: 0xfcc278, 88: 0xfde2b4, 100: 0xfff7de },
   saffron: { 0: 0x0f0808, 12: 0x36201a, 24: 0x704018, 36: 0xaa6816, 48: 0xdc961c, 60: 0xf4ba38, 74: 0xfcd870, 88: 0xfdecb4, 100: 0xfff8de },
+  amber:   { 0: 0x160708, 12: 0x4a1c14, 24: 0x8c3a12, 36: 0xc65c0e, 48: 0xee8412, 60: 0xffa826, 74: 0xffcb52, 88: 0xffe596, 100: 0xfff8da },      // Worm Dust, wherever it lies in a heap: deeper than any sand
   fuchsia: { 0: 0x10050e, 12: 0x380a2a, 24: 0x740f4e, 36: 0xb01c6c, 48: 0xd83c84, 60: 0xec6c9c, 74: 0xf4a4be, 88: 0xfbdad8, 100: 0xfff7ec },      // the Beast Master, and what they have put their mark on
   slab:    { 0: 0x05070e, 12: 0x141d34, 24: 0x283c60, 36: 0x426088, 48: 0x6484a8, 60: 0x8aa6be, 74: 0xb6c6c8, 88: 0xe0e4d6, 100: 0xfaf8e4 },
   rag:     { 0: 0x07080c, 12: 0x1a1e2b, 24: 0x333d52, 36: 0x595b68, 48: 0x7d7a79, 60: 0x989995, 74: 0xc8bc9f, 88: 0xeae0c2, 100: 0xfef7de },
@@ -94,7 +96,7 @@ export const LOW_DYES = {
   tan:     { 0: 0x0f0507, 12: 0x2e1517, 24: 0x5c2d28, 36: 0x914b37, 48: 0xbe6b48, 60: 0xdb8a5c, 74: 0xeda877, 88: 0xf9c99a, 100: 0xffe8c4 },                 // bronze, and redder than any sand
   wrap:    { 0: 0x0c0608, 12: 0x24120f, 24: 0x452318, 36: 0x6b3a20, 48: 0x8f542b, 60: 0xb0713a, 74: 0xcf9450, 88: 0xe8ba78, 100: 0xfbe2b0 },                  // laced hide
 };
-export const LOW_BOLD = { bold: 1.24, calm: 1.08, behind: ['ink', 'slate', 'stone', 'sand', 'wall', 'stand', 'spire', 'basalt', 'wood', 'window', 'planet', 'smoke', 'wine', 'bane', 'blain', 'fume'] };
+export const LOW_BOLD = { bold: 1.24, calm: 1.08, behind: ['ink', 'slate', 'stone', 'sand', 'sandstone', 'wall', 'stand', 'spire', 'basalt', 'wood', 'window', 'planet', 'smoke', 'wine', 'bane', 'blain', 'fume'] };
 
 // Dyes that belong to the gladiator. A mood touches them only lightly, so that the same person walks through every
 // round. (In Wrath the gladiator, and the Eye that watches, are the only things in the picture that do not turn.)
@@ -124,7 +126,7 @@ export const MOODS = {
   warren:  { shade: 0x2c1460, light: 0xf0d2c0, k: 0.44, sky: 0x050209, far: 0xb080e0, land: 0x46305a, haze: 0x341a58, rim: 0xe2c8ff },
   pens:    { shade: 0x0a3a44, light: 0xffdc98, k: 0.42, sky: 0x030607, far: 0xd89a50, land: 0x5e4430, haze: 0x2a3a34, rim: 0xffe9b0 },                 // straw and hide, by the light of torches
   blight:  { shade: 0x2c0e4c, light: 0xf2eea6, k: 0.42, sky: 0x040207, far: 0xb8b464, land: 0x483a56, haze: 0x2a2242, rim: 0xf8f4bc },                 // a sick yellow light, and violet where it does not reach
-  dust:    { shade: 0x34145c, light: 0xffeab4, k: 0.42, sky: 0x05030a, far: 0xe8b060, land: 0x5a4458, haze: 0x3c2450, rim: 0xffeebc },                 // amber light, violet shade
+  dust:    { shade: 0x3a1c4e, light: 0xffe6b0, k: 0.26, sky: 0x0a0508, far: 0xf0b070, land: 0x8d5a48, haze: 0x5a3440, rim: 0xffeebc },                 // a desert under the ground: the light of late afternoon, plum where it does not fall
   high:    { shade: 0x4c0c8c, light: 0xa8ffe4, k: 0.86, sky: 0x12021e, far: 0xff7ad0, land: 0x50308c, haze: 0x6420a0, rim: 0xffc8ff },                 // the same place, to whoever has breathed it
   spire:   { shade: 0x101c5c, light: 0xffdc9c, k: 0.50, sky: 0x04040f, far: 0xe89468, land: 0x4c3c5c, haze: 0x1a1c4c, rim: 0xffe6b0 },                 // the dusk of the title, higher up
   lens:    { shade: 0x1c1650, light: 0xf4f2ea, k: 0.44, sky: 0x03030b, far: 0x9ac4d8, land: 0x34406a, haze: 0x1e2350, rim: 0xeafcff },                 // silver light, and violet-blue where it does not fall

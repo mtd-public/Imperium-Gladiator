@@ -79,18 +79,22 @@ const PAINT = {
   flesh: (t) => { cloud(t, 0.26, 5); cloud(t, 0.16, 12); for (let i = 0; i < 9; i++) crack(t, rnd() * S, rnd() * S, 36, -0.15, rnd() * TAU, 0.8); for (let i = 0; i < 30; i++) { const x = rnd() * S, y = rnd() * S; blob(t, x, y, 2, 0.16); t[at(x + 1, y + 1)] -= 0.13; } },
   scale: (t) => { each(t, (x, y, v) => { const r = Math.floor(y / 8), u = ((x + (r & 1) * 4) % 8) / 8 - 0.5, q = (y % 8) / 8, e = Math.hypot(u, q - 0.4) * 2; return v + (e > 0.95 ? -0.24 : (0.5 - e) * 0.24); }); cloud(t, 0.2, 5); },
   glass: (t) => each(t, (x, y, v) => { const a = x % 16, b = y % 21; return v + (a < 2 || b < 2 ? -0.5 : 0.14 + (b / 21) * 0.2); }),
+  strata: (t) => {                                                    // sandstone: broad layers, none of them quite level, a rough grain, and pits the wind has eaten into it
+    const f = noise(2, 2), g = noise(1, 5); each(t, (x, y, v) => v + (g(x, (y + f(x, y) * 13) % S) - 0.5) * 0.22); cloud(t, 0.2, 5); cloud(t, 0.18, 14); grain(t, 0.2);
+    for (let i = 0; i < 26; i++) { const x = rnd() * S, y = rnd() * S; blob(t, x, y, 1.6, -0.26, 1.3); blob(t, x + 0.5, y + 1.6, 1.6, 0.12, 1); } for (let i = 0; i < 5; i++) crack(t, rnd() * S, rnd() * S, 12, -0.16);
+  },
   // What polished metal mirrors: a pale sky over a dark horizon. Not a tile: read by the way the surface faces.
   chrome: (t) => each(t, (x, y) => { const v = y / S, u = x / S; return v < 0.44 ? 0.12 + v * 0.62 : v < 0.52 ? 0.05 : 0.32 + (v - 0.52) * 1.2 + (Math.abs(u - 0.3) < 0.09 && v > 0.6 ? 0.42 : 0) + (Math.sin(u * 19 + v * 7) * 0.05); }),
 };
 const NAMES = Object.keys(PAINT), PER = {                               // tiles to a metre
-  plain: 0.8, skin: 0.9, cloth: 1.25, leather: 1.5, iron: 0.95, brass: 1.5, bone: 1.1, hide: 0.95, chitin: 1.05, stone: 0.4, rock: 0.5, wood: 0.8, sand: 0.27, grit: 0.36, spire: 0.3, hair: 2.2, flesh: 0.95, scale: 1.4, glass: 0.7, chrome: 1,
+  plain: 0.8, skin: 0.9, cloth: 1.25, leather: 1.5, iron: 0.95, brass: 1.5, bone: 1.1, hide: 0.95, chitin: 1.05, stone: 0.4, rock: 0.5, wood: 0.8, sand: 0.27, grit: 0.36, spire: 0.3, hair: 2.2, flesh: 0.95, scale: 1.4, glass: 0.7, strata: 0.46, chrome: 1,
 };
 export const LAYER = Object.fromEntries(NAMES.map((n, i) => [n, i])), LAYERS = NAMES.length;
 export const tilesOf = (layer) => PER[NAMES[layer]];
 
 // Which tile a dye wears unless the part says otherwise ({ tex: 'name' }).
 const BY_DYE = {
-  stone: 'stone', wall: 'stone', stand: 'stone', slab: 'stone', blain: 'stone', cap: 'flesh', fume: 'plain', sand: 'sand', spire: 'spire', basalt: 'rock', bone: 'bone', chalk: 'bone', worm: 'scale', brass: 'brass', gilt: 'brass', iron: 'iron', slate: 'iron', cobalt: 'iron', verdigris: 'iron',
+  stone: 'stone', wall: 'stone', stand: 'stone', slab: 'stone', blain: 'stone', cap: 'flesh', fume: 'plain', sand: 'sand', sandstone: 'strata', spire: 'spire', basalt: 'rock', bone: 'bone', chalk: 'bone', worm: 'scale', brass: 'brass', gilt: 'brass', iron: 'iron', slate: 'iron', cobalt: 'iron', verdigris: 'iron',
   husk: 'chitin', ichor: 'chitin', resin: 'chitin', abyss: 'chitin', porcelain: 'plain', umbra: 'hide', umber: 'hide', sienna: 'hide', shark: 'scale', pearl: 'scale', gum: 'flesh', maw: 'flesh', vitae: 'flesh',
   rust: 'cloth', rag: 'cloth', indigo: 'cloth', tyrian: 'cloth', crimson: 'cloth', hero: 'cloth', saffron: 'cloth', coral: 'cloth', fuchsia: 'cloth', cinder: 'cloth', venom: 'cloth', wood: 'wood', leather: 'leather', tan: 'skin', skin: 'skin', pallor: 'skin', hair: 'hair', window: 'glass',
 };

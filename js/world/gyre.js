@@ -6,7 +6,7 @@
 //   the Rib Road  a dead worm, longer than a street        the Warren    husk and thread, and something violet inside
 //   the Root      where the Eye goes down into the ground: bronze, gold, and very little light
 //   the Pens      black wood and iron bars over beaten earth, hides hung up to dry, and something behind every bar
-//   the Dust Works    white tile, copper, glass, and amber over all of it (dustworks.js)          the Spire    the top of everything (spire.js)
+//   the Dust Works    a desert under the ground: sandstone, dunes, copper and glass, and amber over all of it (dustworks.js)          the Spire    the top of everything (spire.js)
 //   the Blight    pale stone that has gone soft, hoses and flasks, a lake of poison, and what grows in it; and a round floor with a moat of it, for its children
 
 import { THREE, Geo, MAT, gfx, glowSprite, archFrameShape, dyeId, Twins, setFume } from '../core/gfx.js';
@@ -19,7 +19,7 @@ import { hole, sill, across, flank, stair, lamp, wall, slab } from './blind.js';
 import { waterMaterial, pourMaterial, mirePool, mireRing, mireTide, mirePour, setMire, TIDE } from './waters.js';
 import { makeCaps } from './caps.js';
 import { landmarks, Sheaf, POURS, DROWNED, GAZE, makePods, makeCamp, makeCasket, makeGate, makeIris, makeLever, makeLift, makeLids, makeCage, makeShaft, makeCapstan } from './gyrethings.js';
-import { tiles, spilled, retortFloor, dustBay, dustKerb, dustDoor, dustColumn, dustThings, makeDream } from './dustworks.js';
+import { desert, retortFloor, dustBay, dustKerb, dustDoor, dustColumn, dustThings, makeDream } from './dustworks.js';
 import { makeSpire, makeShutter, slate, controlFloor, lensFloor } from './spire.js';
 import { makeCrown, crownFloor } from './crown.js';
 import { standingFire, Lights, lavaMaterial } from '../core/sprites.js';
@@ -127,8 +127,8 @@ function* pavements(size) {
     out.push(done(cv));
   }
   yield;
-  { // the Dust Works: tile, and what has been spilt on it
-    const rng = makeRng(21), [cv, g] = canvas(size, '#120c14'); tiles(g, rng, TILE); spilled(g, rng, 26, () => [rng() * TILE, rng() * TILE], wrap); out.push(done(cv));
+  { // the Dust Works: sand, the old paving where the wind has cleared it, and what has been spilt on both
+    const [cv, g] = canvas(size, hued(0.74, '#dfbd92', 1, 0.55)); desert(g, makeRng(21), TILE, wrap); out.push(done(cv));
   }
   yield;
   { const [cv, g] = canvas(size, '#07080f'); slate(g, makeRng(14)); out.push(done(cv)); }          // the Spire, where it has no painting of its own
@@ -184,7 +184,7 @@ function cradle(size) {
   for (let i = 0; i < 19; i++) { const a = (i / 19) * TAU + rng.range(-0.12, 0.12), r0 = rng.range(9.6, 10.8), l = rng.range(2.2, 5.2), q = rng.range(-0.3, 0.3); for (let j = 0; j < 3; j++) { const o = (j - 1) * 0.24; for (const [e, w, v, h, k] of [[0.04, 0.055, 0.7, '#e8dfb0', 0.55], [0, 0.07, 0.09, '#2c1640', 0.7]]) { const [x, y] = polar(r0 - (j === 1 ? 0 : 0.3), a), n = [-Math.sin(a) * o + e, Math.cos(a) * o + e], [X, Y] = polar(r0 - l * (j === 1 ? 1 : 0.86), a + q); g.strokeStyle = hued(v, h, k, 1); g.lineWidth = w; g.beginPath(); g.moveTo(x + n[0], y + n[1]); g.quadraticCurveTo((x + X) / 2 + n[0] - Math.sin(a) * q * 1.4, (y + Y) / 2 + n[1] + Math.cos(a) * q * 1.4, X + n[0], Y + n[1]); g.stroke(); } } }
   return done(cv);
 }
-const DYE = ['stone', 'sand', 'basalt', 'husk', 'stone', 'sienna', 'blain', 'wall', 'stone', 'sand', 'blain', 'wall', 'stone', 'stone', 'stone'];
+const DYE = ['stone', 'sand', 'basalt', 'husk', 'stone', 'sienna', 'blain', 'sand', 'stone', 'sand', 'blain', 'sandstone', 'stone', 'stone', 'stone'];
 const GROUND = { sandrun: AREAS.length, ring: AREAS.length, den1: AREAS.length, den2: AREAS.length, cradle: AREAS.length + 1, retort: AREAS.length + 2, control: AREAS.length + 3, projection: AREAS.length + 4, crown: AREAS.length + 5 };
 const OWN = { cradle: [byId.cradle.D[0], byId.cradle.D[1], 24], retort: [byId.retort.D[0], byId.retort.D[1], 29.4], control: [byId.control.D[0], byId.control.D[1], 24], projection: [byId.projection.D[0], byId.projection.D[1], 24], crown: [byId.crown.D[0], byId.crown.D[1], 24] };          // a painting that is not repeated: where its middle lies, and how many metres it covers
 
@@ -218,6 +218,7 @@ function grounds(B, tex) {
     };
     return m;
   });
+  B.sand = mats[DUST];
   const noise = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.31 + z * 0.17 + 1.7) + 0.25 * Math.sin(x * 0.13 - z * 0.37) * Math.cos(z * 0.21 + x * 0.05);
   const shade = (x, z, y, F) => {
     const d = Math.max(0, clear(x, z)); let k = F.area === DUST ? 0.56 + 0.5 * smooth(clamp01(d / 1.5)) : 0.46 + 0.54 * smooth(clamp01(d / 2.6));                     // darker into the corners
@@ -258,7 +259,7 @@ const STUFF = [
   { wall: 'spire', stone: 'spire', rust: 'iron', bone: 'brass' },
   { wall: 'sienna', stone: 'sienna', spire: 'umber', brass: 'iron' },
   { wall: 'blain', stone: 'blain', spire: 'ichor', iron: 'ichor', rust: 'husk' },
-  { wall: 'chalk', stone: 'chalk', spire: 'verdigris', iron: 'verdigris', bone: 'brass' },
+  { wall: 'sandstone', stone: 'sandstone', spire: 'sandstone', rust: 'sandstone', iron: 'sienna', bone: 'brass' },
   { wall: 'spire', stone: 'spire', rust: 'iron', bone: 'brass' },
 ];
 const BAYS = [
@@ -385,7 +386,7 @@ function layOut(B) {
   // spot at height y hides lies on the line (-1, -1, -1) from there.
   const topOf = (x, y, z, yaw, w, area) => { let top = 1e4; for (const u of [-0.5, 0, 0.5]) for (let s = 1; s < 22; s += 0.5) { const X = x + Math.cos(yaw) * u * w - s, Z = z - Math.sin(yaw) * u * w - s, h = Math.max(groundAt(X, Z), mireAt(X, Z) ?? -99); if (h > y - 4 && h + s > y + 1) { top = Math.min(top, h + s + 0.3); break; } } return top > y + 16 ? 0 : area === PENS ? Math.min(top, y + 4.6) : top; };
   // which of its kind: where a wall of the Blight is that low, nothing grows on it that would be cut through
-  const bare = (k, area, y, top) => (area === DUST ? (top ? 3 + (k % 2) : k) : area === BLIGHT && top && top < y + 5.8 ? 3 : k);
+  const bare = (k, area, y, top) => (area === DUST ? (top ? 3 + k : k) : area === BLIGHT && top && top < y + 5.8 ? 3 : k);
   const run = (F, kind, x0, z0, x1, z1, yaw) => {              // along a straight stretch
     const L = Math.hypot(x1 - x0, z1 - z0), unit = kind === 'bay' ? BAY : SIDE, n = Math.max(1, Math.round(L / unit)); if (L < 0.3) return;
     for (let i = 0; i < n; i++) {
@@ -588,7 +589,7 @@ function* build() {
   liquids(B); yield; falls(B, landmarks(B, stuff)); pour(B); tick(); yield;
   B.fires = FIRES.map((f) => { const o = makeCamp(f.x, groundAt(f.x, f.z - 1.6), f.z, stuff); o.id = f.id; o.name = f.name; const up = byId.control === floorAt(f.x + 1.6, f.z + 1.6); (up ? B.rooms : B.group).add(o.root); (up ? B.top.flames : B.flames).push(o.flame); return o; });
   B.caskets = CASKETS.map((c) => { const o = makeCasket(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff); o.id = c.id; B.group.add(o.root); return o; });
-  B.gates = GATES.map((c) => { const o = Object.assign(c.dream ? makeDream(c.x, c.z, c.axis, stuff) : c.lens ? makeShutter(c.x, groundAt(c.x, c.z), c.z, c.half, stuff) : c.iris ? makeIris(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff, !!c.key) : makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); (c.lens ? B.rooms : B.group).add(o.root); return o; });
+  B.gates = GATES.map((c) => { const o = Object.assign(c.dream ? makeDream(c.x, c.z, c.axis, stuff, B.sand) : c.lens ? makeShutter(c.x, groundAt(c.x, c.z), c.z, c.half, stuff) : c.iris ? makeIris(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff, !!c.key) : makeGate(c.x, groundAt(c.x, c.z), c.z, c.axis, c.half, stuff), c); (c.lens ? B.rooms : B.group).add(o.root); return o; });
   B.levers = LEVERS.map((c) => { const o = Object.assign(makeLever(c.x, floorAt(c.x, c.z).y, c.z, c.yaw, stuff), c); o.set(0); (floorAt(c.x, c.z + 0.6).area === SPIRE ? B.rooms : B.group).add(o.root); return o; });
   B.cages = CAGES.map((c) => { const low = makeCage(c.at[0], groundAt(...c.at), c.at[1], stuff, 30), high = makeCage(c.top[0], byId.wheel.y, c.top[1], stuff), shaft = makeShaft(c.top[0], byId.wheel.y, c.top[1], stuff); B.group.add(low.root, high.root, shaft.root); return { ...c, low, high, shaft }; });
   yield;

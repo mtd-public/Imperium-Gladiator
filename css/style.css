@@ -500,8 +500,8 @@ body[data-hall] #banner { top: auto; bottom: 7%; background: linear-gradient(rgb
 .arm.epic b { font-size: 1.35rem; white-space: normal; line-height: 1.1; }
 .arms.epics .arm { flex-basis: calc(25% - 0.9rem); }
 .rack.full .arms { gap: 0.8rem; margin-top: 0.8rem; }
-.rack.full .arm { flex-basis: calc(14.28% - 0.7rem); padding: 0.4rem 0.2rem 0.7rem; }
-.rack.full .arm b { font-size: 1.15rem; white-space: normal; line-height: 1.1; text-align: center; letter-spacing: 0; }
+.rack.full .arm { flex-basis: calc(14.28% - 0.7rem); padding: 0.4rem 0.2rem 0.7rem; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
+.rack.full .arm b { font-size: 1.15rem; font-size: min(1.15rem, 12.8cqi); white-space: normal; line-height: 1.1; text-align: center; letter-spacing: 0; }
 .rack.full .arm-note { min-height: 7.6rem; }
 .rack.full .arm-note { margin-top: 1rem; }
 
@@ -518,7 +518,7 @@ body[data-hall] #banner { top: auto; bottom: 7%; background: linear-gradient(rgb
 .side > .hearth, .side > .rack.full { padding-bottom: 0; }
 .side > .hearth > .menu, .side > .rack.full > .menu { position: sticky; bottom: calc(-1.6rem - var(--sab)); z-index: 2; margin: 0.2rem -0.3rem 0; padding: 1.4rem 0.3rem calc(1.6rem + var(--sab)); background: linear-gradient(rgba(var(--shade), 0), rgb(var(--shade)) 1.2rem); }
 body.mending:not([data-hall]) :is(#hud-tc, #hud-tr) { opacity: 0; }          /* the menu lies over them */
-@media (max-aspect-ratio: 108/100) { .side > .hearth { width: auto; } .rack.full .arms .arm { flex-basis: calc(25% - 0.7rem); } .arms .arm.epic b, .rack.full .arms .arm b { font-size: 1.02rem; letter-spacing: -0.02em; } }
+@media (max-aspect-ratio: 108/100) { .side > .hearth { width: auto; } .rack.full .arms .arm { flex-basis: calc(25% - 0.7rem); } .arms .arm.epic b { font-size: 1.02rem; letter-spacing: -0.02em; } .rack.full .arms .arm b { font-size: 1.02rem; font-size: min(1.02rem, 12.8cqi); letter-spacing: -0.02em; } }
 @media (max-height: 460px) and (min-aspect-ratio: 108/100) {
   .arms.epics, .rack.full .arms { flex-wrap: wrap; gap: 0.6rem; }
   .arms.epics .arm, .rack.full .arms .arm { flex: 0 0 calc(16.66% - 0.6rem); }

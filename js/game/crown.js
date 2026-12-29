@@ -22,7 +22,7 @@ import { spawnEnemy } from './enemy.js';
 import { FirePools } from './items.js';
 import { UI } from '../ui/ui.js';
 
-export const N = 7, LIGHT = 1.5, NEAR = 2.75;                      // how long one has to stand at a pyre to light it, and how near
+export const N = 7, LIGHT = 1.5, NEAR = 2.75, WARM = 0.08;                      // how long one has to stand at a pyre to light it, and how near
 const HOT = new Set(['emberglass', 'furnace', 'faultline', 'thirst']);          // whatever burns lights a pyre twice as fast
 const CAST = [
   null,
@@ -65,7 +65,7 @@ export const Finale = {
       if (q.want) continue; const d = Math.hypot(p.x - q.x, p.z - q.z), by = p.alive && p.grounded && !p.rolling && !p.exec && !p.caught && d < NEAR && Math.abs(p.y - CROWN.y - q.y) < 0.6;
       if (FirePools.list.some((f) => f.kind === 'fire' && f.t > 0 && Math.hypot(f.x - q.x, f.z - q.z) < f.r + 1.2)) { this.light(q.i); continue; }
       const was = q.coming; q.coming = clamp01(q.coming + (by ? (dt * quick) / LIGHT : -dt * 1.4)); if (by) { at = q; if (!was) Audio.play('step'); if (Math.random() < dt * 22) FX.spawn(q.x + rand(-0.5, 0.5), CROWN.y + BOWL + q.y, q.z + rand(-0.5, 0.5), 0, rand(1, 3), 0, rand(0.3, 0.7), rand(0.05, 0.09), 0.6, -1, 0, ACCENT.fire.hot, ACCENT.fire.deep); }
-      if (q.coming >= 1) this.light(q.i);
+      if (q.coming >= 1) { this.light(q.i); if (p.hp < p.maxHp) p.heal(p.maxHp * WARM); }          // and it warms whoever lit it
     }
     if (at && (S.still = (S.still || 0) - dt) < 0) { S.still = 0.42; FX.ring(at.x, at.z, NEAR, 1.3, 0.42, { y: CROWN.y + at.y + 0.08, color: ACCENT.fire.core, opacity: 0.35 + 0.5 * at.coming }); }
   },
@@ -84,7 +84,7 @@ export const Finale = {
   },
   // where the picture is taken from: all of the floor, and the Eye over it
   shot(p) {
-    const a = gfx.w / gfx.h, base = Math.max(CAM.viewH, CAM.minViewW / a), part = S ? S.part : 1, high = Math.max(part === 2 ? 22 : 27, (part === 2 ? 17 : 20) / a), k = part === 2 ? 0.6 : 0.42;
-    return { x: lerp(CROWN.x, p.x, k) - (part === 2 ? 1.6 : 2.6), z: lerp(CROWN.z, p.z, k) - (part === 2 ? 1.6 : 2.6), y: CROWN.y + (part === 2 ? 3 : part === 3 ? 4.6 : 6), zoom: base / high };
+    const a = gfx.w / gfx.h, base = Math.max(CAM.viewH, CAM.minViewW / a), part = S ? S.part : 1, tall = a < 1, high = Math.max(part === 2 ? 23.5 : part === 3 ? 28.5 : 30, (part === 2 ? 17 : 20) / a), k = part === 2 ? 0.6 : 0.42;
+    return { x: lerp(CROWN.x, p.x, k) - (part === 2 ? 1.6 : 2.6), z: lerp(CROWN.z, p.z, k) - (part === 2 ? 1.6 : 2.6), y: CROWN.y + (part === 2 ? 2.2 : part === 3 ? (tall ? 4.6 : 3.2) : tall ? 6 : 4.6), zoom: base / high };
   },
 };

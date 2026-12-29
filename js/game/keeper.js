@@ -58,7 +58,7 @@ function call(e, i) {
       g.t += dt; g.k = damp(g.k, g.gone ? 0 : 1, g.gone ? 7 : 3, dt); veil.opacity = 0.44 * g.k * (0.86 + 0.14 * Math.sin(g.t * 9)); body.root.visible = g.k > 0.03; if (g.gone && g.k < 0.04) { g.dead = true; return; }
       if (!g.gone) {
         if (g.t > STAYS) { g.go(false); return; }
-        if (g.act) { const A = g.act; A.t += dt; body.atk = A; const k = A.t / D.w; if (k < 1) { if (D.during) D.during(g, k); } else if (!A.struck) { A.struck = true; if (D.during) D.during(g, 1); D.strike(g, e.dmgMul * 0.9); } else if (A.t > D.w + 0.6) { g.act = null; body.atk = null; g.next = 2.5; } }
+        if (g.act) { const A = g.act; A.t += dt; body.atk = A; const k = A.t / D.w; if (k < 1) { if (D.during) D.during(g, k); } else if (!A.struck) { A.struck = true; if (D.during) D.during(g, 1); D.strike(g, e.dmgMul * 0.75); } else if (A.t > D.w + 0.6) { g.act = null; body.atk = null; g.next = 2.5; } }
         else { const t = near(); body.facing += clamp(angDiff(body.facing, Math.atan2(t.z - g.z, t.x - g.x)), -4 * dt, 4 * dt); if ((g.next -= dt) < 0 && G.player.alive) { g.act = { anim: D.anim, t: 0, windup: D.w, recover: 0.6, struck: false, variant: 1 }; body.atk = g.act; Audio.play('growl'); D.start(g); } }
       }
       body.x = g.x; body.z = g.z; body.y = Y + g.up; body.t += dt; body.speedNow = body.vx = body.vz = 0; if (D.type === 'likeness') { body.B.set(body.atk && !g.act.struck ? 1.8 : 0.8, body.t * 1.6); body.B.root.position.y = -1.5 + 0.16 * Math.sin(body.t * 1.5); } else if (D.type === 'straggler') { const A = body.atk, u = A ? (A.struck ? 1 : smooth(clamp01(A.t / D.w))) : 0; rear(body, g.x, Y, g.z, body.facing, D.size, A && !A.struck ? -0.6 * u : u, A && A.struck ? 1 : 0.15 + 0.5 * u, dt); body.bodyGroup.visible = body.root.visible; } else body.def.animate(body, dt); body.sync(dt);
@@ -71,11 +71,12 @@ function call(e, i) {
 
 // ================================================================ the Keeper
 const BLOWS = {
-  sweep(e) { const w = 0.72, reach = 5, arc = 2.7; e.startAttack({ anim: 'slash', windup: w, recover: 0.6, cd: 0.9, track: 3, variant: e.strafe, tele: FX.teleCone(e.x, e.z, e.facing, arc, reach, w, { follow: e, followAng: true, y: Y }), strike(en) { Audio.play('heavySwing'); foeSwing(en, 'slash', reach, arc, en.strafe); en.strafe *= -1; hurtPlayerArc(en.x, en.z, en.facing, reach, arc, 16 * en.dmgMul, fair(en, { kb: 12 })); } }); },
+  sweep(e) { const w = 0.72, reach = 5, arc = 2.7; e.startAttack({ anim: 'slash', windup: w, recover: 0.6, cd: 0.9, track: 3, variant: e.strafe, tele: FX.teleCone(e.x, e.z, e.facing, arc, reach, w, { follow: e, followAng: true, y: Y }), strike(en) { Audio.play('heavySwing'); foeSwing(en, 'slash', reach, arc, en.strafe); en.strafe *= -1; hurtPlayerArc(en.x, en.z, en.facing, reach, arc, 14 * en.dmgMul, fair(en, { kb: 12 })); } }); },
   fall(e) { const w = 0.95, t = near(), d = clamp(Math.hypot(t.x - e.x, t.z - e.z), 2, 4.6), x = e.x + Math.cos(e.facing) * d, z = e.z + Math.sin(e.facing) * d; e.startAttack({ anim: 'slam', windup: w, recover: 0.8, cd: 1.1, tele: FX.teleCircle(x, z, 2.2, w, { y: Y }), strike(en) { pound(x, z, Y, 2.4, { pal: 'ire' }); FX.shake(0.7); rumble(0.4, 0.5, 130); Audio.play('stomp'); Audio.play('bell'); hurtPlayerCircle(x, z, 2.2, 19 * en.dmgMul, fair(en, { kb: 13, ground: true, height: 1.3 })); shockwave(x, z, 9, 8.5, 11 * en.dmgMul, { y: Y }); } }); },
+  // (of those that burn; if there is none left, out of a dark one: there is always a key to be broken)
   key(e) {
-    const C = Finale.place, t = near(), may = C.pyres.filter((q) => q.want && !e.broken[q.i]).sort((a, b) => Math.abs(Math.hypot(a.x - t.x, a.z - t.z) - 9) - Math.abs(Math.hypot(b.x - t.x, b.z - t.z) - 9)), q = may[Math.floor(Math.random() * Math.min(3, may.length))]; if (!q) return false;
-    e.startAttack({ anim: 'raise', windup: 1.0, recover: 0.7, cd: 2.4, strike(en) { if (!Finale.on || !q.want) return; Audio.play('clang'); Audio.play('horn'); rumble(0.3, 0.3, 150); FX.star(en.x, en.y + en.height + 1, en.z, 2.6, 'white', { dur: 0.16, points: 9 }); Finale.douse(q.i, 'key'); call(en, q.i); } }); return true;
+    const C = Finale.place, t = near(), whole = C.pyres.filter((q) => !e.broken[q.i]), lit = whole.filter((q) => q.want), may = (lit.length ? lit : whole).sort((a, b) => Math.abs(Math.hypot(a.x - t.x, a.z - t.z) - 9) - Math.abs(Math.hypot(b.x - t.x, b.z - t.z) - 9)), q = may[Math.floor(Math.random() * Math.min(3, may.length))]; if (!q) return false;
+    e.startAttack({ anim: 'raise', windup: 1.0, recover: 0.7, cd: 2.4, strike(en) { if (!Finale.on) return; Audio.play('clang'); Audio.play('horn'); rumble(0.3, 0.3, 150); FX.star(en.x, en.y + en.height + 1, en.z, 2.6, 'white', { dur: 0.16, points: 9 }); Finale.douse(q.i, 'key'); call(en, q.i); } }); return true;
   },
 };
 // one of the pyres burns again: did it cost them a key?

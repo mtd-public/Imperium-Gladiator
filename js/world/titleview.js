@@ -107,7 +107,7 @@ export const TitleView = {
 
   update(realDt, p, A) {
     t += realDt;
-    while (due.length && t > due[0][0]) { const [, i, id] = due.shift(); seven.all[i].want = 1; Profile.showed(id); Audio.play('fire'); Audio.play('bell'); }
+    while (due.length && t > due[0][0]) { const [, i, id] = due.shift(); seven.all[i].want = 1; Profile.showed(id); Audio.play('furnace'); Audio.play('bell'); }
     const F = this.frame(); seven.frame(F.tall); seven.update(realDt);
     const feet = F.tall ? FEET.tall : FEET.wide, d = ((HIGH * UP_Y - feet) / UP_G) * S2;
     // the gladiator: breathing, the weapon hanging low, the head raised to the Eye

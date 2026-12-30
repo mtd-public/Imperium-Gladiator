@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.16.0 "The Devourer Sings", 30 December 2026
+
+**Music**
+- **The Devourer** is the new theme of the title screen, the menus and the armory. It goes round without a seam, and goes on from one screen to the next. Throne March and Skull Fields can still be chosen
+  under Settings, Theme. Whoever had one of them hears the new theme once and may change it back; whoever had none keeps none.
+- Some fights have music now, whatever the theme is. The Devourer plays when a worm is fought: the Devourer itself, its Young, and the Most High once the worms answer. It also plays against the Keeper
+  of the Empire, against the Keeper and the Eye as one, and through the ending.
+- **The Eye** plays in the first part of the last fight and against the Projectionist. **Sand** plays in the rounds of the pit that are fought on sand, and in the Dust Works.
+- In a fight the crowd is still heard over the music, and a pause turns it down.
+
+**Recorded effects**
+- Fifteen sounds are recordings now: footsteps, the gladius, the slide, a blade on a shield, laser pistol, bolt gun and the gunner's rifle, shots sent back by a blade or turned by a shield, the furnace,
+  the gaze of the Eye, the horn before a boss, and an execution for rivals and one for beasts, whose blow falls together with the picture.
+- A shot sent back at the very last moment has a sound of its own.
+- `SOUND-LOG.txt` lists what still has no recording.
+
 ## 1.15.1 "Seven Pyres", 29 December 2026
 
 **The Dust Works are a desert now**

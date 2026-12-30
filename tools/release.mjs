@@ -25,7 +25,7 @@ if (version && !check) {
 }
 
 const walk = (d) => readdirSync(root + d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
-const files = ['index.html', 'manifest.webmanifest', ...['css', 'icons', 'js', 'music', 'vendor'].flatMap(walk)]
+const files = ['index.html', 'manifest.webmanifest', ...['css', 'icons', 'js', 'music', 'sounds', 'vendor'].flatMap(walk)]
   .filter((f) => !/LICENSE$|\/debug\.js$/.test(f)).sort();
 const sum = createHash('sha256');
 for (const f of files) sum.update(f + '\0').update(read(f));

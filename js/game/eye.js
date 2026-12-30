@@ -30,7 +30,7 @@ function blinded(e, i) {
 const ACTS = {
   // it follows whoever it looks at, a little slower than they can run
   gaze(e) {
-    const t = near(), a = rand(0, TAU), [x, z] = inside(t.x + Math.cos(a) * 6.5, t.z + Math.sin(a) * 6.5), v = 3.7 + 0.45 * e.anger; Audio.play('zap');
+    const t = near(), a = rand(0, TAU), [x, z] = inside(t.x + Math.cos(a) * 6.5, t.z + Math.sin(a) * 6.5), v = 3.7 + 0.45 * e.anger; Audio.play('gaze');
     return { t: 0, x, z, burn: 0, run(q, dt) {
       const on = clamp01((q.t - 0.5) / 0.5), dx = t.x - q.x, dz = t.z - q.z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, v * (0.35 + 0.65 * on) * dt); q.x += (dx / d) * s; q.z += (dz / d) * s; shine(e, q.x, q.z, 0.3 + 0.7 * on, 2 + 0.7 * on);
       if (on >= 1) {
@@ -43,7 +43,7 @@ const ACTS = {
   },
   // one long look, across all of the floor: from under the Eye, past whoever it means, to the far rim
   stare(e) {
-    const w = Math.max(0.72, 1.05 - 0.1 * e.anger), t = near(); let ang = Math.atan2(t.z - EYE_AT.z, t.x - EYE_AT.x); const L = 27, W = 1.9, tele = FX.teleLine(EYE_AT.x, EYE_AT.z, ang, L, W, w, { y: Y }); Audio.play('growl');
+    const w = Math.max(0.72, 1.05 - 0.1 * e.anger), t = near(); let ang = Math.atan2(t.z - EYE_AT.z, t.x - EYE_AT.x); const L = 27, W = 1.9, tele = FX.teleLine(EYE_AT.x, EYE_AT.z, ang, L, W, w, { y: Y }); Audio.play('gaze');
     return { t: 0, hit: false, tele, run(q, dt) {
       if (q.t < w * 0.66) { ang = Math.atan2(t.z - EYE_AT.z, t.x - EYE_AT.x); tele.ang = ang; }
       const c = Math.cos(ang), s = Math.sin(ang); if (q.t < w) { shine(e, EYE_AT.x + c * 5, EYE_AT.z + s * 5, 0.22 + 0.3 * (q.t / w), 0.9); return false; }

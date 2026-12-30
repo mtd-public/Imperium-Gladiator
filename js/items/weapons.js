@@ -30,7 +30,7 @@ export const WEAPONS = {
     slide: { anim: 'slideKick', mul: 1.6, r: 1.4, stun: 0.9, kb: 11, stam: 7 },
   },
   sword: {
-    name: 'Gladius', kind: 'melee', anim: 'slash', dmg: 21, range: 2.3, arc: 2.3, time: 0.34, hitAt: 0.35, kb: 5.5, lunge: 3.4, dur: 40, parry: 0.22, stam: 9, sound: 'swing', hit: 'hit', model: 'sword',
+    name: 'Gladius', kind: 'melee', anim: 'slash', dmg: 21, range: 2.3, arc: 2.3, time: 0.34, hitAt: 0.35, kb: 5.5, lunge: 3.4, dur: 40, parry: 0.22, stam: 9, sound: 'gladius', hit: 'hit', model: 'sword',
     chain: [{ v: 1 }, { v: -1 }, { anim: 'xChop', mul: 2, time: 0.54, hitAt: 0.4, range: 2.7, arc: 1.5, kb: 10, lunge: 5, stun: 0.4, stam: 15, rest: 0.2, fin: true, upright: true }],
     air: { anim: 'dCut', mul: 1.9, range: 3, arc: 2.6, stun: 0.45, kb: 9, stam: 14 },
     slide: { anim: 'slideCut', mul: 1.25, r: 2.05, stun: 0.45, kb: 4, stam: 8 },

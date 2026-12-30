@@ -122,7 +122,7 @@ TYPES.swordsman = {
     const P = stalk(e, dt, { range: 2.0, weave: 0.3 });
     e.blocking = P.d < 6 || !!P.cut;
     if (e.cd <= 0 && P.d < 2.9 && facingPlayer(e, P) && e.canAttack()) {
-      meleeAttack(e, { anim: 'slash', windup: 0.5, recover: 0.5, range: 2.1, arc: 2.0, dmg: 12, kb: 6, lunge: 3, cd: 1.5 });
+      meleeAttack(e, { anim: 'slash', windup: 0.5, recover: 0.5, range: 2.1, arc: 2.0, dmg: 12, kb: 6, lunge: 3, sound: 'gladius', cd: 1.5 });
     }
   },
   // the shield turns blows from the front; heavy weapons and three quick hits break the guard
@@ -131,7 +131,7 @@ TYPES.swordsman = {
     if (o.way) return false;                        // over the shield, or under it
     if (o.src !== 'melee' && o.src !== 'shot' && o.src !== 'thrown' && o.src !== 'deflect') return false;
     if (Math.abs(angDiff(e.facing, Math.atan2(o.fromZ - e.z, o.fromX - e.x))) > 1.15) return false;
-    Audio.play('clang');
+    Audio.play(o.src === 'shot' || o.src === 'deflect' ? 'shield' : 'parry');
     FX.sparks(e.x + Math.cos(e.facing) * 0.5, e.y + 1.2, e.z + Math.sin(e.facing) * 0.5, 7, Math.cos(e.facing), Math.sin(e.facing));
     e.guardHits = (e.guardHits || 0) + (o.heavy ? 3 : 1);
     const dx = e.x - o.fromX, dz = e.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
@@ -287,7 +287,7 @@ TYPES.gunner = {
     else if (P.d > 13 || !e.seen) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.45, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
     if (e.cd <= 0 && e.seen && P.d < 17 && facingPlayer(e, P, 0.25) && e.canAttack()) {
-      rangedAttack(e, { anim: 'shoot', kind: 'laser', windup: 0.75, recover: 0.7, speed: 25, dmg: 7, kb: 2, count: 3, gap: 0.16, spread: 0.035, sound: 'laser', cd: 2.8, width: 0.45, len: 20 });
+      rangedAttack(e, { anim: 'shoot', kind: 'laser', windup: 0.75, recover: 0.7, speed: 25, dmg: 7, kb: 2, count: 3, gap: 0.16, spread: 0.035, sound: 'pulse', cd: 2.8, width: 0.45, len: 20 });
     }
   },
   animate: animHumanoid,

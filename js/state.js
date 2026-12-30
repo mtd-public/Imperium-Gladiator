@@ -28,7 +28,8 @@ const BEST = 'imperium-gladiator.best.v1';
 
 export const DEFAULT_SETTINGS = {
   master: 0.8, sfx: 1.0, music: 0.6,
-  theme: 'throne',                  // which march plays on the title screen and in the menus (core/music.js), or 'off'
+  theme: 'devourer',                // what plays on the title screen and in the menus (core/music.js), or 'off'
+  heard: 1,                         // which music these were saved under: a new theme is heard by everybody once, but for those who want none
   shake: 1.0,
   colour: 'full',                   // 'full', or one of the PIGMENTS of config.js: the picture in black and white
   bright: 1,                        // 0.8 to 1.6: a curve over the finished picture
@@ -47,6 +48,7 @@ export function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { s = {}; }
   if (s.look !== DEFAULT_SETTINGS.look) { delete s.picture; s.look = DEFAULT_SETTINGS.look; }
+  if (s.heard !== DEFAULT_SETTINGS.heard) { if (s.theme !== 'off') delete s.theme; s.heard = DEFAULT_SETTINGS.heard; }
   G.settings = { ...DEFAULT_SETTINGS, ...s, pad: padLayout(s.pad), touch: touchLayout(s.touch) };
   G.settings.bright = Math.min(1.6, Math.max(0.8, +G.settings.bright || 1));
   return G.settings;

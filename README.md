@@ -69,7 +69,7 @@ The game is cel shaded: ink outlines, flat bands of light and strong colour, wit
 brightest things in it. **Settings, Colour** shows it in black and white instead, where only those keep their colour.
 **Settings, Picture** also offers pixel art, in small pixels or big ones, and **Retro 64**: the whole game as a console of the
 late nineties would have drawn it, in few large faces, with a view in real perspective. It also asks the least of a slow device.
-**Settings, Brightness** makes everything lighter or darker. **Settings, Theme** picks the music of the title screen and the menus: Throne March, Skull Fields or none. On a slow device the picture is drawn a little coarser until the fight runs smoothly.
+**Settings, Brightness** makes everything lighter or darker. **Settings, Theme** picks the music of the title screen and the menus: The Devourer, Throne March, Skull Fields or none. Some fights have music of their own. On a slow device the picture is drawn a little coarser until the fight runs smoothly.
 
 - **Aim a throw:** hold attack with a spear, a dagger or an empty gun, and let go to throw. Spears and daggers stick in
   whoever they hit: walk over them, or over the body, to have them back.
@@ -189,6 +189,9 @@ screen.
 | `tools/check.mjs` | Checks the plan of the Gyre, the walk of the addicts and the pyres without a picture: `node tools/check.mjs` |
 | `concepts/gyre/` | The pictures and plans the Dust Works, the Spire and the last fight were built from. Not part of the game |
 | `js/core/` | Drawing, effects, sound, input, the offline copy |
+| `js/core/recordings.js`, `sounds/` | The recorded effects, and which of them is heard when. Whatever has none is made in `js/core/audio.js` |
+| `js/core/music.js`, `music/` | The music, and which piece belongs to which fight |
+| `SOUND-LOG.txt` | What still needs a sound of its own, and how to add one. Not part of the game |
 | `js/core/low.js`, `texels.js`, `retro.js`, `puffs.js`, `css/retro.css` | The Retro 64 picture: its shapes, textures, light, spells and menus |
 | `css/style.css` | Menus and the display over the arena |
 | `mac/main.js`, `tools/mac.mjs` | The window of the Mac app, and how the app is put together |
@@ -214,6 +217,6 @@ For testing, `index.html?debug` puts a small toolkit in the browser's console as
 
 Three.js is under the MIT licence (`vendor/three.LICENSE`). The typefaces Federo (from which the
 title lettering is set), Cinzel and Alegreya are under the SIL Open Font License (`vendor/fonts.LICENSE`). All models,
-effects and sounds are made in code, for this game. The two themes, Throne March and Skull Fields (`music/`), were written for it
-too; whose instruments and voices play them is told in `vendor/music.LICENSE`. The Mac app also contains Electron and Chromium; their licences
+effects and most sounds are made in code, for this game. The recorded sounds (`sounds/`) and the music (`music/`) were made for it
+too; whose instruments and voices play Throne March and Skull Fields is told in `vendor/music.LICENSE`. The Mac app also contains Electron and Chromium; their licences
 are inside it, in `Contents/Resources/licences`.

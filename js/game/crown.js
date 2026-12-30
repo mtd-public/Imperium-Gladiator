@@ -42,7 +42,7 @@ export const Finale = {
     const D = CAST[part], old = S.boss; if (old) { S.boss = null; G.round.boss = null; if (old.alive) { const i = G.enemies.indexOf(old); if (i >= 0) G.enemies.splice(i, 1); old.dispose(); } }
     S.part = part; S.t = 0; S.lit = null; this.clear(); C.still(); C.whole = part < 3; for (let i = 0; i < N; i++) C.set(i, true, first); if (part > 1) Object.assign(C.eye, { state: part === 2 ? 'door' : 'empty', px: 0, py: -0.4 });
     const e = S.boss = spawnEnemy(D.type, D.x, D.z, { silent: true, hpMul: S.o.hp, dmgMul: S.o.dmg, y: part === 1 ? EYE_AT.y : CROWN.y }); e.title = D.title; e.bounty = 60; G.round.boss = e; S.o.reached(part);
-    this.later(first ? 0.9 : 0.4, () => { UI.banner(D.sub, D.name, '', 3); Audio.play('bossRoar'); FX.shake(0.7); }); this.later(4.4, () => { UI.toast(...D.hint); });
+    this.later(first ? 0.9 : 0.4, () => { UI.banner(D.sub, D.name, '', 3); Audio.play('warning'); FX.shake(0.7); }); this.later(4.4, () => { UI.toast(...D.hint); });
   },
   later(t, fn) { S.wait.push({ t, fn }); },
   clear() { if (!S) return; S.wait.length = 0; for (const q of S.ghosts) q.dispose(); S.ghosts.length = 0; },
@@ -56,7 +56,7 @@ export const Finale = {
   burns: (i) => C.pyres[i].want === 1 && C.pyres[i].k > 0.5,
   // the wind, or a key: it goes out
   douse(i, how = 'wind') { const q = C.pyres[i]; if (!q.want) return; C.set(i, false); const y = CROWN.y + BOWL + q.y; for (let k = 0; k < 9; k++) FX.smoke(q.x + rand(-0.6, 0.6), y + rand(0, 0.5), q.z + rand(-0.6, 0.6), rand(0.3, 0.6), rand(0.8, 1.6), { vy: rand(1, 2.6), grow: 2 }); Audio.play(how === 'key' ? 'clang' : 'hiss'); },
-  light(i) { const q = C.pyres[i], y = CROWN.y + BOWL + q.y; C.set(i, true); Audio.play('fire'); rumble(0.3, 0.4, 120); FX.flare(q.x, y + 0.8, q.z, { size: 4, grow: 2.2, dur: 0.45, color: ACCENT.fire.core, opacity: 0.6 }); FX.ring(q.x, q.z, 1.2, 3.8, 0.5, { y: CROWN.y + q.y + 0.08, color: ACCENT.fire.core }); for (let k = 0; k < 16; k++) { const a = rand(0, 6.283); FX.spawn(q.x + Math.cos(a) * 0.6, y + 0.3, q.z + Math.sin(a) * 0.6, Math.cos(a), rand(2, 5), Math.sin(a), rand(0.6, 1.3), rand(0.05, 0.1), 0.6, -1, y - 2, ACCENT.fire.hot, ACCENT.fire.deep); } if (S.lit) S.lit(i); },
+  light(i) { const q = C.pyres[i], y = CROWN.y + BOWL + q.y; C.set(i, true); Audio.play('furnace'); rumble(0.3, 0.4, 120); FX.flare(q.x, y + 0.8, q.z, { size: 4, grow: 2.2, dur: 0.45, color: ACCENT.fire.core, opacity: 0.6 }); FX.ring(q.x, q.z, 1.2, 3.8, 0.5, { y: CROWN.y + q.y + 0.08, color: ACCENT.fire.core }); for (let k = 0; k < 16; k++) { const a = rand(0, 6.283); FX.spawn(q.x + Math.cos(a) * 0.6, y + 0.3, q.z + Math.sin(a) * 0.6, Math.cos(a), rand(2, 5), Math.sin(a), rand(0.6, 1.3), rand(0.05, 0.1), 0.6, -1, y - 2, ACCENT.fire.hot, ACCENT.fire.deep); } if (S.lit) S.lit(i); },
   // the burning pyre that stands between the Eye and (x, z), or -1
   shield(x, z, r = 1.3) { for (let i = 0; i < N; i++) { const q = C.pyres[i]; if (this.burns(i) && inWay(EYE_AT.x, EYE_AT.z, x, z, q.x, q.z, r) !== null) return i; } return -1; },
   tend(dt) {

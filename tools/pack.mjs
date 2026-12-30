@@ -29,8 +29,8 @@ const TAG = '<script type="module" src="js/boot.js"></script>', page = String(re
 if (!page.includes(TAG)) throw new Error('index.html does not load js/boot.js as expected');
 files.set('index.html', Buffer.from(page.replace(TAG, '<script src="game.js"></script>')));
 for (const f of ['manifest.webmanifest', ...['css', 'icons'].flatMap((d) => readdirSync(join(root, d)).map((n) => `${d}/${n}`))]) files.set(f, read(f));
-// the themes, each inside a script: a page opened from a disk may load scripts, but not read files (js/core/music.js)
-for (const n of readdirSync(join(root, 'music'))) { const id = n.replace(/\.mp3$/, ''); files.set(`music/${id}.js`, Buffer.from(`(window.__music = window.__music || {})['${id}'] = '${read(`music/${n}`).toString('base64')}';\n`)); }
+// the music and the recorded effects, each inside a script: a page opened from a disk may load scripts, but not read files (js/core/recordings.js)
+for (const d of ['music', 'sounds']) for (const n of readdirSync(join(root, d))) { const id = `${d}/${n.replace(/\.mp3$/, '')}`; files.set(`${id}.js`, Buffer.from(`(window.__recorded = window.__recorded || {})['${id}'] = '${read(`${d}/${n}`).toString('base64')}';\n`)); }
 
 // ---- the offline copy of exactly these files
 const list = [...files.keys()].sort(), sum = createHash('sha256');

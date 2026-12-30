@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = '9614f7905995';
+const STAMP = 'db0dad544e55';
 const FILES = [
   './css/fonts.css',
   './css/retro.css',
@@ -44,6 +44,7 @@ const FILES = [
   './js/core/padmap.js',
   './js/core/pixels.js',
   './js/core/puffs.js',
+  './js/core/recordings.js',
   './js/core/retro.js',
   './js/core/sprites.js',
   './js/core/strokes.js',
@@ -125,8 +126,26 @@ const FILES = [
   './js/world/titleview.js',
   './js/world/waters.js',
   './manifest.webmanifest',
+  './music/devourer-loop.mp3',
+  './music/eye.mp3',
+  './music/sand.mp3',
   './music/skull-fields.mp3',
   './music/throne-march.mp3',
+  './sounds/alternate-execution.mp3',
+  './sounds/blade-deflect.mp3',
+  './sounds/furnace.mp3',
+  './sounds/gaze.mp3',
+  './sounds/gladius.mp3',
+  './sounds/laser-bolt.mp3',
+  './sounds/laser-cannon.mp3',
+  './sounds/parry.mp3',
+  './sounds/perfect-reflect.mp3',
+  './sounds/primary-execution.mp3',
+  './sounds/pulse-rifle.mp3',
+  './sounds/shield-deflect.mp3',
+  './sounds/slide.mp3',
+  './sounds/step.mp3',
+  './sounds/warning.mp3',
   './vendor/three.module.min.js',
 ];
 // end

@@ -1,0 +1,308 @@
+IMPERIUM GLADIATOR: SOUND LOG
+Version 1.16.0, 30 December 2026
+
+Part 1  what still needs a sound of its own   177 entries: 62 high, 93 medium, 22 low
+Part 2  what still needs music                6 entries
+Part 3  what is wired in                      15 effects, 5 pieces of music
+Part 4  files that came along and are not used
+Part 5  how to add a sound
+
+Nothing in Part 1 is broken: the game makes these sounds itself, in code, except where it says "nothing". "Plays now" is the name of that
+sound in js/core/audio.js; one name often serves several things. "File wanted" is only a suggestion. Priority: high is heard all the time or
+marks a great moment, low is hardly noticed.
+
+
+PART 1: STILL WITHOUT A SOUND OF ITS OWN
+
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| No  | Group      | Item, object or event                        | Where               | Plays now             | File wanted           | Priority |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 1   | Weapons    | Dagger: stab                                 | player, Cutthroat   | swing                 | dagger-stab           | high     |
+| 2   | Weapons    | Spear: thrust and sweep                      | player, Javelineer  | swing                 | spear-swing           | high     |
+| 3   | Weapons    | War Axe: swing                               | player, Executioner | heavySwing            | axe-swing             | high     |
+| 4   | Weapons    | Fists: punch                                 | player              | punch                 | punch                 | high     |
+| 5   | Weapons    | Knuckle weapon worn on both hands            | player              | punch                 | iron-punch            | low      |
+| 6   | Weapons    | Any weapon thrown                            | player, foes        | throw                 | weapon-throw          | medium   |
+| 7   | Weapons    | Thrown weapon or bolt sticks in the ground   | anywhere            | thunk                 | weapon-stick          | medium   |
+| 8   | Weapons    | A weapon breaks                              | player              | break                 | weapon-break          | high     |
+| 9   | Weapons    | Thrown weapon knocked out of the air / spent | anywhere            | clang                 | weapon-clatter        | low      |
+| 10  | Weapons    | A gun without ammunition: dry click (a sound | player              | nothing               | empty                 | low      |
+|     |            | "empty" exists, nothing plays it)            |                     |                       |                       |          |
+| 11  | Weapons    | An epic weapon is taken up                   | player              | epic                  | epic-pickup           | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 12  | Epics      | Emberglass (sword): sets foes alight         | player              | fire                  | ignite                | medium   |
+| 13  | Epics      | Twice-Born (sword): the shadow strikes again | player              | hit                   | echo-blow             | medium   |
+| 14  | Epics      | Thirst (dagger): drinks life                 | player              | nothing               | drain                 | medium   |
+| 15  | Epics      | Milk Tooth (dagger): festers, leaps from the | player              | squelch               | fester                | low      |
+|     |            | dead                                         |                     |                       |                       |          |
+| 16  | Epics      | Nettle (dagger): lightning from foe to foe   | player              | arc                   | lightning-arc         | high     |
+| 17  | Epics      | Second Sight (dagger): lands twice           | player              | hit                   | echo-blow (shared)    | low      |
+| 18  | Epics      | Faultline (axe): splits the ground           | player              | thunk                 | fault-line            | high     |
+| 19  | Epics      | Ram's Head (axe): a hurled foe strikes       | player              | heavyHit              | hurled-crash          | medium   |
+|     |            | something                                    |                     |                       |                       |          |
+| 20  | Epics      | The Ladle (axe): foes turn on their own      | player              | swing                 | strife                | medium   |
+| 21  | Epics      | Homeward (spear): flies back to the hand     | player              | return                | weapon-return         | medium   |
+| 22  | Epics      | Thunderhead (spear): lightning from the sky  | player              | explode               | thunder-strike        | high     |
+| 23  | Epics      | The Goad (spear): a foe kneels sooner        | player              | nothing               | goad                  | low      |
+| 24  | Epics      | The Swarm (pistol): bolts that hunt          | player              | laser (recorded)      | swarm-shot            | low      |
+| 25  | Epics      | Prism (pistol): a bolt breaks in two         | player              | nothing               | prism-split           | low      |
+| 26  | Epics      | Verdict (bolt gun): bolts explode            | player              | explode               | bolt-burst            | medium   |
+| 27  | Epics      | Stillness (bolt gun): slows whoever it hits  | player              | nothing               | stillness             | medium   |
+| 28  | Epics      | Last Breath (bolt gun): poison where it      | player              | puff                  | poison-cloud          | medium   |
+|     |            | strikes                                      |                     |                       |                       |          |
+| 29  | Epics      | Poison Gauntlets: poison, and a cloud of it  | player              | puff                  | poison-cloud (shared) | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 30  | Hits       | Blade or fist lands on flesh                 | player and foes     | hit                   | hit-flesh             | high     |
+| 31  | Hits       | Heavy blow lands                             | player and foes     | heavyHit              | hit-heavy             | high     |
+| 32  | Hits       | The gladiator is hurt                        | player              | hurt                  | player-hurt           | high     |
+| 33  | Hits       | The gladiator dies                           | player              | death                 | player-death          | high     |
+| 34  | Hits       | A rival dies                                 | all human foes      | death                 | rival-death           | high     |
+| 35  | Hits       | A foe is brought to its knees, open to an    | rivals              | kneel                 | kneel                 | medium   |
+|     |            | execution                                    |                     |                       |                       |          |
+| 36  | Hits       | Execution begins: the heartbeat              | player              | heartbeat             | heartbeat             | medium   |
+| 37  | Hits       | Stomp from above; Spiked Boots land          | player              | stomp / spike         | boot-stomp            | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 38  | Movement   | Roll                                         | player              | roll                  | roll                  | high     |
+| 39  | Movement   | Jump                                         | player, foes        | jump                  | jump                  | medium   |
+| 40  | Movement   | Landing                                      | player, foes        | land                  | land                  | medium   |
+| 41  | Movement   | Plunging attack from the air, kicks          | player              | whoosh                | plunge                | medium   |
+| 42  | Movement   | Climbing onto a beast                        | player, Drover      | mount                 | mount                 | medium   |
+| 43  | Movement   | Out of breath; something is refused          | player, menus       | deny                  | winded                | low      |
+| 44  | Movement   | Footsteps on stone, metal or in water (one   | player              | step (recorded)       | step-stone, step-     | low      |
+|     |            | recording serves all floors now)             |                     |                       | metal, step-water     |          |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 45  | Items      | Weapon, grenades or ammunition picked up     | player              | pickup                | pickup                | high     |
+| 46  | Items      | Healing vial                                 | player              | heal                  | heal                  | high     |
+| 47  | Items      | Coins                                        | player              | coin                  | coin                  | high     |
+| 48  | Items      | Relic picked up                              | The Offering, The   | bell                  | relic                 | medium   |
+|     |            |                                              | Long Drop           |                       |                       |          |
+| 49  | Items      | Surge: Fury, Haste, Aegis or Spiked Boots    | player              | epic                  | surge-start           | medium   |
+|     |            | begins                                       |                     |                       |                       |          |
+| 50  | Items      | Surge runs out                               | player              | ultEnd                | surge-end             | low      |
+| 51  | Items      | Aegis shell or armour breaks                 | player              | break                 | shell-break           | medium   |
+| 52  | Items      | Exo armour: put on                           | player              | clang + ult           | exo-on                | medium   |
+| 53  | Items      | Exo armour: lost                             | player              | break + crate         | exo-off               | medium   |
+| 54  | Items      | Wrath is ready                               | player              | bell                  | wrath-ready           | medium   |
+| 55  | Items      | Wrath is let loose                           | player              | ult + roar            | wrath-start           | high     |
+| 56  | Items      | Wrath ends                                   | player              | ultEnd                | wrath-end             | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 57  | Grenades   | Grenade thrown                               | player, Firebrand   | throw                 | grenade-throw         | medium   |
+| 58  | Grenades   | Grenade bounces or sticks                    | anywhere            | thunk                 | grenade-bounce        | medium   |
+| 59  | Grenades   | Fuse beeps                                   | anywhere            | fuse                  | grenade-fuse          | medium   |
+| 60  | Grenades   | Explosion                                    | anywhere            | explode               | explosion             | high     |
+| 61  | Grenades   | Flame grenade bursts                         | anywhere            | fire                  | flame-burst           | high     |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 62  | Rivals     | Shieldbearer: charge, and running into a     | pit, Gyre           | whoosh + thunk        | shield-charge         | medium   |
+|     |            | wall                                         |                     |                       |                       |          |
+| 63  | Rivals     | Cutthroat: stab                              | pit, Gyre           | swing                 | dagger-stab (shared)  | medium   |
+| 64  | Rivals     | Pit Brawler: punch and kick                  | pit, Gyre           | swing / heavySwing    | punch (shared)        | medium   |
+| 65  | Rivals     | Executioner: chop and sweep                  | pit, Gyre           | heavySwing            | axe-swing (shared)    | medium   |
+| 66  | Rivals     | Javelineer: javelin leaves the hand          | pit, Gyre           | throw                 | javelin-throw         | medium   |
+| 67  | Rivals     | Widow Rider: javelin from the saddle         | pit, Gyre           | throw                 | javelin-throw         | low      |
+|     |            |                                              |                     |                       | (shared)              |          |
+| 68  | Rivals     | Firebrand: throws fire                       | pit, Gyre           | throw                 | firebrand-throw       | medium   |
+| 69  | Rivals     | Drover: goad, hook and whistle               | The Pens            | swing + whistle       | drover-hook           | medium   |
+| 70  | Rivals     | A rival grunts or taunts (silent today)      | all rivals          | nothing               | rival-shout           | low      |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 71  | Beasts     | Void Tiger: warning growl                    | pit, Gyre           | growl                 | tiger-growl           | high     |
+| 72  | Beasts     | Void Tiger: leap                             | pit, Gyre           | roar                  | tiger-roar            | high     |
+| 73  | Beasts     | Void Tiger: swipe                            | pit, Gyre           | heavySwing            | tiger-swipe           | medium   |
+| 74  | Beasts     | Land Shark: swims under the sand             | pit, Gyre           | rumble                | shark-swim            | high     |
+| 75  | Beasts     | Land Shark: rush and breach                  | pit, Gyre           | whoosh + roar         | shark-breach          | high     |
+| 76  | Beasts     | Land Shark: bite                             | pit, Gyre           | heavyHit              | shark-bite            | medium   |
+| 77  | Beasts     | Widow: legs                                  | pit, Gyre           | skitter               | widow-legs            | medium   |
+| 78  | Beasts     | Widow: stab                                  | pit, Gyre           | spike                 | widow-stab            | medium   |
+| 79  | Beasts     | Widow: hiss and spit                         | pit, Gyre           | hiss                  | widow-spit            | high     |
+| 80  | Beasts     | Gatebreaker (ram): snort before the charge   | The Pens            | growl                 | ram-snort             | medium   |
+| 81  | Beasts     | Gatebreaker: charge, and the crash at its    | The Pens            | roar + heavyHit       | ram-charge            | high     |
+|     |            | end                                          |                     |                       |                       |          |
+| 82  | Beasts     | Goo Scarab: chirp and scuttle                | pit, Gyre           | skitter               | scarab-chirp          | medium   |
+| 83  | Beasts     | Goo Scarab: bursts                           | pit, Gyre           | pop                   | scarab-burst          | medium   |
+| 84  | Beasts     | Scarab Mother: stamp and acid                | pit, Gyre           | heavySwing + splash   | scarab-mother         | medium   |
+| 85  | Beasts     | A beast is enraged                           | all beasts          | roar                  | beast-enraged         | medium   |
+| 86  | Beasts     | A beast dies                                 | all beasts          | death                 | beast-death           | high     |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 87  | Gyre folk  | Censer Bearer: swings the censer             | The Blight          | heavySwing            | censer-swing          | medium   |
+| 88  | Gyre folk  | Blister: swells and bursts                   | The Blight          | hiss + pop            | blister-burst         | medium   |
+| 89  | Gyre folk  | Dust Addict: moan                            | The Dust Works      | moan                  | addict-moan           | high     |
+| 90  | Gyre folk  | Dust Addict: lunge and hold                  | The Dust Works      | whoosh + moan         | addict-grab           | medium   |
+| 91  | Gyre folk  | Lab Assistant: flask thrown and broken       | Dust Works, Spire   | throw + break         | flask-break           | medium   |
+| 92  | Gyre folk  | Lab Assistant: rings the alarm               | The Dust Works      | bell                  | alarm-bell            | medium   |
+| 93  | Gyre folk  | Dust Master: censer on the floor             | Dust Works, Spire   | heavySwing + bell     | dust-master-censer    | medium   |
+| 94  | Gyre folk  | Nobody (a double that is not there) fades    | The Dust Works      | puff                  | double-fade           | low      |
+| 95  | Gyre folk  | Straggler worm: leaps, lands, dies           | The Dust Works      | hiss + squelch +      | straggler             | medium   |
+|     |            |                                              |                     | whelp                 |                       |          |
+| 96  | Gyre folk  | Drone: engine as it arrives                  | pit                 | drone                 | drone-arrive          | medium   |
+| 97  | Gyre folk  | Drone: shot down                             | pit                 | crate                 | drone-crash           | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 98  | Bosses     | The Devourer: moves under the sand           | pit, final round    | rumble                | devourer-burrow       | high     |
+| 99  | Bosses     | The Devourer: breaks through the floor       | pit, final round    | heavyHit + bossRoar   | devourer-breach       | high     |
+| 100 | Bosses     | The Devourer: bite                           | pit, final round    | growl                 | devourer-bite         | high     |
+| 101 | Bosses     | The Devourer: spits                          | pit, final round    | hiss                  | devourer-spit         | medium   |
+| 102 | Bosses     | The Devourer: plated hide turns a blow       | pit, final round    | clang                 | devourer-plate        | low      |
+| 103 | Bosses     | The Devourer: dies                           | pit, final round    | bossRoar              | devourer-death        | high     |
+| 104 | Bosses     | The Imperator's Hand: maul strikes the floor | pit, final round    | heavyHit + explode    | hand-maul             | high     |
+| 105 | Bosses     | The Imperator's Hand: charge, spin and leap  | pit, final round    | roar + whoosh         | hand-charge           | medium   |
+| 106 | Bosses     | The Imperator's Hand: calls for others       | pit, final round    | bossRoar + gate       | hand-roar             | high     |
+| 107 | Bosses     | The Devourer's Young: the brood wakes        | The Blight          | brood                 | brood-wake            | high     |
+| 108 | Bosses     | The Devourer's Young: lunge, bite and spit   | The Blight          | heavySwing + hiss     | young-lunge           | medium   |
+| 109 | Bosses     | The Devourer's Young: the flood rises        | The Blight          | tide                  | young-tide            | medium   |
+| 110 | Bosses     | The Devourer's Young: pods and small ones    | The Blight          | squelch + pop         | pod-burst             | medium   |
+|     |            | burst                                        |                     |                       |                       |          |
+| 111 | Bosses     | The Beast Master: whip                       | The Pens            | crack                 | master-whip           | high     |
+| 112 | Bosses     | The Beast Master: war horn                   | The Pens            | warhorn               | master-horn           | high     |
+| 113 | Bosses     | The Beast Master: whistles for a beast       | The Pens            | whistle               | master-whistle        | medium   |
+| 114 | Bosses     | The First Victor: changes weapon, leaps,     | The Root            | throw + jump +        | victor-strike         | medium   |
+|     |            | strikes                                      |                     | heavyHit              |                       |          |
+| 115 | Bosses     | The First Victor: grows wrathful             | The Root            | bossRoar + ult        | victor-wrath          | high     |
+| 116 | Bosses     | The Most High: retort walks and stamps       | The Dust Works      | step + stomp          | retort-stamp          | medium   |
+| 117 | Bosses     | The Most High: the glass breaks              | The Dust Works      | break + explode       | retort-shatter        | high     |
+| 118 | Bosses     | The Most High: vanishes, appears again       | The Dust Works      | well                  | high-vanish           | medium   |
+| 119 | Bosses     | The Most High: the worms answer              | The Dust Works      | rumble + brood        | worms-answer          | high     |
+| 120 | Bosses     | The Projectionist: ray swept over the floor  | The Spire           | growl + zap           | projector-ray         | high     |
+| 121 | Bosses     | The Projectionist: dazzled by a mirror       | The Spire           | break                 | projector-dazzled     | medium   |
+| 122 | Bosses     | The Eye: blinded, falls, shuts               | The Crown           | break + bossRoar +    | eye-blinded           | high     |
+|     |            |                                              |                     | gate                  |                       |          |
+| 123 | Bosses     | The Eye: beam from above                     | The Crown           | explode               | eye-beam              | high     |
+| 124 | Bosses     | The Eye: tears                               | The Crown           | well + splash         | eye-tears             | medium   |
+| 125 | Bosses     | The Keeper: staff and stamp                  | The Crown           | heavySwing + stomp +  | keeper-staff          | high     |
+|     |            |                                              |                     | bell                  |                       |          |
+| 126 | Bosses     | The Keeper: mask cracks                      | The Crown           | break + bossRoar      | keeper-mask           | high     |
+| 127 | Bosses     | The Keeper: calls up the shapes of fallen    | The Crown           | horn + clang          | keeper-summon         | medium   |
+|     |            | guardians                                    |                     |                       |                       |          |
+| 128 | Bosses     | The Keeper and the Eye: tear loose, the      | The Crown           | bossRoar + explode +  | crown-breaks          | high     |
+|     |            | Crown breaks                                 |                     | crumble               |                       |          |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 129 | Hazards    | Spikes come up                               | pit traps, Gyre     | spike                 | spikes                | high     |
+| 130 | Hazards    | Saw blade bites                              | pit traps, Gyre     | saw                   | saw                   | high     |
+| 131 | Hazards    | Turning bars of fire                         | pit traps, Gyre     | fire                  | fire-bar              | medium   |
+| 132 | Hazards    | Gas mouth: opens and blows                   | Gyre, gas rounds    | hiss + gas            | gas-mouth             | medium   |
+| 133 | Hazards    | Strike from the Eye out of the sky           | pit                 | zap                   | eye-strike            | high     |
+| 134 | Hazards    | Shock wave through the floor                 | pit, Tremor         | rumble                | shock-wave            | medium   |
+| 135 | Hazards    | Turret is broken                             | pit                 | break                 | turret-break          | low      |
+| 136 | Hazards    | Lava floods or takes someone                 | lava rounds, The    | fire + rumble         | lava                  | high     |
+|     |            |                                              | Foundry             |                       |                       |          |
+| 137 | Hazards    | Gas floods the floor                         | gas rounds          | gas                   | gas-flood             | medium   |
+| 138 | Hazards    | Mire takes a step                            | The Blight          | mire                  | mire                  | low      |
+| 139 | Hazards    | Falling into water                           | Gyre                | splash                | water-splash          | medium   |
+| 140 | Hazards    | Blocks rise, sink, crumble or fall           | pit floor           | rumble / thunk        | stone-move            | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 141 | Things     | Pot, crate, bone heap breaks                 | pit, Gyre           | crate                 | crate-break           | high     |
+| 142 | Things     | Pillar breaks                                | pit, Gyre           | crumble               | pillar-break          | medium   |
+| 143 | Things     | Barrel or metal drum breaks                  | pit, Gyre           | clang                 | drum-break            | medium   |
+| 144 | Things     | Plant or banner is cut                       | pit, Gyre           | pop                   | cloth-cut             | low      |
+| 145 | Things     | Pit gate opens and closes                    | pit                 | gate                  | pit-gate              | high     |
+| 146 | Things     | Gyre gate, iris door                         | Gyre                | gate / iris           | iron-gate             | high     |
+| 147 | Things     | Chain lift, hoist, great lift                | Gyre                | gate + land           | chain-lift            | high     |
+| 148 | Things     | Lever pulled, ladder let down                | Gyre                | clang                 | lever                 | medium   |
+| 149 | Things     | Casket opened                                | Gyre                | crumble               | casket-open           | medium   |
+| 150 | Things     | Camp: rest, travel                           | Gyre                | well / fire           | camp-rest             | medium   |
+| 151 | Things     | A pyre is put out by the Eye                 | The Crown           | hiss                  | pyre-out              | medium   |
+| 152 | Things     | Breathing Worm Dust, getting high            | The Dust Works      | puff + well           | dust-high             | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 153 | The Blind  | Water drips                                  | The Blind           | drip                  | drip                  | low      |
+| 154 | The Blind  | The pit heard from below                     | The Blind           | above                 | pit-above             | medium   |
+| 155 | The Blind  | Anvil of the smith                           | The Blind           | anvil                 | anvil                 | medium   |
+| 156 | The Blind  | Two old fighters spar with staves            | The Blind           | staves                | staves                | low      |
+| 157 | The Blind  | The lift winch                               | The Blind           | gate                  | winch                 | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 158 | The crowd  | Murmur of the stands (always there)          | pit                 | made in startAmbient  | crowd-loop            | high     |
+| 159 | The crowd  | Cheer                                        | pit                 | cheer                 | crowd-cheer           | high     |
+| 160 | The crowd  | Applause                                     | pit                 | applause              | crowd-applause        | high     |
+| 161 | The crowd  | Boo                                          | pit                 | boo                   | crowd-boo             | high     |
+| 162 | The crowd  | Gasp                                         | pit                 | gasp                  | crowd-gasp            | medium   |
+| 163 | The crowd  | Low hum under rounds without music           | pit, Gyre           | made in startAmbient  | pit-drone-loop        | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 164 | Events     | A round begins; a new wave; a champion       | pit                 | horn                  | horn-round            | high     |
+|     |            | enters                                       |                     |                       |                       |          |
+| 165 | Events     | A step of a trap round is held or passed     | pit                 | bell                  | bell-step             | medium   |
+| 166 | Events     | Standing on a stone until it is yours        | Hold the Ground     | climb                 | stone-claim           | medium   |
+| 167 | Events     | Round won                                    | pit                 | victory               | round-won             | high     |
+| 168 | Events     | The run is lost                              | pit, Gyre           | defeat                | defeat                | high     |
+| 169 | Events     | A guardian has fallen, the way is open       | Gyre                | bell                  | guardian-fallen       | high     |
+| 170 | Events     | Epic prize or relic is given for good        | Gyre                | epic                  | prize                 | medium   |
+| 171 | Events     | A pyre is lit: the bell that goes with it    | title, Gyre         | bell                  | pyre-bell             | low      |
+| 172 | Events     | Ending: stones fall, three bells             | The Crown           | crumble + gate + bell | ending-bells          | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 173 | Menus      | Moving from one line to the next             | all menus           | ui                    | menu-move             | medium   |
+| 174 | Menus      | Confirm                                      | all menus           | uiOk                  | menu-confirm          | medium   |
+| 175 | Menus      | Back                                         | all menus           | uiBack                | menu-back             | medium   |
+| 176 | Menus      | Not possible                                 | all menus           | deny                  | menu-deny             | low      |
+| 177 | Menus      | Something is bought                          | armory, The Blind   | coin + uiOk           | menu-buy              | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+
+
+PART 2: STILL WITHOUT MUSIC
+
+Only the ambience is heard there: a low hum, and in the pit the crowd.
+
++-----+--------------------------------------------------------------+----------------------------------+----------------------+----------+
+| No  | Fight or place                                               | Where                            | File wanted          | Priority |
++-----+--------------------------------------------------------------+----------------------------------+----------------------+----------+
+| 1   | The Imperator's Hand                                         | the other final boss of the pit  | imperators-hand      | high     |
+| 2   | Guardians: Old Night, the Beast Master, the First Victor and | Gyre                             | guardian             | high     |
+|     | the others without a piece                                   |                                  |                      |          |
+| 3   | Rounds on stone, traps, rounds over the void, lava, gas      | pit                              | stone                | medium   |
+| 4   | The Gyre between fights (all regions but the Dust Works)     | Gyre                             | gyre                 | medium   |
+| 5   | The Blind                                                    | between runs                     | the-blind            | medium   |
+| 6   | A short piece for a round won, one for a run lost            | pit, Gyre                        | won, lost            | low      |
++-----+--------------------------------------------------------------+----------------------------------+----------------------+----------+
+
+
+PART 3: WIRED IN
+
++----------------+----------------------------+--------------------------------------------------------------------------------+
+| Name           | File in sounds/            | Heard when                                                                     |
++----------------+----------------------------+--------------------------------------------------------------------------------+
+| step           | step.mp3                   | Footsteps: pit, Gyre, the Blind, large foes                                    |
+| gladius        | gladius.mp3                | Gladius: every swing of the player and of the Shieldbearer                     |
+| slide          | slide.mp3                  | Slide of the player; the First Victor                                          |
+| parry          | parry.mp3                  | A blade turned by the Shieldbearer's shield                                    |
+| laser          | laser-bolt.mp3             | Laser Pistol                                                                   |
+| pulse          | pulse-rifle.mp3            | The Gunner: three shots in a row                                               |
+| bolt           | laser-cannon.mp3           | Bolt Gun, Breacher, turrets                                                    |
+| deflect        | blade-deflect.mp3          | A blade sends a shot back: player, First Victor                                |
+| perfect        | perfect-reflect.mp3        | The same, begun less than 0.08 s before the shot arrives                       |
+| shield         | shield-deflect.mp3         | A shot turned by a shield; the Aegis shell                                     |
+| execute        | primary-execution.mp3      | Execution of a rival                                                           |
+| executeBeast   | alternate-execution.mp3    | Execution of a beast or a giant                                                |
+| furnace        | furnace.mp3                | Epic weapon of the furnace; pyres lit (title, Gyre, last fight); camps kindled |
+| gaze           | gaze.mp3                   | The Eye: gaze and stare; the Projectionist: stare                              |
+| warning        | warning.mp3                | A boss is announced: final round, guardians, each part of the last fight       |
++----------------+----------------------------+--------------------------------------------------------------------------------+
+
++----------------------+------------------------+--------------------------------------------------------------------------------+
+| Music                | File in music/         | Heard when                                                                     |
++----------------------+------------------------+--------------------------------------------------------------------------------+
+| The Devourer (loop)  | devourer-loop.mp3      | Title, choice of weapons, armory, victory, defeat (Settings, Theme); the       |
+|                      |                        | Devourer; its Young; the Most High once the worms answer; the Keeper; the      |
+|                      |                        | Keeper and the Eye; the ending                                                 |
+| The Eye              | eye.mp3                | First part of the last fight; the Projectionist                                |
+| Sand                 | sand.mp3               | Rounds in the pit fought on sand; the Dust Works                               |
+| Throne March         | throne-march.mp3       | Can be chosen as the theme (was there before)                                  |
+| Skull Fields         | skull-fields.mp3       | Can be chosen as the theme (was there before)                                  |
++----------------------+------------------------+--------------------------------------------------------------------------------+
+
+
+PART 4: CAME ALONG, NOT USED
+
++--------------------------------------+--------------------------------------------------------------------+
+| File                                 | Why                                                                |
++--------------------------------------+--------------------------------------------------------------------+
+| Devourer (17 s)                      | Not the looping version that was asked for                         |
+| Devourer-Opening-Once-6.6s           | One turn of the same loop                                          |
+| Devourer-Earlier-Arrangement-40s     | Replaced by the loop                                               |
+| Arena-Test, both Combat Demos        | Mixes of the effects, for listening                                |
+| Earlier Tests, V1 and V2             | Earlier takes of the laser effects                                 |
+| All .wav files                       | The game ships the .mp3 of the same recordings, unchanged          |
++--------------------------------------+--------------------------------------------------------------------+
+
+
+PART 5: HOW TO ADD A SOUND
+
+1. Put the recording into sounds/ as an .mp3, for example sounds/roll.mp3
+2. Add a line to RECORDINGS in js/core/recordings.js:   roll: { file: 'roll', vol: 0.6, vary: 0.04 },
+   The name at the front is the one under "Plays now". From then on the recording is heard everywhere that name is played.
+3. If the name serves several things and only one of them should change, give that one a new name where it is played, and say what stands in
+   for it until the file has loaded:   tigerGrowl: { file: 'tiger-growl', or: 'growl', vol: 0.8 },
+4. Run   node tools/release.mjs   and then   node tools/check.mjs   (it reports a missing file, an unused one and an unknown name).

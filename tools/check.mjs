@@ -3,11 +3,13 @@
 //   the plan of the Gyre: every place in it can be walked to, nobody stands in a wall, and the walls of the Dust Works that are not there save a way
 //   the Dust Addicts: a minute of their walk, fifty times over, has to be erratic and still stay about its place
 //   the rooms at the top of the Spire: nobody can walk there from below, and in them everything can be walked to
+//   the sounds: every name the game plays is known, every recording is there, and none lies about unused
 //   the pyres: seven, each with a guardian of its own, on the title as in the save; the Projectionist has none
 import * as Map from '../js/world/gyremap.js';
 import { newWalk, stray } from '../js/game/stray.js';
 import { makeRng } from '../js/core/util.js';
-import { readFileSync } from 'node:fs';
+import { RECORDINGS } from '../js/core/recordings.js';
+import { readFileSync, readdirSync } from 'node:fs';
 
 let bad = 0; const say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}`); };
 const { AREAS, FLOORS, GATES, DREAMS, VENTS, BELLS, floorAt, groundAt, clear } = Map, STEP = 0.7; Map.draw();
@@ -61,5 +63,13 @@ const DUST = AREAS.findIndex((a) => a.id === 'dust');
 {
   const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'), P = read('../js/game/progress.js').match(/PYRES = \[([^\]]*)\]/)[1].match(/\w+/g), G = read('../js/game/gyreposts.js').match(/GUARDIANS = \{[\s\S]*?\n\};/)[0], all = [...G.matchAll(/^  (\w+): \{ type/gm)].map((m) => m[1]);
   say(P.length === 7 && new Set(P).size === 7 && P.every((q) => all.includes(q)), `seven pyres: ${P.join(', ')}`); say(all.filter((q) => !P.includes(q)).join() === 'lens', 'the Projectionist alone has none');
+}
+{
+  // whatever is played by name, wherever it is said (a blow or a shot has its own, `sound:`), has to be a recording or be synthesised
+  const root = new URL('../', import.meta.url), read = (f) => readFileSync(new URL(f, root), 'utf8'), walk = (d) => readdirSync(new URL(d, root), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}${e.name}/`) : [d + e.name]));
+  const made = new Set([...read('js/core/audio.js').match(/const SOUNDS = \{[\s\S]*?\n\};/)[0].matchAll(/^  (\w+):/gm)].map((m) => m[1])), known = new Set([...made, ...Object.keys(RECORDINGS)]), said = new Set();
+  for (const f of walk('js/')) { const s = read(f); for (const m of s.matchAll(/Audio\.play\(([^)]*)/g)) for (const q of m[1].matchAll(/(?<![=!]== )'(\w+)'/g)) said.add(q[1]); for (const m of s.matchAll(/\bsound: '(\w+)'/g)) said.add(m[1]); }
+  const odd = [...said].filter((n) => !known.has(n)), mute = Object.entries(RECORDINGS).filter(([n, R]) => !made.has(R.or || n)).map(([n]) => n); say(!odd.length && !mute.length, `sounds: ${said.size} are played by name, all of them known${odd.length ? ': not ' + odd.join(', ') : ''}${mute.length ? '; nothing stands in for ' + mute.join(', ') : ''}`);
+  const files = readdirSync(new URL('sounds/', root)), want = Object.values(RECORDINGS).map((R) => R.file + '.mp3'), gone = want.filter((f) => !files.includes(f)), idle = files.filter((f) => !want.includes(f)); say(!gone.length && !idle.length, `${files.length} recordings, each with a name${gone.length ? ': missing ' + gone.join(', ') : ''}${idle.length ? ': unused ' + idle.join(', ') : ''}`);
 }
 console.log(bad ? `${bad} wrong` : 'all well'); process.exit(bad ? 1 : 0);

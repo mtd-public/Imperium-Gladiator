@@ -28,6 +28,7 @@ export async function start(report) {
   if (window.__sound) Audio.unlock();             // the hand at the gate has allowed it already: the title comes with its theme
   Game.init();
   try { await warmUp(report); } catch (e) { console.warn('warm-up skipped:', e); }      // it only saves stutter: the game runs without it
+  Audio.fetch();
   Offline.onChange = () => UI.offline();
   Offline.begin();
 

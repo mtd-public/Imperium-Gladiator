@@ -66,7 +66,7 @@ function leap(from, dmg, n, reach = 6) {
     next.hurt(dmg, { src: 'storm', fromX: at.x, fromZ: at.z, kb: 2, stun: 0.15 });
     at = next;
   }
-  if (at !== from) Audio.play('laser');
+  if (at !== from) Audio.play('arc');
   return at !== from;
 }
 
@@ -105,7 +105,7 @@ export const Epic = {
   struck(p, E, hits, b) {
     const mod = E.mod;
     if (mod === 'quake') { if (b.down) fault({ x0: b.x, z0: b.z }, b.ang, b.dmg * 0.42); return; }
-    if (mod === 'furnace') { if (b.down) { FirePools.add(b.x, b.z, 2.1, 3, 'player', 'fire', 9); FX.firewash(b.x, Terrain.heightAt(b.x, b.z), b.z, 2.1); Audio.play('fire'); } else for (const e of hits) ignite(e, 7, 1.6); return; }
+    if (mod === 'furnace') { if (b.down) { FirePools.add(b.x, b.z, 2.1, 3, 'player', 'fire', 9); FX.firewash(b.x, Terrain.heightAt(b.x, b.z), b.z, 2.1); Audio.play('furnace'); } else for (const e of hits) ignite(e, 7, 1.6); return; }
     if (mod === 'echo') { if (b.again) after(0.17, () => b.again(0.5)); return; }
     if (mod === 'venom') {                                     // out of the vials on the back of the hands: the last blow of a chain breaks one open, and so does a blow from above
       for (const e of hits) sicken(e, b.big ? 9 : 6, 4);

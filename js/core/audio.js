@@ -1,8 +1,9 @@
-// Procedural audio: every sound is synthesised with WebAudio — no asset files.
+// The effects and the ambience. Some effects are recorded (recordings.js, sounds/); all others are synthesised with WebAudio, here.
 // Call Audio.unlock() from a user gesture before anything can play, and whenever one comes: phones stop the sound at will.
 
 import { G } from '../state.js';
 import { rand, clamp01 } from './util.js';
+import { RECORDINGS, bring } from './recordings.js';
 
 let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
 let ambient = null;
@@ -28,6 +29,7 @@ function ensure() {
   const mine = ctx;       // a call or an alarm is over: go on by yourself, if the phone lets you
   ctx.onstatechange = () => { if (ctx === mine && ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) ctx.resume().catch(() => {}); };
   Audio.applyVolumes();
+  for (const f in bytes) decode(f);
   return true;
 }
 // Begin again with a new sound engine: one that a phone has cut off can stay dumb for good.
@@ -68,6 +70,26 @@ function noise(dur, vol, o = {}) {
   src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.02);
 }
 
+// ---- the recorded ones ----
+const bytes = {}, takes = {};                    // by file: what has come but is not decoded yet; and { buf, from }: from where it can be heard
+function decode(f) {
+  const done = (buf) => { takes[f] ??= { buf, from: opening(buf) }; delete bytes[f]; }, p = ctx.decodeAudioData(bytes[f].slice(0), done, () => {});
+  if (p && p.catch) p.catch(() => {});           // it cannot be played here: the synthesised one stays
+}
+// Where the silence at its beginning is over. How much of it there is differs from one browser's decoder to the next
+function opening(buf) {
+  const D = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)); let top = 0, i = 0;
+  for (const d of D) for (const v of d) top = Math.max(top, Math.abs(v));
+  while (i < buf.length && D.every((d) => Math.abs(d[i]) < top * 0.05)) i++;
+  return Math.max(0, i / buf.sampleRate - 0.004);
+}
+function recorded(q, R) {
+  const t = ctx.currentTime, src = ctx.createBufferSource(), g = ctx.createGain(), v = R.vary || 0;
+  src.buffer = q.buf; src.playbackRate.value = 1 + rand(-v, v);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(R.vol, t + 0.004);
+  src.connect(g); g.connect(sfxBus); src.start(t, q.from + (R.skip || 0));
+}
+
 const SOUNDS = {
   swing: (p = 1) => noise(0.13, 0.22, { f0: 900 * p, f1: 2600 * p, q: 1.5 }),
   anvil: (k = 1) => { tone('triangle', 1980, 1960, 0.9, 0.05 * k); tone('sine', 3130, 3120, 0.6, 0.03 * k); tone('square', 660, 640, 0.07, 0.03 * k); noise(0.05, 0.1 * k, { f0: 3200, q: 1 }); },      // the smith under the arena; k: how near
@@ -95,6 +117,7 @@ const SOUNDS = {
   climb: (k = 0) => { const f = 293.66 * 2 ** ([0, 1, 5, 7, 8, 12, 13, 17, 19, 20, 24, 24][Math.floor(clamp01(k) * 11)] / 12); tone('triangle', f, f, 0.34, 0.2); tone('sine', f * 2.76, f * 2.76, 0.2, 0.07); },
   heal: () => { tone('sine', 440, 660, 0.25, 0.25); tone('sine', 660, 990, 0.3, 0.18, { delay: 0.1 }); },
   laser: () => { tone('sawtooth', 1700, 240, 0.13, 0.2); tone('square', 2400, 500, 0.07, 0.1); },
+  arc: () => SOUNDS.laser(),          // lightning, from one foe to the next
   bolt: () => { noise(0.1, 0.55, { f0: 1300, f1: 300, type: 'lowpass' }); tone('square', 210, 55, 0.16, 0.4); },
   empty: () => tone('square', 180, 150, 0.05, 0.16),
   throw: () => noise(0.2, 0.26, { f0: 1500, f1: 500, q: 2 }),
@@ -179,28 +202,32 @@ export const Audio = {
     sfxBus.gain.value = s.sfx;
     musicBus.gain.value = s.music;
   },
-  hush: false,                 // while a theme plays (core/music.js) the ambience keeps silent
+  hush: 0,                     // while there is music (core/music.js): 1 the ambience keeps silent but for the stands, 2 all of it
   port() { return ctx; },
   sleep() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); },          // nobody is looking
   below: 0,                    // while the gladiator is under the arena: 1 in the Blind, 2 in the Gyre
   play(name, arg) {
     if (!ctx || ctx.state !== 'running') return;
-    const fn = SOUNDS[name];
-    if (!fn || (this.below && STANDS.has(name))) return;
+    const R = RECORDINGS[name], take = R && takes[R.file], fn = SOUNDS[name] || (R && SOUNDS[R.or]);
+    if (!(take || fn) || (this.below && STANDS.has(name))) return;
     // don't stack the same sound within a few ms
     const now = ctx.currentTime;
     if (lastPlayed[name] && now - lastPlayed[name] < 0.035) return;
     lastPlayed[name] = now;
-    try { fn(arg); } catch (e) { /* ignore audio glitches */ }
+    try { if (take) recorded(take, R); else fn(arg); } catch (e) { /* ignore audio glitches */ }
   },
+  // The recorded effects are fetched once the game stands, and decoded as soon as there is sound
+  fetch() { for (const f of new Set(Object.values(RECORDINGS).map((R) => R.file))) bring('sounds', f).then((b) => { bytes[f] = b; if (ctx) decode(f); }).catch(() => { /* synthesised, then */ }); },
+  // how long before its blow lands this one has to begin: 0 if it is synthesised
+  lead(name) { const R = RECORDINGS[name]; return R && R.blow && takes[R.file] ? R.blow : 0; },
   // Ambient bed: low drone, distant crowd, and a slow minor-key choir pad.
   startAmbient() {
     if (!ctx || ambient) return;
     const out = ctx.createGain(); out.gain.value = 0.0001; out.connect(musicBus);
     out.gain.linearRampToValueAtTime(1, ctx.currentTime + 3);
-    const nodes = [];
+    const bed = ctx.createGain(), stands = ctx.createGain(), nodes = []; bed.connect(out); stands.connect(out);
     // drone
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 210; lp.connect(out);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 210; lp.connect(bed);
     for (const [f, v] of [[55, 0.2], [55.4, 0.16], [82.4, 0.09], [27.5, 0.2]]) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'sawtooth'; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(lp); o.start(); nodes.push(o);
@@ -209,24 +236,24 @@ export const Audio = {
     const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 620; bp.Q.value = 0.6;
     const cg = ctx.createGain(); cg.gain.value = 0.05;
-    src.connect(bp); bp.connect(cg); cg.connect(out); src.start(); nodes.push(src);
+    src.connect(bp); bp.connect(cg); cg.connect(stands); src.start(); nodes.push(src);
     const lfo = ctx.createOscillator(), lg = ctx.createGain();
     lfo.frequency.value = 0.13; lg.gain.value = 0.022; lfo.connect(lg); lg.connect(cg.gain); lfo.start(); nodes.push(lfo);
-    ambient = { out, nodes, lp, crowd: cg, timer: 0, step: 0 };
+    ambient = { bed, stands, nodes, lp, crowd: cg, timer: 0, step: 0 };
   },
   // called every frame: schedules choir chords and follows crowd excitement
   tick(realDt, excitement = 0, tense = 0) {
     if (!ctx || ctx.state !== 'running' || ctx.currentTime !== clock) { moved = performance.now(); clock = ctx ? ctx.currentTime : -1; }
     if (!ctx || !ambient || ctx.state !== 'running') return;
-    if (this.hush !== ambient.hushed) { if (this.hush || ambient.hushed !== undefined) { ambient.out.gain.cancelScheduledValues(ctx.currentTime); ambient.out.gain.setTargetAtTime(this.hush ? 0 : 1, ctx.currentTime, this.hush ? 0.35 : 0.9); } ambient.hushed = this.hush; }
-    if (this.hush) { ambient.timer = Math.min(ambient.timer, 1); return; }
+    if (this.hush !== ambient.hushed) { ambient.hushed = this.hush; for (const [q, from] of [[ambient.bed, 1], [ambient.stands, 2]]) { const off = this.hush >= from; q.gain.setTargetAtTime(off ? 0 : 1, ctx.currentTime, off ? 0.35 : 0.9); } }
     ambient.crowd.gain.setTargetAtTime(this.below ? 0.012 : 0.045 + excitement * 0.16, ctx.currentTime, 0.2);
     ambient.lp.frequency.setTargetAtTime(this.below ? 120 : 210, ctx.currentTime, 0.6);
+    if (this.hush) { ambient.timer = Math.min(ambient.timer, 1); return; }
     ambient.timer -= realDt;
     if (ambient.timer <= 0 && this.below) {          // the hall: slow, open chords, and a few notes let fall into them
       const chords = [[73.4, 110, 146.8, 174.6], [65.4, 98, 146.8, 164.8], [58.3, 87.3, 116.5, 174.6], [65.4, 98, 130.8, 196]], deep = [[55, 82.4, 110, 116.5], [51.9, 77.8, 103.8, 155.6], [49, 73.4, 98, 103.8], [46.2, 69.3, 92.5, 138.6]], ch = (this.below > 1 ? deep : chords)[ambient.step++ % chords.length], dur = 8.5;
-      for (const f of ch) { tone('sine', f, f, dur, 0.075, { attack: 2.6, bus: ambient.out }); tone('triangle', f * 2.003, f * 2.003, dur, 0.02, { attack: 3.2, bus: ambient.out }); }
-      const scale = [293.7, 349.2, 392, 440, 523.3, 587.3]; let at = 1 + Math.random(); for (let i = 0; i < 3; i++) { const f = scale[Math.floor(Math.random() * scale.length)]; tone('triangle', f, f, 3.4, 0.05, { delay: at, attack: 0.02, bus: ambient.out }); tone('sine', f * 2, f * 2, 1.8, 0.016, { delay: at, bus: ambient.out }); at += 0.7 + Math.random() * 1.9; }
+      for (const f of ch) { tone('sine', f, f, dur, 0.075, { attack: 2.6, bus: ambient.bed }); tone('triangle', f * 2.003, f * 2.003, dur, 0.02, { attack: 3.2, bus: ambient.bed }); }
+      const scale = [293.7, 349.2, 392, 440, 523.3, 587.3]; let at = 1 + Math.random(); for (let i = 0; i < 3; i++) { const f = scale[Math.floor(Math.random() * scale.length)]; tone('triangle', f, f, 3.4, 0.05, { delay: at, attack: 0.02, bus: ambient.bed }); tone('sine', f * 2, f * 2, 1.8, 0.016, { delay: at, bus: ambient.bed }); at += 0.7 + Math.random() * 1.9; }
       ambient.timer = 6.4;
     }
     if (ambient.timer <= 0) {
@@ -234,13 +261,12 @@ export const Audio = {
       const ch = chords[ambient.step++ % chords.length];
       const dur = 5.2;
       for (const f of ch) for (const m of [1, 2]) {
-        tone('triangle', f * m, f * m, dur, m === 1 ? 0.07 : 0.035, { attack: 1.6, bus: ambient.out });
-        tone('sine', f * m * 1.005, f * m * 1.005, dur, 0.04, { attack: 2.0, bus: ambient.out });
+        tone('triangle', f * m, f * m, dur, m === 1 ? 0.07 : 0.035, { attack: 1.6, bus: ambient.bed });
+        tone('sine', f * m * 1.005, f * m * 1.005, dur, 0.04, { attack: 2.0, bus: ambient.bed });
       }
-      if (tense > 0.5) tone('sawtooth', ch[0] / 2, ch[0] / 2, dur, 0.1, { attack: 0.8, bus: ambient.out });
+      if (tense > 0.5) tone('sawtooth', ch[0] / 2, ch[0] / 2, dur, 0.1, { attack: 0.8, bus: ambient.bed });
       ambient.timer = dur - 1.2 - tense;
     }
   },
   get ready() { return !!ctx && ctx.state === 'running'; },
 };
-void rand;

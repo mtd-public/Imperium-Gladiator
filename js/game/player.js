@@ -742,7 +742,7 @@ export class Player {
   }
   deflect(p) {
     const def = this.weapon.def, f = this.facing = Math.atan2(p.z - this.z, p.x - this.x), c = Math.cos(f), s = Math.sin(f), pal = shotLook(p.kind, 'player');
-    const x = this.x + c, y = p.y, z = this.z + s;
+    const x = this.x + c, y = p.y, z = this.z + s, sharp = this.restT < 0.08;          // struck at the very moment (not only a little early)
     returnShot(p, p.dmg * 2.2 * this.dmgMul('melee'));
     this.parryT = Math.max(this.parryT, 0.24); this.earlyT = 0; this.restT = 9;       // the rest of a volley goes the same way, and the next blow may be timed afresh
     // the blade is there to meet it: the swing under way leaps to its mark, or one is made for show
@@ -758,7 +758,7 @@ export class Player {
     if (this.saidT <= 0) FX.text(this.x, this.y + 3, this.z, 'DEFLECTED', 'word');       // once for a volley
     this.saidT = 0.5;
     FX.hitstop(0.07); FX.shake(0.3); G.slowmo = Math.max(G.slowmo, 0.16); rumble(0.5, 1, 90);
-    Audio.play('deflect'); Crowd.cheer(0.22); this.addUlt(7);
+    Audio.play(sharp ? 'perfect' : 'deflect'); Crowd.cheer(0.22); this.addUlt(7);
     if (G.round) G.round.perf.deflects++;
     if (G.run) G.run.stats.deflects++;
     this.wear(1);
@@ -1129,7 +1129,7 @@ export class Player {
     dmg = Math.max(1, Math.round(dmg));
     if (this.shell > 0) {             // Aegis takes it instead
       const took = Math.min(this.shell, dmg); this.shell -= took; dmg -= took;
-      FX.ring(this.x, this.z, 0.6, 1.8, 0.25, { y: this.y + 1, color: hue(ACCENT.boon.core) }); FX.star(this.x, this.y + 1.1, this.z, 1.1, 'boon', { dur: 0.1, points: 8 }); Audio.play('clang');
+      FX.ring(this.x, this.z, 0.6, 1.8, 0.25, { y: this.y + 1, color: hue(ACCENT.boon.core) }); FX.star(this.x, this.y + 1.1, this.z, 1.1, 'boon', { dur: 0.1, points: 8 }); Audio.play('shield');
       if (this.shell <= 0) { this.shell = 0; FX.text(this.x, this.y + 2.6, this.z, 'AEGIS BROKEN', 'dim'); Audio.play('break'); FX.burst(this.x, this.y + 1.1, this.z, { n: 16, speed: 7, up: 5, size: 0.14, life: 0.5, ramp: RAMP.boon }); }
       if (dmg <= 0) { if (!o.noIFrames) this.iT = Math.max(this.iT, 0.4); return true; }
     }

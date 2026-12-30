@@ -79,7 +79,8 @@ export const Descent = {
     Terrain.hall = Map.groundAt; Terrain.deep = this; Lights.below = true; Crowd.calm(); Crowd.away = true;
     Gyre.enter(new Set([p.root, p.aura])); gfx.lampK = 0.4; gfx.dim = 0; setDim(0.66);
     Audio.below = 2; document.body.dataset.deep = '1';
-    G.round = this.stub(); G.deep = { name: 'The Gyre', get turn() { return turnName(gy().turn); }, get busy() { return S.phase !== 'play'; }, get dust() { return High.k; } };
+    G.round = this.stub(); G.deep = { name: 'The Gyre', get turn() { return turnName(gy().turn); }, get busy() { return S.phase !== 'play'; }, get dust() { return High.k; },
+      get scene() { return S.phase; }, get area() { return Map.AREAS[S.area]?.id; }, get last() { return S.ring === 'crown' ? Finale.part : 0; } };          // for the music
     this.dressGates(true); p.root.visible = true; p.setHeld();
     game.setState('play'); UI.showHud(true);
     const f = how === 'fire' && g.fire ? fireOf(g.fire) : null;
@@ -174,7 +175,7 @@ export const Descent = {
     const e = H.e, D = H.D; if (S.ring) return;
     S.ring = H.id; e.asleep = false; e.pose = null; e.cd = 1.3; G.round.boss = e;
     for (const q of B.gates) if (q.ring === H.id) this.shut(q); S.say = null; UI.hideToast();
-    UI.banner(D.sub, D.name, '', 2.6); Audio.play(D.call || 'bossRoar'); FX.shake(0.6); FX.ring(e.x, e.z, 0.5, 6, 0.6, { y: e.y });
+    UI.banner(D.sub, D.name, '', 2.6); Audio.play(D.call || 'warning'); FX.shake(0.6); FX.ring(e.x, e.z, 0.5, 6, 0.6, { y: e.y });
   },
   beaten(e, tamed = false) {
     const H = S.guards[e.guard]; if (!H || H.dead) return;
@@ -182,7 +183,7 @@ export const Descent = {
     for (const q of B.gates) if (q.ring === H.id || q.by === H.id) this.sink(q);
     if (H.id === 'victor') B.lids.want = 1;
     Profile.award(D.laurels + 2 * turn); G.run.laurels += D.laurels + 2 * turn;
-    S.say = { t: 1.6, fn: () => { UI.banner(tamed ? `${D.name} is yours` : `${D.name} has fallen`, H.id === 'victor' ? 'The Last Gate Opens' : 'The Way Is Open', `+${D.laurels + 2 * turn} laurels`, 3.4); Audio.play('bell'); if (fresh) S.say = { t: 3.6, fn: () => { UI.banner('Far above', 'A Pyre Burns', burning < PYRES.length ? `${numeral(burning)} of seven, before the Eye` : 'All seven, before the Eye', 3.2); Audio.play('fire'); } }; } };
+    S.say = { t: 1.6, fn: () => { UI.banner(tamed ? `${D.name} is yours` : `${D.name} has fallen`, H.id === 'victor' ? 'The Last Gate Opens' : 'The Way Is Open', `+${D.laurels + 2 * turn} laurels`, 3.4); Audio.play('bell'); if (fresh) S.say = { t: 3.6, fn: () => { UI.banner('Far above', 'A Pyre Burns', burning < PYRES.length ? `${numeral(burning)} of seven, before the Eye` : 'All seven, before the Eye', 3.2); Audio.play('furnace'); } }; } };
     if (D.arms) { const E = epicOf(D.arms[turn % 2]); this.give(E, e.x, e.z, { x: e.x, y: e.y + 1.4, z: e.z }); }
     if (D.relic) { const have = Profile.relic(D.relic), own = have < RELIC_MAX && have <= turn; if (own) Profile.find(D.relic); S.gift = { t: 4.6, id: D.relic, own }; }          // theirs from this moment, whatever happens next; shown when the banner has gone
     if (!tamed) for (const q of G.enemies) if (q.alive && !q.guard && !q.man && !q.gift) q.hurt(1e4, { src: 'hazard', noReward: true });       // her brood goes with her
@@ -466,7 +467,7 @@ export const Descent = {
       case 'kindle': {
         const f = Q.f; to(Q.x, Q.z, f.x, f.z); A.action = 'bow'; A.look = Q.t > 1.4 ? 0.7 : 0;
         if (Q.t > 0.8 && !Q.lit) {
-          Q.lit = true; f.want = 1; this.mend(f); Audio.play('fire'); Audio.play('well'); FX.flare(f.x, f.y + 1, f.z, { size: 4, grow: 2.2, dur: 0.5, color: ACCENT.fire.core, opacity: 0.6 }); FX.ring(f.x, f.z, 0.6, 5, 0.9, { y: f.y + 0.08, color: ACCENT.fire.core });
+          Q.lit = true; f.want = 1; this.mend(f); Audio.play('furnace'); Audio.play('well'); FX.flare(f.x, f.y + 1, f.z, { size: 4, grow: 2.2, dur: 0.5, color: ACCENT.fire.core, opacity: 0.6 }); FX.ring(f.x, f.z, 0.6, 5, 0.9, { y: f.y + 0.08, color: ACCENT.fire.core });
           for (let i = 0; i < 26; i++) { const q = Math.random() * 6.283, r = Math.random() * 0.8; FX.spawn(f.x + Math.cos(q) * r, f.y + 0.6, f.z + Math.sin(q) * r, Math.cos(q) * 1.2, rand(2, 5.5), Math.sin(q) * 1.2, rand(0.7, 1.5), rand(0.05, 0.1), 0.6, -1, f.y, ACCENT.fire.hot, ACCENT.fire.deep); }
           UI.banner(f.name, 'Camp Is Set', 'Rest here, and wake here if you fall', 2.8);
         }

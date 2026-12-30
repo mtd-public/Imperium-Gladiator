@@ -90,7 +90,7 @@ export function beginExecution(p, e) {
 // The gladiator's whole frame while an execution runs.
 export function tickExecution(p, dt) {
   const X = p.exec, e = X.e, A = p.rig.anim;
-  X.t += dt;
+  X.t += dt; sound(X, (X.kind === 'rival' ? HIT : LEAP) - X.t);
   A.moving = 0; A.variant = 1; p.speedNow = 0; p.prompt = null;
   if (!X.hit && !e.alive) { finish(p); return; }           // the floor took it first, or the round ended
   if (X.kind === 'rival') {
@@ -108,6 +108,12 @@ export function tickExecution(p, dt) {
     if (X.t >= DUR) finish(p);
   } else beast(p, X, dt, A);
   p.sync(dt);
+}
+
+// A recorded blow has a breath before it, so it is begun that much earlier, as the clock on the wall goes. left: seconds until it lands
+function sound(X, left) {
+  const name = X.kind === 'beast' ? 'executeBeast' : 'execute', lead = Audio.lead(name);
+  if (!X.hit && !X.heard && lead && G.dt > 0 && left * (G.realDt / G.dt) <= lead) { X.heard = true; Audio.play(name); }
 }
 
 // where the feet go on the back of a beast
@@ -191,7 +197,7 @@ function strike(p, X) {
   p.addUlt(beastly ? 14 : 8); p.heal(beastly ? 8 : 4);
   FX.hitstop(big ? 0.17 : 0.12); FX.shake(big ? 1.2 : 0.8); rumble(1, 1, big ? 420 : 260);
   G.slowmo = Math.max(G.slowmo, big ? 0.75 : 0.3);
-  Audio.play('execute'); Audio.play(S.fall === 3 ? 'heavyHit' : 'hit');
+  if (!X.heard) { Audio.play('execute'); Audio.play(S.fall === 3 ? 'heavyHit' : 'hit'); }
   Crowd.cheer(big ? 0.9 : 0.4); if (big) { Crowd.wave(); Audio.play('cheer'); }
   G.arena.eyeWide = big ? 1 : 0.6;
   Plate.show(e.x, chest, e.z, big ? 0.17 : 0.12, e.def.giant ? 2.6 : beastly ? 1.7 : Math.max(1, up * 0.85), [p.root, e.bodyGroup || e.root]);

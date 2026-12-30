@@ -215,7 +215,7 @@ export const Game = {
     this.setState('intro');
     this.introDur = def.boss ? 3.4 : 2.6;
     UI.banner((run.plus ? runName(run.plus) + ' · ' : '') + (def.boss ? 'The final round' : `Round ${roman(i)} of ${roman(run.rounds.length)}`), def.name, def.sub, this.introDur + 0.4);
-    Audio.play(def.boss ? 'bossRoar' : 'horn');
+    Audio.play(def.boss ? 'warning' : 'horn');
     Crowd.cheer(0.5);
     this.giftT = 12;
   },

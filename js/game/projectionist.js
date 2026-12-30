@@ -40,7 +40,7 @@ function dazzle(e, i) {
 const ACTS = {
   // the long eye follows whoever it looks at, and burns the floor before them
   stare(e) {
-    const a = ang(e) + (chance(0.5) ? 0.9 : -0.9), v = e.hp < e.maxHp * 0.5 ? 4.5 : 3.9; let x = e.x + Math.cos(a) * 5, z = e.z + Math.sin(a) * 5, tick = 0; Audio.play('growl');
+    const a = ang(e) + (chance(0.5) ? 0.9 : -0.9), v = e.hp < e.maxHp * 0.5 ? 4.5 : 3.9; let x = e.x + Math.cos(a) * 5, z = e.z + Math.sin(a) * 5, tick = 0; Audio.play('gaze');
     e.startAttack({ anim: 'stare', windup: 6.2, recover: 0.5, cd: 0.8, during(en, dt, k) {
       const t = near(), T = k * 6.2, on = clamp01((T - 0.6) / 0.5), dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, v * (0.3 + 0.7 * on) * dt); x += (dx / d) * s; z += (dz / d) * s;
       en.face(Math.atan2(z - en.z, x - en.x), 3.2, dt); const i = on >= 1 ? glassAt(en, x, z) : -1; if (i >= 0) { dazzle(en, i); return; }

@@ -1,9 +1,9 @@
 // Imperium Gladiator — global configuration and tuning.
 // Bump VERSION on every release; it is shown on the title screen and in Settings.
 
-export const VERSION = '1.15.1';
-export const BUILD_DATE = '2026-12-29';
-export const BUILD_NAME = 'Seven Pyres';
+export const VERSION = '1.16.0';
+export const BUILD_DATE = '2026-12-30';
+export const BUILD_NAME = 'The Devourer Sings';
 
 // SHA-256 of the boot password (lower-cased, trimmed). Change with:
 //   node tools/set-password.mjs "new password"

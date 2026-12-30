@@ -6,6 +6,7 @@
 // else in the pit (def.ride drives it; attack = its natural weapon, roll = def.dash).
 
 import { rake, pound } from './strikes.js';
+import { craft } from './footing.js';
 import { Scars, PIT, CLAWS, TROUGH } from '../world/scars.js';
 import { THREE, gfx, Geo, MAT, disposeTree, glowSprite, ISO_DIR } from '../core/gfx.js';
 import { G } from '../state.js';
@@ -257,12 +258,13 @@ function tickLeap(e, dt, ridden) {
   else if (!L.hit.size && hurtPlayerCircle(e.x + Math.cos(L.ang) * 0.6, e.z + Math.sin(L.ang) * 0.6, e.r + 0.35, L.dmg, { kb: 13, y: e.y, height: 2, attacker: e, src: 'melee' })) L.hit.add(e);
   if ((L.t >= L.dur && e.grounded) || L.t > L.dur + 0.5) { e.leap = null; FX.dust(e.x, e.z, 8, e.y + 0.1, 4); Scars.add(TROUGH, e.x, e.z, L.ang, 1.3, 0.8, 1); FX.shake(0.15); Audio.play('land'); }
 }
-function tigerSwipe(e) {
-  const reach = 2.2 + e.r;
-  const tele = FX.teleCone(e.x, e.z, e.facing, 2.0, reach, 0.42, { follow: e, followAng: true, y: e.y });
+function tigerSwipe(e, again = false) {
+  const reach = 2.2 + e.r, w = again ? 0.32 : 0.42, more = !again && craft(e) > 1 && chance(0.2 * craft(e));          // the other paw after it
+  const tele = FX.teleCone(e.x, e.z, e.facing, 2.0, reach, w, { follow: e, followAng: true, y: e.y });
   e.startAttack({
-    anim: 'swipe', windup: 0.42, recover: 0.42, tele, track: 4, cd: 1.3, variant: chance(0.5) ? 1 : -1,
+    anim: 'swipe', windup: w, recover: 0.42, tele, track: 4, cd: 1.3, variant: again || (chance(0.5) ? 1 : -1),
     during(en, dt, k) { if (k > 0.5) en.advance(3.5, dt); },
+    after(en, dt, k) { if (!more || en.atk.linked || k < 0.35) return; en.atk.linked = true; if (!en.turned && en.toPlayer().d < reach + 1.6) tigerSwipe(en, -en.atk.variant); },
     strike(en) {
       Audio.play('heavySwing');
       rake(en, reach, 2.0, en.atk.variant);
@@ -283,7 +285,7 @@ function tigerPounce(e, P) {
 }
 
 TYPES.tiger = {
-  id: 'tiger', trail: 'paw', name: 'Void Tiger', shade: [1.75, 0.95], r: 0.95, mass: 5, height: 1.9, hp: 96, speed: 5.4, credits: 18, mount: true, dash: 'Pounce', kbMul: 0.8,
+  id: 'tiger', trail: 'paw', bends: true, name: 'Void Tiger', shade: [1.75, 0.95], r: 0.95, mass: 5, height: 1.9, hp: 96, speed: 5.4, credits: 18, mount: true, dash: 'Pounce', kbMul: 0.8,
   build: buildTiger,
   ai(e, dt) {
     e.cd -= dt;

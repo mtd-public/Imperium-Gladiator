@@ -46,6 +46,9 @@ import { Profile, STORE, laurelsFor } from './progress.js';
 import { Rest } from './rest.js';
 import { Descent } from './descent.js';
 import { Keep } from './keep.js';
+import { Mercy, lesson } from './mercy.js';
+import { FoeBars } from '../ui/foebars.js';
+import { Shoulder } from './shoulder.js';
 import './victor.js';
 import { makeWeapon, rollEpic, GRENADES } from '../items/weapons.js';
 import { UI, resetHudCache } from '../ui/ui.js';
@@ -74,8 +77,9 @@ export const Game = {
       arm: (id) => this.arm(id),
       pause: () => this.togglePause(),
       resume: () => this.setPaused(false),
-      recentre: () => { cam.panX = cam.panZ = 0; cam.zoomUser = 1; },
+      recentre: () => { cam.panX = cam.panZ = 0; cam.zoomUser = 1; if (Shoulder.on) Shoulder.recentre(); },
       abandon: () => { this.setPaused(false); this.toTitle(); },
+      again: () => this.again(), end: () => { UI.closeAll(); this.finishRun(false); },
       leave: () => { this.keep(); this.setPaused(false); this.toTitle(); }, comeBack: () => this.comeBack(), toBlind: () => { this.setPaused(false); Descent.away(); }, beset: () => Descent.beset,
       title: () => this.toTitle(),
       nextRound: () => this.nextRound(), runPlus: () => this.runPlus(), rest: () => this.rest(), dress: () => TitleView.dress(G.player),
@@ -194,7 +198,7 @@ export const Game = {
     Stuck.clear(); clearEnemies(); clearProjectiles(); Epic.clear(); clearGrenades(); AimLine.clear(); Ways.clear(); FirePools.clear(); Pickups.clear(); Hazards.clear();
     Terrain.clear(); Scars.clear(); Props.clear();
     if (Terrain.mode === 'void' || G.arena.floorTarget !== 0) Terrain.dropFloor(false);
-    FX.reset(); Plate.clear(); G.player.exec = null;
+    FX.reset(); FoeBars.clear(); Plate.clear(); G.player.exec = null;
     G.hitstop = 0; G.slowmo = 0;
   },
 
@@ -207,7 +211,7 @@ export const Game = {
     G.arena.setPyres(true);
     G.arena.setVariant(def.floor, def.mood); Terrain.syncTexture(); Terrain.hue = def.fume || 'green';
     const rd = makeRound(def);
-    G.round = rd;
+    G.round = rd; Mercy.mark(run, p);
     p.place(rd.start[0], rd.start[1]);
     if (rd.dressed) Props.dress((run.seed ^ (i * 7919)) >>> 0, [[rd.start[0], rd.start[1], 4.5]], rd.dressed);
     p.root.visible = true;
@@ -300,6 +304,17 @@ export const Game = {
     Crowd.cheer(0.4); Crowd.boo(0.5); Audio.play('defeat');
   },
 
+  // the crowd wants more of them: the same round again (mercy.js)
+  again() {
+    if (G.state !== 'dead' || !Mercy.left) return false;
+    UI.closeAll(); UI.showHud(true); resetHudCache(); Mercy.use(G.run, G.player);
+    this.beginRound(G.run.round); Crowd.cheer(1); Crowd.wave(); Audio.play('cheer'); return true;
+  },
+  // how they went, in a few words
+  fate() {
+    const p = G.player, how = { lava: 'Consumed by the Crucible', gas: 'Choked in the Miasma', fell: 'Lost to the long drop', fire: 'Burned on the sand', spikes: 'Broken on the Teeth', saw: 'Carved by the Blades', bombard: 'Judged by the Eye', shockwave: 'Shaken apart', blast: 'Torn apart by a blast' }[p.cause], who = p.slain && p.slain.who;
+    return how || (who ? 'Fell to ' + (/^(the|a|an) /i.test(who) || p.slain.named ? who : (/^[aeiou]/i.test(who) ? 'an ' : 'a ') + who) : 'Fell');
+  },
   finishRun(won) {
     const run = G.run, st = run.stats, best = loadBest();
     const mine = { round: won ? run.round + 1 : run.round, won: won || run.plus > 0, kills: st.kills };
@@ -307,8 +322,7 @@ export const Game = {
     if (!best || mine.round > best.round || (mine.round === best.round && mine.kills > best.kills)) saveBest(mine);
     UI.hideBanner(); if (won) setDim(0.34);
     const rd = G.round;
-    const how = { lava: 'Consumed by the Crucible', gas: 'Choked in the Miasma', fell: 'Lost to the long drop', fire: 'Burned on the sand', spikes: 'Broken on the Teeth', saw: 'Carved by the Blades', bombard: 'Judged by the Eye', shockwave: 'Shaken apart', blast: 'Torn apart by a blast' }[G.player.cause];
-    UI.ending(won, won ? '' : `${how || 'Fell'} in round ${roman(run.round)} — ${rd.def.name}`);
+    UI.ending(won, won ? '' : `${this.fate()} in round ${roman(run.round)} — ${rd.def.name}`);
   },
 
   // ---- credits: paid for every foe defeated and every round survived, scaled by performance ----
@@ -427,7 +441,7 @@ export const Game = {
         if (this.stateT > (trophy ? 16 : Pickups.prize() ? 8 : 3) && p.raiseT <= 0) { if (G.run.round >= G.run.rounds.length) { this.standDown(); this.setState('victory'); this.finishRun(true); } else this.openArmory(); }
       } else if (s === 'dead') {
         p.update(dt);
-        if (this.stateT > 2.4 && !UI.open) this.finishRun(false);
+        if (this.stateT > (Mercy.left ? 1.5 : 2.4) && !UI.open) { if (Mercy.left) UI.fallen({ left: Mercy.left, how: this.fate(), tip: lesson(p), name: G.round.def.name, round: roman(G.run.round) }); else this.finishRun(false); }
       } else if (s === 'armory' || s === 'victory') {
         p.rig.anim.action = s === 'victory' ? 'cheer' : 'idle'; p.rig.anim.moving = 0;
         p.facing = angDamp(p.facing, TO_US, 3.5, dt);
@@ -446,7 +460,7 @@ export const Game = {
     }
     FX.update(dt, realDt); Plate.update(realDt); Shade.update(); Scars.update(dt);
     G.arena.update(dt || (G.paused ? 0 : realDt), realDt);
-    this.camera(realDt); Jumbotron.update(dt, G.paused ? 0 : realDt);
+    this.camera(realDt); FoeBars.update(dt); Jumbotron.update(dt, G.paused ? 0 : realDt);
     Crowd.update(G.paused ? 0 : realDt);           // after the camera: only those in the picture are drawn
     G.space.update(cam.tx + cam.panX, cam.tz + cam.panZ, G.time + this.titleT);
     if (G.run) UI.hud(realDt);
@@ -456,7 +470,9 @@ export const Game = {
 
   camera(realDt) {
     const p = G.player, A = G.arena, s = G.state;
-    if (G.hall) { Rest.camera(realDt); return; }
+    const behind = s === 'play' || s === 'clear' || s === 'dead' || (s === 'intro' && this.stateT > this.introDur - 0.6);
+    if (G.hall) { Shoulder.update(realDt, false, true); Rest.camera(realDt); return; }
+    Shoulder.update(realDt, behind, s === 'arms' || s === 'title');
     if (s === 'arms') updateLights(realDt, p.x, 0, p.z);
     if (s === 'title') {
       TitleView.update(realDt, p, A);
@@ -499,7 +515,7 @@ export const Game = {
     cam.ty = damp(cam.ty, Math.max(-3, Math.min(3, f.y)) * 0.75 + lift, s === 'intro' ? rate : 3, realDt);
     cam.zoom = damp(cam.zoom, zoom, s === 'intro' ? rate : p.exec ? 4.5 : 2.6, realDt);
     // pause: free look around the player
-    if (G.paused) {
+    if (G.paused && !Shoulder.on) {
       if (Input.panX || Input.panY) {
         const u = cam.viewH / gfx.h, d = screenToWorldDir(-Input.panX * u, (Input.panY * u) / 0.57735);
         cam.panX += d.x; cam.panZ += d.z;

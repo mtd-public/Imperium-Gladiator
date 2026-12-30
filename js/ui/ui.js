@@ -78,7 +78,9 @@ export const UI = {
     if (!p || !run) return;
     // vitae
     const hp = clamp(p.hp / p.maxHp, 0, 1);
-    set('hp', hp.toFixed(3), () => { D.hpFill.style.transform = `scaleX(${hp})`; D.hpLag.style.transform = `scaleX(${hp})`; });
+    const back = clamp((p.hp + (p.rally || 0)) / p.maxHp, 0, 1);              // what can still be won back
+    set('hp', hp.toFixed(3) + back.toFixed(3), () => { D.hpFill.style.transform = `scaleX(${hp})`; D.hpLag.style.transform = `scaleX(${back})`; });
+    set('hpB', p.alive && p.rally > 1, (v) => D.hpLag.classList.toggle('back', v));
     set('hpT', Math.ceil(p.hp) + '/' + p.maxHp, (v) => { D.hpText.textContent = v; });
     // wrath
     const u = clamp(p.ult / 100, 0, 1);
@@ -498,16 +500,21 @@ export const UI = {
       { k: 'shake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.25 },
       { k: 'colour', label: 'Colour', type: 'pick', opts: ['full', ...Object.keys(PIGMENTS)], names: { full: 'Full colour', ...Object.fromEntries(Object.entries(PIGMENTS).map(([k, p]) => [k, p.name])) } },
       { k: 'picture', label: 'Picture', type: 'pick', opts: ['smooth', 'retro', 'pixel', 'big pixel'], names: { smooth: 'Cel shaded', retro: 'Retro 64', pixel: 'Pixel art', 'big pixel': 'Big pixels' } },
+      { k: 'shoulder', label: 'Camera', type: 'pick', opts: [false, true], names: { false: 'From above', true: 'Over the shoulder' }, when: () => S.picture === 'retro' },
+      { k: 'camFar', label: 'Camera distance', type: 'pick', opts: ['close', 'middle', 'far'], names: { close: 'Close', middle: 'Middle', far: 'Far' }, when: () => S.picture === 'retro' && S.shoulder },
+      { k: 'camSpeed', label: 'Camera speed', type: 'range', min: 0.4, max: 2, step: 0.2, from: 0, when: () => S.picture === 'retro' && S.shoulder },
+      { k: 'camFlip', label: 'Camera up and down', type: 'pick', opts: [false, true], names: { false: 'As pushed', true: 'Turned round' }, when: () => S.picture === 'retro' && S.shoulder },
       { k: 'bright', label: 'Brightness', type: 'range', min: 0.8, max: 1.6, step: 0.1, from: 0 },      // from: where its line begins, if not at the least it can be
       { k: 'quality', label: 'Detail', type: 'pick', opts: ['low', 'medium', 'high'] },
       { k: 'vibration', label: 'Vibration', type: 'bool' },
       { k: 'aimAssist', label: 'Aim assist', type: 'bool' },
       { k: 'damageNumbers', label: 'Damage numbers', type: 'bool' },
+      { k: 'foeBars', label: 'Health of foes', type: 'bool' },
     ];
     n.innerHTML = `<div class="panel wide settings"><h2>Settings</h2><div class="rows two"></div>
       <dl class="kv"><dt>Version</dt><dd>${VERSION}</dd><dt>Release</dt><dd>${esc(BUILD_NAME)}</dd><dt>Built</dt><dd>${BUILD_DATE}</dd><dt>Controller</dt><dd id="set-pad"></dd>${Offline.possible ? '<dt>Offline</dt><dd data-offline></dd>' : ''}</dl>
       <div class="menu foot"><button type="button" class="btn small primary" data-a="back">Done</button></div></div>`;
-    const box = n.querySelector('.rows');
+    const box = n.querySelector('.rows'), sometimes = [], fit = () => { for (const f of sometimes) f(); };          // a few only mean something beside others
     for (const r of rows) {
       const row = el('div', 'row ' + r.type), from = r.from ?? r.min;
       row.dataset.adjust = '1';
@@ -526,8 +533,9 @@ export const UI = {
         else S[r.k] = !S[r.k];
         applySetting(r.k);
         saveSettings();
-        draw();
+        draw(); fit();
       };
+      if (r.when) { sometimes.push(() => { row.hidden = !r.when(); }); }
       row.addEventListener('click', (e) => {
         const a = e.target.closest('.arrow');
         if (!a && r.type === 'range') return;                      // its line is dragged, or pressed where it should be
@@ -558,6 +566,7 @@ export const UI = {
       row.tabIndex = -1; row.dataset.a = a;
       box.appendChild(row);
     }
+    fit();
     n.querySelector('#set-pad').textContent = Input.padConnected ? padTitle() : 'None detected';
     wire(n, {
       back: () => UI.pop('settings'), controls: () => UI.controls(), pads: () => UI.padButtons(), glass: () => UI.arrange(),
@@ -733,19 +742,29 @@ export const UI = {
       ['Aim a throw', `Hold ${K('J')}, let go`, `Hold ${hit}, let go`, `Hold the ${attackSide()} side, let go`],
       ['Take, claim, mount', K('E'), P('pickup'), `${L('pickup')} button`],
       ['Throw a grenade', `${K('G')}, hold to aim`, `${P('grenade')}, hold to aim`, `${L('grenade')} button, hold to aim`],
-      ['Send a bolt back', `${K('J')} as it lands`, `${hit} as it lands`, 'Tap as it lands'],
+      ['Parry, or return a bolt', `${K('J')} as it lands`, `${hit} as it lands`, 'Tap as it lands'],
       ['Execute the beaten', `${K('J')} beside them`, `${hit} beside them`, 'Tap beside them'],
       ['Unleash your Wrath', K('R'), P('ult'), `${L('ult')} button`],
       ['Pause and look around', K('Esc'), P('pause'), 'Pause button'],
     ];
+    if (G.settings.picture === 'retro') {          // the camera behind the gladiator is there in this picture only
+      const other = G.settings.padStick === 'right' ? 'Left stick' : 'Right stick';
+      if (G.settings.shoulder) rows.push(['Turn the camera', 'Mouse', other, `Draw slowly over the ${attackSide()} side`], ['Lock on, and let go', `${K('C')} or middle button`, `Press the ${other.toLowerCase()}`, 'It turns to the fight by itself']);
+      rows.push(['Over the shoulder, or above', K('T'), 'Settings, Camera', 'Settings, Camera']);
+    }
     const tips = [
       ['Keep a rhythm.', 'Blows struck in time make a chain, and the last is the heaviest. Each costs stamina; without it you are slow and weak.'],
-      ['Roll through blows.', 'Nothing touches you in a roll, and it breaks off your own swing. Dodge a blow cleanly and your next is a counter: free, and far harder.'],
+      ['Strike in time.', 'Press again just as a swing ends, neither before nor after, and the next one is harder and shakes them more. Hammering does no harm, and no wonders.'],
+      ['Read the light.', 'It runs along a weapon just before it lands. White: strike at that moment and you parry the blow, which leaves them open. Red: nothing turns it, so get out of the way.'],
+      ['Break their footing.', 'The thin line under a foe’s health is how firmly they stand. Empty it and they stagger, open to anything. Heavy blows, parries and walls do it fastest; whoever is winding up a heavy blow gives least.'],
+      ['Roll through blows.', 'Nothing touches you in a roll, and it breaks off your own swing. Dodge a blow and your next is a counter; dodge at the very last moment and it is free, and far harder.'],
+      ['Win it back.', 'The pale part of your health is what a blow has just cost you. Draw blood at once and some of it returns. Wait, and it is gone.'],
+      ['Second chances.', 'Fall in the pit, and twice in a run the crowd will have you fight the same round again, whole, against foes a little weaker.'],
       ['Above and below.', 'Attack in a jump to fall on the nearest foe, or in a roll to slide past and cut them down. Guns and spears work both ways too. No shield stops either.'],
       ['Weapons wear out.', 'Blades break; guns run dry and are thrown. A thrown spear or dagger sticks in whoever it hits: walk over it to have it back.'],
       ['Epic weapons', 'glow. The best rivals carry them, and each has a power of its own.'],
       ['Poison Gauntlets', 'are worn on both hands and strike as fists do. No poison gas harms whoever wears them.'],
-      ['Send bolts back.', 'With a dagger or sword, swing just as a magenta bolt reaches you: it flies back harder. One blow, well timed.'],
+      ['Send bolts back.', 'With a dagger or sword, swing just as a magenta bolt reaches you: it flies back harder. One blow, well timed. An axe is too heavy to turn anything.'],
       ['Execute.', 'The beaten fall to one knee, or reel, with a hooked blade over them. Strike beside them: it mends you, feeds your Wrath and pays more. Left alone, they get up again.'],
       ['Or ride.', 'Climb onto the reeling beast and set it on the rest.'],
       ['Watch the sky.', 'Pale drones help: stand in the ring under one to be refuelled, and take what the others drop. Red ones bring another foe. Shoot them down first.'],
@@ -796,7 +815,7 @@ export const UI = {
           <dt class="fine">Time</dt><dd class="fine">${mm(pay.time)}</dd>
           <dt>Kills</dt><dd>${pay.kills}</dd>
           <dt class="fine">Dodges</dt><dd class="fine">${pay.dodges}</dd>
-          ${pay.deflects ? `<dt class="fine">Bolts returned</dt><dd class="fine">${pay.deflects}</dd>` : ''}
+          ${pay.deflects ? `<dt class="fine">Blows and bolts turned</dt><dd class="fine">${pay.deflects}</dd>` : ''}
           <dt class="fine">Flair</dt><dd class="fine">${pay.flair}</dd>
           <dt class="fine">Kill pay</dt><dd class="pay fine">+${pay.fromKills}</dd>
           <dt>Round pay</dt><dd class="pay">+${pay.amount}</dd>
@@ -867,6 +886,19 @@ export const UI = {
     UI.push('armory', n, { calm: true });
   },
 
+  // ---- fallen in the pit, and not finished yet ----
+  // o: { left, how, tip, name, round }
+  fallen(o) {
+    const n = el('div', 'ending fallen');
+    n.innerHTML = `<header><h1>You Died</h1><p class="how">${esc(o.how)} in round ${o.round}: ${esc(o.name)}</p></header>
+      <div class="ending-foot">${o.tip ? `<p class="lesson">${esc(o.tip)}</p>` : ''}
+        <div class="menu"><button type="button" class="btn primary" data-a="again"><b>Fight it again</b><span>The crowd wants more of you. Full health, what you walked in with, and foes a little weaker.</span></button>
+          <button type="button" class="btn" data-a="end">End the run</button></div>
+        <p class="chances">${o.left === 1 ? 'This is the last time they will ask.' : `They will ask ${['', 'once', 'twice', 'three times', 'four times'][o.left] || o.left + ' times'} in this run.`}</p>
+      </div>`;
+    wire(n, { again: () => UI.actions.again(), end: () => UI.actions.end() });
+    UI.push('ending', n, { calm: true });
+  },
   // ---- end of run ----
   ending(won, info) {
     const run = G.run, st = run.stats, n = el('div', 'ending' + (won ? ' won' : ''));
@@ -896,7 +928,7 @@ export const UI = {
         <dt>Kills</dt><dd>${st.kills}</dd>
         <dt>Executions</dt><dd>${st.executions}</dd>
         <dt>Beasts ridden</dt><dd>${st.mounts}</dd>
-        ${st.deflects ? `<dt>Bolts returned</dt><dd>${st.deflects}</dd>` : ''}
+        ${st.deflects ? `<dt>Blows and bolts turned</dt><dd>${st.deflects}</dd>` : ''}
         <dt>Damage dealt</dt><dd>${Math.round(st.dealt)}</dd>
         <dt>Damage taken</dt><dd>${Math.round(st.taken)}</dd>
         <dt>Credits earned</dt><dd>${run.earned}</dd>

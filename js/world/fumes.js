@@ -263,7 +263,7 @@ export const Fumes = {
 
   // What comes loose from the crests, and drifts off.
   wisps(dt, c) {
-    const x0 = cam.tx + cam.panX, z0 = cam.tz + cam.panZ, wide = Math.min(c.r, Math.max(cam.viewW, cam.viewH) * 0.62), rate = c.even ? 15 : 1.2 + c.r * 1.1;
+    const x0 = cam.tx + cam.panX, z0 = cam.tz + cam.panZ, wide = Math.min(c.r, Math.max(cam.viewW, cam.viewH, gfx.view.k * 30) * 0.62), rate = c.even ? 15 : 1.2 + c.r * 1.1;
     for (let k = rate * c.k * dt; k > Math.random(); k--) {
       const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * wide * 0.92, x = (c.even ? x0 : c.x) + Math.cos(a) * d, z = (c.even ? z0 : c.z) + Math.sin(a) * d, s = 0.5 + Math.random() * 0.75;
       if (Math.hypot(x - c.x, z - c.z) > c.r * 0.93 || Terrain.heightAt(x, z) > c.y + 0.4) continue;

@@ -30,6 +30,10 @@ export const Input = {
   dropped: false,                // holds were just thrown away (pause, menu, focus lost): whatever was being aimed is off
   // pause free-look, accumulated per frame
   panX: 0, panY: 0, zoomMul: 1, recenter: false,
+  // the camera behind the gladiator (js/game/shoulder.js): lookOn, set by the game, while it can be turned. lookX, lookY: by how
+  // much, in radians, this frame. lock: fix it on a foe, or let go of them
+  // camera: go over to it, or back to the one above
+  lookOn: false, lookX: 0, lookY: 0, lock: false, camera: false,
   // menu navigation edges
   navX: 0, navY: 0, confirm: false, back: false,
   padConnected: false, padName: '', padStandard: true,
@@ -39,7 +43,7 @@ export const Input = {
 };
 
 const keys = new Set();
-const edge = { attack: false, press: false, roll: false, jump: false, pickup: false, grenade: false, grenadeUp: false, ult: false, pause: false, confirm: false, back: false, navX: 0, navY: 0 };
+const edge = { attack: false, press: false, roll: false, jump: false, pickup: false, grenade: false, grenadeUp: false, ult: false, pause: false, confirm: false, back: false, navX: 0, navY: 0, lock: false, camera: false };
 let kbAttack = false, mouseAttack = false, padAttack = false, touchAttack = false;
 let kbBomb = false, padBomb = false, touchBomb = false;
 
@@ -82,6 +86,8 @@ function onKeyDown(e) {
   if (KEYMAP.pickup.includes(e.code)) edge.pickup = true;
   if (KEYMAP.grenade.includes(e.code)) { edge.grenade = true; kbBomb = true; }
   if (KEYMAP.ult.includes(e.code)) edge.ult = true;
+  if (Input.lookOn) { if (e.code === 'KeyC' || e.code === 'Tab') { edge.lock = true; e.preventDefault(); } if (e.code !== 'Escape' && !KEYMAP.pause.includes(e.code)) holdMouse(document.body); }
+  if (e.code === 'KeyT') edge.camera = true;
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 }
 function onKeyUp(e) {
@@ -112,6 +118,8 @@ function onPointerDown(e) {
   if (!Input.gameplay) return;
   e.preventDefault();
   if (!touch) { // mouse
+    if (Input.lookOn) holdMouse(e.currentTarget);
+    if (e.button === 1 && Input.lookOn) edge.lock = true;
     if (e.button === 0) { edge.attack = true; mouseAttack = true; }
     if (e.button === 2) edge.roll = true;
     return;
@@ -138,6 +146,7 @@ function onPointerMove(e) {
     }
     return;
   }
+  if (Input.lookOn && e.pointerType === 'mouse') { Input.lookX += clamp(e.movementX || 0, -160, 160) * 0.0026; Input.lookY += clamp(e.movementY || 0, -160, 160) * 0.0019; return; }
   if (e.pointerId === stick.id) {
     let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
     const d = Math.hypot(dx, dy), STICK_R = stickR();
@@ -152,6 +161,7 @@ function onPointerMove(e) {
     // moment of the touch, so a thumb that is holding to attack can flick into a roll without lifting.
     const now = performance.now();
     if (now - gesture.at > SWIPE_MS) { gesture.ax = gesture.x; gesture.ay = gesture.y; gesture.at = now; }
+    if (Input.lookOn && gesture.decided !== 'swipe') Input.lookX += (e.clientX - gesture.x) * 0.0052;          // drawn slowly, it turns the camera
     gesture.x = e.clientX; gesture.y = e.clientY;
     const dx = gesture.x - gesture.ax, dy = gesture.y - gesture.ay, d = Math.hypot(dx, dy);
     if (d > SWIPE_PX && now - gesture.rolledAt > 320) {
@@ -171,6 +181,10 @@ function onPointerUp(e) {
     gesture.id = null; gesture.decided = null; touchAttack = false;
   }
 }
+// The mouse that turns the camera is not to run off the page. Whoever takes it back (Esc) means to pause.
+let held = false;
+function holdMouse(el) { if (document.pointerLockElement || !el.requestPointerLock) return; try { const q = el.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch (e) { /* not allowed here: the camera turns by itself */ } }
+function mouseHeld() { const now = !!document.pointerLockElement; if (held && !now && Input.lookOn && Input.gameplay) edge.pause = true; held = now; }
 function onWheel(e) {
   if (!Input.freeLook) return;
   Input.zoomMul *= Math.exp(-e.deltaY * 0.0014);
@@ -233,7 +247,8 @@ function pollPad(dt) {
   let lx = dz(p.axes[ax] || 0), ly = dz(p.axes[ax + 1] || 0);
   const cross = (i) => b(i) && !(Input.gameplay && padUse(M, i));                   // a direction that has been given something else to do does not move
   if (cross(14)) lx = -1; if (cross(15)) lx = 1; if (cross(12)) ly = -1; if (cross(13)) ly = 1;
-  const rx = dz(p.axes[2 - ax] || 0), ry = dz(p.axes[3 - ax] || 0);
+  const raw = !ax && p.mapping !== 'standard' && p.axes.length > 5 ? 1 : 0;          // some pads the browser does not know have a trigger between the two sticks
+  const rx = dz(p.axes[2 - ax + raw] || 0), ry = dz(p.axes[3 - ax + raw] || 0);
   let any = Math.abs(lx) + Math.abs(ly) + Math.abs(rx) + Math.abs(ry) > 0.01;
   for (let i = 0; i < p.buttons.length; i++) if (b(i)) any = true;
   if (any) setDevice('pad');
@@ -257,6 +272,7 @@ function pollPad(dt) {
     if (hit(M.grenade)) { edge.grenade = true; padBomb = true; }
     else if (padBomb && !b(M.grenade)) { padBomb = false; edge.grenadeUp = true; }
     if (hit(M.ult)) edge.ult = true;
+    if (Input.lookOn) { const turn = (v) => v * (0.45 + 0.55 * Math.abs(v)); Input.lookX += turn(rx) * 3.1 * dt; Input.lookY += turn(ry) * 1.7 * dt; const press = ax ? 10 : 11; if (hit(press) && !padUse(M, press)) edge.lock = true; }
   } else {
     // menus: stick / d-pad with key-repeat
     const nx = Math.abs(lx) > 0.55 ? Math.sign(lx) : 0, ny = Math.abs(ly) > 0.55 ? Math.sign(ly) : 0;
@@ -295,6 +311,7 @@ export function initInput(layer) {
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', onPointerUp);
+  document.addEventListener('pointerlockchange', mouseHeld);
   layer.addEventListener('wheel', onWheel, { passive: false });
   layer.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('gamepadconnected', (e) => { Input.padConnected = true; Input.padName = e.gamepad.id; setDevice('pad'); });
@@ -338,13 +355,14 @@ export function pollInput(dt) {
   Input.press = edge.press || (edge.attack && Input.device !== 'touch');
   Input.attack = edge.attack; Input.roll = edge.roll; Input.jump = edge.jump;
   Input.pickup = edge.pickup; Input.grenade = edge.grenade; Input.grenadeUp = edge.grenadeUp; Input.ult = edge.ult; Input.pause = edge.pause;
+  Input.lock = edge.lock; Input.camera = edge.camera; if (!Input.lookOn && document.pointerLockElement) { held = false; document.exitPointerLock(); }
   Input.confirm = edge.confirm; Input.back = edge.back; Input.navX = edge.navX; Input.navY = edge.navY;
   if (!edge.roll) Input.rollDir = null;
   for (const k in edge) edge[k] = typeof edge[k] === 'number' ? 0 : false;
 }
 
 export function endFrame() {
-  Input.panX = Input.panY = 0; Input.zoomMul = 1; Input.recenter = false;
+  Input.panX = Input.panY = 0; Input.zoomMul = 1; Input.recenter = false; Input.lookX = Input.lookY = 0;
 }
 
 // Let go of everything held without it counting as a release: an aimed throw is lowered, not loosed.

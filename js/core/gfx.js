@@ -26,22 +26,29 @@ export const cam = {
   tx: 0, ty: 0, tz: 0,
   panX: 0, panZ: 0,
   zoom: 1, zoomUser: 1, zoomFx: 1,
-  shake: 0, kickX: 0, kickZ: 0,
+  shake: 0, kickX: 0, kickZ: 0, punch: 0,
   viewW: 1, viewH: 1,
 };
 
-export const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();      // from the scene to the camera
-const S2 = Math.SQRT1_2, REACH = 160;      // how far the camera stands from what it looks at
+// The camera looks down into the pit from one corner and never turns, unless it stands behind the gladiator (view, below).
+// These three always say how it stands: from the scene to the camera, and what is right and up in the picture.
+export const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize(), camR = new THREE.Vector3(1, 0, -1).normalize(), camU = new THREE.Vector3(-1, 2, -1).normalize();
+const S2 = Math.SQRT1_2, REACH = 160, ISO_AZ = -0.75 * Math.PI, ISO_EL = Math.asin(1 / Math.sqrt(3));      // how far the camera stands from what it looks at
 gfx.reach = { value: REACH };              // in the 64-bit picture it sees in depth, and stands much nearer: so many times the height of what it shows
 gfx.lens = 2.05; gfx.flat = { value: new THREE.Vector4() };
+// The other place to stand, only in the 64-bit picture: over the gladiator's shoulder (js/game/shoulder.js leads it). k: how much of
+// the way there the camera is. (x, y, z): what it looks at then, from `dist` away, along yaw and down by pitch. fov: how much it
+// takes in from top to bottom, in radians. near: how much of what stands right before it is left out. az: the way it looks along the ground at this moment, wherever it stands
+export const view = gfx.view = { k: 0, x: 0, y: 0, z: 0, yaw: ISO_AZ, pitch: 0.29, dist: 5.3, fov: 1.01, near: 0, az: ISO_AZ };
+const ahead = { x: -S2, z: -S2 };
 
 // screen (x right, y up) -> world ground direction (x,z)
 export function screenToWorldDir(sx, sy) {
-  return { x: (sx - sy) * S2, z: (-sx - sy) * S2 };
+  return { x: sy * ahead.x - sx * ahead.z, z: sy * ahead.z + sx * ahead.x };
 }
 // world ground delta -> screen delta in world units (x right, y up)
 export function worldToScreenDir(wx, wz) {
-  return { x: (wx - wz) * S2, y: (-wx - wz) * S2 * 0.57735 };
+  return { x: wz * ahead.x - wx * ahead.z, y: (wx * ahead.x + wz * ahead.z) * 0.57735 };
 }
 
 // ---------- colour ----------
@@ -205,7 +212,7 @@ export function distant(mat) {
   const was = mat.onBeforeCompile; mat.userData.key = 'far' + was.toString().length;
   mat.onBeforeCompile = (shader) => {
     was(shader); if (!gfx.low) return;
-    shader.uniforms.uFlat = gfx.flat; shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uFlat;').replace('#include <project_vertex>', '#include <project_vertex>\n  if (uFlat.x > 0.0) gl_Position = vec4(mvPosition.xy * uFlat.xy, 0.9999, 1.0);');
+    shader.uniforms.uFlat = gfx.flat; shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uFlat;').replace('#include <project_vertex>', '#include <project_vertex>\n  if (uFlat.x > 0.0) gl_Position = vec4(mvPosition.xy * uFlat.xy + uFlat.zw, 0.9999, 1.0);');
   };
   return mat;
 }
@@ -495,7 +502,16 @@ export function glowSprite(size = 2, opacity = 0.8, color = 0xffffff, additive =
   m.quaternion.copy(gfx.camera.quaternion);
   m.userData.sharedGeo = true;            // one quad for every glow: disposeTree must leave it alone
   m.renderOrder = 5;
+  m.onBeforeRender = faceUs;
   return m;
+}
+// ... but for the camera behind the gladiator, which does turn: whatever has been hung up for the other one is turned to it as it is
+// drawn. userData.still: it belongs to one place, and is only good from there
+function faceUs() {
+  if (this.userData.still || !((view.k > 0 && gfx.low) || this.userData.faced)) return;
+  this.userData.faced = view.k > 0;
+  const E = this.matrixWorld.elements, x = Math.hypot(E[0], E[1], E[2]), y = Math.hypot(E[4], E[5], E[6]);
+  E[0] = camR.x * x; E[1] = camR.y * x; E[2] = camR.z * x; E[4] = camU.x * y; E[5] = camU.y * y; E[6] = camU.z * y; E[8] = ISO_DIR.x; E[9] = ISO_DIR.y; E[10] = ISO_DIR.z;
 }
 
 // ---------- Geo builder ----------
@@ -984,7 +1000,7 @@ export function initGfx(canvas, quality = 'high', picture = 'smooth') {
 
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 1, 700);
   camera.position.copy(ISO_DIR).multiplyScalar(REACH);
-  camera.lookAt(0, 0, 0);
+  camera.lookAt(0, 0, 0); _iso.copy(camera.quaternion);
   gfx.camera = camera;
 
   // Key light from up-screen-left so shadows fall toward the viewer's right.
@@ -1056,20 +1072,45 @@ function updateFrustum() {
   const c = gfx.camera;
   const aspect = gfx.w / gfx.h;
   let viewH = Math.max(CAM.viewH, CAM.minViewW / aspect);
-  const z = cam.zoom * cam.zoomUser * cam.zoomFx;
+  const z = cam.zoom * cam.zoomUser * cam.zoomFx * (1 + cam.punch);
   viewH /= z;
   const viewW = viewH * aspect;
   cam.viewH = viewH; cam.viewW = viewW;
   c.left = -viewW / 2; c.right = viewW / 2; c.top = viewH / 2; c.bottom = -viewH / 2;
   if (Pixels.low) {
-    const d = gfx.reach.value = viewH * gfx.lens, near = Math.max(0.6, d * 0.12), far = d + 420, k = near / d;
+    const d = stood = gfx.reach.value = viewH * gfx.lens, near = Math.max(0.6, d * 0.12), far = d + 420, k = near / d;
     c.projectionMatrix.makePerspective(c.left * k, c.right * k, c.top * k, c.bottom * k, near, far); c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     gfx.flat.value.set(2 / viewW, 2 / viewH, 0, 0);
-  } else { gfx.reach.value = REACH; c.updateProjectionMatrix(); }
+  } else { stood = gfx.reach.value = REACH; c.updateProjectionMatrix(); }
 }
+// Behind the gladiator, or on the way there: both places are a point looked at, a direction, a distance and a width, and what
+// lies between them is between them in all four. Everything that asks how the camera stands is told.
+const _iso = new THREE.Quaternion(), _at = new THREE.Vector3(), lerpE = (a, b, k) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k);
+function stand(x, y, z) {
+  const c = gfx.camera, V = view, on = V.k > 0 && Pixels.low, e = on ? smooth(V.k) : 0;
+  if (!on) { if (V.az === ISO_AZ && !V.moved) return false; V.moved = false; }
+  const turn = Math.atan2(Math.sin(V.yaw - ISO_AZ), Math.cos(V.yaw - ISO_AZ)) * e, az = V.az = ISO_AZ + turn, el = ISO_EL + (V.pitch - ISO_EL) * e, ce = Math.cos(el), se = Math.sin(el);
+  ahead.x = Math.cos(az); ahead.z = Math.sin(az);
+  ISO_DIR.set(-ahead.x * ce, se, -ahead.z * ce); camR.set(-ahead.z, 0, ahead.x); camU.set(ahead.x * se, ce, ahead.z * se);
+  if (!on) { c.quaternion.copy(_iso); return false; }
+  V.moved = true;
+  const aspect = gfx.w / gfx.h, d = stood = lerpE(gfx.reach.value, V.dist, e), tan = lerpE(1 / (2 * gfx.lens), Math.tan(V.fov / 2) / (1 + cam.punch), e), h = cam.viewH = 2 * d * tan, w = cam.viewW = h * aspect;
+  const near = Math.max(0.28, d * 0.1, V.near * e), far = d + 420, k = near / d; c.left = -w / 2; c.right = w / 2; c.top = h / 2; c.bottom = -h / 2;
+  c.projectionMatrix.makePerspective(c.left * k, c.right * k, c.top * k, c.bottom * k, near, far); c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+  gfx.reach.value = d + 15 * e;                                    // (the haze begins behind the fight, not at the gladiator's back)
+  _at.set(x + (V.x - x) * e, y + (V.y - y) * e, z + (V.z - z) * e);
+  c.position.copy(_at).addScaledVector(ISO_DIR, d); c.lookAt(_at);
+  // what is painted far behind everything goes round with the camera: it lies on the horizon, a turn of the head apart
+  const F = gfx.flat.value, sx = 1 / (tan * aspect * SKY), sy = 1 / (tan * SKY); F.set(F.x + (sx - F.x) * e, F.y + (sy - F.y) * e, -turn * SKY * sx * e, (Math.tan(el) / tan - HORIZON * sy) * e);
+  c.updateMatrixWorld(); return true;
+}
+const SKY = 150, HORIZON = 27;          // metres of the painted sky to a radian; and how high on it the horizon is (space.js)
 // How much more of the world than at the gladiator's own distance the camera sees at a depth of z (in its own space, so below nought).
-export const spread = (z) => (gfx.low ? Math.max(0, -z / gfx.reach.value) : 1);
+export const spread = (z) => (gfx.low ? Math.max(0, -z / stood) : 1);
+let stood = REACH;                      // how far the camera is from what it looks at
 
+// A big moment: the picture leaps a little way in and falls back. k: how far, as a share of what is seen
+export function punch(k) { if (!Pixels.on) cam.punch = Math.min(0.14, Math.max(cam.punch, k)); }
 export function addShake(a) { cam.shake = Math.min(1.6, cam.shake + a); }
 
 let _shakeT = 0;
@@ -1080,10 +1121,12 @@ export function updateCamera(dt, realDt, shakeScale = 1) {
   const ox = Math.sin(_shakeT * 1.3) * sh + Math.sin(_shakeT * 2.9) * sh * 0.5;
   const oz = Math.cos(_shakeT * 1.7) * sh + Math.sin(_shakeT * 3.3) * sh * 0.5;
   const c = gfx.camera;
+  cam.punch *= Math.exp(-realDt * 6.5);
   const go = Math.exp(-realDt * 13), far = Math.hypot(cam.kickX, cam.kickZ); if (far > 0.7) { cam.kickX *= 0.7 / far; cam.kickZ *= 0.7 / far; }
   cam.kickX *= go; cam.kickZ *= go;
   updateFrustum();
   const x = cam.tx + cam.panX + ox + cam.kickX, z = cam.tz + cam.panZ + oz + cam.kickZ, y = cam.ty, d = gfx.reach.value;
+  if (stand(x, y, z)) { const near = smooth(view.k) * 0.86; c.position.x -= (ox + cam.kickX) * near; c.position.z -= (oz + cam.kickZ) * near; c.position.y += oz * 0.35 * near; c.updateMatrixWorld(); return; }          // (from so near, half a blow is felt as a whole one)
   c.position.set(x + ISO_DIR.x * d, y + ISO_DIR.y * d, z + ISO_DIR.z * d);
 }
 
@@ -1093,10 +1136,14 @@ export function clampPan() {
   cam.zoomUser = clamp(cam.zoomUser, CAM.zoomMin, CAM.zoomMax);
 }
 
+// a direction in the world as the camera sees it: right and up
+export const seenX = (x, z) => x * camR.x + z * camR.z, seenY = (x, y, z) => x * camU.x + y * camU.y + z * camU.z;
 // world position -> CSS pixel position
 const _proj = new THREE.Vector3();
 export function worldToScreen(x, y, z) {
-  _proj.set(x, y, z).project(gfx.camera);
+  _proj.set(x, y, z);
+  if (view.k > 0 && gfx.low) { const E = gfx.camera.matrixWorldInverse.elements; if (E[2] * x + E[6] * y + E[10] * z + E[14] > -0.25) return { x: -9 * gfx.w, y: gfx.h / 2, behind: true }; }      // at the back of whoever holds the camera
+  _proj.project(gfx.camera);
   return { x: (_proj.x * 0.5 + 0.5) * gfx.w, y: (-_proj.y * 0.5 + 0.5) * gfx.h };
 }
 

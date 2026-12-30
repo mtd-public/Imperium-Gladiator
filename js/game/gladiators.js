@@ -2,7 +2,8 @@
 // same weapons the player can use, and drop them when they fall.
 
 import { G } from '../state.js';
-import { damp, angDiff, rand, clamp01, chance } from '../core/util.js';
+import { view } from '../core/gfx.js';
+import { damp, angDamp, angDiff, rand, clamp01, chance } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Terrain } from '../world/terrain.js';
 import { Audio } from '../core/audio.js';
@@ -14,6 +15,7 @@ import { TYPES, stalk, nearWall } from './enemy.js';
 import { hurtPlayerArc, hurtPlayerCircle } from './combat.js';
 import { spawnProjectile, shotLook, muzzleFlash, throwGrenade } from './items.js';
 import { foeSwing, paintOf, pound } from './strikes.js';
+import { craft, reel } from './footing.js';
 
 // ---------------------------------------------------------------- shared rig glue
 export function buildHumanoid(e, look, scale = 1, held = null, shield = false) {
@@ -48,7 +50,8 @@ export function animHumanoid(e, dt) {
 }
 
 // A telegraphed melee blow in front of the attacker.
-// o: { anim, windup, recover, range, arc, dmg, kb, lunge, sound, cd, circle (radius of an overhead smash) }
+// o: { anim, windup, recover, range, arc, dmg, kb, lunge, sound, cd, circle (radius of an overhead smash),
+//      then (another blow, begun out of this one if the gladiator is still there: whoever answers the first too soon walks into it) }
 export function meleeAttack(e, o) {
   const reach = o.range + e.r;
   const tele = o.circle
@@ -57,7 +60,13 @@ export function meleeAttack(e, o) {
   e.startAttack({
     anim: o.anim, windup: o.windup, recover: o.recover, tele, cd: o.cd ?? 1.2, variant: Math.random() < 0.5 ? -1 : 1,
     track: o.circle ? 0 : (o.track ?? 3.5),
+    crush: !!o.circle || !!o.crush,
     during(en, dt, k) { if (o.lunge && k > 0.55) en.advance(o.lunge, dt); },
+    after(en, dt, k) {
+      if (!o.then || en.atk.linked || k < (o.thenAt ?? 0.32)) return;
+      en.atk.linked = true; const P = en.toPlayer();
+      if (P.d < reach + 1.7 && !P.cut && !en.turned && G.state === 'play') { en.facing = angDamp(en.facing, P.ang, 9, 0.1); meleeAttack(en, typeof o.then === 'function' ? o.then(P) : o.then); }
+    },
     strike(en) {
       Audio.play(o.sound || 'swing');
       if (o.circle) {
@@ -121,8 +130,11 @@ TYPES.swordsman = {
     e.cd -= dt;
     const P = stalk(e, dt, { range: 2.0, weave: 0.3 });
     e.blocking = P.d < 6 || !!P.cut;
+    // behind the shield, once they know how: whoever hammers on it is answered
+    if (e.riposte > 0 && (e.riposte -= dt) <= 0 && P.d < 2.9) { meleeAttack(e, { anim: 'stab', windup: 0.36, recover: 0.5, range: 2.2, arc: 1.1, dmg: 11, kb: 9, lunge: 4, cd: 1.3 }); return; }
     if (e.cd <= 0 && P.d < 2.9 && facingPlayer(e, P) && e.canAttack()) {
-      meleeAttack(e, { anim: 'slash', windup: 0.5, recover: 0.5, range: 2.1, arc: 2.0, dmg: 12, kb: 6, lunge: 3, cd: 1.5 });
+      const more = craft(e) > 1 && chance(0.22 * craft(e));
+      meleeAttack(e, { anim: 'slash', windup: 0.5, recover: 0.5, range: 2.1, arc: 2.0, dmg: 12, kb: more ? 3 : 6, lunge: 3, cd: 1.5, then: more ? { anim: 'slash', windup: 0.38, recover: 0.6, range: 2.2, arc: 2.0, dmg: 12, kb: 7, lunge: 4, cd: 1.7 } : null });
     }
   },
   // the shield turns blows from the front; heavy weapons and three quick hits break the guard
@@ -137,9 +149,8 @@ TYPES.swordsman = {
     const dx = e.x - o.fromX, dz = e.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
     e.kx += (dx / l) * 3; e.kz += (dz / l) * 3;
     if (e.guardHits >= 3) {
-      e.guardHits = 0; e.stunT = 1.3;
-      FX.text(e.x, e.y + 2.4, e.z, 'GUARD BROKEN', 'word'); FX.impact(1.2);
-    }
+      e.guardHits = 0; FX.impact(1.2); reel(e, 'GUARD BROKEN', 1.5);
+    } else if (o.src === 'melee' && !(e.riposte > 0) && craft(e) > 1 && chance(0.12 + 0.14 * craft(e))) e.riposte = 0.12;
     return true;
   },
   animate: animHumanoid,
@@ -155,7 +166,10 @@ TYPES.axeman = {
     const P = stalk(e, dt, { range: 2.3 });
     if (e.cd <= 0 && P.d < 3.3 && facingPlayer(e, P, 0.6) && e.canAttack()) {
       if (chance(0.6)) meleeAttack(e, { anim: 'chop', windup: 0.85, recover: 0.75, range: 2.4, circle: 2.0, dmg: 26, kb: 13, sound: 'heavySwing', cd: 1.8 });
-      else meleeAttack(e, { anim: 'slash', windup: 0.7, recover: 0.7, range: 2.6, arc: 2.9, dmg: 20, kb: 11, lunge: 2.4, sound: 'heavySwing', cd: 1.6, track: 2 });
+      else {
+        const more = craft(e) > 1 && chance(0.2 * craft(e));                    // round once more, with the weight of the first still in it
+        meleeAttack(e, { anim: 'slash', windup: 0.7, recover: 0.7, range: 2.6, arc: 2.9, dmg: 20, kb: more ? 6 : 11, lunge: 2.4, sound: 'heavySwing', cd: 1.6, track: 2, then: more ? { anim: 'chop', windup: 0.7, recover: 0.85, range: 2.4, circle: 2.0, dmg: 24, kb: 13, sound: 'heavySwing', cd: 2 } : null });
+      }
     }
   },
   animate: animHumanoid,
@@ -188,7 +202,8 @@ TYPES.duelist = {
       e.face(P.ang, 14, dt);
       e.advance(e.speed * 1.9, dt, P.ang);
       if (P.d < 2.1) {
-        meleeAttack(e, { anim: 'stab', windup: 0.26, recover: 0.3, range: 1.7, arc: 1.3, dmg: 9, kb: 3, lunge: 5, cd: 0.4 });
+        const more = craft(e) > 1 && chance(0.25 * craft(e));
+        meleeAttack(e, { anim: 'stab', windup: 0.28, recover: 0.3, range: 1.7, arc: 1.3, dmg: 9, kb: 3, lunge: 5, cd: 0.4, then: more ? { anim: 'slash', windup: 0.24, recover: 0.34, range: 1.8, arc: 1.7, dmg: 9, kb: 4, lunge: 6, cd: 0.6 } : null });
         e.mode = 'retreat'; e.modeT = rand(0.7, 1.2);
       } else if (e.modeT <= 0) { e.mode = 'circle'; e.modeT = rand(0.6, 1.4); }
     } else { // retreat
@@ -244,17 +259,29 @@ function back(e, P, dt) {
   if (e.hitWall && Terrain.deep) { e.advance(e.speed * 0.7, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
 }
 
+// Nobody shoots from outside the picture. With the camera behind the gladiator that is most of the pit, so they walk round until they are in it.
+function about(e, P, dt) {
+  if (view.k < 0.5 || e.seen || P.d > 15) return false;
+  const s = Math.sign(angDiff(P.ang + Math.PI, view.az)) || 1; e.advance(e.speed * 1.15, dt, P.ang - s * (Math.PI / 2) + (P.d < 6 ? -s * 0.5 : P.d > 10 ? s * 0.5 : 0)); return !e.hitWall;
+}
+// whoever fights from afar and has learned something: a boot for anyone who comes too close
+function boot(e, P) {
+  if (craft(e) < 2 || P.d > 2 || e.cd > 1.5 || !facingPlayer(e, P, 0.7) || !e.canAttack()) return false;
+  meleeAttack(e, { anim: 'kick', windup: 0.46, recover: 0.5, range: 1.6, arc: 1.2, dmg: 9, kb: 17, cd: 1.4, sound: 'heavySwing' }); return true;
+}
+
 // ---------------------------------------------------------------- spearman (and dismounted riders)
 function spearAI(e, dt) {
   e.cd -= dt;
   const P = e.toPlayer();
   e.face(P.ang, 8, dt);
   if (P.d < 2.7 && e.cd <= 0.6 && e.canAttack()) {
-    meleeAttack(e, { anim: 'stab', windup: 0.45, recover: 0.5, range: 2.5, arc: 0.8, dmg: 13, kb: 8, lunge: 3, cd: 1.3 });
+    if (craft(e) > 1 && P.d < 2.1 && chance(0.5)) meleeAttack(e, { anim: 'slash', windup: 0.5, recover: 0.55, range: 2.5, arc: 2.6, dmg: 11, kb: 14, cd: 1.4 });         // the shaft, all round: room for the next throw
+    else meleeAttack(e, { anim: 'stab', windup: 0.45, recover: 0.5, range: 2.5, arc: 0.8, dmg: 13, kb: 8, lunge: 3, cd: 1.3 });
     return;
   }
   const near = 6, far = 11;
-  if (P.d < near && !nearWall(e)) back(e, P, dt);
+  if (about(e, P, dt)) { /* on the way */ } else if (P.d < near && !nearWall(e)) back(e, P, dt);
   else if (P.d > far || !e.seen) e.advance(e.speed, dt, P.ang);
   else { e.advance(e.speed * 0.5, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
   if (e.cd <= 0 && e.seen && P.d > 3.5 && P.d < 16 && facingPlayer(e, P, 0.3) && e.canAttack()) {
@@ -283,7 +310,8 @@ TYPES.gunner = {
     const P = e.toPlayer();
     e.face(P.ang, 8, dt);
     e.pose = P.d < 16 ? 'aim' : null;
-    if (P.d < 6.5 && !nearWall(e)) back(e, P, dt);
+    if (boot(e, P)) return;
+    if (about(e, P, dt)) { /* on the way */ } else if (P.d < 6.5 && !nearWall(e)) back(e, P, dt);
     else if (P.d > 13 || !e.seen) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.45, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
     if (e.cd <= 0 && e.seen && P.d < 17 && facingPlayer(e, P, 0.25) && e.canAttack()) {
@@ -307,7 +335,7 @@ TYPES.breacher = {
       meleeAttack(e, { anim: 'kick', windup: 0.5, recover: 0.5, range: 1.9, arc: 1.3, dmg: 12, kb: 19, cd: 1.6, sound: 'heavySwing' });
       return;
     }
-    if (P.d > 9.5 || (!e.seen && P.d > 3)) e.advance(e.speed, dt, P.ang);
+    if (about(e, P, dt)) { /* on the way */ } else if (P.d > 9.5 || (!e.seen && P.d > 3)) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.4, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
     if (e.cd <= 0 && e.seen && P.d < 18 && facingPlayer(e, P, 0.2) && e.canAttack()) {
       rangedAttack(e, { anim: 'shoot', kind: 'bolt', windup: 0.95, recover: 0.8, speed: 27, dmg: 19, kb: 12, count: e.dmgMul > 1.2 ? 2 : 1, gap: 0.3, spread: 0.02, sound: 'bolt', cd: 2.9, width: 0.8, len: 21 });
@@ -325,7 +353,8 @@ TYPES.firebrand = {
     e.cd -= dt;
     const P = e.toPlayer();
     e.face(P.ang, 9, dt);
-    if (P.d < 6.5 && !nearWall(e)) back(e, P, dt);
+    if (boot(e, P)) return;
+    if (about(e, P, dt)) { /* on the way */ } else if (P.d < 6.5 && !nearWall(e)) back(e, P, dt);
     else if (P.d > 11.5 || !e.seen) e.advance(e.speed, dt, P.ang);
     else { e.advance(e.speed * 0.5, dt, P.ang + (Math.PI / 2) * e.strafe); if (e.hitWall) e.strafe *= -1; }
     if (e.cd > 0 || !e.seen || P.d < 3 || P.d > 14 || !e.canAttack()) return;

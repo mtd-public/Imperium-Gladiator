@@ -9,6 +9,8 @@
 // The fight itself is the pit's own. What differs is told to it through Terrain.deep (walls, falls, the way to somebody) and
 // through a round that never ends (makeStub).
 
+import { Shoulder } from './shoulder.js';
+import { FoeBars } from '../ui/foebars.js';
 import { G } from '../state.js';
 import { CAM, ACCENT, FUMES } from '../config.js';
 import { gfx, cam, setMood, setDim, updateLights, updateCamera, clampPan, screenToWorldDir } from '../core/gfx.js';
@@ -541,7 +543,7 @@ export const Descent = {
     }
     if (!S) return;
     const at = p.mount || p; FX.update(dt, realDt); Plate.update(realDt); Shade.update(); Scars.follow(at.x, at.z); Scars.update(dt); Gyre.update(G.paused ? 0 : realDt, at);
-    this.shot(realDt, false); UI.hud(realDt);
+    this.shot(realDt, false); FoeBars.update(); UI.hud(realDt);
     const b = G.round.boss; Audio.tick(realDt, 0, (b && b.alive) || (p.alive && p.hp < p.maxHp * 0.3) ? 1 : 0);
   },
   // the name of the place, and the light in it
@@ -610,10 +612,11 @@ export const Descent = {
     x += UP.x * out; z += UP.z * out;
     const d = Math.max(realDt, 1e-4), rate = cut ? 1e6 : S.phase === 'down' || S.phase === 'ascend' ? 30 : 6.5;
     cam.tx = damp(cam.tx, x, rate, d); cam.tz = damp(cam.tz, z, rate, d); cam.ty = damp(cam.ty, y, cut ? 1e6 : S.phase === 'down' || S.phase === 'up' || S.phase === 'ascend' ? 12 : 3.4, d); cam.zoom = damp(cam.zoom, zoom, cut ? 1e6 : S.phase === 'down' ? 30 : p.exec ? 4.5 : 2.4, d);
-    if (G.paused) {
+    if (G.paused && !Shoulder.on) {
       if (Input.panX || Input.panY) { const u = cam.viewH / gfx.h, q = screenToWorldDir(-Input.panX * u, (Input.panY * u) / 0.57735); cam.panX += q.x; cam.panZ += q.z; }
       if (Input.zoomMul !== 1) cam.zoomUser *= Input.zoomMul; if (Input.recenter) { cam.panX = cam.panZ = 0; cam.zoomUser = 1; } clampPan();
     } else { cam.panX = damp(cam.panX, 0, 7, d); cam.panZ = damp(cam.panZ, 0, 7, d); cam.zoomUser = damp(cam.zoomUser, 1, 7, d); }
+    Shoulder.update(d, (S.phase === 'play' || S.phase === 'dead') && !Q && !Finale.on && p.y < Map.CROWN.y - 1, cut);
     updateLights(d, f.x, f.y, f.z); updateCamera(G.dt, d, 1); Gyre.look(f, d);
   },
 };

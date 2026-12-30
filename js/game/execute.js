@@ -5,7 +5,7 @@
 // While it lasts the gladiator cannot be hurt (Player.hurt looks at p.exec) and the other foes hold
 // back (Enemy.canAttack). The victim is `doomed`: nothing else can touch it, and it does nothing.
 
-import { THREE, gfx, everywhere } from '../core/gfx.js';
+import { THREE, gfx, view, everywhere } from '../core/gfx.js';
 import { G } from '../state.js';
 import { FAR_ANG, RAMP } from '../config.js';
 import { angDamp, angDiff, clamp, clamp01, damp, lerp, rand, smooth, TAU } from '../core/util.js';
@@ -31,7 +31,7 @@ const styleOf = (p) => { const w = p.weapon; return !w || w.def.fist ? 'fists' :
 
 const DUR = 0.95, HIT = 0.42, STEP_IN = 0.15;              // a rival: seconds for the move, until the blow, and to step in
 const LEAP = 0.5, DRIVE = 0.42, STAND = 0.55;              // a beast: in the air, bearing down, standing over it
-const RIGHT = -Math.PI / 4;                                // screen-right on the ground: a killing is shown side-on
+const right = () => view.az + Math.PI / 2;                 // screen-right on the ground: a killing is shown side-on
 
 // Is this one ready to be executed, and by what kind of blow?
 const kindOf = (e) => (!e.alive || e.doomed || e.untargetable || e.gift ? null : e.downT > 0 ? (e.def.giant ? 'beast' : 'rival') : e.mountable && e.dazeT > 0 ? 'beast' : null);
@@ -72,7 +72,7 @@ export function beginExecution(p, e) {
   if (e.atk) e.endAttack(1);
   if (kind === 'rival') {
     // step round to a side where both can be seen, if there is footing there
-    const side = Math.abs(angDiff(to, RIGHT)) < Math.PI / 2 ? RIGHT : RIGHT + Math.PI, a = side + clamp(angDiff(side, to), -0.65, 0.65);
+    const RIGHT = right(), side = Math.abs(angDiff(to, RIGHT)) < Math.PI / 2 ? RIGHT : RIGHT + Math.PI, a = side + clamp(angDiff(side, to), -0.65, 0.65);
     const fits = (q) => clear(e.x - Math.cos(q) * X.reach, e.z - Math.sin(q) * X.reach, e.y);
     if (fits(a)) X.ang = a; else if (!fits(to)) X.stay = true;
     const A = p.rig.anim, up = e.rig.scale, chest = 1.03 * up;
@@ -81,7 +81,7 @@ export function beginExecution(p, e) {
   } else {
     Audio.play('jump'); FX.dust(p.x, p.z, 8, p.y + 0.1, 4);
     p.grounded = false;
-    X.ang = Math.abs(angDiff(to, RIGHT)) < Math.PI / 2 ? RIGHT : RIGHT + Math.PI;        // side-on again, whichever way the beast lies
+    const RIGHT = right(); X.ang = Math.abs(angDiff(to, RIGHT)) < Math.PI / 2 ? RIGHT : RIGHT + Math.PI;        // side-on again, whichever way the beast lies
   }
   Audio.play('heartbeat'); Crowd.gasp(kind === 'beast' ? 1 : 0.6);
   return true;
@@ -138,7 +138,7 @@ function beast(p, X, dt, A) {
   p.x = q.x; p.z = q.z; p.y = q.y;
   if (t < DRIVE) { A.action = 'xDrive'; A.u = hit ? 0.2 : Math.max(0.2, t / DRIVE); } else {
     // on their feet, over the thing they killed, for everyone to see
-    p.facing = angDamp(p.facing, FAR_ANG + Math.PI - 0.5, 7, dt);
+    p.facing = angDamp(p.facing, view.az + Math.PI - 0.5, 7, dt);
     A.action = p.weapon && !p.weapon.def.fist ? 'raise' : 'cheer'; A.u = 0.12 + ((t - DRIVE) / STAND) * 0.72;
   }
   if (t >= DRIVE + STAND) {

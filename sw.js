@@ -4,7 +4,7 @@
 // game is opened with no other copy of it running. Old and new files are never mixed.
 
 // written by  node tools/release.mjs
-const STAMP = '9614f7905995';
+const STAMP = '7f0bed4f579a';
 const FILES = [
   './css/fonts.css',
   './css/retro.css',
@@ -64,6 +64,7 @@ const FILES = [
   './js/game/execute.js',
   './js/game/eye.js',
   './js/game/flourish.js',
+  './js/game/footing.js',
   './js/game/game.js',
   './js/game/gladiators.js',
   './js/game/gyreposts.js',
@@ -76,6 +77,7 @@ const FILES = [
   './js/game/kit.js',
   './js/game/lash.js',
   './js/game/master.js',
+  './js/game/mercy.js',
   './js/game/player.js',
   './js/game/poison.js',
   './js/game/progress.js',
@@ -85,6 +87,7 @@ const FILES = [
   './js/game/roundlist.js',
   './js/game/rounds.js',
   './js/game/scarabs.js',
+  './js/game/shoulder.js',
   './js/game/stray.js',
   './js/game/strikes.js',
   './js/game/upgrades.js',
@@ -97,6 +100,7 @@ const FILES = [
   './js/main.js',
   './js/palette.js',
   './js/state.js',
+  './js/ui/foebars.js',
   './js/ui/icons.js',
   './js/ui/night.js',
   './js/ui/ui.js',

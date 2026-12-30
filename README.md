@@ -60,6 +60,9 @@ can get past it. For real protection, put the page behind a login on the host.
 | Grenade (hold to aim) | RB | Bomb | G |
 | Wrath, when the gauge is full | LB | Wrath | R |
 | Pause | Start | II | Esc |
+| Turn the camera (over the shoulder only) | Right stick | Draw slowly over the right side | Mouse |
+| Lock on to a foe, and let go (over the shoulder only) | Press the right stick | It turns to the fight by itself | C or the middle button |
+| Over the shoulder, or from above (Retro 64 only) | Settings, Camera | Settings, Camera | T |
 
 While paused, pan with the right stick, a drag, or W A S D, and zoom with LT and RT, a pinch, or the
 mouse wheel. Every gamepad button and the stick can be changed under **Settings, Gamepad buttons**; on a phone or
@@ -69,6 +72,8 @@ The game is cel shaded: ink outlines, flat bands of light and strong colour, wit
 brightest things in it. **Settings, Colour** shows it in black and white instead, where only those keep their colour.
 **Settings, Picture** also offers pixel art, in small pixels or big ones, and **Retro 64**: the whole game as a console of the
 late nineties would have drawn it, in few large faces, with a view in real perspective. It also asks the least of a slow device.
+In Retro 64, **Settings, Camera** can also stand **over the gladiator's shoulder** instead of high above the pit. It is fixed to
+them and turned by hand, can lock on to a foe, and marks at the edge of the picture whoever is about to strike from out of sight.
 **Settings, Brightness** makes everything lighter or darker. **Settings, Theme** picks the music of the title screen and the menus: Throne March, Skull Fields or none. On a slow device the picture is drawn a little coarser until the fight runs smoothly.
 
 - **Aim a throw:** hold attack with a spear, a dagger or an empty gun, and let go to throw. Spears and daggers stick in
@@ -76,7 +81,14 @@ late nineties would have drawn it, in few large faces, with a view in real persp
 - **Keep a rhythm:** every blow costs stamina. Blows struck in time make a chain, and the last of it is the heaviest.
 - **From above:** attack in a jump to come down on the nearest foe. Spears and guns fire down from the air.
 - **From below:** attack during a roll to slide past and cut whoever is in the way, or to keep firing on the slide.
-- **Counter:** dodge a blow cleanly, and the next attack is free and hits far harder.
+- **Strike in time:** press again just as a swing ends, and each blow of the chain is harder than the last. Hammering or
+  holding the button works as it always did.
+- **Parry:** light runs along a weapon just before it lands. If it is white, attack at that moment to turn the blow and leave
+  them open. If it is red, nothing can turn it. An axe parries nothing, but pushes through light blows.
+- **Footing:** the thin line under a foe's health. Empty it and they stagger. Parries, heavy blows and walls empty it fastest.
+- **Counter:** dodge a blow, and the next attack hits harder. Dodge it at the last moment, and it is also free.
+- **Win it back:** for a moment, some of the health a blow has cost you returns with every blow you land.
+- **Second chances:** twice in a run, whoever falls in the pit may fight the same round again, whole, against slightly weaker foes.
 - **Send a bolt back:** with a dagger or sword in hand, attack just as a magenta bolt reaches you. One
   well-timed blow does it; hammering or holding the button does not. Spears, webs and acid cannot be
   turned.
@@ -175,6 +187,8 @@ screen.
 | `js/game/bosses.js`, `master.js`, `young.js`, `victor.js`, `highest.js`, `projectionist.js` | The two bosses of the pit, the Beast Master, the Devourer's Young, the First Victor, the Most High, the Projectionist |
 | `js/game/crown.js`, `eye.js`, `keeper.js` | The last fight: its three parts and what the pyres do in it, the Eye, the Keeper of the Empire |
 | `js/game/dustfolk.js`, `stray.js`, `haze.js` | Who is about in the Dust Works, how the addicts walk, and what being high does |
+| `js/game/footing.js`, `mercy.js` | How firmly a foe stands, and when they stagger; second chances in the pit |
+| `js/game/shoulder.js`, `js/ui/foebars.js` | The camera over the gladiator's shoulder; the bars over struck foes, and the marks for those out of sight |
 | `js/game/drones.js` | The drones, what they bring, and when they come |
 | `js/game/strikes.js`, `js/core/strokes.js` | What each weapon paints in the air and leaves on the ground |
 | `js/game/flourish.js` | How the gladiator shows a weapon at the choice before a run |

@@ -3,7 +3,7 @@
 // executed (execute.js). Types live in gladiators.js, beasts.js and bosses.js and register themselves in TYPES.
 
 import { mark, spill, track, pound, kickUp } from './strikes.js';
-import { THREE, gfx, Geo, MAT, disposeTree, inPicture } from '../core/gfx.js';
+import { THREE, gfx, Geo, MAT, disposeTree, inPicture, punch } from '../core/gfx.js';
 import { G } from '../state.js';
 import { damp, angDamp, angDiff, rand, clamp01 } from '../core/util.js';
 import { FX } from '../core/fx.js';
@@ -16,10 +16,12 @@ import { dropLoot } from './items.js';
 import { passOn } from './poison.js';
 import { ACCENT, RAMP } from '../config.js';
 import { makeWeapon, rollEpic } from '../items/weapons.js';
+import { stand, shake, tickFooting, crushes, gap, REEL, BRACE } from './footing.js';
 
 export const TYPES = {};
 const GRAV = 24;
 const BY_HAND = new Set(['melee', 'plunge', 'slide', 'stomp']);
+const JARS = new Set([...BY_HAND, 'shot', 'thrown', 'spear', 'deflect', 'blast', 'quake', 'wrath', 'ride']);      // what shakes a foe's footing
 
 const _g = new THREE.Vector3();
 export class Enemy {
@@ -38,8 +40,10 @@ export class Enemy {
     this.downT = 0; this.wasDowned = false; this.openT = 0; this.doomed = false; this.slain = null;      // see fallToKnees() and execute.js
     this.vx = 0; this.vz = 0; this.speedNow = 0; this.hitWall = false; this.noCollide = false;
     this.stoodAt = Terrain.heightAt(x, z); this.freeX = x; this.freeZ = z;
+    this.leanX = 0; this.leanZ = 0; this.leanU = 0; this.leanV = 0;      // how far a blow has bent them over, and how fast
+    stand(this, o.hpMul || 1);
     this.boss = !!def.boss; this.strafe = Math.random() < 0.5 ? 1 : -1; this.opts = o;
-    this.root = new THREE.Group();
+    this.root = new THREE.Group(); this.root.rotation.order = 'YXZ';
     gfx.scene.add(this.root);
     this.meshes = [];
     def.build(this, o);
@@ -99,14 +103,19 @@ export class Enemy {
     if (G.state === 'dead') return false;            // nobody strikes a body
     if (this.boss) return true;
     if (G.player.exec) return false;                 // nobody steps in on an execution
-    let n = 0;
-    for (const e of G.enemies) if (e.alive && e.atk && !e.atk.over && !e.boss) n += e.def.weight || 1;      // small things may come several at a time
-    return n < (G.round ? G.round.tokens || 2 : 2);
+    const rd = G.round, p = G.player, own = this.def.weight || 1;
+    if (own >= 0.6 && rd && G.time < (rd.openAt || 0)) return false;                 // one after another, never all in the same instant: each blow can be seen, and answered
+    let n = 0, blind = 0;
+    for (const e of G.enemies) if (e.alive && e.atk && !e.atk.over && !e.boss) { n += e.def.weight || 1; if (e.seen === false) blind++; }      // small things may come several at a time
+    if (this.seen === false && gfx.view.k > 0.5 && blind > 0) return false;          // over the shoulder: one at a time from behind their back
+    const most = (rd && rd.tokens) || 2;
+    return n < (p.alive && p.hp < p.maxHp * 0.3 ? Math.max(1, most - 1) : most);    // and they toy with whoever is nearly done for
   }
   // a: { name, windup, recover, strike(e), tele?: handle, track (turn rate during windup), anim, lunge }
   startAttack(a) {
     this.atk = { t: 0, struck: false, track: 0, ...a };
     this.state = 'attack';
+    if (G.round && !this.boss && !a.over && (this.def.weight || 1) >= 0.6) G.round.openAt = G.time + gap();
   }
   endAttack(cd = 1) { if (this.atk && this.atk.tele) this.atk.tele.cancel(); this.atk = null; this.cd = cd * rand(0.8, 1.25); this.state = 'idle'; }
 
@@ -126,19 +135,28 @@ export class Enemy {
     if (this.def.guard && this.def.guard(this, dmg, o)) return false;
     if (this.def.hurtMul) dmg *= this.def.hurtMul(this, o);
     if (o.src === 'hazard' && G.round) dmg *= G.round.hazardMul ?? 1;
+    if (this.reelT > 0 && !o.quiet) dmg *= REEL.open;
     dmg = Math.max(1, dmg);
-    this.hp -= dmg;
+    this.hp -= dmg; this.struckAt = G.time;
     if (this.hp <= 0 && this.def.lastStand && !this.wasDowned) this.hp = 1;          // a boss is not simply killed: it falls to its knees first
     if (!(o.quiet && this.atk && this.atk.over)) this.hitT = 0.2; this.blink(o.part);          // (a leap from cap to cap is broken by a blow, not by a fever)
     const fx = o.fromX ?? this.x, fz = o.fromZ ?? this.z;
     const dx = this.x - fx, dz = this.z - fz, l = Math.hypot(dx, dz) || 1;
     if (o.kb && !this.tamed) {
-      const k = o.kb / Math.max(0.6, this.mass * 0.5) * (this.def.kbMul ?? 1);
+      const k = o.kb / Math.max(0.6, this.mass * 0.5) * (this.def.kbMul ?? 1) * (this.reelT > 0 && o.heavy ? 1.6 : 1);
       this.kx += (dx / l) * k; this.kz += (dz / l) * k;
+      if (o.heavy && k > 5 && BY_HAND.has(o.src) && !this.boss && !this.flung) this.flung = { dmg: Math.min(26, 6 + dmg * 0.35), but: null, by: 'hand' };      // and if there is a wall behind them, or a friend
     }
+    if (!o.quiet) this.bend(dx / l, dz / l, (o.heavy ? 6.2 : 3.4) * (dmg > 30 ? 1.2 : 1));
     if (o.stun && !this.boss) this.stunT = Math.max(this.stunT, o.stun * (this.def.stunMul ?? 1));
-    // light enemies are knocked out of their wind-up by a solid blow
-    if (this.atk && !this.atk.struck && !this.def.poise && (o.heavy || o.stun || (o.src !== 'venom' && this.mass < 2.5 && !this.elite))) this.endAttack(0.7);
+    // light enemies are knocked out of their wind-up by a solid blow. By a light one, only once: then they brace, and see the next blow through
+    if (this.atk && !this.atk.struck && !this.def.poise) {
+      if (o.heavy || o.stun) this.endAttack(0.7);
+      else if (o.src !== 'venom' && this.mass < 2.5 && !this.elite) {
+        if (!(this.braced > 0)) { this.endAttack(0.7); this.braced = BRACE; }
+        else if (!o.quiet && !this.atk.held) { this.atk.held = true; FX.sparks(this.x, this.y + this.height * 0.6, this.z, 5, dx, dz); Audio.play('brace'); }
+      }
+    }
     if (!o.quiet) {
       const at = o.part || this;
       if (this.def.bleeds) FX.burst(at.x, at.y + at.height * 0.5, at.z, { n: 6, speed: 6, up: 4.5, size: 0.14, life: 0.5, grav: 16, dirX: dx, dirZ: dz, cone: 0.9, ramp: RAMP[this.def.bleeds] });
@@ -154,17 +172,18 @@ export class Enemy {
     if (G.round && G.round.onDamage) G.round.onDamage(this, dmg);
     if (killed) { this.hp = 0; this.die(o); return true; }
     if (this.def.onHurt) this.def.onHurt(this, dmg, o);
+    if (!o.quiet && JARS.has(o.src)) shake(this, o.foot ?? Math.min(50, dmg * 0.35));
     // a badly wounded beast reels: it can be mounted while it is dazed
     const goad = o.mod === 'goad' && !this.boss ? 0.2 : 0;                // The Goad (epic.js): they kneel to it sooner
     if (this.def.mount && !this.wasDazed && !this.tamed && this.hp <= this.maxHp * (0.38 + goad) && o.src !== 'hazard') this.daze();
     // a rival near death goes down on one knee
-    else if (!this.wasDowned && !this.entering && o.src !== 'hazard' && (this.boss ? this.def.lastStand && this.hp <= 1 : this.rig && this.hp <= this.maxHp * ((this.elite ? 0.22 : 0.35) + goad * 0.8))) this.fallToKnees();
+    else if (!this.wasDowned && !this.entering && o.src !== 'hazard' && (this.boss ? this.def.lastStand && this.hp <= 1 : this.rig && this.hp <= this.maxHp * ((this.elite ? 0.2 : 0.3) + goad * 0.8))) this.fallToKnees();
     return true;
   }
 
   // Beaten: for a few seconds this one cannot fight, and can be executed. If nobody does, it gets up again.
   fallToKnees() {
-    this.wasDowned = true; this.downT = this.downMax = this.boss ? 9 : 5; this.openT = 0; this.stunT = 0;
+    this.wasDowned = true; this.downT = this.downMax = this.boss ? 9 : 5; this.openT = 0; this.stunT = 0; this.reelT = 0;
     if (this.atk) this.endAttack(1);
     this.blocking = false; this.pose = null;
     if (this.def.onDown) this.def.onDown(this);
@@ -178,6 +197,7 @@ export class Enemy {
     this.downT = 0; this.unmark();
     this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (this.boss ? 0.12 : 0.2)); this.cd = 0.8;
     if (this.boss) this.wasDowned = false;           // and must be beaten down again
+    this.footing = this.footMax; this.footT = 9;
     if (this.def.onUp) this.def.onUp(this);
     FX.text(this.x, this.y + this.height + 0.5, this.z, 'BACK UP', 'dim');
   }
@@ -189,7 +209,7 @@ export class Enemy {
   unmark() { if (this.blade) { this.root.remove(this.blade); this.blade = null; } }
 
   daze() {
-    this.wasDazed = true; this.mountable = true; this.openT = 0; this.mark();
+    this.wasDazed = true; this.mountable = true; this.openT = 0; this.reelT = 0; this.stunT = 0; this.mark();
     this.dazeT = 6.5 * (G.player ? G.player.mods.beast : 1);
     if (this.atk) this.endAttack(1);
     this.untargetable = false;
@@ -203,7 +223,12 @@ export class Enemy {
     if (!this.alive) return;
     this.alive = false; this.deadT = 0; this.mountable = false; this.downT = 0; this.doomed = false; this.unmark();
     if (this.atk && this.atk.tele) this.atk.tele.cancel();
-    this.atk = null; this.noCollide = true;
+    this.atk = null; this.noCollide = true; this.flung = null;
+    // the blow that kills throws the body: a heavy one off its feet
+    if (!this.boss && (BY_HAND.has(o.src) || o.src === 'blast' || o.src === 'shot' || o.src === 'thrown') && o.kb) {
+      const v = Math.hypot(this.kx, this.kz), k = Math.min(1.7, 15 / Math.max(v, 1)); this.kx *= k; this.kz *= k; this.thrown = true;
+      if (this.grounded && this.mass < 4 && (o.heavy || this.reelT > 0) && !this.def.noHop) { this.vy = 4.6; this.grounded = false; }
+    }
     if (this.crown) { this.root.remove(this.crown); this.crown = null; FX.burst(this.x, this.y + this.height + 0.6, this.z, { n: 14, speed: 5, up: 5, size: 0.13, life: 0.6, grey: 1, grav: 12 }); }
     if (this.def.onDeath) this.def.onDeath(this, o);
     if (this.sickT > 0 && this.sickLeaps && !o.fell) passOn(this);
@@ -308,11 +333,33 @@ export class Enemy {
     }
   }
 
+  // bent over by a blow the way it went, and back up again like a sapling
+  bend(x, z, v) {
+    if (!(this.rig || this.def.bends)) return;
+    v /= Math.max(0.8, Math.pow(this.mass / 2.4, 0.7)) * (this.boss ? 1.6 : 1); this.leanU += x * v; this.leanV += z * v;
+  }
+  tickLean(dt) {
+    if (!this.leanU && !this.leanV && !this.leanX && !this.leanZ) return;
+    const n = dt > 0.02 ? 3 : 1, h = Math.min(dt, 0.05) / n;
+    for (let i = 0; i < n; i++) { this.leanU += (-190 * this.leanX - 15 * this.leanU) * h; this.leanV += (-190 * this.leanZ - 15 * this.leanV) * h; this.leanX += this.leanU * h; this.leanZ += this.leanV * h; }
+    const l = Math.hypot(this.leanX, this.leanZ); if (l > 0.5) { this.leanX *= 0.5 / l; this.leanZ *= 0.5 / l; }
+    if (l < 0.002 && Math.abs(this.leanU) + Math.abs(this.leanV) < 0.02) this.leanX = this.leanZ = this.leanU = this.leanV = 0;
+  }
+  // the gladiator's weapon has turned their blow aside (Player.turnBlow): they are thrown open by it
+  thrownOpen() {
+    const q = this.turned; this.turned = null; if (!this.alive || this.doomed || this.downT > 0) return;
+    if (this.atk) this.endAttack(0.8);
+    const k = 7 / Math.max(1, this.mass * 0.4) * (this.def.kbMul ?? 1); this.kx += q.x * k; this.kz += q.z * k; this.bend(q.x, q.z, 6.5);
+    if (!this.footMax) { if (!this.boss) this.hurt(14, { src: 'deflect', kb: 8, stun: 1, fromX: this.x - q.x, fromZ: this.z - q.z }); return; }
+    if (!shake(this, Math.max(28, this.footMax * 0.55)) && !this.boss) this.stunT = Math.max(this.stunT, 0.6);
+  }
+
   // hurled by the Ram's Head (epic.js): whatever stops them hurts, and if it was somebody, so does it them
   tumble(stopped) {
     const F = this.flung; if (Math.hypot(this.kx, this.kz) < 4.2) { this.flung = null; return; }
     const q = stopped ? null : G.enemies.find((t) => t !== this && t.alive && !t.untargetable && t !== F.but && Math.abs(t.y - this.y) < 1.6 && Math.hypot(t.x - this.x, t.z - this.z) < t.r + this.r + 0.12);
     if (!stopped && !q) return;
+    if (F.by) { FX.text(this.x, this.y + this.height + 0.9, this.z, 'SLAMMED', 'word'); punch(0.04); if (G.round) G.round.perf.flair++; }
     this.flung = null; const x = q ? (q.x + this.x) / 2 : this.x + Math.sign(this.kx) * this.r * 0.5, z = q ? (q.z + this.z) / 2 : this.z + Math.sign(this.kz) * this.r * 0.5, y = this.y + this.height * 0.5, a = Math.atan2(this.kz, this.kx);
     FX.star(x, y, z, 1.7, 'vita', { dur: 0.13, points: 9 }); FX.debris(x, y, z, 6, [0.2, 0.6]); FX.shake(0.4); FX.impact(0.8); Audio.play('heavyHit'); this.kx *= -0.25; this.kz *= -0.25;
     if (q) q.hurt(F.dmg, { fromX: this.x, fromZ: this.z, kb: 9, stun: 0.5, heavy: true, src: 'quake' }); else { FX.dust(x, z, 8, this.y + 0.1, 4); kickUp(x, z, this.y, a + Math.PI, 5, 5, 0.25); }
@@ -348,12 +395,14 @@ export class Enemy {
       this.deadT += dt;
       if (this.def.animate) this.def.animate(this, dt);
       if (this.deadT > 1.1) this.sink = (this.sink || 0) + dt * 1.3;
-      if (this.slain && Math.abs(this.kx) + Math.abs(this.kz) > 0.05) { this.kx = damp(this.kx, 0, 5, dt); this.kz = damp(this.kz, 0, 5, dt); moveEntity(this, this.kx * dt, this.kz * dt); }      // flung by the blow
+      if ((this.slain || this.thrown) && Math.abs(this.kx) + Math.abs(this.kz) > 0.05) { this.kx = damp(this.kx, 0, 5, dt); this.kz = damp(this.kz, 0, 5, dt); moveEntity(this, this.kx * dt, this.kz * dt); }      // flung by the blow
       this.physics(dt);
       this.sync(dt);
       return;
     }
     const px = this.x, pz = this.z;
+    if (this.turned) this.thrownOpen();
+    tickFooting(this, dt); this.tickLean(dt);
     track(this, dt); this.seen = inPicture(px, this.y, pz);
     if (this.entering) {
       const g = this.entering, dx = g.x - this.x, dz = g.z - this.z, d = Math.hypot(dx, dz);
@@ -401,7 +450,7 @@ export class Enemy {
     if (!a.struck) {
       if (a.track) { const P = this.toPlayer(); this.face(P.ang, a.track, dt); }
       if (a.during) a.during(this, dt, a.t / a.windup);
-      if (!a.told && a.t > a.windup - 0.2) { a.told = true; this.glint(); }
+      if (!a.told && a.t > a.windup - (a.windup > 0.45 ? 0.3 : 0.22)) { a.told = true; this.glint(crushes(a)); }
       if (a.t >= a.windup) {
         a.struck = true;
         if (a.tele) a.tele.cancel();
@@ -416,14 +465,15 @@ export class Enemy {
   // Down in the Gyre they stand at their posts until somebody comes (descent.js)
   doze(dt) { if (this.def.doze) { this.def.doze(this, dt); return; } this.pose = this.watch || null; this.blocking = false; if (this.post) this.face(this.post.face + Math.sin(this.t * 0.5) * 0.35, 2, dt); }
 
-  // Light runs along the edge an instant before the blow: the moment to roll, or to swing back
-  glint() {
+  // Light runs along the edge an instant before the blow: the moment to roll, or to swing back. White: a weapon can turn it. Red: nothing can
+  glint(crush = false) {
     if (this.seen === false) return;
     const h = this.rig && this.rig.held;
     if (h) { h.updateWorldMatrix(true, false); _g.set(0, 0, 0.75).applyMatrix4(h.matrixWorld); }
     else { const k = this.r * 0.9; _g.set(this.x + Math.cos(this.facing) * k, this.y + this.height * 0.72, this.z + Math.sin(this.facing) * k); }
     const s = 0.55 + 0.3 * Math.min(2.4, this.r);
-    FX.star(_g.x, _g.y, _g.z, s, 'white', { points: 4, dur: 0.16, grow: 1.5 });
+    if (crush) FX.star(_g.x, _g.y, _g.z, s * 1.35, 'ire', { points: 4, dur: 0.24, grow: 1.6 });
+    FX.star(_g.x, _g.y, _g.z, crush ? s * 0.7 : s * 1.1, 'white', { points: 4, dur: 0.2, grow: 1.5 });
     if (this.rig) this.rig.squash = Math.min(this.rig.squash, -0.07);
   }
 
@@ -434,13 +484,17 @@ export class Enemy {
     this.blocking = false;
     if (P.d < room && this.gloatT < 1.6) { this.face(P.ang, 6, dt); this.advance(Math.min(this.speed, 2.6), dt, P.ang + Math.PI); }
     else if (P.d > room + 1.6 && this.gloatT < 1.6) { this.face(P.ang, 6, dt); this.advance(Math.min(this.speed, 3), dt, P.ang); }
-    else { this.pose = 'cheer'; this.aside ??= Math.random() - 0.5; this.face(Math.PI / 4 + this.aside, 4, dt); }        // toward us, no two alike
+    else { this.pose = 'cheer'; this.aside ??= Math.random() - 0.5; this.face(gfx.view.az + Math.PI + this.aside, 4, dt); }        // toward us, no two alike
   }
 
   sync() {
     this.root.position.set(this.x, this.y - (this.sink || 0), this.z);
     this.root.rotation.y = Math.PI / 2 - this.facing;
-    if (this.blade) { this.blade.visible = !this.gift && !this.doomed; this.blade.position.y = this.height / this.size + 0.3 + (this.crown ? 0.75 : 0) + (this.seatBob || 0) + Math.abs(Math.sin(this.t * 3.6)) * 0.24; this.blade.rotation.y = Math.PI / 4 - this.root.rotation.y; }
+    if (this.leanX || this.leanZ || this.bent) {          // the lean is of the world, the root's own axes turn with them
+      this.bent = !!(this.leanX || this.leanZ); const c = Math.cos(this.facing), s = Math.sin(this.facing);
+      this.root.rotation.x = this.leanX * c + this.leanZ * s; this.root.rotation.z = this.leanZ * c - this.leanX * s;
+    }
+    if (this.blade) { this.blade.visible = !this.gift && !this.doomed; this.blade.position.y = this.height / this.size + 0.3 + (this.crown ? 0.75 : 0) + (this.seatBob || 0) + Math.abs(Math.sin(this.t * 3.6)) * 0.24; this.blade.rotation.y = -gfx.view.az - Math.PI / 2 - this.root.rotation.y; }
     if (this.crown) { this.crown.position.y = this.height / this.size + 0.42 + (this.seatBob || 0) + Math.sin(this.t * 2.2) * 0.05; this.crown.rotation.y = this.t * 0.9; }
   }
 
@@ -513,7 +567,8 @@ function markBlade() {
 // Common "circle the player and close in" movement for melee fighters.
 // Returns the distance to the player.
 export function stalk(e, dt, o = {}) {
-  const P = e.toPlayer(), want = o.range ?? 2, sp = e.speed * (o.speedMul ?? 1);
+  const wait = e.cd <= 0 && !e.boss && !e.canAttack();                                      // somebody else's turn: they stand back and circle
+  const P = e.toPlayer(), want = (o.range ?? 2) + (wait ? 1.4 : 0), sp = e.speed * (o.speedMul ?? 1);
   e.face(P.ang, o.turn ?? 9, dt);
   if (P.d > want + 0.4) e.advance(sp, dt, P.ang + (o.weave ? Math.sin(e.t * 2.3) * o.weave : 0));
   else if (P.d < want - 0.6) e.advance(sp * 0.6, dt, P.ang + Math.PI);

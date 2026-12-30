@@ -37,6 +37,24 @@ button { font: inherit; color: inherit; }
   box-shadow: 0 calc(-1 * var(--u)) 0 var(--edge), 0 var(--u) 0 var(--edge), calc(-1 * var(--u)) 0 0 var(--edge), var(--u) 0 0 var(--edge);
 }
 
+/* ---------- over the heads of foes: health, and under it their footing (js/ui/foebars.js) ---------- */
+#foebars { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.foe { position: absolute; left: 0; top: 0; width: 5.4rem; height: 0.9rem; margin: -0.45rem 0 0 -2.7rem; display: grid; grid-template-rows: 1fr 0.3rem; background: #000; padding: 1px; gap: 1px; opacity: 0; transition: opacity 0.2s; will-change: transform; }
+.foe.on { opacity: 0.92; }
+.foe.elite { width: 8rem; margin-left: -4rem; }
+.foe i { display: block; transform-origin: left center; background: var(--vita); }
+.foe b { display: block; transform-origin: left center; background: var(--gold); }
+.foe.reel i { background: var(--vita-lit); }
+.foe.reel b { background: var(--bone); }
+.mono .foe i { background: #a6a6ad; }
+/* only for the camera behind the gladiator: whom it is locked on, and who is about to strike from out of sight */
+.locked { position: absolute; left: 0; top: 0; width: 3.4rem; height: 3.4rem; margin: -1.7rem 0 0 -1.7rem; }
+.locked::before { content: ''; position: absolute; inset: 0; border: 2px solid var(--gold); clip-path: polygon(0 0, 30% 0, 30% 30%, 0 30%, 0 70%, 30% 70%, 30% 100%, 70% 100%, 70% 70%, 100% 70%, 100% 30%, 70% 30%, 70% 0, 100% 0, 100% 100%, 0 100%); rotate: 45deg; filter: drop-shadow(0 0 1px #000); }
+.unseen { position: absolute; left: 0; top: 0; width: 7rem; height: 2.6rem; margin: -1.3rem 0 0 -3.5rem; }
+.unseen::before { content: ''; position: absolute; inset: 0; background: var(--bone); clip-path: polygon(50% 0, 100% 100%, 50% 62%, 0 100%); opacity: calc(0.35 + 0.65 * var(--k)); scale: calc(0.7 + 0.5 * var(--k)); filter: drop-shadow(0 0 2px #000); }
+.unseen.crush::before { background: #ff5a4a; }
+.mono .unseen.crush::before { background: #fff; }
+
 /* ---------- full-screen effect layers ---------- */
 #vfx, #flash, #floaters { position: fixed; inset: 0; pointer-events: none; }
 #flash { background: #fff; opacity: 0; }
@@ -88,6 +106,7 @@ body[data-state="armory"] #hud, body[data-state="dead"] #hud, body[data-state="v
 .bar b, .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left center; }
 .bar b { background: linear-gradient(var(--lit) 0 24%, var(--fill) 24% 76%, var(--low) 76%); }
 .bar i { background: var(--lag); transition: transform 0.6s ease-out 0.25s; }
+.bar i.back { background: repeating-linear-gradient(115deg, var(--vita-lit) 0 0.5rem, var(--lag) 0.5rem 0.8rem); transition-duration: 0.18s; transition-delay: 0s; }      /* lost blood that can still be won back */
 .bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.2rem; line-height: 1; font-weight: 800; letter-spacing: 0.06em; color: #fff8ea; text-shadow: 0 1px 0 #1a0a10, 1px 0 0 #1a0a10, -1px 0 0 #1a0a10, 0 -1px 0 #1a0a10, 0 0 0.4rem #1a0a10; }
 html:not(.mono) #hp-bar { --fill: var(--vita); --lit: var(--vita-lit); --low: #8a2438; }
 html:not(.mono) #st-bar { --fill: var(--breath); --lit: var(--breath-lit); --low: #2f7f80; }
@@ -550,6 +569,11 @@ body.mending:not([data-hall]) :is(#hud-tc, #hud-tr) { opacity: 0; }          /* 
 .ending h1 { margin: 2vh 0 0.4rem; font-family: var(--display); font-weight: 400; font-size: clamp(4.4rem, 9.5vw, 10.8rem); line-height: 0.98; letter-spacing: 0.03em; color: var(--bone); text-shadow: 0 0.4rem 0 #000, 0 0 3rem #000; text-wrap: balance; }
 .ending.won h1 { color: var(--gold); }
 .ending .how { margin: 0; font: 500 clamp(1.7rem, 2.2vw, 2.3rem)/1.3 var(--text); color: var(--pale); text-shadow: 0 1px 0.2rem #000; }
+.ending.fallen .menu { grid-template-columns: 2.4fr 1fr; }
+.ending.fallen .primary { display: grid; gap: 0.3rem; padding-block: 1.2rem; }
+.ending.fallen .primary span { font: 500 1.6rem/1.25 var(--text); letter-spacing: 0; text-transform: none; }
+.ending.fallen .lesson { margin: 0 auto 1.8rem; max-width: 62rem; font: 500 clamp(1.7rem, 2vw, 2.1rem)/1.3 var(--text); color: var(--bone); text-shadow: 0 1px 0.2rem #000; text-wrap: balance; }
+.ending.fallen .chances { margin: 1.2rem 0 0; font: 500 1.6rem/1.3 var(--text); color: var(--pale); text-shadow: 0 1px 0.2rem #000; }
 .ending-foot { grid-row: 3; justify-self: center; width: min(100%, 72rem); }
 .tallies { display: flex; justify-content: center; gap: clamp(2rem, 6vw, 6.4rem); margin: 0 0 1.8rem; }
 .tallies div { display: grid; justify-items: center; gap: 0.2rem; font: 500 1.6rem var(--text); color: var(--pale); }

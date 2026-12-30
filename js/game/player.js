@@ -1,10 +1,10 @@
 // The gladiator: movement, roll, jump, weapons, grenades, Wrath and riding.
 
-import { THREE, gfx, MAT, hue, screenToWorldDir, disposeTree } from '../core/gfx.js';
+import { THREE, gfx, MAT, hue, screenToWorldDir, disposeTree, punch } from '../core/gfx.js';
 import { G } from '../state.js';
 import { PLAYER, BOOTS, FAR_ANG, ACCENT, RAMP } from '../config.js';
 import { Input, rumble, glyph } from '../core/input.js';
-import { clamp, clamp01, damp, angDamp, angDiff, rand, TAU } from '../core/util.js';
+import { clamp, clamp01, damp, angDamp, angDiff, lerp, rand, TAU } from '../core/util.js';
 import { FX } from '../core/fx.js';
 import { Audio } from '../core/audio.js';
 import { makeHumanoid } from '../actors/humanoid.js';
@@ -27,6 +27,8 @@ import { Profile, CLAIM_LAURELS } from './progress.js';
 import { HANDS, paintOf, swing, mark, kickUp } from './strikes.js';
 import { Scars, PRINT, TROUGH } from '../world/scars.js';
 import { sunk, firm, under, slick } from '../world/gyremap.js';
+import { crushes } from './footing.js';
+import { Shoulder } from './shoulder.js';
 
 // what burns: being hurt by one of these flashes the screen warm instead of white
 const BURNS = new Set(['lava', 'fire', 'blast', 'bombard']), SEARS = new Set(['gas', 'fire', 'lava']), _v = new THREE.Vector3();          // SEARS: what the Glass Lung keeps out
@@ -56,7 +58,17 @@ const REST = 0.32;                    // how long a blade must have been still b
 // breaks off anything. After a clean dodge the next attack is a counter: free, and half as hard again.
 const BEAT = 0.42;                    // how long after a blow the next one still belongs to its chain
 const WINDED = { slow: 1.6, weak: 0.55 };
-const COUNTER = { for: 1.4, mul: 1.6, breath: 22 };
+const COUNTER = { for: 1.4, mul: 1.6, breath: 22, plain: 1.25, scant: 10 };      // the last two: after a roll that was only just as good as any other
+const PERFECT = 0.14;                  // a roll begun no longer than this before the blow would have landed is the best there is
+// Struck in time: the button goes down once, as the last blow ends. Each such blow in a chain is a little harder than the one before.
+const TIMED = { early: 0.16, late: 0.15, more: 0.1, foot: 0.2 };
+// A weapon that was at rest, swung just as a foe's blow lands, turns it aside (weapons.js says for how long: `turn`). A little stricter than for a bolt
+const STILL = 0.45;
+// Lost blood can be won back for a moment, by drawing some. share: how much of it. for: seconds before it starts to go cold
+const RALLY = { share: 0.5, most: 0.35, for: 3, cools: 0.25, worth: 0.2, cap: 0.06 };
+const SHOCK = { from: 0.4, by: 1.5, least: 0.42, most: 0.42, goes: 0.11 };          // from this much of their blood lost of late, blows count for less; no single one takes more than `most`. It passes at `goes` a second
+const EARLY = { least: 0.55, from: 4, over: 21 };                  // a round in the pit begins with lighter blows than it ends with: nobody is to be back in the dust before they have seen what they are up against
+const GRACE = 0.24;                    // whoever had more than this share left is not killed by one blow: once a round, or a minute, it leaves them standing
 // Where an attack comes from. High enough off the ground it falls on them from above; during a roll, or a moment after one,
 // the roll becomes a slide and it goes in from below.
 const HIGH = 0.55, AFTER_ROLL = 0.17, HANG = 0.12, SLIDE = 0.44, SLIDE_SPEED = 12.6;
@@ -96,6 +108,7 @@ export class Player {
     this.chain = 0; this.chainT = 0; this.counterT = 0; this.windT = 0; this.stormT = 0;      // the rhythm of blows (startAttack)
     this.dive = null; this.lowT = 0; this.lowX = 0; this.lowZ = 0; this.shotT = 9; this.floatT = 0; this.floatLeft = 0      // falling, sliding and firing from either
     this.parryT = 0; this.restT = 9; this.earlyT = 0; this.saidT = 0;        // turning bolts back (parries, deflect)
+    this.guardT = 0; this.beat = 0; this.inTime = false; this.counterMul = 1; this.rally = 0; this.rallyT = 0; this.graceT = 0; this.heavyT = 0; this.shock = 0; this.slain = null;
     this.exec = null;                 // an execution under way (execute.js)
     this.mount = null; this.caught = null; this.deadT = 0; this.stepT = 0; this.speedNow = 0; this.onBlock = null; this.safeX = x; this.safeZ = z; this.stoodAt = this.y;
     this.bagAim = 0;                  // seconds a grenade has been held ready
@@ -213,9 +226,10 @@ export class Player {
       return;
     }
     this.iT -= dt; this.hurtT -= dt; this.slowT -= dt; this.dodgeT -= dt; this.dodgedT -= dt; this.fireT -= dt; this.jumpBuf -= dt;
-    this.stamT -= dt; this.stamFlash -= dt; this.raiseT -= dt; this.counterT -= dt; this.windT -= dt; this.lowT -= dt; this.shotT += dt; this.floatT -= dt;
+    this.stamT -= dt; this.stamFlash -= dt; this.raiseT -= dt; this.counterT -= dt; this.windT -= dt; this.lowT -= dt; this.shotT += dt; this.floatT -= dt; this.graceT -= dt; if (this.shock > 0) this.shock = Math.max(0, this.shock - this.maxHp * SHOCK.goes * dt);
     if (!this.atk) this.chainT -= dt;
     if (this.stamT <= 0 && this.stamina < this.maxStamina) this.stamina = Math.min(this.maxStamina, this.stamina + PLAYER.staminaRegen * this.mods.staminaRegen * (this.surge.haste > 0 ? 2.5 : 1) * dt);
+    if (this.rally > 0) { this.rallyT -= dt; if (this.rallyT <= 0) this.rally -= this.maxHp * RALLY.cools * dt; this.rally = clamp(this.rally, 0, this.maxHp - this.hp); }
     this.updateWrath(dt); this.updateSurges(dt); this.tickExo(dt);
     this.poise(dt);
     if (Input.ult && !this.exec) this.activateUlt();
@@ -237,7 +251,7 @@ export class Player {
         let dx, dz;
         if (Input.rollDir) { const d = screenToWorldDir(Input.rollDir.x, Input.rollDir.y); dx = d.x; dz = d.z; }
         else if (ml > 0.2) { dx = mv.x / ml; dz = mv.z / ml; }
-        else { dx = Math.cos(this.facing); dz = Math.sin(this.facing); }
+        else { const s = Shoulder.lock ? -1 : 1; dx = s * Math.cos(this.facing); dz = s * Math.sin(this.facing); }           // (away from whoever they are locked on)
         const l = Math.hypot(dx, dz) || 1;
         this.rolling = { t: 0, dur: PLAYER.rollTime, dx: dx / l, dz: dz / l, slide: null };
         if (!this.wrath) { this.stamina -= this.rollCost; this.stamT = PLAYER.staminaDelay; }
@@ -259,6 +273,7 @@ export class Player {
     this.tips(dt);
 
     // ---- attack ----
+    this.keepTime();
     const armed = this.weapon, trigger = armed && armed.def.kind === 'gun' && armed.ammo > 0;
     if (Input.attack && (this.atk ? this.atk.t > this.atk.dur * 0.35 : this.fireT > 0 || (this.rolling && this.rolling.t < 0.05))) this.queued = true;
     // beside someone beaten, a blow is an execution: at once, or as soon as the swing in progress has landed
@@ -306,7 +321,9 @@ export class Player {
       const a = this.atk;
       const k = readied ? 0.42 : !a ? 1 : a.def.kind === 'gun' ? 0.6 : a.landed ? 0.12 : a.def.heavy ? (a.hit ? 0.45 : 0.18) : a.hit ? 0.6 : 0.3;
       vx = mv.x * speed * k; vz = mv.z * speed * k;
-      if (ml > 0.12 && !a && !readied) this.facing = angDamp(this.facing, Math.atan2(mv.z, mv.x), 20, dt);
+      const L = Shoulder.lock;           // locked on, they never take their eyes off that one, whichever way they walk
+      if (L && !a && !readied) this.facing = angDamp(this.facing, Math.atan2(L.z - this.z, L.x - this.x), 14, dt);
+      else if (ml > 0.12 && !a && !readied) this.facing = angDamp(this.facing, Math.atan2(mv.z, mv.x), 20, dt);
       else if (a && !a.hit && a.target && a.target.alive && a.def.kind === 'melee') this.facing = angDamp(this.facing, Math.atan2(a.target.z - this.z, a.target.x - this.x), 9, dt);      // a swing follows whoever it was meant for
       const ice = Terrain.deep && this.grounded && slick(this.x, this.z) ? Math.min(1, Math.hypot(this.kx, this.kz) / 10) * 0.8 : 0;            // sliding: their feet find little to push against
       vx *= 1 - ice; vz *= 1 - ice;
@@ -324,6 +341,7 @@ export class Player {
 
     // ---- animate ----
     A.moving = damp(A.moving, this.grounded && !this.rolling ? clamp01(this.speedNow / 5) : 0, 14, dt);
+    { const off = Shoulder.on && this.speedNow > 1 && !this.rolling ? angDiff(this.facing, Math.atan2(this.moveZ, this.moveX)) : 0; A.back = Math.abs(off) > 1.75; A.hip = damp(A.hip || 0, clamp(A.back ? off - Math.sign(off) * Math.PI : off, -1.15, 1.15), 14, dt); }          // the legs go where they walk
     A.kick = this.shotT * 3;
     const R = this.rolling, a = this.atk;
     if (R && R.slide) {
@@ -445,8 +463,8 @@ export class Player {
   // ---------------------------------------------------------------- attacks
   // Whom an attack made this way would go for, and the direction it would take.
   sight(range, cone, mv, ml) {
-    const dir = ml > 0.3 ? Math.atan2(mv.z, mv.x) : this.facing;
-    const e = G.settings.aimAssist ? nearestEnemy(this.x, this.z, range, dir, cone) : null;
+    const dir = Shoulder.way(range > 12, ml > 0.3 ? Math.atan2(mv.z, mv.x) : null, this.facing), L = Shoulder.lock;           // (what reaches further than 12 m is loosed or thrown)
+    const e = L && Math.hypot(L.x - this.x, L.z - this.z) - L.r < range + 0.6 ? L : G.settings.aimAssist ? nearestEnemy(this.x, this.z, range, dir, cone) : null;
     return { e, ang: e ? Math.atan2(e.z - this.z, e.x - this.x) : dir };
   }
   aim(range, cone, mv, ml) { const s = this.sight(range, cone, mv, ml); this.facing = s.ang; return s.e; }
@@ -514,13 +532,14 @@ export class Player {
     const way = high ? 'above' : this.grounded && (ro || (this.lowT > 0 && fresh)) ? 'below' : null, set = way === 'above' ? base.air : way === 'below' ? base.slide : null;
     const chain = !set && base.chain, k = chain && this.chainT > 0 ? this.chain % chain.length : 0, M = { ...base, ...(set || (chain && chain[k])) };
     this.chain = chain ? k + 1 : 0; this.chainT = 0;
+    this.beat = melee && k > 0 && fresh && this.inTime ? Math.min(3, this.beat + 1) : 0; this.inTime = false; M.beat = this.beat;
 
     // what it costs, and what a well-timed dodge has earned
     const free = this.wrath || this.counterT > 0, spd = this.wrath ? 1.3 : 1;
-    if (this.counterT > 0) { M.counter = true; this.counterT = 0; FX.flare(this.x, this.y + 1.2, this.z, { size: 2.6, grow: 1.6, dur: 0.18, color: hue(ACCENT.gold.hot), opacity: 0.5 }); }
+    if (this.counterT > 0) { M.counter = this.counterMul; this.counterT = 0; FX.flare(this.x, this.y + 1.2, this.z, { size: 2.6, grow: 1.6, dur: 0.18, color: hue(ACCENT.gold.hot), opacity: 0.5 }); }
     if (melee) {
       const cost = M.stam * (way === 'below' ? this.mods.lowCost : 1);
-      if (!free && this.stamina < cost) this.winded(M);
+      if (!free && this.stamina < cost) { this.winded(M); M.beat = this.beat = 0; }
       if (!free) this.stamina = Math.max(0, this.stamina - cost);
       this.stamT = Math.max(this.stamT, M.time / spd + 0.2);
     }
@@ -541,7 +560,18 @@ export class Player {
       Audio.play(way === 'above' ? 'whoosh' : M.sound);
       const E = w && w.epic, R = (M.r && M.anim !== 'chop' ? M.r : M.range) * this.mods.reach;
       this.rig.paint = paintOf(this.hand, Math.max(R, 1.2), E); this.rig.squash = way ? 0 : -0.07;
+      if (M.beat) { const h = this.handPos(); Audio.play('beat', M.beat); FX.star(h.x, h.y, h.z, 0.45 + 0.12 * M.beat, 'gold', { dur: 0.13, points: 4 }); }
+      else if (k > 0) this.teach('beat', 'attack', 'Press as each blow ends: in time, they hit harder');
     }
+  }
+  // The beat of a chain. One press as the last blow ends is in time; hammering, or leaning on the button, never is.
+  keepTime() {
+    if (!(Input.press || (Input.attack && Input.device !== 'touch'))) return;          // on glass the finger going down is what counts
+    const a = this.atk;
+    if (a && a.def.kind === 'melee' && !a.way) {
+      if (a.t < 0.05 || G.time - (a.pressAt ?? -9) < 0.09) return;          // the press that began it
+      a.pressAt = G.time; a.presses = (a.presses || 0) + 1; this.inTime = a.presses === 1 && a.dur - a.t < TIMED.early;
+    } else if (!a && this.chainT > 0 && !this.inTime) this.inTime = !this.hasty && BEAT - this.chainT < TIMED.late;
   }
   // out of breath: the blow comes late and lands weakly, and the rhythm is lost
   winded(M) {
@@ -594,14 +624,19 @@ export class Player {
     if (a.t >= a.dur) {
       this.atk = null;
       if (def.kind !== 'gun') this.fireT = Math.max(this.fireT, (def.rest || 0) * (this.wrath ? 0.4 : 1));
-      if (def.fin) this.chain = 0; else this.chainT = BEAT;
+      if (def.fin) this.chain = 0; else { this.chainT = BEAT; this.hasty = (a.presses || 0) > 0 && !this.inTime; }
     }
   }
 
   dmgMul(kind) { return (kind === 'melee' ? this.mods.melee * (this.exo ? EXO.blow : 1) : this.mods.ranged) * this.mods.power * (this.wrath ? 2 : 1) * (this.surge.fury > 0 ? 1.5 : 1); }
   // what a blow or shot of this make is worth, wherever it comes from
   worth(M, way, kind = 'melee') {
-    return M.dmg * (M.mul ?? 1) * this.dmgMul(kind) * (M.weak ? WINDED.weak : 1) * (M.counter ? COUNTER.mul : 1) * (way === 'above' ? this.mods.high : way === 'below' ? this.mods.low : M.fin ? this.mods.fin : 1);
+    return M.dmg * (M.mul ?? 1) * this.dmgMul(kind) * (M.weak ? WINDED.weak : 1) * (M.counter || 1) * (1 + TIMED.more * (M.beat || 0)) * (way === 'above' ? this.mods.high : way === 'below' ? this.mods.low : M.fin ? this.mods.fin : 1);
+  }
+
+  // How much it takes of a foe's footing (footing.js). What the armory sells does not count here: only the weapon, and how it is used
+  jar(M, way) {
+    return M.dmg * (M.mul ?? 1) * (M.fin || way ? 0.75 : 0.5) * (M.fist ? 1.25 : 1) * (M.weak ? 0.4 : 1) * (M.counter ? 1 + (M.counter - 1) * 0.8 : 1) * (1 + TIMED.foot * (M.beat || 0)) * (this.wrath ? 1.5 : 1) * (this.exo ? 1.3 : 1);
   }
 
   // One blow of the hand lands. M: the weapon, with whatever this blow changes laid over it.
@@ -610,7 +645,7 @@ export class Player {
     const way = o.way, bare = !!M.fist, w = this.weapon, E = w && w.epic, f = o.ang ?? this.facing, c = Math.cos(f), s = Math.sin(f), x = o.x ?? this.x, z = o.z ?? this.z, y = this.y;
     const reach = this.mods.reach, big = !!(M.fin || way), base = this.worth(M, way) * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1) * (o.k ?? 1);
     const T = this.striking, cut = o.ghost ? null : { type: T, dir: this.atk ? this.atk.variant : 1, up: M.upright || M.anim === 'xUpper', way, fin: M.fin, stab: M.anim === 'stab' || M.anim === 'xThrust', pal: E ? E.pal : T === 'fists' ? null : HANDS[T] && HANDS[T].pal };
-    const H = { cut, kb: M.kb * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), skip: o.skip, mod: E ? E.mod : null };
+    const H = { cut, kb: M.kb * (bare ? this.mods.fist * (this.exo ? EXO.fist : 1) : 1), y, src: way === 'above' ? 'plunge' : way === 'below' ? 'slide' : 'melee', way, heavy: M.heavy || M.fin, stun: M.stun ?? (M.heavy ? 0.35 : 0), foot: this.jar(M, way) * (o.k ?? 1), skip: o.skip, mod: E ? E.mod : null };
     const cx = x + c * (M.ahead || 0), cz = z + s * (M.ahead || 0), R = (M.r || 0) * reach, range = M.range * reach;
     let stabbed = false;
     const worth = (e) => {
@@ -625,7 +660,7 @@ export class Player {
       const P = HANDS[T];
       FX.impact(P.stop * (big ? 1.35 : 1)); FX.kick(f, P.kick * (big ? 1.6 : 1)); this.rig.squash = 0.06;
       if (stabbed) FX.text(x, y + 2.4, z, 'BACKSTAB', 'word');
-      if (M.counter) { FX.text(x, y + 3, z, 'COUNTER', 'word gold'); Crowd.cheer(0.2); G.slowmo = Math.max(G.slowmo, 0.12); this.addUlt(5); if (G.round) G.round.perf.counters = (G.round.perf.counters || 0) + 1; }
+      if (M.counter) { const best = M.counter >= COUNTER.mul; FX.text(x, y + 3, z, 'COUNTER', best ? 'word gold' : 'word'); Crowd.cheer(best ? 0.2 : 0.1); if (best) { G.slowmo = Math.max(G.slowmo, 0.12); punch(0.035); } this.addUlt(best ? 5 : 2); if (G.round) G.round.perf.counters = (G.round.perf.counters || 0) + 1; }
       if (big) rumble(0.5, 0.7, 110);
     }
     if (E && (way !== 'below' || hits.length)) Epic.struck(this, E, hits, { dmg: base, ang: f, big, down: M.fin || way === 'above', x: cx, z: cz, again: way === 'below' ? null : (k) => this.alive && this.blow(M, { way, k, x, z, ang: f, ghost: true }) });
@@ -726,9 +761,11 @@ export class Player {
   // hammering the button nor leaning on it will do.
   poise(dt) {
     this.restT += dt; this.earlyT -= dt; this.saidT -= dt;
+    this.guardT -= dt; this.heavyT -= dt;
     if (this.parryT > 0 && (this.parryT -= dt) <= 0) this.earlyT = 0.25;
     if (!Input.press) return;
     const w = this.weapon;
+    this.guardT = this.restT > STILL ? (w ? w.def : WEAPONS.fists).turn || 0 : 0;
     if (w && w.def.parry && this.restT > REST) { this.parryT = w.def.parry; this.earlyT = 0; }
     this.restT = 0;
   }
@@ -758,9 +795,36 @@ export class Player {
     if (this.saidT <= 0) FX.text(this.x, this.y + 3, this.z, 'DEFLECTED', 'word');       // once for a volley
     this.saidT = 0.5;
     FX.hitstop(0.07); FX.shake(0.3); G.slowmo = Math.max(G.slowmo, 0.16); rumble(0.5, 1, 90);
-    Audio.play(sharp ? 'perfect' : 'deflect'); Crowd.cheer(0.22); this.addUlt(7);
+    Audio.play(sharp ? 'reflect' : 'deflect'); Crowd.cheer(0.22); this.addUlt(7);
     if (G.round) G.round.perf.deflects++;
     if (G.run) G.run.stats.deflects++;
+    this.wear(1);
+  }
+
+  // ---- turning blows aside ----
+  // The same, against a blow of the hand, a claw or a bite: a weapon at rest that is swung just as it lands. What comes down from
+  // overhead, or with a whole body behind it, is turned by nothing (the light that warns of it is red).
+  turns(o) {
+    const e = o.attacker;
+    if (!(this.guardT > 0) || o.src !== 'melee' || !e || e.x === undefined || o.pierce || this.mount || this.rolling || this.plunge || this.exec || this.caught) return false;
+    if (o.crush ?? crushes(e.atk)) return false;
+    return G.settings.aimAssist || Math.abs(angDiff(this.facing, Math.atan2(e.z - this.z, e.x - this.x))) < 1.5;
+  }
+  turnBlow(o) {
+    const e = o.attacker, w = this.weapon, def = w ? w.def : WEAPONS.fists, f = this.facing = Math.atan2(e.z - this.z, e.x - this.x), c = Math.cos(f), s = Math.sin(f);
+    const far = Math.min(1.25, Math.max(0.7, (Math.hypot(e.x - this.x, e.z - this.z) - e.r) * 0.6)), x = this.x + c * far, y = this.y + 1.3, z = this.z + s * far;
+    e.turned = { x: c, z: s };                            // it is thrown open in its own time (Enemy.thrownOpen): it may be in the middle of the very blow
+    this.guardT = Math.max(this.guardT, 0.1); this.restT = 9; this.iT = Math.max(this.iT, 0.34);          // two at once are both turned, and the next may be timed afresh
+    if (!this.atk || this.atk.hit) this.atk = { def, t: 0, dur: def.time, hit: true, way: null, variant: this.combo++ % 2 ? -1 : 1, lunge: 0, target: null, held: 0, waits: 0 };
+    this.atk.t = Math.max(this.atk.t, this.atk.dur * (def.hitAt ?? 0.35) * 0.95); this.atk.press = 0;
+    this.counterT = COUNTER.for; this.counterMul = COUNTER.mul; this.stamina = Math.min(this.maxStamina, this.stamina + COUNTER.breath);
+    this.kx -= c * 2.4; this.kz -= s * 2.4; this.rig.squash = -0.1;
+    FX.spray(x, y, z, 1.9, 'gold', { n: 17, dur: 0.2 }); FX.cut(x, y, z, -s, 0.7, c, 2.6, 'steel', { wide: 0.1, dur: 0.2 }); FX.star(x, y, z, 1.5, 'white', { dur: 0.11, points: 11 }); FX.star(x, y, z, 1, 'gold', { dur: 0.2, points: 7 });
+    FX.sparks(x, y, z, 18, c, s); FX.flare(x, y, z, { size: 3, grow: 1.9, dur: 0.22, color: hue(ACCENT.gold.core), opacity: 0.6 }); FX.light(x, y + 0.3, z, { color: ACCENT.gold.core, r: 7, power: 2.6, dur: 0.25 }); FX.ring(x, z, 0.3, 2.2, 0.26, { y: this.y });
+    FX.text(this.x, this.y + 3, this.z, 'PARRIED', 'word gold');
+    FX.hitstop(0.1); FX.shake(0.35); FX.kick(f, 0.2); punch(0.07); G.slowmo = Math.max(G.slowmo, 0.24); rumble(0.6, 1, 110);
+    Audio.play('parry'); Crowd.cheer(0.3); this.addUlt(8); this.teach('counter', 'attack', 'Strike now: a counter hits far harder');
+    if (G.round) { G.round.perf.deflects++; G.round.perf.parries = (G.round.perf.parries || 0) + 1; } if (G.run) G.run.stats.deflects++;
     this.wear(1);
   }
 
@@ -1066,7 +1130,7 @@ export class Player {
     this.ultDur = ULT_TIME + this.mods.ultTime; this.ultT = this.ultDur; this.ult = 100;
     this.heal(this.maxHp * 0.35);
     const c = this.mount || this;
-    hitEnemiesInCircle(c.x, c.z, 5.5, 22, { kb: 18, stun: 0.9, src: 'wrath' });
+    hitEnemiesInCircle(c.x, c.z, 5.5, 22, { kb: 18, stun: 0.9, foot: 60, src: 'wrath' });
     FX.ring(c.x, c.z, 0.5, 9, 0.5, { y: c.y, color: hue(ACCENT.gold.core) });
     FX.outburst(c.x, c.y, c.z);
     FX.shake(1); FX.hitstop(0.14); rumble(1, 1, 400);
@@ -1112,20 +1176,29 @@ export class Player {
     if (!this.alive || this.exec || G.state !== 'play') return false;
     if (G.debug && G.debug.god) return false;
     if (this.mount && !o.pierce) { this.mount.hurtMounted(dmg, o); return true; }
+    if (this.turns(o)) { this.turnBlow(o); return false; }
     if (!o.pierce && this.iT > 0) {
       if (this.dodgeT > 0 && this.dodgedT <= 0) { // rolled clean through an attack; one roll counts once
         this.dodgedT = 0.4;
-        FX.text(this.x, this.y + 2.4, this.z, 'DODGE', 'word'); this.addUlt(6); Crowd.cheer(0.18);
-        this.counterT = COUNTER.for; this.stamina = Math.min(this.maxStamina, this.stamina + COUNTER.breath);       // time to answer it
+        const best = PLAYER.rollIFrames - this.dodgeT < PERFECT;                // at the last moment, or merely in time
+        FX.text(this.x, this.y + 2.4, this.z, best ? 'PERFECT DODGE' : 'DODGE', best ? 'word gold' : 'word'); this.addUlt(best ? 7 : 3); Crowd.cheer(best ? 0.22 : 0.1);
+        this.counterT = COUNTER.for; this.counterMul = best ? COUNTER.mul : COUNTER.plain; this.stamina = Math.min(this.maxStamina, this.stamina + (best ? COUNTER.breath : COUNTER.scant));       // time to answer it
         this.teach('counter', 'attack', 'Strike now: a counter hits far harder');
         if (G.round) G.round.perf.dodges++;
-        G.slowmo = Math.max(G.slowmo, 0.18);
+        if (best) { G.slowmo = Math.max(G.slowmo, 0.24); Audio.play('perfect'); FX.ring(this.x, this.z, 0.4, 2.4, 0.3, { y: this.y, color: hue(ACCENT.gold.core) }); punch(0.045); }
       }
       return false;
     }
     if ((this.exo || this.immune) && o.src === 'gas') return false;           // sealed
+    // an axe that is on its way down does not stop for a scratch: the blow is felt, and struck all the same
+    const byHand = o.src === 'melee' && o.attacker, heavy = byHand && (o.crush ?? crushes(o.attacker.atk)), through = byHand && !heavy && this.atk && this.atk.def.heavy && !this.atk.hit;
+    if (through) dmg *= 0.75;
+    if (heavy && this.guardT > 0 && this.heavyT <= 0) { this.heavyT = 5; FX.text(this.x, this.y + 3, this.z, 'TOO HEAVY TO PARRY', 'dim'); }
     dmg *= this.mods.armor * (this.wrath ? 0.5 : 1) * (SEARS.has(o.src) ? this.mods.breath : 1);
     if (TRAPS.has(o.src) && G.round) dmg *= G.round.trapMul;      // traps bite harder in the later rounds
+    // nobody is torn apart in a moment, however many there are: after a heavy beating, or for whoever is nearly done for, blows come a little less hard
+    if (!G.deep && G.round) dmg *= lerp(EARLY.least, 1, clamp01((G.round.t - EARLY.from) / EARLY.over));
+    const beaten = this.shock / this.maxHp; if (o.src !== 'fell') { if (beaten > SHOCK.from) dmg *= Math.max(SHOCK.least, 1 - (beaten - SHOCK.from) * SHOCK.by); dmg = Math.min(dmg, this.maxHp * SHOCK.most); this.shock += dmg; }
     dmg = Math.max(1, Math.round(dmg));
     if (this.shell > 0) {             // Aegis takes it instead
       const took = Math.min(this.shell, dmg); this.shell -= took; dmg -= took;
@@ -1139,20 +1212,25 @@ export class Player {
       if (this.mods.thorns && o.attacker && o.attacker.alive && o.src !== 'shot') o.attacker.hurt(this.mods.thorns, { src: 'thorns', quiet: true });
       return true;
     }
-    this.hp -= dmg;
+    const had = this.hp; this.hp -= dmg;
+    if (this.hp <= 0 && !(this.graceT > 0) && had > this.maxHp * GRACE && o.src !== 'fell') {
+      this.graceT = 60; this.hp = Math.max(1, Math.round(this.maxHp * 0.05)); this.iT = 1.4;
+      FX.text(this.x, this.y + 3, this.z, 'STILL STANDING', 'word'); Audio.play('heartbeat'); G.slowmo = Math.max(G.slowmo, 0.5); punch(0.09); Crowd.gasp(1);
+    }
+    if (this.hp > 0) { this.rally = Math.min(this.maxHp * RALLY.most, Math.max(0, this.rally) + (had - this.hp) * RALLY.share); this.rallyT = RALLY.for; this.teach('rally', 'attack', 'Strike back at once: it wins back some of the blood you lost'); }
     if (G.run) G.run.stats.taken += dmg;
     if (G.round) { G.round.perf.taken += dmg; G.round.perf.streak = 0; }
-    if (!o.noIFrames) this.iT = PLAYER.hurtIFrames;
+    if (!o.noIFrames) this.iT = Math.max(this.iT, PLAYER.hurtIFrames);
     this.hurtT = o.quiet ? this.hurtT : 0.6;
     if (o.kb && o.fromX !== undefined && !this.wrath) {
-      const dx = this.x - o.fromX, dz = this.z - o.fromZ, l = Math.hypot(dx, dz) || 1, k = (o.kb * this.mods.firm) / l;
+      const dx = this.x - o.fromX, dz = this.z - o.fromZ, l = Math.hypot(dx, dz) || 1, k = (o.kb * this.mods.firm * (through ? 0.25 : 1)) / l;
       this.kx += dx * k; this.kz += dz * k;
     }
     if (!o.quiet) {
       FX.blood(this.x, this.y + 1.1, this.z, this.x - (o.fromX ?? this.x), this.z - (o.fromZ ?? this.z), 10);
       FX.shake(0.5); FX.hitstop(0.06); FX.flash(0.12, BURNS.has(o.src) ? '#ffb347' : '#fff'); rumble(0.9, 0.7, 200);
       Audio.play('hurt'); Crowd.gasp(this.hp < this.maxHp * 0.3 ? 1 : 0.5);
-      this.atk = this.plunge ? this.atk : null; this.queued = false; this.chain = 0; this.chainT = 0; this.counterT = 0;
+      this.atk = this.plunge || through ? this.atk : null; this.queued = false; this.chain = 0; this.chainT = 0; this.counterT = 0; this.guardT = 0; this.beat = 0;
     }
     if (G.settings.damageNumbers) FX.text(this.x, this.y + 2.2, this.z, '-' + dmg, 'hurt');
     this.addUlt(dmg * 0.22);
@@ -1164,14 +1242,14 @@ export class Player {
         this.hp = Math.round(this.maxHp * (wind ? 0.3 : 0.5)); this.iT = 2;
         FX.text(this.x, this.y + 2.8, this.z, wind ? 'SECOND WIND' : 'OATH OF RETURN', 'word'); FX.ring(this.x, this.z, 0.4, 6, 0.5, { y: this.y });
         hitEnemiesInCircle(this.x, this.z, 5, 10, { kb: 16, stun: 0.8, src: 'wrath' }); Audio.play('bell'); Crowd.cheer(0.8);
-      } else { this.hp = 0; this.die(o.src); }
+      } else { this.hp = 0; this.slain = { who: (o.attacker && o.attacker.def && (o.attacker.title || o.attacker.def.name)) || '', named: !!(o.attacker && (o.attacker.title || o.attacker.boss)), crush: !!heavy }; this.die(o.src); }
     }
     return true;
   }
 
   die(src) {
     if (!this.alive) return;
-    this.alive = false; this.deadT = 0; this.atk = null; this.rolling = null; this.cause = src;
+    this.alive = false; this.deadT = 0; this.atk = null; this.rolling = null; this.cause = src; if (src === 'fell') this.slain = null;
     if (this.mount) this.dismount(true);
     if (this.wrath) { this.ultT = 0; this.ult = 0; G.game.setWrath(false); }
     this.rig.anim.variant = Math.random() < 0.5 ? -1 : 1;
@@ -1184,6 +1262,11 @@ export class Player {
     if (G.run) { G.run.stats.dealt += dmg; if (killed) G.run.stats.kills++; }
     if (o.src !== 'fire' && o.src !== 'thorns' && o.src !== 'venom') this.addUlt(dmg * 0.1 + (killed ? 6 : 0));
     if (killed && this.mods.lifesteal) { this.heal(this.mods.lifesteal); }
+    // blood for blood
+    if (this.rally > 0 && this.alive && HAND.has(o.src)) {
+      const n = Math.min(this.rally, dmg * RALLY.worth * (e.footMax || e.boss ? 1 : 0.6), this.maxHp * RALLY.cap); this.rally -= n; this.heal(n);
+      for (let i = 0; i < 3; i++) FX.spawn(e.x + rand(-0.3, 0.3), e.y + e.height * 0.6, e.z + rand(-0.3, 0.3), (this.x - e.x) * 2.2, rand(1, 3), (this.z - e.z) * 2.2, 0.42, rand(0.08, 0.14), 1, 3, this.y, ACCENT.vita.hot, ACCENT.vita.core);
+    }
   }
 
   sync(dt) {
@@ -1202,5 +1285,6 @@ export class Player {
     this.shownHp = damp(this.shownHp, this.hp, 10, dt || 0.016);
   }
 }
+const HAND = new Set(['melee', 'plunge', 'slide', 'stomp', 'thrown', 'execute']);
 const TRAPS = new Set(['spikes', 'saw', 'bombard', 'shockwave', 'fire']);
 void THREE; void TAU; void GRENADES;

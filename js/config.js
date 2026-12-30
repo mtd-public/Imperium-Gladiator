@@ -1,7 +1,7 @@
 // Imperium Gladiator — global configuration and tuning.
 // Bump VERSION on every release; it is shown on the title screen and in Settings.
 
-export const VERSION = '1.16.0';
+export const VERSION = '1.17.0';
 export const BUILD_DATE = '2026-12-30';
 export const BUILD_NAME = 'The Devourer Sings';
 

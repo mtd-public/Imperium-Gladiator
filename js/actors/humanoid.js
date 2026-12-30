@@ -867,7 +867,7 @@ export function makeHumanoid(lookName, scale = 1) {
     update(dt, moveSpeed = 0) {
       const a = rig.anim;
       a.t += dt; a.speed = moveSpeed;
-      a.phase += dt * (4.5 + moveSpeed * 1.25) * (a.moving > 0.05 ? 1 : 0);
+      a.phase += dt * (4.5 + moveSpeed * 1.25) * (a.moving > 0.05 ? a.back ? -1 : 1 : 0);
       computePose(a, tgt, M);
       const snap = a.snap, busy = STROKE[a.action], k = snap ? 1000 : busy ? 62 : 26;          // a blow is quick: the limbs do not swim after it
       for (const key of POSE_KEYS) cur[key] = key === 'tumX' ? tgt[key] : damp(cur[key], tgt[key], k, dt);
@@ -877,10 +877,11 @@ export function makeHumanoid(lookName, scale = 1) {
       const cutting = !!busy && a.u >= busy[0] && a.u <= busy[1];
       if (rig.held) { const L = busy ? 1 + (busy[2] || 0) * Math.sin(clamp01((a.u - busy[0]) / (busy[1] - busy[0])) * PI) : 1; const k = rig.big * (rig.heldL && rig.grow > 1 ? 1.3 : 1); rig.held.scale.set(k, k, k * L); if (rig.heldL) rig.heldL.scale.setScalar(k); }      // the smear: a blade at full speed is longer than it is
       J.pelvis.position.y = c.hy;
-      J.pelvis.rotation.set(c.pelX, c.pelY, c.pelZ);
+      const hip = -(a.hip || 0);          // hips turned from where they look: whoever circles somebody (js/game/shoulder.js)
+      J.pelvis.rotation.set(c.pelX, c.pelY + hip, c.pelZ);
       tumble.rotation.x = c.tumX; tumble.position.y = M.hip + c.tumY;
-      J.spine.rotation.set(c.lean * 0.45, c.twist * 0.4 - c.pelY * 0.6, c.tilt * 0.5 - c.pelZ * 0.7);
-      J.chest.rotation.set(c.lean * 0.55 - breath, c.twist * 0.6 - c.pelY * 0.4, c.tilt * 0.5 - c.pelZ * 0.3);
+      J.spine.rotation.set(c.lean * 0.45, c.twist * 0.4 - c.pelY * 0.6 - hip * 0.55, c.tilt * 0.5 - c.pelZ * 0.7);
+      J.chest.rotation.set(c.lean * 0.55 - breath, c.twist * 0.6 - c.pelY * 0.4 - hip * 0.45, c.tilt * 0.5 - c.pelZ * 0.3);
       J.head.rotation.set(c.headX - c.lean * 0.3 + breath, c.headY - c.twist * 0.45, -c.tilt * 0.5);
       J.armR.rotation.set(c.rSx, c.rSy, c.rSz); J.foreR.rotation.x = -c.rEl; J.handR.rotation.x = c.rWr;
       J.armL.rotation.set(c.lSx, c.lSy, c.lSz); J.foreL.rotation.x = -c.lEl; J.handL.rotation.x = c.lWr;

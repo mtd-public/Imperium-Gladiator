@@ -5,6 +5,7 @@
 //   Epic.steer    keeps a hunting bolt on its prey, once a frame
 //   Epic.update   whatever is still to come: shadows of blows, ground splitting open, lightning that lingers
 
+import { seenX, seenY } from '../core/gfx.js';
 import { G } from '../state.js';
 import { ACCENT, RAMP } from '../config.js';
 import { angDiff, clamp, rand } from '../core/util.js';
@@ -49,7 +50,7 @@ function drawBolt(b) {
     P.push([b.a[0] + (b.b[0] - b.a[0]) * k + rand(-j, j), b.a[1] + (b.b[1] - b.a[1]) * k + rand(-j, j), b.a[2] + (b.b[2] - b.a[2]) * k + rand(-j, j)]);
   }
   for (let i = 1; i <= n; i++) {
-    const p = P[i], q = P[i - 1], dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2], sx = (dx - dz) * Math.SQRT1_2, sy = dy * 0.8165 - (dx + dz) * Math.SQRT1_2 * 0.57735;
+    const p = P[i], q = P[i - 1], dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2], sx = seenX(dx, dz), sy = seenY(dx, dy, dz);
     FX.tail(p[0], p[1], p[2], dx, dy, dz, Math.hypot(sx, sy) * 1.25 + 0.05, 0.34 * (b.t / b.dur) + 0.12, 'las', b.seed + i);
   }
 }

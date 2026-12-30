@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.16.0 "The Devourer Sings", 30 December 2026
+## 1.17.0 "The Devourer Sings", 30 December 2026
 
 **Music**
 - **The Devourer** is the new theme of the title screen, the menus and the armory. It goes round without a seam, and goes on from one screen to the next. Throne March and Skull Fields can still be chosen
@@ -11,10 +11,40 @@
 - In a fight the crowd is still heard over the music, and a pause turns it down.
 
 **Recorded effects**
-- Fifteen sounds are recordings now: footsteps, the gladius, the slide, a blade on a shield, laser pistol, bolt gun and the gunner's rifle, shots sent back by a blade or turned by a shield, the furnace,
+- Fifteen sounds are recordings now: footsteps, the gladius, the slide, a parry, laser pistol, bolt gun and the gunner's rifle, shots sent back by a blade or turned by a shield, the furnace,
   the gaze of the Eye, the horn before a boss, and an execution for rivals and one for beasts, whose blow falls together with the picture.
 - A shot sent back at the very last moment has a sound of its own.
 - `SOUND-LOG.txt` lists what still has no recording.
+
+## 1.16.0 "Read the Light", 30 December 2026
+
+**A fight has more to it**
+- **Parry.** Light runs along a weapon just before it lands. White: attack at that moment with a blade or bare hands, and the blow is turned and whoever struck it stands open. Red: too heavy to turn, so
+  roll or step away. An axe parries nothing, but pushes through light blows.
+- **Footing.** Foes have a second, thin line under their health: how firmly they stand. Empty it and they stagger, open to anything. Parries, heavy blows, blows from behind and walls empty it fastest.
+  Whoever is winding up a heavy blow gives least.
+- **Strike in time.** Press again just as a swing ends, and each blow of the chain is harder than the last. Hammering or holding the button works as it did.
+- **Dodge late.** A roll at the last moment earns the free, heavy counter. An earlier one still earns a smaller one.
+- **Win it back.** For a moment, part of the health a blow has cost you returns with every blow you land.
+- Foes have learned as well: swordsmen answer from behind their shields and strike twice, axemen follow a sweep with a chop, spearmen clear the space around them, and whoever shoots kicks those who come too close.
+
+**It feels heavier**
+- Bodies bend away from blows, are thrown by the last one, and are hurt when they are slammed into a wall or into each other. The picture leaps in a little on the great moments, and parries, staggers and
+  perfect dodges have sounds of their own.
+- Struck foes show their health for a few seconds. **Settings, Health of foes** turns that off.
+
+**Harder, but never over in a moment**
+- Foes hit harder, and harder still in the later rounds. In return a round begins with lighter blows and is at its full strength only after some twenty-five seconds, foes strike one after another instead of all at once, no single blow takes more than two fifths of your health, a quick run of blows
+  counts for less and less, and whoever is not badly hurt yet survives the first blow that would have killed them.
+- **Second chances.** Twice in a run, whoever falls in the pit may fight the same round again, whole, with what they carried in, against foes a little weaker. The screen says what killed you and what to do about it.
+- The gauntlet drops something to heal you between its traps. The Gyre is as hard as it was, and has its camps.
+
+**Retro 64: over the shoulder**
+- **Settings, Camera** can stand behind the gladiator, over the right shoulder, instead of above the pit. T goes from one to the other during a fight. It is off unless you choose it, and only there in Retro 64.
+- It is fixed to the gladiator, who keeps their place in the picture whatever they do. The right stick or the mouse turns it; on a touch screen, a finger drawn slowly over the attack side.
+- Press the right stick, or C, to lock on to a foe: the camera and the gladiator keep facing them, and a flick goes to the next one.
+- Shots, throws and standing blows go where you look. A mark at the edge of the picture shows who is about to strike from out of sight, white or red as the light on their weapon.
+- Its distance, its speed and which way is up can be changed.
 
 ## 1.15.1 "Seven Pyres", 29 December 2026
 

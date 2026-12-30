@@ -103,6 +103,11 @@ const SOUNDS = {
   heavyHit: () => { noise(0.16, 0.6, { f0: 900, f1: 200, type: 'lowpass' }); tone('sine', 150, 42, 0.24, 0.7); },
   clang: () => { tone('square', 1900, 1500, 0.16, 0.12); tone('triangle', 2900, 2500, 0.25, 0.12); noise(0.05, 0.3, { f0: 5000, type: 'highpass' }); },
   // a blade meeting a bolt: a hard edge, a long clear ring, and the bolt going away again
+  parry: () => { noise(0.04, 0.6, { f0: 7000, type: 'highpass' }); noise(0.12, 0.5, { f0: 1500, f1: 420, q: 0.7 }); tone('square', 880, 860, 0.1, 0.16); tone('triangle', 1760, 1745, 0.95, 0.24); tone('sine', 2637, 2620, 0.8, 0.14); tone('sine', 5274, 5230, 0.4, 0.06); tone('sine', 130, 58, 0.18, 0.55); },
+  perfect: () => { noise(0.34, 0.2, { f0: 600, f1: 5200, q: 1.1, attack: 0.05 }); tone('sine', 1174, 1760, 0.3, 0.1, { delay: 0.04 }); tone('triangle', 2349, 2340, 0.4, 0.05, { delay: 0.1 }); },
+  stagger: () => { noise(0.05, 0.6, { f0: 2600, f1: 900, q: 0.6 }); noise(0.3, 0.55, { f0: 520, f1: 110, type: 'lowpass' }); tone('sine', 176, 38, 0.34, 0.8); tone('triangle', 620, 300, 0.22, 0.14, { delay: 0.03 }); },
+  brace: () => { tone('square', 720, 560, 0.06, 0.09); noise(0.05, 0.24, { f0: 2400, q: 2 }); },
+  beat: (n = 1) => { const f = 880 * [1, 1, 1.189, 1.498][Math.min(3, n)]; tone('triangle', f, f, 0.12, 0.1); tone('sine', f * 2, f * 2, 0.08, 0.05); },
   deflect: () => { noise(0.05, 0.5, { f0: 6200, type: 'highpass' }); tone('square', 1240, 1900, 0.07, 0.14); tone('triangle', 2637, 2600, 0.75, 0.2); tone('sine', 3951, 3920, 0.6, 0.12); tone('sine', 1318, 1310, 0.5, 0.14); tone('sawtooth', 420, 2100, 0.16, 0.12, { delay: 0.03 }); },
   break: () => { noise(0.3, 0.5, { f0: 3800, f1: 900, q: 0.7 }); tone('square', 900, 180, 0.2, 0.2); tone('triangle', 2400, 700, 0.28, 0.15, { delay: 0.03 }); },
   hurt: () => { tone('sawtooth', 320, 90, 0.22, 0.38); noise(0.14, 0.4, { f0: 700, type: 'lowpass' }); },

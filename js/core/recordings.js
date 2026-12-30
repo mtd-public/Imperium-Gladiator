@@ -10,12 +10,12 @@ export const RECORDINGS = {
   step: { file: 'step', vol: 0.5, vary: 0.08 },
   gladius: { file: 'gladius', or: 'swing', vol: 1, vary: 0.06 },
   slide: { file: 'slide', vol: 0.8, vary: 0.04, skip: 0.12 },
-  parry: { file: 'parry', or: 'clang', vol: 0.9, vary: 0.05 },                    // a blade on a shield
+  parry: { file: 'parry', vol: 1.25, vary: 0.03 },                                // a blow turned aside by the gladiator
   laser: { file: 'laser-bolt', vol: 0.42, vary: 0.04 },
   pulse: { file: 'pulse-rifle', or: 'laser', vol: 0.42, vary: 0.03 },           // three in a row, from a gunner
   bolt: { file: 'laser-cannon', vol: 0.6, vary: 0.03 },
   deflect: { file: 'blade-deflect', vol: 0.6, vary: 0.03 },                    // a blade meets a bolt
-  perfect: { file: 'perfect-reflect', or: 'deflect', vol: 0.6 },              // and meets it at the very moment
+  reflect: { file: 'perfect-reflect', or: 'deflect', vol: 0.6 },              // and meets it at the very moment (`perfect` is a dodge)
   shield: { file: 'shield-deflect', or: 'clang', vol: 0.45, vary: 0.03 },       // a shield does
   execute: { file: 'primary-execution', vol: 1, blow: 0.25 },
   executeBeast: { file: 'alternate-execution', or: 'execute', vol: 1, blow: 0.25 },

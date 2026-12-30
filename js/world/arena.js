@@ -363,7 +363,7 @@ function buildSpires(A) {
   // dust in the last light, lying between the back row and the feet of the towers
   const veils = [];
   for (const [sr, su, w, h, deep, o] of [[0, 25, 124, 24, 20.5, 0.5], [-27, 23, 56, 15, 19, 0.3], [27, 23.5, 60, 16, 19.4, 0.3]]) {
-    const gl = glowSprite(1, o, 0xffffff, false); gl.scale.set(w, h, 1); gl.position.set(0, 0, 0).addScaledVector(X, sr).addScaledVector(Y, su).addScaledVector(F, deep); gl.renderOrder = 1; A.group.add(gl); veils.push(gl.material);
+    const gl = glowSprite(1, o, 0xffffff, false); gl.scale.set(w, h, 1); gl.position.set(0, 0, 0).addScaledVector(X, sr).addScaledVector(Y, su).addScaledVector(F, deep); gl.renderOrder = 1; gl.userData.still = true; gfx.before.push(() => { gl.visible = !(gfx.view.k > 0.5 && gfx.low) || Math.cos(gfx.view.az + 0.75 * Math.PI) > 0.72; }); A.group.add(gl); veils.push(gl.material);
   }
   const mist = () => { for (const v of veils) if (gfx.colour.value) v.color.copy(gfx.air.far).lerp(gfx.air.sky, 0.45); else v.color.setScalar(0.16); };
   gfx.onMood.push(mist); mist();

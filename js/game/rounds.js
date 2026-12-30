@@ -12,6 +12,7 @@ import { holdStone, STONE_R, STONE_H } from '../world/holdstone.js';
 import { Crowd } from '../world/crowd.js';
 import { TYPES, spawnEnemy, crown, livingEnemies } from './enemy.js';
 import { armEpic } from './gladiators.js';
+import { Mercy } from './mercy.js';
 import { hatch } from './scarabs.js';
 import { Drones } from './drones.js';
 import { Pickups, spawnProjectile, FirePools, shotLook, muzzleFlash } from './items.js';
@@ -41,8 +42,8 @@ const shout = (text) => { const p = G.player; FX.text(p.x, p.y + 3, p.z, text, '
 export function makeRound(def) {
   const i = def.i, tier = i <= 3 ? 1 : i <= 6 ? 2 : 3, plus = Math.floor((i - 1) / RUN_LENGTH);          // plus: how often they have stayed on (Run+)
   const rd = {
-    i, def, tier, plus, trapMul: [0.75, 1, 1.15][tier - 1] + 0.12 * Math.min(3, plus), rng: makeRng(def.seed), t: 0, objective: '', boss: null, bar: null, tokens: (tier >= 3 ? 3 : 2) + Math.min(2, plus), done: false,
-    hpMul: 1 + 0.06 * (i - 1), dmgMul: 1 + 0.045 * (i - 1), hazardMul: 1,
+    i, def, tier, plus, trapMul: ([0.75, 1, 1.15][tier - 1] + 0.12 * Math.min(3, plus)) * Mercy.ease, rng: makeRng(def.seed), t: 0, objective: '', boss: null, bar: null, tokens: (tier >= 3 ? 3 : 2) + Math.min(2, plus), done: false,
+    hpMul: (1 + 0.08 * (i - 1)) * Mercy.ease, dmgMul: (1.55 + 0.2 * (i - 1)) * Mercy.ease, hazardMul: 1,
     zoom: CAM.play, start: pol(DOWN, 3.5), entry: null, pending: [], spawnT: 0, gateT: [0, 0, 0, 0], idleT: 0,
     waves: [], waveIdx: -1, waveGap: 0, parts: [], begins: [], ends: [],
     // performance this round: decides the credit payout
@@ -425,7 +426,8 @@ const SETUP = {
         phase++; phaseT = per;
         Hazards.retire();
         run = PATTERNS[order[phase]](rd, phase);
-        if (phase > 0) { Crowd.cheer(0.35); shout(PATTERN_NAMES[order[phase]]); Audio.play('bell'); }
+        if (phase > 0) { const [x, z] = openSpot(3, 9, 4); Pickups.spawn('vial', x, z, {}, { life: 9 });          // something for whoever has come this far
+          Crowd.cheer(0.35); shout(PATTERN_NAMES[order[phase]]); Audio.play('bell'); }
       }
       if (run) run(dt);
       chitT -= dt;   // credit chits lure the gladiator across the traps
@@ -678,7 +680,7 @@ const SETUP = {
     G.arena.setPyres(false);
     rd.begins.push(() => {
       dispense(rd, 2);
-      rd.boss = spawnEnemy('worm', 0, -4, { hpMul: 1, dmgMul: 1 });
+      rd.boss = spawnEnemy('worm', 0, -4, { hpMul: 1.12 * Mercy.ease, dmgMul: 1.75 * Mercy.ease });
       Audio.play('bossRoar'); FX.shake(1); Crowd.gasp(1);
     });
     rd.parts.push(() => {
@@ -695,7 +697,7 @@ const SETUP = {
       const A = G.arena, far = A.gates.reduce((a, b) => (Math.abs(Math.atan2(Math.sin(a.ang - FAR_ANG), Math.cos(a.ang - FAR_ANG))) < Math.abs(Math.atan2(Math.sin(b.ang - FAR_ANG), Math.cos(b.ang - FAR_ANG))) ? a : b));
       const gi = A.gates.indexOf(far);
       far.target = 1; rd.gateT[gi] = 4; Audio.play('gate');
-      rd.boss = spawnEnemy('champion', far.ix, far.iz, { gate: far });
+      rd.boss = spawnEnemy('champion', far.ix, far.iz, { gate: far, hpMul: 1.12 * Mercy.ease, dmgMul: 1.75 * Mercy.ease });
       Audio.play('horn'); Crowd.cheer(0.8);
     });
     rd.parts.push(() => {

@@ -4,7 +4,7 @@
 //
 // Places are given as [right, up] in metres on the screen, from the middle of the pit.
 
-import { THREE, gfx, faded, overlay, distant, tint } from '../core/gfx.js';
+import { THREE, gfx, cam, view, camR, camU, faded, overlay, distant, tint } from '../core/gfx.js';
 import { Pixels } from '../core/pixels.js';
 import { makeRng, TAU, clamp01, smooth } from '../core/util.js';
 
@@ -18,6 +18,7 @@ export function buildSpace() {
   const at = (sr, su, depth, out = new THREE.Vector3()) => out.set(0, 0, 0).addScaledVector(right, sr).addScaledVector(up, su).addScaledVector(fwd, depth);
   const lay = (m, sr, su, depth, order) => { at(sr, su, depth, m.position); m.quaternion.copy(q); m.renderOrder = order; m.frustumCulled = false; S.group.add(m); return m; };
   const flat = (o = {}) => distant(faded(new THREE.MeshBasicMaterial({ depthWrite: false, ...o })));
+  const home = q.clone().invert(), behind = []; let turned = false;
   const rng = makeRng(99), air = gfx.air, _c = new THREE.Color(), paints = [];
   // every paint here is mixed from the three colours of the mood: k from the horizon to the sky (or, below nought, to the land)
   const mix = (k, out, light = 1) => { if (k >= 0) out.lerpColors(air.far, air.sky, k); else out.lerpColors(air.far, air.land, -k); return out.multiplyScalar(light); };
@@ -25,7 +26,7 @@ export function buildSpace() {
   // ---- the sky and the ground, one sheet from top to bottom ----
   const stops = [[190, 1.0, 0.42], [110, 1.0, 0.72], [78, 0.98, 1.0], [60, 0.74, 1.05], [47, 0.44, 1.05], [37, 0.17, 1.03], [HORIZON, 0, 1.0], [HORIZON - 0.02, -0.22, 0.97], [19, -0.5, 0.92], [4, -0.82, 0.82], [-24, -1, 0.66], [-70, -1, 0.42], [-190, -1, 0.24]];
   const sheet = new THREE.BufferGeometry(), sp = [], si = [];
-  stops.forEach(([y], i) => { sp.push(-420, y, 0, 420, y, 0); if (i) si.push(i * 2 - 2, i * 2, i * 2 + 1, i * 2 - 2, i * 2 + 1, i * 2 - 1); });
+  stops.forEach(([y], i) => { sp.push(-900, y, 0, 900, y, 0); if (i) si.push(i * 2 - 2, i * 2, i * 2 + 1, i * 2 - 2, i * 2 + 1, i * 2 - 1); });
   sheet.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sp), 3)); sheet.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sp.length), 3)); sheet.setIndex(si);
   lay(new THREE.Mesh(sheet, flat({ vertexColors: true, side: THREE.DoubleSide })), 0, 0, 360, -9);
   paints.push(() => { const C = sheet.attributes.color; stops.forEach(([, k, l], i) => { mix(k, _c, l); C.setXYZ(i * 2, _c.r, _c.g, _c.b); C.setXYZ(i * 2 + 1, _c.r, _c.g, _c.b); }); C.needsUpdate = true; });
@@ -86,17 +87,24 @@ export function buildSpace() {
   row(tall[0], 334, -4.7, 0.42, 0.95); row(tall[1], 333.9, -4.6, 0.14, 1.06);
   row(near[0], 333, -4.5, -0.62, 0.84); row(near[1], 332.9, -4.4, -0.3, 0.98);
   // long dunes, each a crest with its dark side turned away from the light
-  const crest = (y, amp, seed, deep) => { const r = makeRng(seed), a = r() * 6, b = r() * 6, top = (x) => y + amp * (Math.sin(x * 0.021 + a) + 0.45 * Math.sin(x * 0.053 + b)), P = [], D = []; for (let x = -420; x <= 420; x += 6) P.push([x, top(x)]); for (let x = 420; x >= -420; x -= 6) D.push([x, top(x) - deep * (0.5 + 0.5 * Math.sin(x * 0.034 + b))]); return [shape([...P, [420, y - 130], [-420, y - 130]]), shape([...P, ...D])]; };
+  const crest = (y, amp, seed, deep) => { const r = makeRng(seed), a = r() * 6, b = r() * 6, top = (x) => y + amp * (Math.sin(x * 0.021 + a) + 0.45 * Math.sin(x * 0.053 + b)), P = [], D = []; for (let x = -900; x <= 900; x += 6) P.push([x, top(x)]); for (let x = 900; x >= -900; x -= 6) D.push([x, top(x) - deep * (0.5 + 0.5 * Math.sin(x * 0.034 + b))]); return [shape([...P, [900, y - 130], [-900, y - 130]]), shape([...P, ...D])]; };
   [[HORIZON - 7, 1.0, 3, 2.2, -0.45, 0.95], [HORIZON - 15, 1.8, 4, 4.4, -0.66, 0.9], [HORIZON - 29, 2.8, 5, 8, -0.84, 0.8], [-24, 4.2, 6, 13, -0.95, 0.66], [-58, 5.6, 7, 18, -1, 0.5], [-98, 7, 8, 24, -1, 0.36]].forEach(([y, amp, seed, deep, k, l], i) => {
     const [body, shade] = crest(y, amp, seed, deep);
     row([body], 330 - i, -4.3 + i * 0.1, k, l); row([shade], 329.8 - i, -4.25 + i * 0.1, k, l * 0.8);
   });
 
+  // the other half of the horizon, which only a camera that turns about ever sees: the same again, the other way round. (A turn is 2π · SKY of gfx.js, and it is laid on at both ends of that)
+  for (const m of [...S.group.children]) if (m.isMesh && m.renderOrder > -5 && m.renderOrder < -4.35) for (const s of [-1, 1]) { const k = lay(new THREE.Mesh(m.geometry, m.material), s * 471.24, 0, 333, m.renderOrder); k.scale.x = -1; k.visible = false; behind.push(k); }
   const repaint = () => { for (const f of paints) f(); };
   gfx.onMood.push(repaint); repaint();
   S.update = (camX, camZ) => {
     for (const [m, soft, px] of stars) m.size = Pixels.on ? px : soft;
     S.group.position.set(camX * 0.93, 0, camZ * 0.93);          // far things barely move against the camera
+    const round = view.k > 0 && gfx.low; for (const m of behind) m.visible = round;
+    if (!round) { if (turned) { S.group.quaternion.identity(); turned = false; } return; }
+    // whoever looks over the gladiator's shoulder turns about, and the painting goes with them: it is slid along behind the picture (stand() in gfx.js)
+    const c = gfx.camera, u = -0.07 * (camX * right.x + camZ * right.z) * (1 - view.k), v = (-0.07 * (camX * up.x + camZ * up.z) - cam.ty * up.y) * (1 - view.k);
+    turned = true; S.group.quaternion.copy(c.quaternion).multiply(home); S.group.position.copy(c.position).addScaledVector(camR, u).addScaledVector(camU, v);
   };
   return S;
 }

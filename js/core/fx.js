@@ -7,7 +7,7 @@
 // (see PALS in sprites.js); rings, flares and the screen flash take `color`. Accent hues live in
 // ACCENT / RAMP in config.js.
 
-import { THREE, gfx, cam, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir, everywhere } from './gfx.js';
+import { THREE, gfx, cam, seenX, seenY, lin, tint, hue, dyeAt, glowSprite, addShake, worldToScreen, worldToScreenDir, everywhere } from './gfx.js';
 import { Blobs, Bits, Marks, Warnings, Lights, initSprites, updateSprites, clearSprites, spritesOnLayer, TONGUE, BILLOW, PUFF, STAR, TAIL, BEAM, CHIP, SPARK, DROP, PETAL, RING, SCORCH, DISC, LANE, FAN, SLIT, SPRAY, GUST, SHELL } from './sprites.js';
 import { Fumes } from '../world/fumes.js';
 import { Terrain } from '../world/terrain.js';
@@ -47,7 +47,7 @@ function floatWords(dt) {
     if (f.t <= 0) f.el.style.display = 'none'; else rising.push(f);
   }
   if (!rising.length) return;
-  const climb = (worldToScreen(0, 0, 0).y - worldToScreen(0, 1.6, 0).y) * dt;
+  const climb = 1.3 * (gfx.h / cam.viewH) * (gfx.view.k > 0 ? 0.5 : 1) * dt;
   for (const f of rising) {
     const at = worldToScreen(f.x, f.y, f.z);
     f.big = 1 + 0.3 * clamp01(1 - (f.dur - f.t) / 0.16);        // it comes in large
@@ -161,14 +161,14 @@ export const FX = {
 
   // ---- the line of a cut across whatever it met, open for an instant. (dx, dy, dz): the way the edge went ----
   cut(x, y, z, dx, dy, dz, size = 1.6, pal = 'steel', o = {}) {
-    const sx = (dx - dz) * Math.SQRT1_2, sy = dy * 0.8165 - (dx + dz) * Math.SQRT1_2 * 0.57735;
+    const sx = seenX(dx, dz), sy = seenY(dx, dy, dz);
     Blobs.add(SLIT, pal, x, y, z, size * 0.6, o.dur ?? 0.16, { rot: Math.atan2(-sx, sy), wide: o.wide ?? 0.1, grow: o.grow ?? 1.9, delay: o.delay });
   },
   // ---- lines flung out from the middle of a blow ----
   spray(x, y, z, size = 1.4, pal = 'white', o = {}) { Blobs.add(SPRAY, pal, x, y, z, size, o.dur ?? 0.16, { rot: rand(0, TAU), wide: o.n ?? 13, grow: o.grow ?? 1.35, delay: o.delay }); },
   // ---- a ring of air torn open by something going through it along (dx, dy, dz) ----
   gust(x, y, z, dx, dy, dz, size = 0.8, pal = 'gust', o = {}) {
-    const sx = (dx - dz) * Math.SQRT1_2, sy = dy * 0.8165 - (dx + dz) * Math.SQRT1_2 * 0.57735, l = Math.hypot(sx, sy);
+    const sx = seenX(dx, dz), sy = seenY(dx, dy, dz), l = Math.hypot(sx, sy);
     Blobs.add(GUST, pal, x, y, z, size, o.dur ?? 0.24, { rot: Math.atan2(-sx, sy), wide: o.flat ?? Math.max(0.3, Math.sqrt(Math.max(0, 1 - l * l))), grow: o.grow ?? 1.7, delay: o.delay, vx: o.vx, vy: o.vy, vz: o.vz, drag: o.drag });
   },
   // ---- the picture is knocked the way a blow went, and swings back ----
@@ -228,7 +228,7 @@ export const FX = {
   },
   // the tail of something in flight, for this frame only: (vx, vy, vz) is where it is going
   tail(x, y, z, vx, vy, vz, length, width, pal, seed = 1) {
-    const sx = (vx - vz) * Math.SQRT1_2, sy = vy * 0.8165 - (vx + vz) * Math.SQRT1_2 * 0.57735;
+    const sx = seenX(vx, vz), sy = seenY(vx, vy, vz);
     Blobs.now(TAIL, pal, x, y, z, length, { rot: Math.atan2(sx, -sy), wide: width / length, seed });
   },
   // a round glob, for this frame only
@@ -470,7 +470,7 @@ export const FX = {
     for (let i = teles.length - 1; i >= 0; i--) if (teles[i].done) teles.splice(i, 1);
     Strokes.update(dt);
     Fumes.update(dt);
-    updateSprites(dt, cam.tx + cam.panX, cam.tz + cam.panZ, Math.max(cam.viewW, cam.viewH) * 0.6);
+    updateSprites(dt, cam.tx + cam.panX, cam.tz + cam.panZ, Math.max(cam.viewW, cam.viewH, gfx.view.k * 44) * 0.6);
 
     for (const f of flares) {
       if (f.t <= 0) continue;

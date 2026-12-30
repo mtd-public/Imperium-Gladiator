@@ -39,6 +39,8 @@ export const DEFAULT_SETTINGS = {
   vibration: true,
   aimAssist: true,
   damageNumbers: true,
+  foeBars: true,
+  shoulder: false, camFar: 'middle', camSpeed: 1, camFlip: false,      // the camera behind the gladiator, in the 64-bit picture only (js/game/shoulder.js)
   touchHints: true,
   pad: null, padStick: 'left',      // which gamepad button does what (core/padmap.js), and which stick moves
   touch: null,                      // the buttons on the glass: places, sizes and names (core/touchmap.js)

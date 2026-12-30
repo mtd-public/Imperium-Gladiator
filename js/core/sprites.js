@@ -10,7 +10,7 @@
 // (they lie on the ground), Warnings (where a blow is about to land). What a blade paints is in strokes.js. fx.js is the way in
 // for the rest of the game.
 
-import { THREE, gfx, tint, dyeAt, FIRES, everywhere } from './gfx.js';
+import { THREE, gfx, seenX, seenY, tint, dyeAt, FIRES, everywhere } from './gfx.js';
 import { Pixels } from './pixels.js';
 import { ACCENT, FUMES, DUSTY, HIGH } from '../config.js';
 import { TAU, clamp01 } from './util.js';
@@ -99,9 +99,8 @@ vec3 bands(int p, float h, float a, float b, float c) {
 }
 float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 `;
-const S2 = Math.SQRT1_2;
 // a direction in the world as the camera sees it: right and up
-const right = (x, z) => (x - z) * S2, upward = (x, y, z) => y * 0.8165 - (x + z) * S2 * 0.57735;
+const right = seenX, upward = seenY;
 
 // A quad (or strip) drawn many times over, with a few vec4s for each copy.
 function instanced(max, names, shape, vertexShader, fragmentShader, o, order) {

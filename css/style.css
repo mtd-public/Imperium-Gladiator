@@ -254,7 +254,7 @@ body.talking :is(#prompt, #toast), body.bannered[data-hall] #prompt { visibility
 #stick-knob { position: absolute; left: calc(-27px * var(--k, 1)); top: calc(-27px * var(--k, 1)); width: calc(54px * var(--k, 1)); height: calc(54px * var(--k, 1)); border-radius: 50%; background: rgba(239, 231, 212, 0.84); box-shadow: 0 0 0 3px #000; }
 #touch-buttons { position: fixed; inset: 0; display: none; pointer-events: none; }        /* each lies where core/touchmap.js puts it */
 body[data-device="touch"]:is([data-state="play"], [data-state="clear"], [data-state="rest"]) #touch-buttons { display: block; }
-body:is(.talking, .screened)[data-hall] #touch-buttons, body[data-hall] :is(#tb-grenade, #tb-ult) { display: none; }
+body:is(.talking, .screened)[data-hall] #touch-buttons, body[data-hall] :is(#tb-grenade, #tb-ult, #tb-block) { display: none; }
 body.paused #touch-buttons, body.paused #stick { display: none !important; }
 body:is([data-device="touch"], .arranging) #pause-btn.placed { position: fixed; }
 body:not([data-device="touch"], .arranging) #pause-btn { width: 4.4rem !important; height: 4.4rem !important; }
@@ -719,7 +719,7 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
   .title .menu > :is(.update, .title-links) { grid-column: 1 / -1; }
   .title .btn { min-height: 4.6rem; padding: 0.3rem 0.6rem; font-size: 1.4rem; line-height: 1.15; letter-spacing: 0.03em; }
   .title .btn.down small { display: none; }
-  .title-links { grid-auto-flow: column; justify-content: space-between; }
+  .title-links { grid-auto-flow: column; justify-content: space-between; column-gap: 1.4rem; }
   .title-links .link { min-height: 4.6rem; font-size: 1.6rem; }
   .title-links .link::before { left: 50%; top: auto; bottom: 0.3rem; margin: 0 0 0 -0.4rem; }
   .link .tally { margin-left: 0.8rem; }
@@ -817,3 +817,82 @@ body[data-device="touch"] #boss { left: 50%; right: auto; transform: translateX(
 @media (prefers-reduced-motion: reduce) {
   #vfx.wrath, #vfx.low, #ult-bar.ready, .tbtn.ready, #boss.beaten #boss-name::after { animation: none; }
 }
+
+/* ---- the skill tree (ui.js: skills). Four branches, each in a colour of its own; what is learned is lit, and so is the way to it ---- */
+.panel.skills { width: min(100%, 116rem); padding-top: 1.8rem; padding-bottom: 1.4rem; }
+.branch, .told-what { --hue: var(--breath-lit); }
+.blade { --hue: var(--gold); }
+.wind { --hue: #b9a7ff; }
+.blood { --hue: var(--vita-lit); }
+.mono :is(.branch, .told-what) { --hue: #fff; }
+.learned { display: flex; align-items: center; justify-content: center; gap: 1.8rem; margin: 0 0 0.6rem; }
+.learned .purse { margin: 0; }
+.lesson-bar { position: relative; width: min(24rem, 34vw); height: 0.8rem; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.lesson-bar i { position: absolute; inset: 0; background: var(--gold); transform-origin: left center; }
+.branches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem 2.2rem; }
+.panel .branch h3 { display: grid; justify-items: center; gap: 0.1rem; margin: 0.6rem 0 0.5rem; color: var(--hue); font-size: 1.7rem; }
+.branch h3 small { font: 500 1.35rem/1.2 var(--text); letter-spacing: 0; text-transform: none; color: var(--pale); }
+.tree { position: relative; display: grid; grid-template: repeat(4, 9.4rem) / repeat(3, minmax(0, 1fr)); justify-items: center; }
+.limbs { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.limbs path { fill: none; stroke: #3d3547; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.retro .limbs path:not(.own, .open) { stroke: #0b0f17; }
+.limbs path.open { stroke: var(--hue); opacity: 0.5; stroke-dasharray: 5 5; }
+.limbs path.own { stroke: var(--hue); }
+.skills .tree .btn.node, .skills .tree .btn.node.focus, .skills .tree .btn.node:focus-visible, .skills .tree .btn.node:hover { background: none; outline: none; box-shadow: none; border: 0; }
+.btn.node { --node: 5.4rem; --edge: transparent; position: relative; display: grid; grid-template-rows: var(--node) auto; justify-items: center; align-content: start; gap: 0.35rem; width: calc(100% + 1rem); height: 100%; min-height: 0; padding: 0.3rem 0 0; color: var(--mid); letter-spacing: 0; text-transform: none; }
+.btn.node::before, .btn.node::after { display: none; }
+.node .sign { display: grid; place-content: center; width: var(--node); height: var(--node); border-radius: 50%; border: 2px solid #4a4155; background: #15101d; color: #6f6679; }
+.node svg { width: calc(var(--node) * 0.62); height: calc(var(--node) * 0.62); }
+.node path, .told-what path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.node .n-name { padding: 0.1rem 0.4rem; background: rgb(var(--shade)); font: 700 1.2rem/1.08 var(--caps); text-align: center; max-width: 9.8rem; text-wrap: balance; }
+.node .n-cost { position: absolute; top: 0.1rem; left: calc(50% + var(--node) * 0.36); display: flex; gap: 2px; }
+.node .n-cost i { width: 0.75rem; height: 0.75rem; border-radius: 50%; background: #6f6679; border: 1px solid #000; }
+.node.open .sign { border-color: var(--hue); color: var(--pale); border-style: dashed; }
+.node.open { color: var(--pale); }
+.node.can .sign { border-style: solid; color: var(--hue); }
+.node.can .n-cost i { background: var(--hue); }
+@media (hover: hover) { .btn.node:hover { color: var(--bone); } }
+.node.own .sign { background: var(--hue); border-color: var(--hue); color: #0b0711; }
+.node.own { color: var(--bone); }
+.node.own .n-cost { display: none; }
+.node:is(.focus, .told-now) .sign { box-shadow: 0 0 0 3px #0b0711, 0 0 0 6px var(--key); }
+.skills .tree .btn.node.focus { color: var(--bone); }
+.node.lit .sign { animation: learned 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes learned { 0% { transform: scale(0.8); filter: brightness(3); } 45% { transform: scale(1.28); } 100% { transform: none; filter: none; } }
+.told { position: sticky; bottom: calc(-1 * var(--sab)); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem 2.4rem; margin: 0.6rem -1rem 0; padding: 1rem; background: #0c0812; border-top: 2px solid var(--line); z-index: 2; }
+.told-what { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.4rem; align-items: center; min-height: 6.6rem; }
+.told-what svg { width: 4.6rem; height: 4.6rem; color: var(--hue); }
+.told-what b { font: 800 1.8rem/1.1 var(--caps); color: var(--bone); margin-right: 1.2rem; }
+.told-what em { font: 700 1.3rem/1.1 var(--caps); color: var(--hue); }
+.panel .told-what p { margin: 0.3rem 0 0; text-align: left; font-size: 1.6rem; line-height: 1.26; text-wrap: pretty; }
+.told .menu.inline { margin: 0; }
+.to-skills { margin-left: auto; margin-right: 1.6rem; width: auto; }
+@media (max-width: 860px) {
+  .branches { gap: 0.2rem 1.4rem; }
+  .btn.node { --node: 4.4rem; }
+  .node .n-name { font-size: 1.05rem; }
+  .tree { grid-template-rows: repeat(4, 8.2rem); }
+}
+@media (max-width: 860px), (max-height: 640px) {          /* the way on stays in sight while the tree goes by */
+  .panel.skills { padding-bottom: 0; }
+  .told { bottom: calc(-1.6rem - var(--sab)); padding-bottom: calc(1.6rem + var(--sab)); }
+}
+@media (max-width: 860px) and (min-height: 521px) { .told { grid-template-columns: minmax(0, 1fr); } .told .menu.inline { grid-template-columns: repeat(3, 1fr); } .told .menu.inline .btn:nth-child(3):last-child { grid-column: auto; } .told .btn { padding-inline: 0.4rem; font-size: 1.25rem; } }
+@media (max-width: 620px) { .branches { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 520px) {
+  .tree { grid-template-rows: repeat(4, 7.4rem); }
+  .btn.node { --node: 4rem; }
+  .told { padding-top: 0.6rem; }
+  .told-what { min-height: 5.4rem; gap: 1rem; }
+  .told-what svg { width: 3.6rem; height: 3.6rem; }
+  .panel .told-what p { font-size: 1.4rem; }
+  .told .menu.inline { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: auto; gap: 1rem; }
+  .told .menu.inline .btn:nth-child(3):last-child { grid-column: auto; }
+  .told .btn { width: auto; padding-inline: 1rem; font-size: 1.2rem; }
+}
+.tally.due { min-width: 1.5em; justify-content: center; padding: 0 0.4em; background: var(--gold); color: #0b0711; }
+@media (max-width: 520px) and (max-aspect-ratio: 108/100) {          /* four of them do not fit beside each other on a phone held upright */
+  .title-links { grid-auto-flow: row; grid-template-columns: 1fr 1fr; justify-content: stretch; }
+  .title-links .link { min-height: 4rem; font-size: 1.6rem; }
+}
+@media (max-height: 460px) and (max-width: 760px) and (min-aspect-ratio: 108/100) { .title-links { column-gap: 1rem; } }

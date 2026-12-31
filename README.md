@@ -54,6 +54,10 @@ can get past it. For real protection, put the page behind a login on the host.
 |---|---|---|---|
 | Move | Left stick, D-pad | Left thumb: virtual stick | W A S D, arrows |
 | Attack | X or RT | Tap the right side | J or click |
+| Block (hold) | LT | Hold Block | L or the right button |
+| Parry | Block as a blow lands | Block as a blow lands | Block as a blow lands |
+| Kick | Attack while you block | Tap while you block | Attack while you block |
+| Sidestep | B while you block | Flick off Block, or swipe | Shift while you block |
 | Dodge roll | B | Swipe the right side | Shift or K |
 | Jump | A | Jump | Space |
 | Take, claim, mount | Y | Take | E |
@@ -83,8 +87,15 @@ them and turned by hand, can lock on to a foe, and marks at the edge of the pict
 - **From below:** attack during a roll to slide past and cut whoever is in the way, or to keep firing on the slide.
 - **Strike in time:** press again just as a swing ends, and each blow of the chain is harder than the last. Hammering or
   holding the button works as it always did.
-- **Parry:** light runs along a weapon just before it lands. If it is white, attack at that moment to turn the blow and leave
-  them open. If it is red, nothing can turn it. An axe parries nothing, but pushes through light blows.
+- **Block:** what comes from the front costs stamina instead of health. How much gets through, and how dear it is, depends on the weapon:
+  an axe holds best, a pistol hardly at all. Stamina barely comes back while you block, and without any your guard breaks and you stand open.
+  The arc at your feet shows how far your guard reaches and how much is left.
+- **Answer:** attack right after a blow you have caught, and the last and heaviest blow of your weapon's chain follows at once.
+- **Parry:** light runs along a weapon just before it lands. If it is white, block or attack at that moment to turn the blow and leave
+  them open. If it is red, it cannot be turned, and half of it goes through a block. An axe parries only from a block, but its swing pushes through light blows.
+- **Kick:** attack while you block. It breaks off a blow, opens a shield and throws them back. Foes kick too, at whoever stands behind a block for long.
+- **Sidestep:** dodge while you block, for half the stamina of a roll and without turning your back.
+- **Skills:** see below. They add to all of this.
 - **Footing:** the thin line under a foe's health. Empty it and they stagger. Parries, heavy blows and walls empty it fastest.
 - **Counter:** dodge a blow, and the next attack hits harder. Dodge it at the last moment, and it is also free.
 - **Win it back:** for a moment, some of the health a blow has cost you returns with every blow you land.
@@ -121,6 +132,18 @@ them and turned by hand, can lock on to a foe, and marks at the edge of the pict
 10. **Go deeper.** A lift in the Blind leads down into the Gyre (see below). **Start in the Gyre** on the title screen takes a new gladiator there at once.
 
 Laurels outlive the run. Spend them in the **Store** on the title screen, on upgrades that are kept.
+
+**Skills** outlive it too. Kills, parries, answers, late dodges, staggers, executions and finished rounds all bring you nearer to the next skill
+point, even in a run that is lost. The tree has four branches of six, and each teaches moves or changes a rule of the fight, not just a number:
+
+| Branch | For whoever | Among other things |
+|---|---|---|
+| Shield | holds their ground | longer parries, a block all round, red blows caught and at last turned |
+| Blade | never lets up | the Great Blow, chains without rest, cuts that fly on through the air |
+| Wind | is elsewhere | cheap sidesteps, time slowed by a late dodge, a step into the back of whoever struck |
+| Blood | pays them back | health won back by a parry, a war cry, Wrath from half a gauge, one last word |
+
+Foes hit harder at whoever has learned much, though never by as much as the skills are worth. The tree is on the title screen, in the armory, at every camp and in the pause. **Unlearn all** gives back every point, whenever you are not in a fight.
 
 ## The Gyre
 

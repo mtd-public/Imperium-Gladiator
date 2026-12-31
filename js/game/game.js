@@ -43,6 +43,7 @@ import { Flourish } from './flourish.js';
 import { planRun, makeRound, beginRound, updateRound, endRound, rung } from './rounds.js';
 import { TRACKS, rollBoons, rollSupplies } from './upgrades.js';
 import { Profile, STORE, laurelsFor } from './progress.js';
+import { Skills, LESSON } from './skills.js';
 import { Rest } from './rest.js';
 import { Descent } from './descent.js';
 import { Keep } from './keep.js';
@@ -235,6 +236,7 @@ export const Game = {
     run.lastPay = pay;
     pay.laurels = laurelsFor(pay.grade, rd.def.boss) * run.pay;
     run.laurels += pay.laurels; Profile.award(pay.laurels);
+    Skills.gain(LESSON.round + 2 * Math.min(10, rd.i) + (rd.def.boss ? LESSON.crown : 0) + ({ S: 12, A: 6 }[pay.grade] || 0));
     rd.objective = rd.def.boss ? 'Champion' : 'Round survived';
     G.slowmo = 0.7;
     Crowd.cheer(1); Crowd.wave(); Audio.play('applause'); Audio.play('cheer'); Audio.play('victory');
@@ -299,6 +301,7 @@ export const Game = {
   },
 
   playerDied() {
+    Profile.save();                        // (what has been learned so far)
     if (G.deep) { Descent.died(); return; }
     this.setState('dead'); setDim(0.17);                   // every light goes but the one on the body
     Crowd.cheer(0.4); Crowd.boo(0.5); Audio.play('defeat');
@@ -366,7 +369,7 @@ export const Game = {
     const base = 18 + 5 * rung(rd) + (rd.def.boss ? 120 : 0);
     const fromKills = perf.earned;
     const amount = this.addCredits(base * (0.5 + (score / 100) * 1.5));
-    return { grade, score, amount, fromKills, time: rd.t, taken: Math.round(perf.taken), kills: perf.kills, dodges: perf.dodges, deflects: perf.deflects, flair: perf.flair, untouched: perf.taken === 0 };
+    return { grade, score, amount, fromKills, time: rd.t, taken: Math.round(perf.taken), kills: perf.kills, dodges: perf.dodges, deflects: perf.deflects, blocks: (perf.blocks || 0) + (perf.parries || 0), flair: perf.flair, untouched: perf.taken === 0 };
   },
   tell(what, more) { UI.toast(what, more); },
   weaponClaimed(w) { UI.toast(w.def.name + ' claimed', 'From now on a run can begin with it'); },

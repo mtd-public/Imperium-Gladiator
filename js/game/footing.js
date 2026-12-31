@@ -12,10 +12,11 @@ import { Crowd } from '../world/crowd.js';
 import { rumble } from '../core/input.js';
 import { punch } from '../core/gfx.js';
 import { ACCENT } from '../config.js';
+import { Skills, LESSON } from './skills.js';
 
-// for: seconds of a stagger. open: what a blow is worth meanwhile. rest: how long nobody must touch them before their footing
+// for: seconds of a stagger. open: what a blow is worth meanwhile, and sunder with No Mercy (skills.js). rest: how long nobody must touch them before their footing
 // comes back, and back: how much of it a second. firmer: added each time, up to `most` times what it was
-export const REEL = { for: 1.7, open: 1.35, rest: 2.4, back: 0.34, firmer: 0.3, most: 1.9 };
+export const REEL = { for: 1.7, open: 1.35, sunder: 1.75, rest: 2.4, back: 0.34, firmer: 0.3, most: 1.9 };
 export const BRACE = 3.2;
 // how practised they are: 1 in the first rounds, 3 in the last, one more with a crown on. What they know to do follows from it
 export const craft = (e) => ((G.round && G.round.tier) || 2) + (e.elite ? 1 : 0);
@@ -48,7 +49,7 @@ export function reel(e, word = 'STAGGERED', long = REEL.for) {
   FX.dust(e.x, e.z, 6, e.y + 0.1, 3); FX.light(e.x, e.y + 1.2, e.z, { color: ACCENT.gold.core, r: 5, power: 1.8, dur: 0.22 });
   FX.hitstop(0.075); FX.shake(0.32); punch(0.05); rumble(0.7, 0.5, 120); G.slowmo = Math.max(G.slowmo, 0.14);
   Audio.play('stagger'); Crowd.cheer(0.22);
-  const p = G.player; if (p) { p.addUlt(4); p.teach('reel', 'attack', 'They stagger: everything hurts them more'); }
+  const p = G.player; if (p) { p.addUlt(4); Skills.gain(LESSON.reel); p.teach('reel', 'attack', 'They stagger: everything hurts them more'); }
   if (G.round) G.round.perf.staggers = (G.round.perf.staggers || 0) + 1;
 }
 // once a frame

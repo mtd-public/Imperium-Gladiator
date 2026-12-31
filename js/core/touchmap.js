@@ -6,9 +6,10 @@ import { G } from '../state.js';
 // has no place of its own until it is given one: it stands in the corner with the credits.
 export const TOUCH = [
   { id: 'jump', name: 'Jump', d: 8, x: 5.4, y: 5.8, font: 1.4 },
-  { id: 'grenade', name: 'Bomb', d: 6.6, x: 13.7, y: 5.1, font: 1.2 },
+  { id: 'block', name: 'Block', d: 7.6, x: 14.3, y: 5.6, font: 1.35 },
+  { id: 'grenade', name: 'Bomb', d: 6, x: 22.2, y: 4.8, font: 1.15 },
   { id: 'pickup', name: 'Take', d: 6.6, x: 4.7, y: 14.1, font: 1.2 },
-  { id: 'ult', name: 'Wrath', d: 6.6, x: 13.7, y: 14.1, font: 1.2 },
+  { id: 'ult', name: 'Wrath', d: 6.6, x: 13.2, y: 14.3, font: 1.2 },
   { id: 'pause', name: 'Pause', d: 4.4, font: 1.2 },
   { id: 'stick', name: 'Stick', d: 11.6 },
 ];

@@ -9,6 +9,8 @@
 //   air     from a jump: it comes down on them from above, and no shield is held that high.
 //   slide   from a roll: the roll becomes a slide along the ground, and the blow goes in under the guard.
 // Each is laid over the weapon itself, so it only names what is different. mul: times the weapon's damage.
+// `guard`: what it is worth to stand behind (see guard.js). holds: how much of a blow it keeps out. cost: how dear a caught blow is, in
+//         stamina. turn: how many seconds after the guard goes up a blow is still parried by it.
 // `toss`: a weapon to strike with that can also be thrown (hold the button: see Player.toThrow). It stays in whoever it hits
 //         until they fall, or until it is pulled out, and is never used up by a throw: it only wears by `wear`.
 // `stam`: stamina a blow costs. A gun costs none: it has `time` between shots, and a clip.
@@ -18,26 +20,26 @@ import { ACCENT } from '../config.js';
 
 export const WEAPONS = {
   fists: {
-    name: 'Fists', kind: 'melee', fist: true, anim: 'punch', dmg: 10, range: 1.45, arc: 1.8, time: 0.25, hitAt: 0.34, kb: 3.5, lunge: 2.8, turn: 0.14, stam: 5, sound: 'punch', hit: 'hit',
+    name: 'Fists', kind: 'melee', fist: true, anim: 'punch', dmg: 10, range: 1.45, arc: 1.8, time: 0.25, hitAt: 0.34, kb: 3.5, lunge: 2.8, turn: 0.14, guard: { holds: 0.65, cost: 1.15, turn: 0.17, bare: true }, stam: 5, sound: 'punch', hit: 'hit',
     chain: [{ v: 1 }, { v: -1 }, { v: 1 }, { anim: 'xUpper', mul: 2.4, time: 0.46, hitAt: 0.41, kb: 11, lunge: 4.6, stun: 0.6, stam: 10, rest: 0.2, fin: true }],
     air: { anim: 'dFists', mul: 2.4, r: 2.3, stun: 0.8, kb: 9, stam: 10 },
     slide: { anim: 'slideKick', mul: 1.8, r: 1.35, stun: 0.9, kb: 11, stam: 6 },
   },
   // Worn, not held: a pair of them, one on either hand. They strike with the moves of the fists, only harder. There is no plain pair
   gauntlets: {
-    name: 'Worn on both hands', kind: 'melee', fist: true, pair: true, anim: 'punch', dmg: 15, range: 1.6, arc: 1.8, time: 0.25, hitAt: 0.34, kb: 4.5, lunge: 2.9, dur: 54, turn: 0.18, stam: 6, sound: 'punch', hit: 'heavyHit', model: 'gauntlets',
+    name: 'Worn on both hands', kind: 'melee', fist: true, pair: true, anim: 'punch', dmg: 15, range: 1.6, arc: 1.8, time: 0.25, hitAt: 0.34, kb: 4.5, lunge: 2.9, dur: 54, turn: 0.18, guard: { holds: 0.9, cost: 0.95, turn: 0.21 }, stam: 6, sound: 'punch', hit: 'heavyHit', model: 'gauntlets',
     chain: [{ v: 1 }, { v: -1 }, { v: 1 }, { anim: 'xUpper', mul: 2.4, time: 0.46, hitAt: 0.41, kb: 12, lunge: 4.6, stun: 0.6, stam: 11, rest: 0.2, fin: true }],
     air: { anim: 'dFists', mul: 2.3, r: 2.5, stun: 0.8, kb: 10, stam: 11 },
     slide: { anim: 'slideKick', mul: 1.6, r: 1.4, stun: 0.9, kb: 11, stam: 7 },
   },
   sword: {
-    name: 'Gladius', kind: 'melee', anim: 'slash', dmg: 21, range: 2.3, arc: 2.3, time: 0.34, hitAt: 0.35, kb: 5.5, lunge: 3.4, dur: 40, parry: 0.22, turn: 0.21, stam: 9, sound: 'gladius', hit: 'hit', model: 'sword',
+    name: 'Gladius', kind: 'melee', anim: 'slash', dmg: 21, range: 2.3, arc: 2.3, time: 0.34, hitAt: 0.35, kb: 5.5, lunge: 3.4, dur: 40, parry: 0.22, turn: 0.21, guard: { holds: 1, cost: 0.85, turn: 0.22 }, stam: 9, sound: 'gladius', hit: 'hit', model: 'sword',
     chain: [{ v: 1 }, { v: -1 }, { anim: 'xChop', mul: 2, time: 0.54, hitAt: 0.4, range: 2.7, arc: 1.5, kb: 10, lunge: 5, stun: 0.4, stam: 15, rest: 0.2, fin: true, upright: true }],
     air: { anim: 'dCut', mul: 1.9, range: 3, arc: 2.6, stun: 0.45, kb: 9, stam: 14 },
     slide: { anim: 'slideCut', mul: 1.25, r: 2.05, stun: 0.45, kb: 4, stam: 8 },
   },
   dagger: {
-    name: 'Dagger', kind: 'melee', anim: 'stab', dmg: 13, range: 1.75, arc: 1.3, time: 0.19, hitAt: 0.35, kb: 2, lunge: 3.8, dur: 56, backstab: 2.2, parry: 0.19, turn: 0.18, stam: 5, sound: 'swing', hit: 'hit', model: 'dagger',
+    name: 'Dagger', kind: 'melee', anim: 'stab', dmg: 13, range: 1.75, arc: 1.3, time: 0.19, hitAt: 0.35, kb: 2, lunge: 3.8, dur: 56, backstab: 2.2, parry: 0.19, turn: 0.18, guard: { holds: 0.8, cost: 1.1, turn: 0.24 }, stam: 5, sound: 'swing', hit: 'hit', model: 'dagger',
     chain: [{ v: 1 }, { anim: 'slash', arc: 1.9, v: -1 }, { v: 1 }, { anim: 'xThrust', mul: 2.6, time: 0.4, hitAt: 0.38, range: 2.4, arc: 0.9, kb: 5, lunge: 8.5, stun: 0.25, stam: 11, rest: 0.16, fin: true }],
     air: { anim: 'dStab', mul: 3.4, r: 1.5, one: true, stun: 0.5, kb: 3, stam: 10 },
     slide: { anim: 'slideCut', mul: 1.9, r: 1.45, stun: 0.2, kb: 1, stam: 6 },
@@ -48,13 +50,13 @@ export const WEAPONS = {
     },
   },
   axe: {
-    name: 'War Axe', kind: 'melee', anim: 'slash', dmg: 38, range: 2.6, arc: 2.9, time: 0.58, hitAt: 0.35, kb: 11, lunge: 2.2, dur: 28, heavy: true, stam: 17, sound: 'heavySwing', hit: 'heavyHit', model: 'axe',
+    name: 'War Axe', kind: 'melee', anim: 'slash', dmg: 38, range: 2.6, arc: 2.9, time: 0.58, hitAt: 0.35, kb: 11, lunge: 2.2, dur: 28, heavy: true, guard: { holds: 1, cost: 0.7, turn: 0.13 }, stam: 17, sound: 'heavySwing', hit: 'heavyHit', model: 'axe',
     chain: [{ v: 1 }, { v: -1 }, { anim: 'chop', mul: 1.7, time: 0.76, hitAt: 0.47, r: 2.1, ahead: 1.7, kb: 15, lunge: 3, stun: 0.8, stam: 26, rest: 0.34, fin: true, upright: true }],
     air: { anim: 'dChop', mul: 1.6, r: 3.2, stun: 0.9, kb: 14, stam: 24 },
     slide: { anim: 'slideReap', mul: 1.05, r: 2.8, stun: 0.6, kb: 12, stam: 15, spin: true },
   },
   spear: {
-    name: 'Spear', kind: 'melee', anim: 'slash', dmg: 17, range: 3.05, arc: 2.1, time: 0.42, hitAt: 0.35, kb: 6, lunge: 2.4, dur: 40, pole: true, turn: 0.18, stam: 10, sound: 'swing', hit: 'hit', model: 'spear',
+    name: 'Spear', kind: 'melee', anim: 'slash', dmg: 17, range: 3.05, arc: 2.1, time: 0.42, hitAt: 0.35, kb: 6, lunge: 2.4, dur: 40, pole: true, turn: 0.18, guard: { holds: 1, cost: 0.95, turn: 0.2 }, stam: 10, sound: 'swing', hit: 'hit', model: 'spear',
     chain: [{ v: 1 }, { v: -1 }, { anim: 'xThrust', mul: 2.3, time: 0.5, hitAt: 0.38, range: 3.9, arc: 0.7, kb: 12, lunge: 7, stun: 0.45, stam: 15, rest: 0.2, fin: true }],
     air: { anim: 'dStab', mul: 2.6, r: 1.9, stun: 0.7, kb: 7, stam: 15 },
     slide: { anim: 'slideCut', mul: 1.5, r: 2.5, stun: 0.55, kb: 5, stam: 9 },
@@ -65,12 +67,12 @@ export const WEAPONS = {
     },
   },
   laser: {
-    name: 'Laser Pistol', kind: 'gun', anim: 'shoot', dmg: 13, time: 0.17, ammo: 18, speed: 48, proj: 'laser', sound: 'laser', model: 'laser',
+    name: 'Laser Pistol', kind: 'gun', anim: 'shoot', dmg: 13, time: 0.17, ammo: 18, speed: 48, proj: 'laser', guard: { holds: 0.55, cost: 1.25, turn: 0.12 }, sound: 'laser', model: 'laser',
     air: { anim: 'airShot', mul: 1.3 },
     slide: { anim: 'slideShot', mul: 1.15, time: 0.12 },
   },
   boltgun: {
-    name: 'Bolt Gun', kind: 'gun', anim: 'shoot', dmg: 36, time: 0.48, ammo: 7, speed: 40, proj: 'bolt', kb: 9, pierce: 1, sound: 'bolt', model: 'boltgun',
+    name: 'Bolt Gun', kind: 'gun', anim: 'shoot', dmg: 36, time: 0.48, ammo: 7, speed: 40, proj: 'bolt', kb: 9, pierce: 1, guard: { holds: 0.8, cost: 1, turn: 0.12 }, sound: 'bolt', model: 'boltgun',
     air: { anim: 'airShot', mul: 1.25, splash: 1.9, kick: 5.2 },            // the kick of it throws them back up
     slide: { anim: 'slideShot', mul: 1.1, kb: 16, stun: 0.9, time: 0.34 },
   },

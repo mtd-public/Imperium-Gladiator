@@ -1,7 +1,7 @@
 IMPERIUM GLADIATOR: SOUND LOG
-Version 1.17.0, 30 December 2026
+Version 1.18.0, 31 December 2026
 
-Part 1  what still needs a sound of its own   189 entries: 66 high, 98 medium, 25 low
+Part 1  what still needs a sound of its own   196 entries: 69 high, 102 medium, 25 low
 Part 2  what still needs music                6 entries
 Part 3  what is wired in                      15 effects, 5 pieces of music
 Part 4  files that came along and are not used
@@ -245,6 +245,15 @@ PART 1: STILL WITHOUT A SOUND OF ITS OWN
 | 188 | Menus      | Over the shoulder: lock on to a foe, change  | Retro 64            | ui                    | lock-on               | low      |
 |     |            | the camera                                   |                     |                       |                       |          |
 | 189 | Menus      | Something is bought                          | armory, The Blind   | coin + uiOk           | menu-buy              | medium   |
++-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
+| 190 | Guard      | The guard goes up                            | player              | guard                 | guard-up              | medium   |
+| 191 | Guard      | A blow is caught on the guard                | player              | block                 | guard-block           | high     |
+| 192 | Guard      | The same with bare hands                     | player              | thud                  | guard-hands           | medium   |
+| 193 | Guard      | The guard is broken                          | player              | stagger + clang       | guard-broken          | high     |
+| 194 | Guard      | Kick, from behind the guard                  | player              | kick                  | kick                  | medium   |
+| 195 | Guard      | Great Blow: drawing back; it is all there    | player              | gather, brim          | great-gather, great-  | medium   |
+|     |            |                                              |                     |                       | ready                 |          |
+| 196 | Guard      | War Cry                                      | player              | roar                  | war-cry               | high     |
 +-----+------------+----------------------------------------------+---------------------+-----------------------+-----------------------+----------+
 
 

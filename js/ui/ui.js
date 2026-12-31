@@ -4,7 +4,7 @@
 import { Pace } from '../core/pace.js';
 import { G, saveSettings, loadBest, clearBest, runName } from '../state.js';
 import { VERSION, BUILD_DATE, BUILD_NAME, PIGMENTS, RUN_LENGTH } from '../config.js';
-import { Input, glyph, padButton, padGlyph, nextPadButton, pressAction, releaseAction } from '../core/input.js';
+import { Input, glyph, padButton, padGlyph, nextPadButton, pressAction, flick, releaseAction } from '../core/input.js';
 import { PAD_ACTIONS, padBind, padDefaults } from '../core/padmap.js';
 import { applyPigment, setQuality, setPicture, setLook, gfx } from '../core/gfx.js';
 import { Pixels } from '../core/pixels.js';
@@ -25,6 +25,8 @@ import { SURGES } from '../game/drones.js';
 import { EXO } from '../game/player.js';
 import { TOUCH, SMALLEST, LARGEST, cleanLabel, touchLayout, touchLabel, renamed, attackSide, layButton } from '../core/touchmap.js';
 import { Offline } from '../core/offline.js';
+import { BRANCHES, SKILLS, Skills, skillOf } from '../game/skills.js';
+import { skillIcon } from './skillicons.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -57,6 +59,9 @@ export const UI = {
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pressAction(b.dataset.act); b.classList.add('down'); });
       const up = (e) => { releaseAction(b.dataset.act, e.type === 'pointercancel'); b.classList.remove('down'); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+      if (b.dataset.act !== 'block') continue;                   // a flick of the finger that is holding it is a sidestep
+      let ax = 0, ay = 0, t = 0; b.addEventListener('pointerdown', (e) => { ax = e.clientX; ay = e.clientY; t = performance.now(); });
+      b.addEventListener('pointermove', (e) => { const now = performance.now(), dx = e.clientX - ax, dy = e.clientY - ay; if (!b.classList.contains('down')) return; if (now - t > 200) { ax = e.clientX; ay = e.clientY; t = now; } else if (Math.hypot(dx, dy) > 30) { flick(dx, dy); ax = e.clientX; ay = e.clientY; t = now + 250; } });
     }
     D.prompt.addEventListener('pointerdown', (e) => {
       const b = e.target.closest('[data-act]');
@@ -85,7 +90,7 @@ export const UI = {
     // wrath
     const u = clamp(p.ult / 100, 0, 1);
     set('ult', u.toFixed(3), () => { D.ultFill.style.transform = `scaleX(${u})`; });
-    const ready = !p.wrath && p.ult >= 100;
+    const ready = !p.wrath && p.ult >= p.fuse;
     set('ultS', p.wrath ? 'a' : ready ? 'r' : '', (v) => {
       D.ultBar.classList.toggle('ready', v === 'r'); D.ultBar.classList.toggle('active', v === 'a');
       D.tbUlt.classList.toggle('ready', v === 'r'); D.tbUlt.classList.toggle('off', v === '');
@@ -260,6 +265,7 @@ export const UI = {
         ${Keep.d ? `<button type="button" class="btn update" data-a="back"><span>Return to ${Keep.d.at === 'gyre' ? 'the Gyre' : 'the Blind'}</span><small>Your ${Keep.d.fresh ? 'gladiator' : 'champion'} is waiting</small></button>` : ''}
         <div class="title-links">
           <button type="button" class="link" data-a="store">Store<small class="tally"><span class="laurel"></span>${Profile.d.laurels}</small></button>
+          <button type="button" class="link" data-a="skills">Skills${Skills.left ? `<small class="tally due" aria-label="${Skills.left} to spend">${Skills.left}</small>` : ''}</button>
           <button type="button" class="link" data-a="settings">Settings</button>
           <button type="button" class="link" data-a="controls">How to Fight</button>
         </div>
@@ -267,7 +273,7 @@ export const UI = {
       </div>
       <div class="version"><button type="button" class="link small" data-a="install" hidden><i class="plus"></i>${Offline.phone ? 'Add to Home Screen' : 'Install the Game'}</button><span>Version ${VERSION} · ${esc(BUILD_NAME)}</span><span data-offline></span><span data-hush>${hushed}</span></div>
     </div>`;
-    wire(n, { play: () => UI.actions.play(), below: () => UI.below(), back: () => UI.actions.comeBack(), store: () => UI.store(() => UI.title()), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
+    wire(n, { play: () => UI.actions.play(), below: () => UI.below(), back: () => UI.actions.comeBack(), store: () => UI.store(() => UI.title()), skills: () => UI.skills({ done: () => UI.title() }), settings: () => UI.settings(), controls: () => UI.controls(), install: () => UI.install(), update: () => Offline.takeOver() });
     UI.push('title', n, { focus: n.querySelector('[data-a="play"]') });
     UI.offline();
   },
@@ -361,7 +367,7 @@ export const UI = {
     const tell = (a) => {
       const w = WEAPONS[a.id], own = Profile.has(a.id);
       note.innerHTML = `<b>${esc(w.name)}</b><span>${esc(own ? a.note : `Carried by the ${a.holder}. Fell one, then claim it where it lies.`)}</span>
-        <div class="arm-stats"><span>Damage ${pips(five(w.dmg / 46))}</span><span>Pace ${pips(five(0.16 / w.time))}</span><span>Lasts ${pips(a.id === 'fists' ? 5 : five(w.dur ? w.dur / 52 : w.ammo / 40))}</span></div>`;
+        <div class="arm-stats"><span>Damage ${pips(five(w.dmg / 46))}</span><span>Pace ${pips(five(0.16 / w.time))}</span><span>Block ${pips(five(w.guard.holds ** 2 / w.guard.cost * 0.7))}</span><span>Lasts ${pips(a.id === 'fists' ? 5 : five(w.dur ? w.dur / 52 : w.ammo / 40))}</span></div>`;
     };
     for (const a of ARMS) {
       const w = WEAPONS[a.id], own = Profile.has(a.id), b = el('button', 'card arm' + (own ? '' : ' locked'));
@@ -399,11 +405,11 @@ export const UI = {
       <p class="lede">Healed and mended. Whoever you have slain stands at their post again.</p>
       <div class="wares tracks"></div>
       ${o.fires.length ? `<h3>Travel to another camp</h3><div class="ways">${o.fires.map((f) => `<button type="button" class="btn small" data-to="${f.id}">${esc(f.name)}</button>`).join('')}</div>` : ''}
-      <div class="menu inline"><button type="button" class="btn small" data-a="up">Up to the Blind</button><button type="button" class="btn small primary" data-a="rise">Get up</button></div></div>`;
+      <div class="menu inline"><button type="button" class="btn small" data-a="up">Up to the Blind</button><button type="button" class="btn small${skillsDue()}" data-a="skills">${skillsWord()}</button><button type="button" class="btn small primary" data-a="rise">Get up</button></div></div>`;
     const box = n.querySelector('.tracks'), purse = n.querySelector('.purse'), me = () => stack.find((q) => q.node === n);
     const draw = () => { purse.innerHTML = `<span class="credit-mark"></span><b>${Math.floor(run.credits)}</b>`; trackWares(box, run, p, (idx) => { o.bought(); draw(); const s = me(); if (!s) return; for (const f of focusables(s)) hover(s, f); setFocus(s, box.children[idx]); }); };
     draw(); for (const b of n.querySelectorAll('[data-to]')) b.addEventListener('click', () => o.go(b.dataset.to));
-    const rise = () => UI.pop('fireside'); wire(n, { rise, up: () => o.up() });
+    const rise = () => UI.pop('fireside'); wire(n, { rise, up: () => o.up(), skills: () => UI.skills({ done: () => skillsAgain(n) }) });
     UI.push('fireside', n, { onBack: rise, focus: n.querySelector('[data-a="rise"]') });
   },
   // ---- the rack in the Blind: epic weapons from the Gyre ----
@@ -455,6 +461,51 @@ export const UI = {
     UI.push('store', n, { onBack: leave });
   },
 
+  // ---- the skill tree: what they have learned by fighting, and what they might (game/skills.js) ----
+  // o.forget: may everything be unlearned here? Not in the middle of a fight
+  skills(o = {}) {
+    const n = el('div', 'veil'), can = o.forget !== false;
+    n.innerHTML = `<div class="panel skills">
+      <h2>Skills</h2>
+      <div class="learned"><div class="purse"></div><div class="lesson-bar" role="img"><i></i></div></div>
+      <div class="branches">${BRANCHES.map((b) => `<section class="branch ${b.id}"><h3>${esc(b.name)}<small>${esc(b.motto)}</small></h3><div class="tree"><svg class="limbs" viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true"></svg></div></section>`).join('')}</div>
+      <div class="told"><div class="told-what"></div>
+        <div class="menu inline"><button type="button" class="btn small" data-a="back">Back</button>${can ? '<button type="button" class="btn small" data-a="forget">Unlearn all</button>' : ''}<button type="button" class="btn small primary" data-a="learn">Learn</button></div></div></div>`;
+    const purse = n.querySelector('.purse'), bar = n.querySelector('.lesson-bar'), told = n.querySelector('.told-what'), learn = n.querySelector('[data-a="learn"]'), forget = n.querySelector('[data-a="forget"]'), nodes = new Map();
+    const pts = (k) => `${k} ${k === 1 ? 'point' : 'points'}`;
+    let at = (SKILLS.find((s) => Skills.can(s)) || SKILLS[0]).id;
+    const tell = (id) => {
+      at = id; const s = skillOf(id), own = Skills.knows(id), open = Skills.open(s);
+      told.className = 'told-what ' + s.branch;
+      told.innerHTML = `${skillIcon(id)}<div><b>${esc(s.name)}</b><em>${own ? 'Learned' : !open ? `Needs ${s.needs.map((q) => esc(skillOf(q).name)).join(' or ')}` : pts(s.cost)}</em><p>${esc(s.desc)}</p></div>`;
+      learn.disabled = !Skills.can(s); learn.textContent = own ? 'Learned' : open && Skills.left < s.cost ? `${pts(s.cost - Skills.left)} short` : 'Learn';
+      for (const [q, b] of nodes) b.classList.toggle('told-now', q === id);
+    };
+    const draw = () => {
+      purse.innerHTML = `<b>${Skills.left}</b>${Skills.left === 1 ? 'skill point' : 'skill points'}`;
+      bar.firstElementChild.style.transform = `scaleX(${Skills.share.toFixed(3)})`; bar.setAttribute('aria-label', `${Math.round(Skills.share * 100)}% of the way to the next skill point`);
+      for (const [id, b] of nodes) { const s = skillOf(id), own = Skills.knows(id); b.classList.toggle('own', own); b.classList.toggle('open', !own && Skills.open(s)); b.classList.toggle('can', Skills.can(s)); b.setAttribute('aria-label', `${s.name}, ${own ? 'learned' : pts(s.cost)}`); }
+      BRANCHES.forEach((b, i) => { n.querySelectorAll('.limbs')[i].innerHTML = b.skills.flatMap((s) => s.needs.map((q) => { const a = skillOf(q).at, x0 = a[0] * 100 + 50, y0 = a[1] * 100 + 32, x1 = s.at[0] * 100 + 50, y1 = s.at[1] * 100 + 32; return `<path class="${Skills.knows(q) ? (Skills.knows(s.id) ? 'own' : 'open') : ''}" d="M${x0} ${y0}${a[1] ? `V${y1}H${x1}` : `H${x1}V${y1}`}"/>`; })).join(''); });
+      if (forget) forget.disabled = !Skills.spent;
+      tell(at);
+    };
+    const take = (id) => {
+      if (!Skills.learn(id)) { Audio.play('deny'); return; }
+      Audio.play('bell'); Audio.play('uiOk'); const b = nodes.get(id); b.classList.remove('lit'); void b.offsetWidth; b.classList.add('lit'); draw();
+    };
+    BRANCHES.forEach((b, i) => { const tree = n.querySelectorAll('.tree')[i]; for (const s of b.skills) {
+      const c = el('button', 'btn node', `<span class="sign">${skillIcon(s.id)}</span><span class="n-name">${esc(s.name)}</span><span class="n-cost">${'<i></i>'.repeat(s.cost)}</span>`); c.type = 'button'; c.style.gridArea = `${s.at[1] + 1} / ${s.at[0] + 1}`;
+      c._focus = () => tell(s.id);
+      // a finger reads first, and learns with the button below or with a second tap; the others have read by the time they press
+      c.addEventListener('click', () => { if (Input.device === 'touch' && at !== s.id) { Audio.play('ui'); tell(s.id); return; } if (!Skills.knows(s.id)) take(s.id); else Audio.play('ui'); });
+      nodes.set(s.id, c); tree.appendChild(c);
+    } });
+    draw();
+    const leave = () => { UI.pop('skills'); if (o.done) o.done(); };
+    wire(n, { back: leave, learn: () => take(at), forget: () => UI.confirm('Unlearn everything?', 'You get every skill point back, and may spend them again as you like.', 'Unlearn all', () => { Skills.forget(); draw(); }, 'Keep them') });
+    UI.push('skills', n, { onBack: leave, focus: nodes.get(at) });
+  },
+
   // ---- pause (docked, so the pit stays visible for the free camera) ----
   pause() {
     const n = el('div', 'dock'), under = !!(G.hall || G.deep);
@@ -466,13 +517,14 @@ export const UI = {
       <div class="menu inline">
         <button type="button" class="btn small primary" data-a="resume">Resume</button>
         <button type="button" class="btn small" data-a="recentre">Recentre</button>
+        <button type="button" class="btn small${skillsDue()}" data-a="skills">${skillsWord()}</button>
         <button type="button" class="btn small" data-a="settings">Settings</button>
         ${G.deep ? '<button type="button" class="btn small" data-a="up">Up to the Blind</button>' : ''}
         <button type="button" class="btn small" data-a="abandon">${under ? 'Leave for now' : 'Abandon'}</button>
       </div>
     </div>`;
     wire(n, {
-      resume: () => UI.actions.resume(), recentre: () => UI.actions.recentre(), settings: () => UI.settings(),
+      resume: () => UI.actions.resume(), recentre: () => UI.actions.recentre(), settings: () => UI.settings(), skills: () => UI.skills({ forget: false, done: () => skillsAgain(n) }),
       up: () => (UI.actions.beset() ? (Audio.play('deny'), UI.actions.resume(), UI.toast('Not now', 'They are upon you')) : UI.actions.toBlind()),
       abandon: () => (under ? UI.confirm('Leave for now?', `Your ${G.run.fresh ? 'gladiator' : 'champion'} waits ${G.deep ? 'at the last camp' : 'in the Blind'}, with everything they carry, until you return.`, 'Leave', () => UI.actions.leave(), 'Stay here')
         : G.state === 'rest' ? UI.confirm('End this run?', 'Your victory stands, and your laurels are yours to keep.', 'End it', () => UI.actions.abandon(), 'Stay here') : UI.confirm('Abandon this run?', 'The pit keeps what you leave behind.', 'Abandon', () => UI.actions.abandon(), 'Keep fighting')),
@@ -735,6 +787,11 @@ export const UI = {
     const rows = [        // what to do, and how on each device
       ['Move', `${K('W')} ${K('A')} ${K('S')} ${K('D')}`, G.settings.padStick === 'right' ? 'Right stick or D-pad' : 'Left stick or D-pad', `${attackSide() === 'right' ? 'Left' : 'Right'} thumb`],
       ['Attack', `${K('J')} or mouse`, `${hit} or ${P('attack2')}`, `Tap the ${attackSide()} side`],
+      ['Block', `Hold ${K('L')} or right button`, `Hold ${P('block')}`, `Hold the ${L('block')} button`],
+      ['Parry', `Block, or ${K('J')}, as it lands`, `Block, or ${hit}, as it lands`, `${L('block')}, or tap, as it lands`],
+      ['Answer a caught blow', `${K('J')} right after it`, `${hit} right after it`, 'Tap right after it'],
+      ['Kick', `${K('J')} while you block`, `${hit} while you block`, 'Tap while you block'],
+      ['Sidestep', `${K('Shift')} while you block`, `${P('roll')} while you block`, `Flick off the ${L('block')} button, or swipe`],
       ['Dodge roll', `${K('Shift')} or ${K('K')}`, P('roll'), `Swipe the ${attackSide()} side`],
       ['Jump', K('Space'), P('jump'), `${L('jump')} button`],
       ['Strike from above', `${K('Space')}, then ${K('J')}`, `${P('jump')}, then ${hit}`, `${L('jump')}, then tap`],
@@ -742,7 +799,7 @@ export const UI = {
       ['Aim a throw', `Hold ${K('J')}, let go`, `Hold ${hit}, let go`, `Hold the ${attackSide()} side, let go`],
       ['Take, claim, mount', K('E'), P('pickup'), `${L('pickup')} button`],
       ['Throw a grenade', `${K('G')}, hold to aim`, `${P('grenade')}, hold to aim`, `${L('grenade')} button, hold to aim`],
-      ['Parry, or return a bolt', `${K('J')} as it lands`, `${hit} as it lands`, 'Tap as it lands'],
+      ['Send a bolt back', `As a parry, with a blade`, `As a parry, with a blade`, 'As a parry, with a blade'],
       ['Execute the beaten', `${K('J')} beside them`, `${hit} beside them`, 'Tap beside them'],
       ['Unleash your Wrath', K('R'), P('ult'), `${L('ult')} button`],
       ['Pause and look around', K('Esc'), P('pause'), 'Pause button'],
@@ -755,7 +812,12 @@ export const UI = {
     const tips = [
       ['Keep a rhythm.', 'Blows struck in time make a chain, and the last is the heaviest. Each costs stamina; without it you are slow and weak.'],
       ['Strike in time.', 'Press again just as a swing ends, neither before nor after, and the next one is harder and shakes them more. Hammering does no harm, and no wonders.'],
-      ['Read the light.', 'It runs along a weapon just before it lands. White: strike at that moment and you parry the blow, which leaves them open. Red: nothing turns it, so get out of the way.'],
+      ['Block.', 'Hold it, and what comes from the front costs stamina instead of health. It hardly comes back while you do, and without any your guard breaks. The arc at your feet shows how much is left.'],
+      ['Then answer.', 'Attack right after a blow you have caught, and the heaviest one of your weapon follows at once.'],
+      ['Read the light.', 'It runs along a weapon just before it lands. White: strike or raise your block at that moment and you parry the blow, which leaves them open. Red: it cannot be parried, and half of it goes through a block, so get out of the way.'],
+      ['Kick.', 'Attack while you block. It does little harm, but it stops a blow, opens a shield and throws them back. They kick too, if you stand behind your block for long.'],
+      ['Sidestep.', 'Dodge while you block: half the stamina of a roll, and you still face them. Good for red blows from above.'],
+      ['Skills.', 'Fighting well earns skill points, and you keep them when you fall. Spend them on the title screen, in the armory, at a camp or in the pause.'],
       ['Break their footing.', 'The thin line under a foe’s health is how firmly they stand. Empty it and they stagger, open to anything. Heavy blows, parries and walls do it fastest; whoever is winding up a heavy blow gives least.'],
       ['Roll through blows.', 'Nothing touches you in a roll, and it breaks off your own swing. Dodge a blow and your next is a counter; dodge at the very last moment and it is free, and far harder.'],
       ['Win it back.', 'The pale part of your health is what a blow has just cost you. Draw blood at once and some of it returns. Wait, and it is gone.'],
@@ -815,6 +877,7 @@ export const UI = {
           <dt class="fine">Time</dt><dd class="fine">${mm(pay.time)}</dd>
           <dt>Kills</dt><dd>${pay.kills}</dd>
           <dt class="fine">Dodges</dt><dd class="fine">${pay.dodges}</dd>
+          <dt class="fine">Blocks and parries</dt><dd class="fine">${pay.blocks}</dd>
           ${pay.deflects ? `<dt class="fine">Blows and bolts turned</dt><dd class="fine">${pay.deflects}</dd>` : ''}
           <dt class="fine">Flair</dt><dd class="fine">${pay.flair}</dd>
           <dt class="fine">Kill pay</dt><dd class="pay fine">+${pay.fromKills}</dd>
@@ -824,7 +887,7 @@ export const UI = {
         </dl>
       </div>
       <div class="wares-side">
-        <div class="wares-head"><h2>The Armory</h2><div class="purse"></div></div>
+        <div class="wares-head"><h2>The Armory</h2><button type="button" class="btn small to-skills${skillsDue()}" data-a="skills">${skillsWord()}</button><div class="purse"></div></div>
         <section><h3>The Eye grants you one boon</h3><div class="boons"></div></section>
         <div class="arm-grid">
           <section><h3>Upgrades for this run</h3><div class="wares tracks"></div></section>
@@ -877,13 +940,13 @@ export const UI = {
     });
     draw();
     // a free boon is not left lying: until one is taken, the way on leads to them
-    wire(n, { next: () => {
+    wire(n, { skills: () => UI.skills({ done: () => skillsAgain(n) }), next: () => {
       if (picked) { UI.actions.nextRound(); return; }
       const h = cards.previousElementSibling;
       h.classList.remove('lit'); void h.offsetWidth; h.classList.add('lit');
       n.scrollTo({ top: 0, behavior: 'smooth' }); setFocus(me(), cards.children[0], true);
     } });
-    UI.push('armory', n, { calm: true });
+    UI.push('armory', n, { calm: true, focus: cards.firstElementChild || next });
   },
 
   // ---- fallen in the pit, and not finished yet ----
@@ -893,10 +956,10 @@ export const UI = {
     n.innerHTML = `<header><h1>You Died</h1><p class="how">${esc(o.how)} in round ${o.round}: ${esc(o.name)}</p></header>
       <div class="ending-foot">${o.tip ? `<p class="lesson">${esc(o.tip)}</p>` : ''}
         <div class="menu"><button type="button" class="btn primary" data-a="again"><b>Fight it again</b><span>The crowd wants more of you. Full health, what you walked in with, and foes a little weaker.</span></button>
-          <button type="button" class="btn" data-a="end">End the run</button></div>
+          ${Skills.left ? `<button type="button" class="btn${skillsDue()}" data-a="skills">${skillsWord()}</button>` : ''}<button type="button" class="btn" data-a="end">End the run</button></div>
         <p class="chances">${o.left === 1 ? 'This is the last time they will ask.' : `They will ask ${['', 'once', 'twice', 'three times', 'four times'][o.left] || o.left + ' times'} in this run.`}</p>
       </div>`;
-    wire(n, { again: () => UI.actions.again(), end: () => UI.actions.end() });
+    wire(n, { again: () => UI.actions.again(), end: () => UI.actions.end(), skills: () => UI.skills({ done: () => skillsAgain(n) }) });
     UI.push('ending', n, { calm: true });
   },
   // ---- end of run ----
@@ -910,11 +973,11 @@ export const UI = {
         <div class="menu"><button type="button" class="btn primary" data-a="again">${won ? 'Fight again' : 'Return to the pit'}</button>
           ${won ? `<button type="button" class="btn stay" data-a="plus"><b>${more}</b><span>Stay in the pit for ten harder rounds. You keep all you have, and they pay double.</span></button>` : ''}
           ${won ? `<button type="button" class="btn stay rest" data-a="rest"><b>Rest</b><span>Go down under the arena, to those who won before you. ${more} can wait at the top of the stair.</span></button>` : ''}
-          <button type="button" class="btn" data-a="store">Store</button><button type="button" class="btn" data-a="deeds">Details</button><button type="button" class="btn" data-a="title">Title</button></div>
+          <button type="button" class="btn${skillsDue()}" data-a="skills">${skillsWord()}</button><button type="button" class="btn" data-a="store">Store</button><button type="button" class="btn" data-a="deeds">Details</button><button type="button" class="btn" data-a="title">Title</button></div>
       </div>`;
     const purse = () => { n.querySelector('[data-laurels]').textContent = `laurels, ${Profile.d.laurels} to spend`; };
     purse();
-    wire(n, { again: () => UI.actions.play(), plus: () => UI.actions.runPlus(), rest: () => UI.actions.rest(), store: () => UI.store(purse), deeds: () => UI.deeds(won), title: () => UI.actions.title() });
+    wire(n, { again: () => UI.actions.play(), plus: () => UI.actions.runPlus(), rest: () => UI.actions.rest(), store: () => UI.store(purse), skills: () => UI.skills({ done: () => skillsAgain(n) }), deeds: () => UI.deeds(won), title: () => UI.actions.title() });
     UI.push('ending', n, { calm: true });
   },
   // everything that was counted on the way
@@ -944,6 +1007,9 @@ export const UI = {
 };
 
 // ---- helpers ----
+// the way to the skill tree, wherever there is one: it says how many points are waiting there
+const skillsWord = () => (Skills.left ? `Skills · ${Skills.left} to spend` : 'Skills'), skillsDue = () => (Skills.left ? ' update' : '');
+const skillsAgain = (n) => { const b = n.querySelector('[data-a="skills"]'); if (b) { b.textContent = skillsWord(); b.classList.toggle('update', !!Skills.left); } };
 // what has been brought up out of the Gyre, and works in every run
 function relicList() {
   const own = RELICS.filter((r) => Profile.relic(r.id));
@@ -957,7 +1023,7 @@ function layTouch() {
   const own = G.settings.touch.pause.label;
   for (const b of TOUCH) if (b.id !== 'stick') layButton(b, b.id === 'pause' ? $('pause-btn') : $('tb-' + b.id));
   $('pause-btn').innerHTML = own ? `<b>${esc(own)}</b>` : '<i></i><i></i>';
-  for (const id of ['jump', 'ult', 'pickup']) $('tb-' + id).textContent = touchLabel(id);
+  for (const id of ['jump', 'ult', 'pickup', 'block']) $('tb-' + id).textContent = touchLabel(id);
   const c = D.tbGrenade.querySelector('b'); D.tbGrenade.innerHTML = esc(touchLabel('grenade')) + (c ? c.outerHTML : '');
 }
 

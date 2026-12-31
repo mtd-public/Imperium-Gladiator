@@ -16,11 +16,12 @@ import { dropLoot } from './items.js';
 import { passOn } from './poison.js';
 import { ACCENT, RAMP } from '../config.js';
 import { makeWeapon, rollEpic } from '../items/weapons.js';
+import { Skills } from './skills.js';
 import { stand, shake, tickFooting, crushes, gap, REEL, BRACE } from './footing.js';
 
 export const TYPES = {};
 const GRAV = 24;
-const BY_HAND = new Set(['melee', 'plunge', 'slide', 'stomp']);
+const BY_HAND = new Set(['melee', 'plunge', 'slide', 'stomp', 'kick']);
 const JARS = new Set([...BY_HAND, 'shot', 'thrown', 'spear', 'deflect', 'blast', 'quake', 'wrath', 'ride']);      // what shakes a foe's footing
 
 const _g = new THREE.Vector3();
@@ -135,7 +136,9 @@ export class Enemy {
     if (this.def.guard && this.def.guard(this, dmg, o)) return false;
     if (this.def.hurtMul) dmg *= this.def.hurtMul(this, o);
     if (o.src === 'hazard' && G.round) dmg *= G.round.hazardMul ?? 1;
-    if (this.reelT > 0 && !o.quiet) dmg *= REEL.open;
+    if (this.reelT > 0 && !o.quiet) dmg *= Skills.knows('sunder') ? REEL.sunder : REEL.open;
+    // a boot stops them once; for a moment after it they are ready for the next
+    const kicked = o.src === 'kick', stun = kicked ? (this.elite || this.def.poise || G.time - (this.bootAt ?? -9) < 2.4 ? 0 : 0.4) : o.stun; if (kicked) this.bootAt = G.time;
     dmg = Math.max(1, dmg);
     this.hp -= dmg; this.struckAt = G.time;
     if (this.hp <= 0 && this.def.lastStand && !this.wasDowned) this.hp = 1;          // a boss is not simply killed: it falls to its knees first
@@ -148,11 +151,11 @@ export class Enemy {
       if (o.heavy && k > 5 && BY_HAND.has(o.src) && !this.boss && !this.flung) this.flung = { dmg: Math.min(26, 6 + dmg * 0.35), but: null, by: 'hand' };      // and if there is a wall behind them, or a friend
     }
     if (!o.quiet) this.bend(dx / l, dz / l, (o.heavy ? 6.2 : 3.4) * (dmg > 30 ? 1.2 : 1));
-    if (o.stun && !this.boss) this.stunT = Math.max(this.stunT, o.stun * (this.def.stunMul ?? 1));
+    if (stun && !this.boss) this.stunT = Math.max(this.stunT, stun * (this.def.stunMul ?? 1));
     // light enemies are knocked out of their wind-up by a solid blow. By a light one, only once: then they brace, and see the next blow through
     if (this.atk && !this.atk.struck && !this.def.poise) {
-      if (o.heavy || o.stun) this.endAttack(0.7);
-      else if (o.src !== 'venom' && this.mass < 2.5 && !this.elite) {
+      if (o.heavy || stun) this.endAttack(0.7);
+      else if (o.src !== 'venom' && o.src !== 'bleed' && this.mass < 2.5 && !this.elite) {
         if (!(this.braced > 0)) { this.endAttack(0.7); this.braced = BRACE; }
         else if (!o.quiet && !this.atk.held) { this.atk.held = true; FX.sparks(this.x, this.y + this.height * 0.6, this.z, 5, dx, dz); Audio.play('brace'); }
       }
@@ -172,7 +175,7 @@ export class Enemy {
     if (G.round && G.round.onDamage) G.round.onDamage(this, dmg);
     if (killed) { this.hp = 0; this.die(o); return true; }
     if (this.def.onHurt) this.def.onHurt(this, dmg, o);
-    if (!o.quiet && JARS.has(o.src)) shake(this, o.foot ?? Math.min(50, dmg * 0.35));
+    if (!o.quiet && JARS.has(o.src)) shake(this, (o.foot ?? Math.min(50, dmg * 0.35)) * (o.behind > 1 && Math.abs(angDiff(this.facing, Math.atan2(this.z - fz, this.x - fx))) < 1 ? o.behind : 1));
     // a badly wounded beast reels: it can be mounted while it is dazed
     const goad = o.mod === 'goad' && !this.boss ? 0.2 : 0;                // The Goad (epic.js): they kneel to it sooner
     if (this.def.mount && !this.wasDazed && !this.tamed && this.hp <= this.maxHp * (0.38 + goad) && o.src !== 'hazard') this.daze();
@@ -379,6 +382,12 @@ export class Enemy {
       if (Math.random() < dt * 9) FX.smoke(b.x + rand(-0.6, 0.6) * b.r, b.y + rand(0.25, 0.9) * b.height, b.z + rand(-0.6, 0.6) * b.r, rand(0.11, 0.2), rand(0.4, 0.75), { pal: 'fume_bane', vy: rand(0.6, 1.4), grow: 1.8 });
       if (this.sickTick <= 0) { this.sickTick = 0.5; this.hurt(this.sickDps * 0.5, { src: 'venom', quiet: true }); }
     }
+    if (this.bleedT > 0) {                  // cut open (Open Veins, skills.js)
+      this.bleedT -= dt; this.bleedTick = (this.bleedTick || 0) - dt; const b = this.bleedAt && this.bleedAt.alive ? this.bleedAt : this;
+      if (Math.random() < dt * 10) FX.spawn(b.x + rand(-0.3, 0.3) * b.r, b.y + rand(0.4, 0.75) * b.height, b.z + rand(-0.3, 0.3) * b.r, rand(-0.6, 0.6), rand(0, 1), rand(-0.6, 0.6), 0.6, rand(0.07, 0.14), 1, 14, this.y, ACCENT.vita.mid, ACCENT.vita.deep);
+      if (this.bleedTick <= 0 && !(this.downT > 0) && !(this.dazeT > 0)) { this.bleedTick = 0.5; this.hurt(this.bleedDps * 0.5, { src: 'bleed', quiet: true }); }
+      if (this.bleedT <= 0) this.bleedDps = 0;
+    }
     if (this.numbT > 0) {
       this.numbT -= dt;
       if (Math.random() < dt * 9) FX.spawn(this.x + rand(-1, 1) * this.r, this.y + rand(0.1, 1) * this.height, this.z + rand(-1, 1) * this.r, 0, rand(-0.4, 0.1), 0, 0.6, rand(0.06, 0.12), 1, 0, this.y, ACCENT.las.hot, ACCENT.las.deep);
@@ -386,7 +395,7 @@ export class Enemy {
   }
 
   update(dt) {
-    if (this.alive && (this.burnT > 0 || this.numbT > 0 || this.sickT > 0)) { this.suffer(dt); if (this.numbT > 0 && !this.entering) dt *= this.boss ? 0.7 : 0.42; }
+    if (this.alive && (this.burnT > 0 || this.numbT > 0 || this.sickT > 0 || this.bleedT > 0)) { this.suffer(dt); if (this.numbT > 0 && !this.entering) dt *= this.boss ? 0.7 : 0.42; }
     if (this.alive && this.hurryT > 0) { this.hurryT -= dt; if (!this.asleep) { if (Math.random() < dt * 9) FX.spawn(this.x + rand(-0.6, 0.6) * this.r, this.y + rand(0.3, 1) * this.height, this.z + rand(-0.6, 0.6) * this.r, 0, rand(0.8, 2), 0, 0.4, rand(0.06, 0.12), 1, -1, this.y, 0xff9ad8, 0x7a1048); dt *= 1.24; } }          // whipped on (master.js)
     this.t += dt;
     this.tickFlash(dt);

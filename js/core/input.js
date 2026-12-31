@@ -23,6 +23,7 @@ export const Input = {
   used: 0,                       // and when, on the page's clock
   move: { x: 0, y: 0 },          // screen space: x right, y up
   attackHeld: false, grenadeHeld: false,
+  block: false,                  // held down: behind the guard (js/game/guard.js)
   attack: false, roll: false, rollDir: null, jump: false, pickup: false, grenade: false, ult: false, pause: false,
   press: false,                  // the attack button, or a finger on the attack side, went down this very frame. On touch `attack` comes a
                                  // beat later (a tap has to be told from a swipe), too late to judge a blow's timing by
@@ -43,9 +44,10 @@ export const Input = {
 };
 
 const keys = new Set();
-const edge = { attack: false, press: false, roll: false, jump: false, pickup: false, grenade: false, grenadeUp: false, ult: false, pause: false, confirm: false, back: false, navX: 0, navY: 0, lock: false, camera: false };
+const edge = { attack: false, press: false, roll: false, jump: false, pickup: false, grenade: false, grenadeUp: false, ult: false, pause: false, confirm: false, back: false, navX: 0, navY: 0, lock: false, camera: false, block: false };
 let kbAttack = false, mouseAttack = false, padAttack = false, touchAttack = false;
 let kbBomb = false, padBomb = false, touchBomb = false;
+let kbBlock = false, mouseBlock = false, padBlock = false, touchBlock = false;
 
 function setDevice(d) {
   Input.used = performance.now();
@@ -59,7 +61,7 @@ function setDevice(d) {
 // ---------------------------------------------------------------- keyboard
 const KEYMAP = {
   attack: ['KeyJ', 'Enter', 'KeyZ'], jump: ['Space'], roll: ['ShiftLeft', 'ShiftRight', 'KeyK', 'KeyX'],
-  pickup: ['KeyE', 'KeyF'], grenade: ['KeyG', 'KeyQ'], ult: ['KeyR', 'KeyV'], pause: ['Escape', 'KeyP'],
+  block: ['KeyL', 'KeyI'], pickup: ['KeyE', 'KeyF'], grenade: ['KeyG', 'KeyQ'], ult: ['KeyR', 'KeyV'], pause: ['Escape', 'KeyP'],
 };
 function onKeyDown(e) {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -83,6 +85,7 @@ function onKeyDown(e) {
   if (KEYMAP.attack.includes(e.code)) { edge.attack = true; kbAttack = true; }
   if (KEYMAP.jump.includes(e.code)) edge.jump = true;
   if (KEYMAP.roll.includes(e.code)) edge.roll = true;
+  if (KEYMAP.block.includes(e.code)) { edge.block = true; kbBlock = true; }
   if (KEYMAP.pickup.includes(e.code)) edge.pickup = true;
   if (KEYMAP.grenade.includes(e.code)) { edge.grenade = true; kbBomb = true; }
   if (KEYMAP.ult.includes(e.code)) edge.ult = true;
@@ -94,6 +97,7 @@ function onKeyUp(e) {
   keys.delete(e.code);
   if (e.key === 'Meta') { keys.clear(); dropHolds(); }          // while Command is held a Mac says nothing of other keys let go
   if (KEYMAP.attack.includes(e.code)) kbAttack = false;
+  if (KEYMAP.block.includes(e.code)) kbBlock = false;
   if (KEYMAP.grenade.includes(e.code) && kbBomb) { kbBomb = false; edge.grenadeUp = true; }
 }
 
@@ -105,6 +109,15 @@ let pinchDist = 0;
 const stickR = () => 58 * G.settings.touch.stick.s;
 const SWIPE_PX = 34, SWIPE_MS = 220, TAP_MS = 85;
 
+// The browser tells of the first button of a mouse that goes down and of the last that comes up; what the others do in between it only
+// mentions while the mouse moves. The left one strikes, the right one blocks, and both are often down at once.
+let clicks = 0;
+function mouseButtons(now, fresh = false) {
+  const down = now & ~(fresh ? 0 : clicks), up = clicks & ~now; clicks = now;
+  if (down & 1) { edge.attack = true; mouseAttack = true; } if (up & 1) mouseAttack = false;
+  if (down & 2) { edge.block = true; mouseBlock = true; } if (up & 2) mouseBlock = false;
+  if (down & 4 && Input.lookOn) edge.lock = true;
+}
 function onPointerDown(e) {
   const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
   setDevice(touch ? 'touch' : 'kbm');   // a finger on a menu button counts too, so the touch controls are up before the fight
@@ -119,9 +132,7 @@ function onPointerDown(e) {
   e.preventDefault();
   if (!touch) { // mouse
     if (Input.lookOn) holdMouse(e.currentTarget);
-    if (e.button === 1 && Input.lookOn) edge.lock = true;
-    if (e.button === 0) { edge.attack = true; mouseAttack = true; }
-    if (e.button === 2) edge.roll = true;
+    mouseButtons(e.buttons, true);
     return;
   }
   const w = window.innerWidth, inset = G.settings.touch.stick.side === 'right' ? w - e.clientX : e.clientX;
@@ -134,6 +145,7 @@ function onPointerDown(e) {
   }
 }
 function onPointerMove(e) {
+  if (e.pointerType === 'mouse' && clicks && Input.gameplay && e.buttons !== clicks) mouseButtons(e.buttons);
   if (Input.freeLook && pointers.has(e.pointerId)) {
     const p = pointers.get(e.pointerId);
     if (pointers.size === 1) { Input.panX += e.clientX - p.x; Input.panY += e.clientY - p.y; }
@@ -174,7 +186,7 @@ function onPointerMove(e) {
 }
 function onPointerUp(e) {
   if (pointers.has(e.pointerId)) { pointers.delete(e.pointerId); pinchDist = 0; }
-  if (e.pointerType === 'mouse' && e.button === 0) mouseAttack = false;
+  if (e.pointerType === 'mouse') { clicks = e.buttons || 0; if (!(clicks & 1)) mouseAttack = false; if (!(clicks & 2)) mouseBlock = false; }
   if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; showStick(false); }
   if (e.pointerId === gesture.id) {
     if (!gesture.decided) edge.attack = true; // quick tap
@@ -202,8 +214,10 @@ function showStick(on) {
 }
 
 // On-screen action buttons call these as a finger lands on one and lifts again.
-export function pressAction(name) { setDevice('touch'); edge[name] = true; if (name === 'grenade') touchBomb = true; }
-export function releaseAction(name, lost = false) { if (name === 'grenade' && touchBomb) { touchBomb = false; edge.grenadeUp = !lost; } }
+export function pressAction(name) { setDevice('touch'); edge[name] = true; if (name === 'grenade') touchBomb = true; if (name === 'block') touchBlock = true; }
+// a flick of the finger that holds the block button: a sidestep that way
+export function flick(dx, dy) { const d = Math.hypot(dx, dy) || 1; edge.roll = true; Input.rollDir = { x: dx / d, y: -dy / d }; }
+export function releaseAction(name, lost = false) { if (name === 'block') touchBlock = false; if (name === 'grenade' && touchBomb) { touchBomb = false; edge.grenadeUp = !lost; } }
 
 // ---------------------------------------------------------------- gamepad
 const prevBtn = [];
@@ -230,7 +244,7 @@ function pollPad(dt) {
   const p = getPad();
   padRef = p;
   Input.padConnected = !!p;
-  padMove.x = padMove.y = 0; padAttack = false;
+  padMove.x = padMove.y = 0; padAttack = false; padBlock = false;
   if (!p) { padBomb = false; return; }
   if (Input.padName !== p.id) { Input.padName = p.id; Input.padStandard = p.mapping === 'standard'; if (Input.onDevice) Input.onDevice(Input.device); }
   const M = G.settings.pad, b = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.45));
@@ -266,6 +280,7 @@ function pollPad(dt) {
     padMove.x = lx; padMove.y = -ly;
     if (hit(M.attack) || hit(M.attack2)) edge.attack = true;
     padAttack = b(M.attack) || b(M.attack2);
+    if (hit(M.block)) edge.block = true; padBlock = b(M.block);
     if (hit(M.jump)) edge.jump = true;
     if (hit(M.roll)) edge.roll = true;
     if (hit(M.pickup)) edge.pickup = true;
@@ -352,6 +367,7 @@ export function pollInput(dt) {
   Input.move.x = x; Input.move.y = y;
   Input.attackHeld = Input.gameplay && (kbAttack || mouseAttack || padAttack || touchAttack);
   Input.grenadeHeld = Input.gameplay && (kbBomb || padBomb || touchBomb);
+  Input.block = Input.gameplay && (edge.block || kbBlock || mouseBlock || padBlock || touchBlock);          // held, or down and up again since the last frame
   Input.press = edge.press || (edge.attack && Input.device !== 'touch');
   Input.attack = edge.attack; Input.roll = edge.roll; Input.jump = edge.jump;
   Input.pickup = edge.pickup; Input.grenade = edge.grenade; Input.grenadeUp = edge.grenadeUp; Input.ult = edge.ult; Input.pause = edge.pause;
@@ -367,7 +383,7 @@ export function endFrame() {
 
 // Let go of everything held without it counting as a release: an aimed throw is lowered, not loosed.
 function dropHolds() {
-  kbAttack = mouseAttack = padAttack = touchAttack = kbBomb = padBomb = touchBomb = false;
+  kbAttack = mouseAttack = padAttack = touchAttack = kbBomb = padBomb = touchBomb = kbBlock = mouseBlock = padBlock = touchBlock = false; clicks = 0;
   edge.grenadeUp = false; Input.dropped = true;
 }
 
@@ -382,7 +398,7 @@ export function resetGameplayInput() {
 export const padButton = (i) => buttonName(i, Input.padName, Input.padStandard);
 export const padGlyph = (action) => padButton(action === 'confirm' ? 0 : action === 'back' ? 1 : G.settings.pad[action]);
 const GLYPH = {
-  kbm: { attack: 'J', jump: 'SPACE', roll: 'SHIFT', pickup: 'E', grenade: 'G', ult: 'R', pause: 'ESC', confirm: 'ENTER', back: 'ESC' },
+  kbm: { attack: 'J', block: 'L', jump: 'SPACE', roll: 'SHIFT', pickup: 'E', grenade: 'G', ult: 'R', pause: 'ESC', confirm: 'ENTER', back: 'ESC' },
   touch: { attack: 'TAP', roll: 'SWIPE', confirm: 'TAP', back: 'BACK' },        // the rest are buttons, and say what the player has them say
 };
 export const glyph = (action) => (Input.device === 'pad' ? padGlyph(action) : Input.device === 'touch' && G.settings.touch[action] ? touchLabel(action).toUpperCase() : (GLYPH[Input.device] || GLYPH.kbm)[action]) || '';

@@ -4,6 +4,7 @@
 export const PAD_ACTIONS = [
   { id: 'attack', name: 'Attack', at: 2 },
   { id: 'attack2', name: 'Attack, second button', at: 7 },
+  { id: 'block', name: 'Block', at: 6 },
   { id: 'roll', name: 'Dodge roll', at: 1 },
   { id: 'jump', name: 'Jump', at: 0 },
   { id: 'pickup', name: 'Take · claim · mount', at: 3 },
@@ -13,8 +14,10 @@ export const PAD_ACTIONS = [
 ];
 export const padDefaults = () => Object.fromEntries(PAD_ACTIONS.map((a) => [a.id, a.at]));
 
-// a saved layout, or the usual one if anything about it is wrong
+// a saved layout, or the usual one if anything about it is wrong. One from before there was a block has everything but that: it is
+// kept as it is, and the block gets a button nobody uses
 export function padLayout(m) {
+  if (m && typeof m === 'object' && m.block === undefined) { const taken = Object.values(m); m = { ...m, block: [6, 10, 8, 11, 7, 4, 5].find((i) => !taken.includes(i)) }; }
   const all = m ? PAD_ACTIONS.map((a) => m[a.id]) : [];
   const whole = all.length && all.every((i) => Number.isInteger(i) && i >= 0 && i < 64) && new Set(all).size === all.length;
   return whole ? Object.fromEntries(PAD_ACTIONS.map((a) => [a.id, m[a.id]])) : padDefaults();

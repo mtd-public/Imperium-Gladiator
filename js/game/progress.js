@@ -59,7 +59,7 @@ export const relicOf = (id) => RELICS.find((r) => r.id === id);
 
 // How far the Gyre is known. turn: how often its last gate has been passed. fire: the camp to come back to. The four lists are of this turn.
 const unwound = (turn = 0, best = 0) => ({ turn, best: Math.max(turn, best), seen: false, fire: '', lit: [], open: [], taken: [], slain: [] });
-const blank = () => ({ laurels: 0, won: 0, weapon: 'fists', epic: '', claimed: [], fresh: [], store: {}, runs: 0, wins: 0, relics: {}, rack: [], gyre: unwound(), pyres: [], shown: [], crowned: 0 });
+const blank = () => ({ laurels: 0, won: 0, weapon: 'fists', epic: '', claimed: [], fresh: [], store: {}, runs: 0, wins: 0, relics: {}, rack: [], gyre: unwound(), pyres: [], shown: [], crowned: 0, skills: [], points: 0, xp: 0 });
 const num = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
 export const Profile = {
@@ -85,6 +85,9 @@ export const Profile = {
       // turn but past these two. (best, not turn: that one goes back when the Gyre is begun anew)
       const seven = (a) => PYRES.filter((id) => Array.isArray(a) && a.includes(id));
       d.pyres = Array.isArray(raw.pyres) ? seven(raw.pyres) : seven([...d.gyre.slain, ...(d.gyre.best > 0 ? ['matriarch', 'victor'] : [])]);
+      // skills (skills.js). Whoever has fought since before there were any is not a beginner: some points for what they have done
+      d.skills = ids(raw.skills); d.xp = num(raw.xp);
+      d.points = raw.points === undefined ? Math.min(12, d.wins * 3 + Math.floor(d.runs / 2) + d.pyres.length) : Math.min(999, num(raw.points));
       d.shown = seven(raw.shown).filter((id) => d.pyres.includes(id)); d.crowned = num(raw.crowned);
     }
     this.d = d;

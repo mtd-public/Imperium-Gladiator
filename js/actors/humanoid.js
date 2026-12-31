@@ -1051,6 +1051,22 @@ function computePose(a, P, M) {
     case 'block':
       P.lSx = -1.3; P.lEl = 1.2; P.lSy = 0.9; P.lean = 0.2; P.hy -= 0.08; P.rKnee += 0.2; P.lKnee += 0.2;
       break;
+    // Behind the guard (game/guard.js): side on, sunk into the knees, whatever is in the hand held across the body. a.jolt: a blow has
+    // just landed on it. `step`: the same, thrown to one side: a.stepX to the right, a.stepZ forward
+    case 'guard': case 'step': {
+      const j = Math.min(1.3, a.jolt || 0), st = a.action === 'step' ? Math.sin(clamp01(u) * PI) : 0;
+      P.pelY = 0.3; P.pelZ = 0; P.headY = -0.1; P.headX = 0.02 + 0.12 * j; P.lean = 0.2 - 0.3 * j + 0.2 * st * (a.stepZ || 0); P.tilt = -0.3 * st * (a.stepX || 0); P.twist = -0.22;
+      P.hy -= 0.11 + 0.05 * j + 0.13 * st; P.rKnee += 0.28 + 0.4 * st; P.lKnee += 0.34 + 0.4 * st; P.lHip -= 0.3 + 0.1 * j; P.rHip += 0.06; P.rHipZ -= 0.1 + 0.25 * st; P.lHipZ += 0.1 + 0.25 * st;
+      const back = 0.28 * j;                                       // driven back towards the chest
+      if (!a.armed) { P.rSx = -1.5 + back; P.rEl = 1.95; P.rSy = 0.34; P.rSz = 0; P.rWr = 0; P.lSx = -1.42 + back; P.lEl = 2.0; P.lSy = -0.34; P.lSz = 0; break; }
+      switch (a.carry) {
+        case 'pole': P.rSx = -0.95 + back; P.rEl = 0.95; P.rSy = 0.15; P.rSz = 0.5; P.rWr = 1.15; P.lSx = -1.25 + back; P.lEl = 0.7; P.lSy = -0.5; P.lSz = 0; break;
+        case 'heavy': P.rSx = -1.12 + back; P.rEl = 0.9; P.rSy = 0.42; P.rSz = 0.4; point(P, -0.75); P.lSx = -1.35 + back; P.lEl = 0.75; P.lSy = -0.5; P.lSz = 0; break;
+        case 'gun': P.rSx = -1.05 + back; P.rEl = 1.3; P.rSy = 0.62; P.rSz = 0.2; point(P, -1.05); P.lSx = -1.2 + back; P.lEl = 1.2; P.lSy = -0.55; P.lSz = 0; break;
+        default: P.rSx = -1.18 + back; P.rEl = 1.1; P.rSy = 0.5; P.rSz = 0.55; point(P, -1.22); P.lSx = -1.15 + back; P.lEl = 1.35; P.lSy = -0.42; P.lSz = 0; break;
+      }
+      break;
+    }
     case 'roll': {
       P.tumX = u * PI * 2; P.tumY = -0.4 * Math.sin(clamp01(u) * PI);
       P.hy = 0; P.lean = 1.0; P.headX = 0.6; P.headY = 0; P.pelY = 0; P.pelZ = 0; P.twist = 0;

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.18.0 "Behind the Guard", 31 December 2026
+
+**A block button**
+- **Block.** Hold LT, L, the right mouse button or the new Block button on the glass. Blows and shots from the front cost stamina instead of health. How well it holds depends on the weapon: an axe or a
+  sword keeps out everything, a pistol about half. An arc on the ground shows how far the guard reaches and how much stamina is left. Without any, the guard breaks, and for a moment you stand open.
+- **Parry.** Raise the block just as a white blow lands and it is turned, with any weapon, even an axe. Attacking at that moment works as it did.
+- **Answer.** Attack right after a blow you have caught: the heaviest blow of your weapon follows at once, and after a parry it is heavier still.
+- **Kick.** Attack while you block. It breaks off a blow, opens a shield and throws them back.
+- **Sidestep.** Dodge while you block: half the stamina of a roll, still facing them, and behind the guard again at once.
+- The right mouse button used to roll. Shift and K still do. Whoever has changed their gamepad buttons keeps them, and finds Block on LT or, if that is taken, on the first free button.
+
+**Foes know what a guard is**
+- Swordsmen, brawlers and executioners kick or chop at whoever hides behind a block for long, and a kick costs more than twice the stamina. Cutthroats come round the side.
+- The best of them sometimes hold a blow back a moment. The light on the weapon still tells the truth.
+
+**A skill tree**
+- Four branches, twenty-four skills: Shield, Blade, Wind and Blood. They teach new moves (the Great Blow, the War Cry, a step into the back of whoever struck) and change rules (a block all round, chains without rest,
+  red blows turned) rather than add to numbers.
+- Points come from fighting well: kills, parries, answers, late dodges, staggers, executions and finished rounds. They are kept when you fall. Whoever has played before starts with some.
+- The more you have learned, the harder foes hit: a third harder with the whole tree, which is less than the tree is worth.
+- It is on the title screen, in the armory, at the camps and in the pause. Everything can be unlearned, and every point comes back.
+
 ## 1.17.0 "The Devourer Sings", 30 December 2026
 
 **Music**

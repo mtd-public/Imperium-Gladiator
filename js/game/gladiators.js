@@ -53,6 +53,8 @@ export function animHumanoid(e, dt) {
 // o: { anim, windup, recover, range, arc, dmg, kb, lunge, sound, cd, circle (radius of an overhead smash),
 //      then (another blow, begun out of this one if the gladiator is still there: whoever answers the first too soon walks into it) }
 export function meleeAttack(e, o) {
+  // whoever has learned to does not always strike when they seem to: the blow is held back a moment. The light still tells the truth
+  const slow = craft(e) > 2 && o.windup >= 0.4 && !o.quick && chance(0.2) ? rand(1.3, 1.6) : 1; if (slow > 1) o = { ...o, windup: o.windup * slow };
   const reach = o.range + e.r;
   const tele = o.circle
     ? FX.teleCircle(e.x + Math.cos(e.facing) * o.range * 0.75, e.z + Math.sin(e.facing) * o.range * 0.75, o.circle, o.windup, { y: e.y })
@@ -60,7 +62,7 @@ export function meleeAttack(e, o) {
   e.startAttack({
     anim: o.anim, windup: o.windup, recover: o.recover, tele, cd: o.cd ?? 1.2, variant: Math.random() < 0.5 ? -1 : 1,
     track: o.circle ? 0 : (o.track ?? 3.5),
-    crush: !!o.circle || !!o.crush,
+    crush: !!o.circle || !!o.crush, breaks: o.breaks ?? (o.anim === 'kick' ? 2.4 : 0),          // a boot is hard on a guard (guard.js)
     during(en, dt, k) { if (o.lunge && k > 0.55) en.advance(o.lunge, dt); },
     after(en, dt, k) {
       if (!o.then || en.atk.linked || k < (o.thenAt ?? 0.32)) return;
@@ -86,7 +88,7 @@ function rangedAttack(e, o) {
   const tele = FX.teleLine(e.x, e.z, e.facing, o.len ?? 18, o.width ?? 0.6, o.windup, { follow: e, followAng: true, y: e.y });
   let fired = 0, next = 0;
   e.startAttack({
-    anim: o.anim, windup: o.windup, recover: o.recover, tele, cd: o.cd ?? 2.2, track: 5,
+    anim: o.anim, windup: o.windup, recover: o.recover, tele, cd: o.cd ?? 2.2, track: 5, shoots: true,
     during(en, dt, k) { en.atk.track = k > 0.72 ? 0 : 5; },           // commits before release
     strike(en) { fire(en); fired = 1; next = o.gap ?? 0.14; },
     after(en, dt) {
@@ -121,6 +123,9 @@ const lootWeapon = (type, p, e) => {
   return chance(p * G.player.mods.loot) ? { weapon: makeWeapon(type, rand(0.4, 0.75)) } : {};
 };
 const facingPlayer = (e, P, tol = 0.5) => Math.abs(angDiff(e.facing, P.ang)) < tol;
+// Nobody hammers on a guard that has been up for a while: they kick it in. (how likely, per blow they choose)
+const holding = (P, most = 0.5) => { const g = P.p.guard; return !!g && g.t > 0.35 && chance(most * Math.min(1, g.t / 1.6)); };
+const BOOT = { anim: 'kick', windup: 0.52, recover: 0.55, range: 1.9, arc: 1.2, dmg: 9, kb: 15, lunge: 3, sound: 'heavySwing', cd: 1.5 };
 
 // ---------------------------------------------------------------- swordsman (shield)
 TYPES.swordsman = {
@@ -133,6 +138,7 @@ TYPES.swordsman = {
     // behind the shield, once they know how: whoever hammers on it is answered
     if (e.riposte > 0 && (e.riposte -= dt) <= 0 && P.d < 2.9) { meleeAttack(e, { anim: 'stab', windup: 0.36, recover: 0.5, range: 2.2, arc: 1.1, dmg: 11, kb: 9, lunge: 4, sound: 'gladius', cd: 1.3 }); return; }
     if (e.cd <= 0 && P.d < 2.9 && facingPlayer(e, P) && e.canAttack()) {
+      if (holding(P)) { meleeAttack(e, BOOT); return; }
       const more = craft(e) > 1 && chance(0.22 * craft(e));
       meleeAttack(e, { anim: 'slash', windup: 0.5, recover: 0.5, range: 2.1, arc: 2.0, dmg: 12, kb: more ? 3 : 6, lunge: 3, sound: 'gladius', cd: 1.5, then: more ? { anim: 'slash', windup: 0.38, recover: 0.6, range: 2.2, arc: 2.0, dmg: 12, kb: 7, lunge: 4, sound: 'gladius', cd: 1.7 } : null });
     }
@@ -140,6 +146,7 @@ TYPES.swordsman = {
   // the shield turns blows from the front; heavy weapons and three quick hits break the guard
   guard(e, dmg, o) {
     if (!e.blocking || e.atk || e.stunT > 0 || o.fromX === undefined) return false;
+    if (o.src === 'kick') { e.guardHits = 0; FX.impact(1.1); reel(e, 'GUARD OPENED', 1.3); return false; }           // a boot against the shield: it is out of the way
     if (o.way) return false;                        // over the shield, or under it
     if (o.src !== 'melee' && o.src !== 'shot' && o.src !== 'thrown' && o.src !== 'deflect') return false;
     if (Math.abs(angDiff(e.facing, Math.atan2(o.fromZ - e.z, o.fromX - e.x))) > 1.15) return false;
@@ -165,7 +172,7 @@ TYPES.axeman = {
     e.cd -= dt;
     const P = stalk(e, dt, { range: 2.3 });
     if (e.cd <= 0 && P.d < 3.3 && facingPlayer(e, P, 0.6) && e.canAttack()) {
-      if (chance(0.6)) meleeAttack(e, { anim: 'chop', windup: 0.85, recover: 0.75, range: 2.4, circle: 2.0, dmg: 26, kb: 13, sound: 'heavySwing', cd: 1.8 });
+      if (chance(0.6) || holding(P, 0.7)) meleeAttack(e, { anim: 'chop', windup: 0.85, recover: 0.75, range: 2.4, circle: 2.0, dmg: 26, kb: 13, sound: 'heavySwing', cd: 1.8 });
       else {
         const more = craft(e) > 1 && chance(0.2 * craft(e));                    // round once more, with the weight of the first still in it
         meleeAttack(e, { anim: 'slash', windup: 0.7, recover: 0.7, range: 2.6, arc: 2.9, dmg: 20, kb: more ? 6 : 11, lunge: 2.4, sound: 'heavySwing', cd: 1.6, track: 2, then: more ? { anim: 'chop', windup: 0.7, recover: 0.85, range: 2.4, circle: 2.0, dmg: 24, kb: 13, sound: 'heavySwing', cd: 2 } : null });
@@ -193,14 +200,15 @@ TYPES.duelist = {
     if (e.slip > 0.5) { e.advance(e.slip, dt, e.slipA); e.slip = damp(e.slip, 0, 7, dt); }
     if (e.mode === 'circle') {
       e.face(P.ang, 10, dt);
-      const want = 5.2;
+      const want = 5.2, round = P.p.guard ? 1.35 : 1;                 // behind whoever only guards their front
       const a = P.ang + (P.d > want + 1 ? 0.5 : P.d < want - 1 ? 2.3 : Math.PI / 2) * e.strafe;
-      e.advance(e.speed * 0.8, dt, a);
+      e.advance(e.speed * 0.8 * round, dt, a);
       if (e.hitWall) e.strafe *= -1;
       if (e.modeT <= 0 && e.cd <= 0 && e.canAttack()) { e.mode = 'dash'; e.modeT = 1.1; }
     } else if (e.mode === 'dash') {
       e.face(P.ang, 14, dt);
-      e.advance(e.speed * 1.9, dt, P.ang);
+      const side = P.p.guard && P.d < 6 && Math.abs(angDiff(P.p.facing, P.ang + Math.PI)) < 1.3 ? 0.75 * e.strafe : 0;       // not into it: round it
+      e.advance(e.speed * 1.9, dt, P.ang + side);
       if (P.d < 2.1) {
         const more = craft(e) > 1 && chance(0.25 * craft(e));
         meleeAttack(e, { anim: 'stab', windup: 0.28, recover: 0.3, range: 1.7, arc: 1.3, dmg: 9, kb: 3, lunge: 5, cd: 0.4, then: more ? { anim: 'slash', windup: 0.24, recover: 0.34, range: 1.8, arc: 1.7, dmg: 9, kb: 4, lunge: 6, cd: 0.6 } : null });
@@ -242,7 +250,7 @@ TYPES.brawler = {
     if (e.cd > 0 || !facingPlayer(e, P) || !e.canAttack()) return;
     if (P.d < 2.5) {
       if (e.combo > 0) { e.combo--; meleeAttack(e, { anim: 'punch', windup: 0.2, recover: 0.3, range: 1.5, arc: 1.4, dmg: 8, kb: 4, lunge: 4, cd: e.combo ? 0.05 : 1.3 }); }
-      else if (chance(0.3)) meleeAttack(e, { anim: 'kick', windup: 0.5, recover: 0.5, range: 1.8, arc: 1.2, dmg: 12, kb: 16, cd: 1.6, sound: 'heavySwing' });
+      else if (chance(0.3) || holding(P, 0.6)) meleeAttack(e, { anim: 'kick', windup: 0.5, recover: 0.5, range: 1.8, arc: 1.2, dmg: 12, kb: 16, cd: 1.6, sound: 'heavySwing' });
       else { e.combo = chance(0.4) ? 2 : 1; meleeAttack(e, { anim: 'punch', windup: 0.36, recover: 0.14, range: 1.5, arc: 1.4, dmg: 8, kb: 2, lunge: 4, cd: 0.05 }); }
     } else {
       e.combo = 0;

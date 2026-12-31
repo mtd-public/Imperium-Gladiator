@@ -16,6 +16,7 @@ import { Terrain } from '../world/terrain.js';
 import { Crowd } from '../world/crowd.js';
 import { shotLook, muzzleFlash } from './items.js';
 import { beyond } from './combat.js';
+import { Skills, LESSON } from './skills.js';
 
 // How each weapon finishes a kneeling rival. reach: how far off the gladiator stands; fall: how the body
 // goes (1 run through, 2 cut down on the spot, 3 thrown back).
@@ -194,6 +195,7 @@ function strike(p, X) {
 
   // what it is worth to the gladiator
   if (G.run) G.run.stats.executions++;
+  Skills.gain(LESSON.execute); if (Skills.knows('show')) { p.surge.fury = Math.max(p.surge.fury, 6); FX.text(p.x, p.y + 3.4, p.z, 'FOR THE CROWD', 'word gold'); }
   p.addUlt(beastly ? 14 : 8); p.heal(beastly ? 8 : 4);
   FX.hitstop(big ? 0.17 : 0.12); FX.shake(big ? 1.2 : 0.8); rumble(1, 1, big ? 420 : 260);
   G.slowmo = Math.max(G.slowmo, big ? 0.75 : 0.3);
